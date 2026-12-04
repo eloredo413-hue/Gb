@@ -1,0 +1,40 @@
+# Pocket Brawl
+
+An original platform fighter for the Nintendo Game Boy (DMG). Build up your
+rival's damage percentage, then launch them past the edge of the screen. Each
+KO costs a stock, and the last fighter with stocks left wins.
+
+## Features
+- 1P vs CPU with 3 difficulty levels and 1-5 stocks
+- 3 fighters with different speed, weight, jumps, power and projectile:
+  - **VOLT**: balanced robot with a fast energy bolt
+  - **MOSS**: heavy brute who lobs a rock in an arc
+  - **PIP**: light, fast, and has a triple jump
+- Damage-scaled knockback, hitstun, hit-stop, shields that can break,
+  drop-through platforms, recovery moves, off-screen indicators and sound effects
+
+## Controls
+| Input | Action |
+|---|---|
+| D-pad | Move |
+| A | Jump / double jump |
+| B | Jab (in the air: aerial strike) |
+| Left/Right + B | Smash attack |
+| Up + B | Up attack (in the air: recovery leap) |
+| Down + B | Projectile (in the air: spike) |
+| Down | Shield (Down + A on a thin platform: drop through) |
+| Start | Pause |
+
+## Building
+Requires [GBDK-2020](https://github.com/gbdk-2020/gbdk-2020) and Python 3.
+
+```sh
+make GBDK_HOME=/path/to/gbdk   # produces pocketbrawl.gb
+```
+
+All graphics are ASCII art in `tools/gen_assets.py`, which generates
+`src/assets.c` / `src/assets.h`. To preview the art as PNGs:
+`python3 tools/preview.py` (needs Pillow).
+
+Play the ROM in any Game Boy emulator (SameBoy, BGB, mGBA, PyBoy) or on real
+hardware with a flash cart.

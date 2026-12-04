@@ -1,0 +1,8 @@
+*.o
+*.map
+*.noi
+*.ihx
+*.sym
+*.lst
+*.asm
+preview/
