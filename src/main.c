@@ -692,8 +692,10 @@ static uint8_t cpu_input(void) {
         } else {
             in = toward | J_B;     /* aerial */
         }
-    } else if (adx < 18 && dy <= -18 && dy > -48) {
+    } else if (adx < 18 && dy <= -18 && dy > -30) {
         in = c->on_ground ? (J_UP | J_B) : J_B;
+    } else if (c->on_ground && adx < 40 && dy <= -30) {
+        in = toward | J_A; /* target is on a platform above: jump up */
     } else if (!c->on_ground && adx < 14 && dy > 10) {
         in = J_DOWN | J_B;
     } else if (c->on_ground && adx > 44 && dy > -12 && dy < 12 && (r & 3) == 0 && !projs[1].on) {

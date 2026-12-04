@@ -25,6 +25,9 @@ KO costs a stock, and the last fighter with stocks left wins.
 | Down | Shield (Down + A on a thin platform: drop through) |
 | Start | Pause |
 
+## Play in a browser
+`web/index.html` is a browser version of the same game, with touch controls for phones. It uses the ROM's own art data and the same rules. Rebuild it with `python3 tools/build_web.py` after changing the art or `web/template.html`.
+
 ## Building
 Requires [GBDK-2020](https://github.com/gbdk-2020/gbdk-2020) and Python 3.
 

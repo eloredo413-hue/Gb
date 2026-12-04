@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Smashers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful arcade toy, chunky and tactile
+   IDEA: an original red pocket console you hold in your hand
+   PICTURE: the console itself, live 160x144 screen, pressable buttons
+   COLOUR and TYPE: red shell, charcoal buttons, pea-green LCD; Press Start 2P labels, Rubik text
+   LAYOUT: console centred and filling a phone; move list beside it on wide screens, below on narrow */
+:root{color-scheme:light dark;--bg:light-dark(#cfe0d6,#0f1719);--ink:light-dark(#14201c,#e3ece6);--shell:#d42c3c;--shell-d:#a81d2c;--shell-l:#ee5563;--btn:#2a2a31;--lcd0:#e0f8d0;--lcd3:#081820;--muted:light-dark(#3c5249,#9fb4aa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.wrap{min-height:100%;display:flex;flex-wrap:wrap;gap:32px;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px 24px}
+.console{width:min(430px,100%);background:linear-gradient(160deg,var(--shell-l) 0%,var(--shell) 22%,var(--shell) 70%,var(--shell-d) 100%);border-radius:22px 22px 70px 22px;padding:18px 18px 26px;box-shadow:0 2px 0 rgba(255,255,255,.35) inset,0 -6px 0 rgba(0,0,0,.18) inset,0 24px 40px -18px rgba(0,0,0,.55);touch-action:none}
+.bezel{background:#3b3d48;border-radius:12px 12px 40px 12px;padding:14px 18px 10px;box-shadow:0 3px 0 rgba(0,0,0,.35) inset}
+.bezel .top{display:flex;align-items:center;gap:8px;margin-bottom:8px;font:8px 'Press Start 2P',monospace;color:#a9abb8}
+.lamp{width:8px;height:8px;border-radius:50%;background:#ff4058;box-shadow:0 0 8px #ff4058}
+canvas{display:block;margin:0 auto;width:min(100%,calc((100svh - 340px) * 1.111));aspect-ratio:160/144;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;background:var(--lcd0);border-radius:3px}
+.brand{margin-top:8px;text-align:center;font:italic 800 15px Rubik,sans-serif;letter-spacing:.02em;color:#d8dae3}
+.brand b{color:#ff6a78}
+.pad{position:relative;height:200px;margin-top:14px}
+.dpad{position:absolute;left:4px;top:26px;width:124px;height:124px}
+.dpad i{position:absolute;background:var(--btn);border-radius:6px;box-shadow:0 4px 0 #111 ,0 6px 10px rgba(0,0,0,.35)}
+.dpad .h{left:0;top:40px;width:124px;height:44px}.dpad .v{left:40px;top:0;width:44px;height:124px}
+.dpad .c{left:52px;top:52px;width:20px;height:20px;border-radius:50%;background:#1d1d22;box-shadow:none}
+.dpad .arr{position:absolute;width:0;height:0;border:7px solid transparent;opacity:.55}
+.dpad .au{left:55px;top:8px;border-bottom-color:#777}.dpad .ad{left:55px;bottom:8px;border-top-color:#777}
+.dpad .al{top:55px;left:8px;border-right-color:#777}.dpad .ar{top:55px;right:8px;border-left-color:#777}
+.dpad.on-u .au,.dpad.on-d .ad,.dpad.on-l .al,.dpad.on-r .ar{opacity:1;border-color:transparent}
+.dpad.on-u .au{border-bottom-color:#fff}.dpad.on-d .ad{border-top-color:#fff}.dpad.on-l .al{border-right-color:#fff}.dpad.on-r .ar{border-left-color:#fff}
+.ab{position:absolute;right:2px;top:30px;width:150px;height:110px;transform:rotate(-25deg)}
+.btn{position:absolute;width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a4a55,var(--btn) 60%);border:0;box-shadow:0 5px 0 #111,0 8px 12px rgba(0,0,0,.4);color:transparent;transition:transform .05s}
+.btn span{position:absolute;left:50%;bottom:-24px;transform:translateX(-50%);font:10px 'Press Start 2P',monospace;color:#5a0d16}
+.btn.b{left:0;top:40px}.btn.a{right:0;top:4px}
+.btn.on,.ss .on{transform:translateY(4px);box-shadow:0 1px 0 #111}
+.ss{position:absolute;left:46%;bottom:-6px;transform:translateX(-50%);display:flex;gap:26px}
+.ss div{display:flex;flex-direction:column;align-items:center;gap:12px;font:8px 'Press Start 2P',monospace;color:#5a0d16}
+.ss .pill{width:52px;height:14px;border-radius:8px;background:#4a4a55;box-shadow:0 3px 0 #1a1a1f}
+.grille{display:flex;gap:7px;justify-content:flex-end;margin:22px 10px 0 0;transform:rotate(-25deg)}
+.grille i{width:6px;height:38px;border-radius:3px;background:var(--shell-d);box-shadow:0 1px 0 rgba(255,255,255,.25)}
+.help{width:min(430px,100%);max-width:340px}
+.help h1{font:800 34px/1.05 Rubik,sans-serif;margin:0 0 6px;text-wrap:balance}
+.help p{margin:0 0 14px;color:var(--muted)}
+.help table{width:100%;border-collapse:collapse;font-size:15px}
+.help td{padding:6px 0;border-top:1px solid color-mix(in srgb,var(--ink) 15%,transparent);vertical-align:top}
+.help td:first-child{white-space:nowrap;padding-right:14px;font-weight:600}
+.help .keys{margin-top:14px;font-size:13px;color:var(--muted)}
+.sound{margin-top:14px;min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:600 15px Rubik,sans-serif;cursor:pointer}
+.sound:focus-visible{outline:3px solid var(--shell);outline-offset:2px}
+@media(max-width:780px){.help{max-width:430px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="console" id="console">
+    <div class="bezel">
+      <div class="top"><span class="lamp"></span>BATTERY</div>
+      <canvas id="lcd" width="160" height="144" aria-label="Smashers game screen"></canvas>
+      <div class="brand"><b>SMASHERS</b> pocket</div>
+    </div>
+    <div class="pad" id="pad">
+      <div class="dpad" id="dpad"><i class="h"></i><i class="v"></i><i class="c"></i>
+        <span class="arr au"></span><span class="arr ad"></span><span class="arr al"></span><span class="arr ar"></span></div>
+      <div class="ab"><button class="btn b" id="bB" aria-label="B">B<span>B</span></button><button class="btn a" id="bA" aria-label="A">A<span>A</span></button></div>
+      <div class="ss"><div><span class="pill" id="bSel"></span>SELECT</div><div><span class="pill" id="bSt"></span>START</div></div>
+    </div>
+    <div class="grille"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <aside class="help">
+    <h1>Knock them off the stage</h1>
+    <p>Every hit raises damage %. The higher it climbs, the further the next hit sends them flying. Last fighter with stocks left wins.</p>
+    <table>
+      <tr><td>A</td><td>Jump, then jump again in the air</td></tr>
+      <tr><td>B</td><td>Jab, or an aerial strike in the air</td></tr>
+      <tr><td>← → + B</td><td>Smash attack</td></tr>
+      <tr><td>↑ + B</td><td>Up attack; in the air, a recovery leap</td></tr>
+      <tr><td>↓ + B</td><td>Projectile; in the air, a spike</td></tr>
+      <tr><td>↓</td><td>Shield. ↓ + A drops through thin platforms</td></tr>
+      <tr><td>START</td><td>Begin, confirm, pause</td></tr>
+    </table>
+    <div class="keys">Keyboard: arrows or WASD move, X or K jump, Z or J attack, Enter start.</div>
+    <button class="sound" id="snd" type="button">Sound: on</button>
+  </aside>
+</main>
+<script>
+{
+const D = {"bg":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,16,16,16,16,16,16,16,16,16,0,0,16,16,0,0,96,96,100,100,8,8,16,16,32,32,76,76,12,12,0,0,40,40,84,124,68,124,68,124,40,56,16,16,0,0,0,0,0,0,16,16,16,16,124,124,16,16,16,16,0,0,0,0,0,0,0,0,0,0,124,124,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,48,48,48,0,0,4,4,8,8,8,8,16,16,32,32,32,32,64,64,0,0,56,56,68,68,76,76,84,84,100,100,68,68,56,56,0,0,16,16,48,48,16,16,16,16,16,16,16,16,56,56,0,0,56,56,68,68,4,4,8,8,16,16,32,32,124,124,0,0,124,124,8,8,16,16,8,8,4,4,68,68,56,56,0,0,8,8,24,24,40,40,72,72,124,124,8,8,8,8,0,0,124,124,64,64,120,120,4,4,4,4,68,68,56,56,0,0,24,24,32,32,64,64,120,120,68,68,68,68,56,56,0,0,124,124,4,4,8,8,16,16,32,32,32,32,32,32,0,0,56,56,68,68,68,68,56,56,68,68,68,68,56,56,0,0,56,56,68,68,68,68,60,60,4,4,8,8,48,48,0,0,0,0,16,16,16,16,0,0,16,16,16,16,0,0,0,0,8,8,16,16,32,32,64,64,32,32,16,16,8,8,0,0,32,32,16,16,8,8,4,4,8,8,16,16,32,32,0,0,56,56,68,68,4,4,8,8,16,16,0,0,16,16,0,0,56,56,68,68,68,68,124,124,68,68,68,68,68,68,0,0,120,120,68,68,68,68,120,120,68,68,68,68,120,120,0,0,56,56,68,68,64,64,64,64,64,64,68,68,56,56,0,0,120,120,68,68,68,68,68,68,68,68,68,68,120,120,0,0,124,124,64,64,64,64,120,120,64,64,64,64,124,124,0,0,124,124,64,64,64,64,120,120,64,64,64,64,64,64,0,0,56,56,68,68,64,64,92,92,68,68,68,68,60,60,0,0,68,68,68,68,68,68,124,124,68,68,68,68,68,68,0,0,56,56,16,16,16,16,16,16,16,16,16,16,56,56,0,0,28,28,8,8,8,8,8,8,8,8,72,72,48,48,0,0,68,68,72,72,80,80,96,96,80,80,72,72,68,68,0,0,64,64,64,64,64,64,64,64,64,64,64,64,124,124,0,0,68,68,108,108,84,84,84,84,68,68,68,68,68,68,0,0,68,68,68,68,100,100,84,84,76,76,68,68,68,68,0,0,56,56,68,68,68,68,68,68,68,68,68,68,56,56,0,0,120,120,68,68,68,68,120,120,64,64,64,64,64,64,0,0,56,56,68,68,68,68,68,68,84,84,72,72,52,52,0,0,120,120,68,68,68,68,120,120,80,80,72,72,68,68,0,0,60,60,64,64,64,64,56,56,4,4,4,4,120,120,0,0,124,124,16,16,16,16,16,16,16,16,16,16,16,16,0,0,68,68,68,68,68,68,68,68,68,68,68,68,56,56,0,0,68,68,68,68,68,68,68,68,68,68,40,40,16,16,0,0,68,68,68,68,68,68,84,84,84,84,84,84,40,40,0,0,68,68,68,68,40,40,16,16,40,40,68,68,68,68,0,0,68,68,68,68,40,40,16,16,16,16,16,16,16,16,0,0,124,124,4,4,8,8,16,16,32,32,64,64,124,124,0,0,0,0,0,0,16,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,7,0,31,0,63,0,127,0,255,0,0,0,56,0,124,0,255,0,255,0,255,0,255,0,255,0,0,0,0,0,0,0,224,0,248,0,252,0,254,0,255,0,0,0,0,0,0,0,24,0,60,0,126,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0,247,8,255,0,255,0,255,0,191,64,255,0,255,255,255,0,183,72,0,255,136,255,136,255,255,255,34,255,63,63,127,64,219,164,128,255,136,255,136,255,255,255,162,255,252,252,254,2,219,37,1,255,17,255,17,255,255,255,69,255,34,255,34,255,255,255,8,255,8,255,8,255,255,255,34,255,162,255,226,127,255,63,248,31,248,15,252,7,255,3,255,1,69,255,71,254,255,252,31,248,31,240,63,224,255,192,255,128,127,127,255,128,128,255,127,127,0,0,0,0,0,0,0,0,255,255,255,0,0,255,255,255,0,0,0,0,0,0,0,0,254,254,255,1,1,255,254,254,0,0,0,0,0,0,0,0,255,255,0,255,255,0,0,0,0,0,0,0,0,0,0,0,0,0,7,7,0,7,27,24,4,24,28,24,4,24,31,31,0,0,224,224,16,224,248,24,4,24,28,24,4,24,252,248,0,31,31,24,4,24,28,24,4,24,28,24,4,24,12,0,4,248,252,24,4,24,28,24,4,24,28,24,4,24,12,0,0,0,31,31,0,31,31,24,4,24,28,24,4,24,31,31,0,0,248,248,4,248,252,0,0,0,0,0,0,0,224,224,0,31,31,24,4,24,28,24,4,24,31,31,0,31,15,0,16,224,240,0,0,0,0,0,0,0,248,248,4,248,252,0,0,0,24,24,4,24,28,24,4,24,28,24,4,24,31,31,0,0,24,24,4,24,28,24,4,24,28,24,4,24,252,248,0,31,31,24,4,24,28,24,4,24,28,24,4,24,12,0,4,248,252,24,4,24,28,24,4,24,28,24,4,24,12,0,0,0,24,24,4,24,30,30,1,30,31,25,4,25,29,25,0,0,24,24,4,24,124,120,4,120,188,152,68,152,220,152,4,25,28,24,4,24,28,24,4,24,28,24,4,24,12,0,68,152,220,24,4,24,28,24,4,24,28,24,4,24,12,0,0,0,31,31,0,31,31,24,4,24,28,24,4,24,31,31,0,0,224,224,16,224,248,24,4,24,28,24,4,24,236,224,0,31,31,25,4,25,28,24,4,24,28,24,4,24,12,0,16,224,240,128,64,128,224,96,16,96,56,24,4,24,12,0,0,0,7,7,0,7,27,24,4,24,28,24,4,24,15,7,0,0,248,248,4,248,252,0,0,0,0,0,0,0,224,224,0,7,3,0,0,0,0,0,0,0,31,31,0,31,15,0,16,224,248,24,4,24,28,24,4,24,236,224,16,224,240,0],"spr":[2,2,3,3,7,7,15,8,15,8,15,8,15,8,7,7,8,15,24,31,40,47,52,55,4,7,10,14,10,14,28,28,0,0,0,0,224,224,240,16,240,240,240,176,240,16,224,224,16,240,24,248,20,244,44,236,32,224,80,112,80,112,112,112,1,1,1,1,3,3,7,4,7,4,7,4,7,4,3,3,4,7,12,15,20,23,26,27,2,3,5,7,10,14,28,28,0,0,128,128,240,240,248,8,248,120,248,88,248,8,240,240,8,248,12,252,10,250,22,246,16,240,40,56,20,28,14,14,2,2,3,3,7,7,15,8,15,8,15,8,15,8,103,103,56,63,8,15,4,7,4,7,10,15,20,28,28,28,0,0,0,0,0,0,224,224,240,16,240,240,240,176,240,16,230,230,28,252,16,240,32,224,32,224,80,240,40,56,28,28,0,0,4,4,6,6,15,15,31,16,31,17,31,17,31,16,15,15,8,15,8,15,24,31,40,47,52,55,10,14,20,28,56,56,0,0,0,0,192,192,224,32,224,224,224,96,224,32,192,192,23,247,31,253,23,247,16,240,32,224,80,112,40,56,28,28,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,62,63,64,127,176,255,200,207,5,7,7,7,0,0,0,0,64,64,96,96,252,252,254,2,254,30,254,22,254,2,252,252,15,255,15,249,15,255,128,128,0,0,0,0,0,0,0,0,0,0,4,4,6,6,15,15,31,16,31,17,31,17,31,16,15,15,8,15,24,31,10,14,10,14,28,28,14,14,14,10,14,14,4,4,4,4,196,196,228,36,228,228,228,100,228,36,220,220,16,240,16,240,80,112,80,112,112,112,0,0,0,0,0,0,0,0,2,2,3,3,7,7,15,8,15,8,15,8,15,8,7,7,16,31,32,63,36,60,112,112,0,0,0,0,0,0,0,0,0,0,0,0,224,224,240,16,240,240,240,176,240,16,224,224,8,248,4,252,36,60,14,14,12,12,11,15,8,15,8,15,8,15,8,15,8,15,7,7,8,15,24,31,40,47,52,55,4,7,10,14,10,14,28,28,48,48,208,240,16,240,112,176,16,240,240,240,16,240,224,224,16,240,24,248,20,244,44,236,32,224,80,112,80,112,112,112,6,6,5,7,4,7,4,7,4,7,4,7,4,7,3,3,4,7,12,15,20,23,26,27,2,3,5,7,10,14,28,28,24,24,232,248,8,248,56,216,8,248,120,248,8,248,240,240,8,248,12,252,10,250,22,246,16,240,40,56,20,28,14,14,12,12,11,15,8,15,8,15,8,15,8,15,8,15,103,103,56,63,8,15,4,7,4,7,10,15,20,28,28,28,0,0,48,48,208,240,16,240,112,176,16,240,240,240,16,240,230,230,28,252,16,240,32,224,32,224,80,240,40,56,28,28,0,0,24,24,23,31,16,31,16,31,16,31,17,31,16,31,15,15,8,15,8,15,24,31,40,47,52,55,10,14,20,28,56,56,96,96,160,224,32,224,224,96,32,224,224,224,32,224,192,192,23,247,31,253,23,247,16,240,32,224,80,112,40,56,28,28,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,62,63,64,127,176,255,200,207,5,7,7,7,0,0,0,0,134,134,122,254,2,254,14,246,2,254,30,254,2,254,252,252,15,255,15,249,15,255,128,128,0,0,0,0,0,0,0,0,0,0,24,24,23,31,16,31,16,31,16,31,17,31,16,31,15,15,8,15,24,31,10,14,10,14,28,28,14,14,14,10,14,14,100,100,164,228,36,228,228,100,36,228,228,228,36,228,220,220,16,240,16,240,80,112,80,112,112,112,0,0,0,0,0,0,0,0,12,12,11,15,8,15,8,15,8,15,8,15,8,15,7,7,16,31,32,63,36,60,112,112,0,0,0,0,0,0,0,0,48,48,208,240,16,240,112,176,16,240,240,240,16,240,224,224,8,248,4,252,36,60,14,14,3,3,7,4,15,8,15,15,15,8,15,8,7,4,3,3,15,8,31,24,47,40,55,52,7,4,14,10,14,10,28,28,192,192,224,32,240,80,240,240,240,112,240,16,224,32,192,192,240,16,248,24,244,20,236,44,224,32,112,80,112,80,112,112,1,1,3,2,7,4,7,7,7,4,7,4,3,2,1,1,7,4,15,12,23,20,27,26,3,2,7,5,14,10,28,28,224,224,240,16,248,40,248,248,248,56,248,8,240,16,224,224,248,8,252,12,250,10,246,22,240,16,56,40,28,20,14,14,3,3,7,4,15,8,15,15,15,8,15,8,7,4,99,99,63,56,15,8,7,4,7,4,15,10,28,20,28,28,0,0,192,192,224,32,240,80,240,240,240,112,240,16,224,32,198,198,252,28,240,16,224,32,224,32,240,80,56,40,28,28,0,0,7,7,15,8,31,16,31,31,31,16,31,16,15,8,7,7,15,8,15,8,31,24,47,40,55,52,14,10,28,20,56,56,128,128,192,64,224,160,224,224,224,224,224,32,192,64,128,128,247,23,255,29,247,23,240,16,224,32,112,80,56,40,28,28,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0,63,62,127,64,255,176,207,200,7,5,7,7,0,0,0,0,120,120,252,132,254,10,254,254,254,14,254,2,252,132,120,120,255,15,255,9,255,15,128,128,0,0,0,0,0,0,0,0,0,0,7,7,15,8,31,16,31,31,31,16,31,16,15,8,7,7,15,8,31,24,14,10,14,10,28,28,14,14,14,10,14,14,132,132,196,68,228,164,228,228,228,228,228,36,196,68,156,156,240,16,240,16,112,80,112,80,112,112,0,0,0,0,0,0,0,0,3,3,7,4,15,8,15,15,15,8,15,8,7,4,3,3,31,16,63,32,60,36,112,112,0,0,0,0,0,0,0,0,192,192,224,32,240,80,240,240,240,112,240,16,224,32,192,192,248,8,252,4,60,36,14,14,0,1,1,14,10,16,16,32,32,64,0,64,32,64,64,128,0,128,0,64,32,64,16,64,8,32,4,16,0,14,0,1,0,128,0,112,32,8,16,4,8,2,4,2,0,2,0,1,2,1,4,2,0,2,4,2,8,4,80,8,128,112,0,128,0,1,0,1,0,33,17,17,9,9,5,5,3,0,31,252,3,0,5,5,9,9,17,17,0,33,0,1,0,1,0,0,0,0,0,0,0,8,16,16,32,32,64,64,128,0,240,126,128,0,64,64,32,32,16,16,0,8,0,0,0,0,0,0,0,0,56,56,127,71,255,129,255,129,127,71,56,56,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,60,60,66,126,145,255,129,255,133,255,161,255,66,126,60,60,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,16,16,24,24,220,212,111,87,246,234,59,43,24,24,8,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,24,24,60,60,126,126,255,255,24,24,24,24,24,24,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"font":[0,1,0,0,0,2,0,0,0,0,3,4,0,5,6,7,8,9,10,11,12,13,14,15,16,17,18,0,19,0,20,21,0,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,0,0,0,0,0],"stage":[0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,49,50,50,51,0,0,0,0,0,0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,49,50,50,51,0,0,0,0,0,0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,61,62,62,63,0,0,0,0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,61,62,62,63,0,0,0,0,61,62,62,63,0,0,48,0,52,0,52,52,0,52,52,0,52,52,0,52,52,0,52,52,0,52,52,0,53,52,53,53,52,53,53,52,53,53,52,53,53,52,53,53,52,53,53,52,53,53,54,53,53,53,53,54,53,53,53,53,54,53,53,53,53,54,53,53,53,53,53,56,55,55,55,55,55,55,55,55,55,55,55,55,57,53,54,53,53,53,53,59,58,58,58,58,58,58,58,58,58,58,58,58,60,53,53,54,54,53,53,53,59,58,58,58,58,58,58,58,58,58,58,60,53,53,53,53,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"title":[0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,85,86,77,78,65,66,85,86,73,74,69,70,81,82,85,86,0,0,0,0,87,88,79,80,67,68,87,88,75,76,71,72,83,84,87,88,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,37,33,22,41,27,36,39,34,0,27,30,28,29,41,26,39,0,0,0,0,0,0,0,0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,48,0,52,0,52,52,0,52,52,0,52,52,0,52,52,0,52,52,0,52,52,0,53,52,53,53,52,53,53,52,53,53,52,53,53,52,53,53,52,53,53,52,53,53,54,53,53,53,53,54,53,53,53,53,54,53,53,53,53,54,53,53,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,55,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,37,39,26,40,40,0,40,41,22,39,41,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"defs":{"BG_TILE_COUNT":89,"SPR_TILE_COUNT":100,"SPR_TILE_BASE":128,"SPR_FIGHTER0":128,"SPR_FIGHTER1":156,"SPR_FIGHTER2":184,"SPR_BUBBLE":212,"SPR_SPARK":216,"SPR_PROJ":220,"SPR_ARROW":226,"SPR_FIGHTER_STRIDE":28,"T_BLANK":0,"T_BAR":64}};
+const J_RIGHT=1,J_LEFT=2,J_UP=4,J_DOWN=8,J_A=16,J_B=32,J_SELECT=64,J_START=128;
+const S_FLIPX=0x20,S_FLIPY=0x40,S_PALETTE=0x10;
+const H=D.defs, T_BLANK=H.T_BLANK, T_BAR=H.T_BAR;
+
+/* ---------- tiny Game Boy: tiles, OAM, background map, palettes ---------- */
+const tiles=new Uint8Array(256*64);
+function loadTiles(b,first){for(let t=0;t<b.length/16;t++)for(let r=0;r<8;r++){const lo=b[t*16+r*2],hi=b[t*16+r*2+1];for(let i=0;i<8;i++)tiles[(first+t)*64+r*8+i]=((lo>>(7-i))&1)|(((hi>>(7-i))&1)<<1);}}
+loadTiles(D.bg,0);loadTiles(D.spr,H.SPR_TILE_BASE);
+const bgmap=new Uint8Array(32*32), oam=[];for(let i=0;i<40;i++)oam.push({x:0,y:0,t:0,p:0});
+let BGP=0xE4,OBP0=0xE4,OBP1=0xD8,SCX=0,SCY=0;
+const SH=[[224,248,208],[136,192,112],[52,104,86],[8,24,32]];
+const cv=document.getElementById('lcd'),cx2=cv.getContext('2d'),img=cx2.createImageData(160,144),px=img.data;
+function present(){
+  for(let y=0;y<144;y++){const by=(y+SCY)&255;for(let x=0;x<160;x++){const bx=(x+SCX)&255;const t=bgmap[((by>>3)&31)*32+((bx>>3)&31)];const c=tiles[t*64+(by&7)*8+(bx&7)];const s=SH[(BGP>>(c*2))&3],o=(y*160+x)*4;px[o]=s[0];px[o+1]=s[1];px[o+2]=s[2];px[o+3]=255;}}
+  for(let n=39;n>=0;n--){const s=oam[n];if(!s.y||!s.x)continue;const sx=s.x-8,sy=s.y-16,tb=s.t&0xFE,pal=(s.p&S_PALETTE)?OBP1:OBP0;
+    for(let r=0;r<16;r++){const y=sy+r;if(y<0||y>=144)continue;const rr=(s.p&S_FLIPY)?15-r:r,tt=tb+(rr>>3);
+      for(let c=0;c<8;c++){const x=sx+c;if(x<0||x>=160)continue;const cc=(s.p&S_FLIPX)?7-c:c;const v=tiles[tt*64+(rr&7)*8+cc];if(!v)continue;const k=SH[(pal>>(v*2))&3],o=(y*160+x)*4;px[o]=k[0];px[o+1]=k[1];px[o+2]=k[2];}}}
+  cx2.putImageData(img,0,0);
+}
+const move_sprite=(n,x,y)=>{oam[n].x=x&255;oam[n].y=y&255};
+const set_sprite_tile=(n,t)=>{oam[n].t=t&255};
+const set_sprite_prop=(n,p)=>{oam[n].p=p};
+const set_bkg_tile_xy=(x,y,t)=>{bgmap[y*32+x]=t};
+function set_bkg_tiles(x,y,w,h,a,off=0){for(let j=0;j<h;j++)for(let i=0;i<w;i++)bgmap[(y+j)*32+x+i]=a[off+j*w+i];}
+function fill_bkg_rect(x,y,w,h,t){for(let j=0;j<h;j++)for(let i=0;i<w;i++)bgmap[(y+j)*32+x+i]=t;}
+const move_bkg=(x,y)=>{SCX=x&255;SCY=y&255};
+const rand=()=>(Math.random()*256)|0;
+
+/* ---------- input: touch (multi-pointer, slide between buttons) + keyboard ---------- */
+let kbd=0,touch=0;const ptrs=new Map();
+const KEYMAP={ArrowRight:J_RIGHT,KeyD:J_RIGHT,ArrowLeft:J_LEFT,KeyA:J_LEFT,ArrowUp:J_UP,KeyW:J_UP,ArrowDown:J_DOWN,KeyS:J_DOWN,KeyX:J_A,KeyK:J_A,KeyZ:J_B,KeyJ:J_B,Enter:J_START,Space:J_START,ShiftLeft:J_SELECT,ShiftRight:J_SELECT};
+addEventListener('keydown',e=>{const b=KEYMAP[e.code];if(b){kbd|=b;e.preventDefault();audioOn();}});
+addEventListener('keyup',e=>{const b=KEYMAP[e.code];if(b)kbd&=~b;});
+addEventListener('blur',()=>{kbd=0;ptrs.clear();touch=0;});
+const el={dpad:document.getElementById('dpad'),A:document.getElementById('bA'),B:document.getElementById('bB'),St:document.getElementById('bSt'),Sel:document.getElementById('bSel')};
+function inRect(r,x,y,m){return x>=r.left-m&&x<=r.right+m&&y>=r.top-m&&y<=r.bottom+m}
+function calcTouch(){
+  let k=0;const rd=el.dpad.getBoundingClientRect(),ra=el.A.getBoundingClientRect(),rb=el.B.getBoundingClientRect(),rs=el.St.getBoundingClientRect(),rl=el.Sel.getBoundingClientRect();
+  for(const p of ptrs.values()){
+    if(inRect(rd,p.x,p.y,24)){const dx=p.x-(rd.left+rd.width/2),dy=p.y-(rd.top+rd.height/2),ax=Math.abs(dx),ay=Math.abs(dy);
+      if(ax>10&&ax>ay*0.5)k|=dx>0?J_RIGHT:J_LEFT;if(ay>10&&ay>ax*0.5)k|=dy>0?J_DOWN:J_UP;continue;}
+    const da=Math.hypot(p.x-(ra.left+ra.width/2),p.y-(ra.top+ra.height/2)),db=Math.hypot(p.x-(rb.left+rb.width/2),p.y-(rb.top+rb.height/2));
+    if(Math.min(da,db)<52){k|=da<db?J_A:J_B;continue;}
+    if(inRect(rs,p.x,p.y,16))k|=J_START;else if(inRect(rl,p.x,p.y,16))k|=J_SELECT;}
+  touch=k;
+}
+const con=document.getElementById('console');
+const pdown=e=>{e.preventDefault();audioOn();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});calcTouch();};
+con.addEventListener('pointerdown',e=>{try{con.setPointerCapture(e.pointerId)}catch(_){};pdown(e);});
+con.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId)){ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});calcTouch();}});
+for(const ev of['pointerup','pointercancel','lostpointercapture'])con.addEventListener(ev,e=>{ptrs.delete(e.pointerId);calcTouch();});
+con.addEventListener('contextmenu',e=>e.preventDefault());
+const joypad=()=>kbd|touch;
+let lastShown=-1;
+function showPressed(){const k=joypad();if(k===lastShown)return;lastShown=k;
+  el.dpad.className='dpad'+(k&J_UP?' on-u':'')+(k&J_DOWN?' on-d':'')+(k&J_LEFT?' on-l':'')+(k&J_RIGHT?' on-r':'');
+  el.A.classList.toggle('on',!!(k&J_A));el.B.classList.toggle('on',!!(k&J_B));el.St.classList.toggle('on',!!(k&J_START));el.Sel.classList.toggle('on',!!(k&J_SELECT));}
+
+/* ---------- sound: little square/noise blips in the spirit of the GB APU ---------- */
+let AC=null,sound=true,noiseBuf=null;
+function audioOn(){if(AC||!sound)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();const n=AC.sampleRate;noiseBuf=AC.createBuffer(1,n,n);const d=noiseBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;}catch(_){AC=null}}
+function tone(f0,f1,dur,vol){if(!AC||!sound)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur);}
+function noise(dur,vol,cut){if(!AC||!sound)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noiseBuf;f.type='lowpass';f.frequency.value=cut;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(f).connect(g).connect(AC.destination);s.start(t);s.stop(t+dur);}
+const sfx_jump=()=>tone(260,620,0.14,0.07), sfx_swing=()=>tone(900,500,0.05,0.04), sfx_hit=s=>noise(s?0.35:0.16,s?0.5:0.3,s?1800:3500),
+      sfx_block=()=>tone(1400,1300,0.08,0.05), sfx_shoot=()=>tone(1200,300,0.15,0.06), sfx_ko=()=>noise(0.9,0.6,900), sfx_blip=()=>tone(1800,1800,0.06,0.05);
+const sndBtn=document.getElementById('snd');
+sndBtn.addEventListener('click',()=>{sound=!sound;sndBtn.textContent='Sound: '+(sound?'on':'off');if(sound)audioOn();});
+
+/* ================= game (a line-by-line port of src/main.c) ================= */
+const SUB=4,TOPX=v=>v>>SUB,SHIELD_MAX=120;
+const OAM_FIGHTER=i=>i*2,OAM_BUBBLE=i=>4+i*2,OAM_PROJ=i=>8+i,OAM_SPARK=10,OAM_ARROW=i=>12+i;
+const FR_IDLE=0,FR_WALK=1,FR_JUMP=2,FR_JAB=3,FR_SMASH=4,FR_UP=5,FR_SHIELD=6;
+const ACT_NONE=0,ACT_ATTACK=1,ACT_STUN=2,ACT_SHIELD=3,ACT_DEAD=4;
+const MV_JAB=0,MV_SMASH=1,MV_UP=2,MV_NAIR=3,MV_DAIR=4,MV_UPB=5,MV_PROJ=6;
+const plat_l=[24,32,96,64],plat_r=[136,64,128,96],plat_y=[104,72,72,40],plat_soft=[0,1,1,1];
+const FD=(walk,air,jump,grav,fall,weight,jumps,power,upb,pspeed,pvy,pgrav,plife)=>({walk,air,jump,grav,fall,weight,jumps,power,upb,pspeed,pvy,pgrav,plife});
+const fdefs=[FD(24,20,62,4,56,100,1,8,76,48,0,0,50),FD(18,15,58,4,64,125,1,10,68,24,-40,3,60),FD(30,26,56,3,48,82,2,7,72,40,0,0,32)];
+const fnames=["VOLT","MOSS","PIP "],fdesc=["BALANCED","HEAVY   ","SPEEDY  "],level_names=["EASY  ","NORMAL","HARD  "];
+const MV=(startup,active,total,hx,hy,hw,hh,dmg,base,growth,ax,ay,frame)=>({startup,active,total,hx,hy,hw,hh,dmg,base,growth,ax,ay,frame});
+const moves=[MV(3,3,14,2,-13,12,8,3,20,3,12,-10,FR_JAB),MV(10,4,34,2,-13,14,10,12,28,14,12,-11,FR_SMASH),MV(6,5,24,-8,-26,16,16,8,26,14,2,-16,FR_UP),
+  MV(4,8,22,-4,-14,16,12,6,22,7,12,-8,FR_SMASH),MV(8,5,28,-6,-6,12,10,10,24,10,3,15,FR_JUMP),MV(2,10,30,-6,-22,12,12,5,22,6,4,-15,FR_UP),MV(6,0,24,0,0,0,0,0,0,0,0,0,FR_JAB)];
+const proj_hit=[MV(0,0,0,0,0,0,0,5,18,4,14,-6,0),MV(0,0,0,0,0,0,0,9,26,8,12,-10,0),MV(0,0,0,0,0,0,0,3,14,2,14,-5,0)];
+const fs=[{},{}],projs=[{on:0},{on:0}];
+let frame_count=0,hitstop=0,shake=0,flash=0,spark_t=0,hud_dirty=0,shaker=0,spark_x=0,spark_y=0,keys=0,prev_keys=0;
+const sel_fighter=[0,1];let cpu_level=1,stock_setting=3;
+
+function text(x,y,s){for(const ch of s){const c=ch.toUpperCase().charCodeAt(0);set_bkg_tile_xy(x++,y,(c>=32&&c<96)?D.font[c-32]:T_BLANK);}}
+const number3=(x,y,n)=>text(x,y,String(n).padStart(3,'0'));
+const restore_row=row=>set_bkg_tiles(0,row,20,1,D.stage,row*20);
+function hide_all_sprites(){for(let i=0;i<40;i++)move_sprite(i,0,0);}
+function read_pressed(){prev_keys=keys;keys=joypad();return keys&~prev_keys;}
+function put_fighter_sprite(o,def,frame,facing,prop,fx,fy){
+  const base=H.SPR_FIGHTER0+def*H.SPR_FIGHTER_STRIDE+frame*4;if(facing)prop|=S_FLIPX;
+  set_sprite_tile(o,facing?base+2:base);set_sprite_tile(o+1,facing?base:base+2);set_sprite_prop(o,prop);set_sprite_prop(o+1,prop);
+  if(fx<0||fx>167||fy<0||fy>175){move_sprite(o,0,0);move_sprite(o+1,0,0);}else{move_sprite(o,fx,fy);move_sprite(o+1,fx+8,fy);}
+}
+function draw_hud(){for(let i=0;i<2;i++){const f=fs[i],col=i*10;text(col,16,fnames[f.def]);text(col+4,16," ");number3(col+5,16,f.damage);text(col+8,16,"%");
+  text(col,17,i?"CP ":"1P ");for(let k=0;k<5;k++)text(col+3+k,17,k<f.stocks?"*":" ");}hud_dirty=0;}
+function respawn(i){Object.assign(fs[i],{x:80<<SUB,y:16<<SUB,vx:0,vy:0,damage:0,on_ground:0,jumps:fdefs[fs[i].def].jumps,helpless:0,action:ACT_NONE,invuln:120,shield:SHIELD_MAX,tumble:0});hud_dirty=1;}
+function init_fighter(i,def){fs[i]={x:(i?112:48)<<SUB,y:104<<SUB,vx:0,vy:0,damage:0,def,facing:i,on_ground:1,plat:0,jumps:fdefs[def].jumps,helpless:0,action:ACT_NONE,move:0,timer:0,hit_done:0,stocks:stock_setting,invuln:0,shield:SHIELD_MAX,drop:0,tumble:0,in:0,prev:0};projs[i].on=0;}
+function ko(i){const f=fs[i];if(f.stocks)f.stocks--;f.action=ACT_DEAD;f.timer=90;f.damage=0;flash=8;shake=12;hud_dirty=1;sfx_ko();}
+function friction(f,a){if(f.vx>a)f.vx-=a;else if(f.vx<-a)f.vx+=a;else f.vx=0;}
+function approach(f,t,s){if(f.vx<t){f.vx+=s;if(f.vx>t)f.vx=t;}else if(f.vx>t){f.vx-=s;if(f.vx<t)f.vx=t;}}
+function air_drift(f,inp,d){if(inp&J_LEFT)approach(f,-d.air,2);else if(inp&J_RIGHT)approach(f,d.air,2);}
+function spawn_proj(i){const f=fs[i],p=projs[i],d=fdefs[f.def];if(p.on)return;Object.assign(p,{on:1,x:f.x+(f.facing?-(10<<SUB):(10<<SUB)),y:f.y-(9<<SUB),vx:f.facing?-d.pspeed:d.pspeed,vy:d.pvy,life:d.plife});sfx_shoot();}
+function start_attack(f,inp){let mv;if(inp&J_LEFT)f.facing=1;else if(inp&J_RIGHT)f.facing=0;
+  if(inp&J_UP)mv=f.on_ground?MV_UP:MV_UPB;else if(inp&J_DOWN)mv=f.on_ground?MV_PROJ:MV_DAIR;else if(f.on_ground)mv=(inp&(J_LEFT|J_RIGHT))?MV_SMASH:MV_JAB;else mv=MV_NAIR;
+  if(mv===MV_PROJ&&projs[f===fs[1]?1:0].on)mv=MV_JAB;f.action=ACT_ATTACK;f.move=mv;f.timer=0;f.hit_done=0;if(mv!==MV_PROJ)sfx_swing();}
+function land(f,p){f.y=plat_y[p]<<SUB;f.vy=0;f.on_ground=1;f.plat=p;f.jumps=fdefs[f.def].jumps;f.helpless=0;f.tumble=0;
+  if(f.action===ACT_ATTACK&&(f.move===MV_NAIR||f.move===MV_DAIR||f.move===MV_UPB))f.action=ACT_NONE;if(f.action===ACT_STUN&&f.timer>12)f.timer=12;}
+function update_fighter(i){
+  const f=fs[i],d=fdefs[f.def],inp=f.in,pr=inp&~f.prev;f.prev=inp;
+  if(f.action===ACT_DEAD){if(f.timer){f.timer--;return;}if(f.stocks)respawn(i);return;}
+  if(f.invuln)f.invuln--;if(f.drop)f.drop--;
+  switch(f.action){
+  case ACT_STUN:if(--f.timer===0)f.action=ACT_NONE;friction(f,f.on_ground?3:2);break;
+  case ACT_SHIELD:
+    if(!(inp&J_DOWN)||!f.on_ground){f.action=ACT_NONE;break;}
+    if(f.shield)f.shield--;
+    if(f.shield===0){f.action=ACT_STUN;f.timer=100;f.vy=-40;f.on_ground=0;f.shield=40;sfx_ko();break;}
+    friction(f,4);if(pr&J_A){f.action=ACT_NONE;f.vy=-d.jump;f.on_ground=0;sfx_jump();}break;
+  case ACT_ATTACK:{const m=moves[f.move];f.timer++;
+    if(f.timer===m.startup){if(f.move===MV_UPB){f.vy=-d.upb;f.on_ground=0;f.vx=(inp&J_LEFT)?-16:(inp&J_RIGHT)?16:0;sfx_jump();}else if(f.move===MV_PROJ)spawn_proj(i);else if(f.move===MV_SMASH)f.vx=f.facing?-28:28;}
+    if(f.on_ground)friction(f,2);else air_drift(f,inp,d);
+    if(f.timer>=m.total){f.action=ACT_NONE;if(f.move===MV_UPB&&!f.on_ground)f.helpless=1;}break;}
+  default:
+    if((pr&J_B)&&!f.helpless)start_attack(f,inp);
+    else if(f.on_ground){
+      if(inp&J_DOWN){if((pr&J_A)&&plat_soft[f.plat]){f.on_ground=0;f.drop=12;f.y+=1<<SUB;}else if(f.shield>10)f.action=ACT_SHIELD;friction(f,4);}
+      else{if(inp&J_LEFT){f.facing=1;approach(f,-d.walk,4);}else if(inp&J_RIGHT){f.facing=0;approach(f,d.walk,4);}else friction(f,3);
+        if(pr&J_A){f.vy=-d.jump;f.on_ground=0;sfx_jump();}}
+    }else{if(inp&J_LEFT)f.facing=1;else if(inp&J_RIGHT)f.facing=0;air_drift(f,inp,d);
+      if((pr&J_A)&&f.jumps&&!f.helpless){f.vy=-(d.jump-6);f.jumps--;sfx_jump();}}
+  }
+  if(f.action!==ACT_SHIELD&&f.shield<SHIELD_MAX&&(frame_count&1))f.shield++;
+  if(!f.on_ground){f.vy+=d.grav;if(f.action===ACT_STUN){if(f.vy>96)f.vy=96;}else{let maxf=d.fall;if(f.action===ACT_NONE&&(inp&J_DOWN)&&f.vy>0)maxf+=24;if(f.vy>maxf)f.vy=maxf;}}
+  const oldy=f.y;f.x+=f.vx;f.y+=f.vy;const X=TOPX(f.x);
+  if(f.on_ground){if(X<plat_l[f.plat]-2||X>=plat_r[f.plat]+2)f.on_ground=0;}
+  else if(f.vy>=0){for(let p=0;p<4;p++){const top=plat_y[p]<<SUB;if(plat_soft[p]&&f.drop)continue;if(oldy<=top&&f.y>=top&&X>=plat_l[p]-2&&X<plat_r[p]+2){land(f,p);break;}}}
+  const Y=TOPX(f.y);if(X<-40||X>200||Y>184||Y<-48)ko(i);
+}
+function apply_hit(ti,m,dir,power,sx,sy){
+  const t=fs[ti];spark_x=sx;spark_y=sy;spark_t=10;
+  if(t.action===ACT_SHIELD){const dm=m.dmg*2;if(t.shield>dm)t.shield-=dm;else t.shield=1;t.vx=dir*20;hitstop=4;shaker=ti;sfx_block();return;}
+  const dmg=(m.dmg*power)>>3;t.damage=Math.min(999,t.damage+dmg);
+  let kb=m.base+((t.damage*m.growth)>>4);if(kb>220)kb=220;kb=Math.trunc(kb*100/fdefs[t.def].weight);
+  t.vx=Math.trunc(kb*m.ax/16)*dir;t.vy=Math.trunc(kb*m.ay/16);if(t.on_ground&&t.vy>0)t.vy=-(t.vy>>1);
+  t.on_ground=0;t.action=ACT_STUN;t.timer=Math.min(80,Math.max(8,Math.trunc(kb/3)));t.tumble=kb>60?1:0;t.helpless=0;t.jumps=fdefs[t.def].jumps;
+  hitstop=3+(dmg>>1);shaker=ti;if(kb>90)shake=8;hud_dirty=1;sfx_hit(kb>70);
+}
+function check_attack(i){const f=fs[i],t=fs[i^1];if(f.action!==ACT_ATTACK||f.hit_done)return;if(t.action===ACT_DEAD||t.invuln)return;
+  const m=moves[f.move];if(!m.hw)return;if(f.timer<m.startup||f.timer>=m.startup+m.active)return;
+  const fx=TOPX(f.x),fy=TOPX(f.y),x0=f.facing?fx-m.hx-m.hw:fx+m.hx,y0=fy+m.hy,tx=TOPX(t.x),ty=TOPX(t.y);
+  if(x0<tx+6&&x0+m.hw>tx-6&&y0<ty&&y0+m.hh>ty-15){f.hit_done=1;apply_hit(i^1,m,f.facing?-1:1,fdefs[f.def].power,x0+(m.hw>>1),y0+(m.hh>>1));}}
+function update_projs(){for(let i=0;i<2;i++){const p=projs[i],t=fs[i^1];if(!p.on)continue;
+  p.x+=p.vx;p.vy+=fdefs[fs[i].def].pgrav;p.y+=p.vy;const X=TOPX(p.x),Y=TOPX(p.y);
+  if(--p.life===0||X<-8||X>168||Y>150){p.on=0;continue;}
+  if(Y>=100&&Y<112&&X>=24&&X<136){p.on=0;continue;}
+  const q=projs[i^1];if(q.on){const ox=TOPX(q.x),oy=TOPX(q.y);if(ox-X<8&&X-ox<8&&oy-Y<8&&Y-oy<8){p.on=0;q.on=0;spark_x=X;spark_y=Y;spark_t=6;sfx_block();continue;}}
+  if(t.action===ACT_DEAD||t.invuln)continue;const tx=TOPX(t.x),ty=TOPX(t.y);
+  if(X-4<tx+6&&X+4>tx-6&&Y-4<ty&&Y+4>ty-15){p.on=0;apply_hit(i^1,proj_hit[fs[i].def],p.vx<0?-1:1,8,X,Y);}}}
+function push_apart(){if(fs[0].action===ACT_DEAD||fs[1].action===ACT_DEAD)return;if(!fs[0].on_ground||!fs[1].on_ground)return;
+  const dx=TOPX(fs[1].x)-TOPX(fs[0].x),dy=TOPX(fs[1].y)-TOPX(fs[0].y);if(dy!==0||dx>9||dx<-9)return;
+  if(dx>=0){fs[0].x-=8;fs[1].x+=8;}else{fs[0].x+=8;fs[1].x-=8;}}
+
+/* ---------- CPU ---------- */
+let cpu_timer=0,cpu_hold=0;const cpu_delay=[22,11,4],cpu_shield=[20,70,150];
+function cpu_input(){
+  const c=fs[1],p=fs[0];let inp=0;if(c.action===ACT_DEAD)return 0;
+  const cx=TOPX(c.x),cy=TOPX(c.y),px_=TOPX(p.x),py=TOPX(p.y);
+  if(!c.on_ground&&(cx<26||cx>134||cy>104)){inp=cx<80?J_RIGHT:J_LEFT;
+    if(c.action===ACT_NONE&&c.vy>0&&cy>70){if(c.jumps){if(!(c.prev&J_A))inp|=J_A;}else if(!c.helpless&&cy>92){if(!(c.prev&J_B))inp|=J_UP|J_B;}}
+    cpu_timer=2;cpu_hold=inp&~(J_A|J_B|J_UP);return inp;}
+  if(cpu_timer){cpu_timer--;return cpu_hold;}
+  cpu_timer=cpu_delay[cpu_level]+(rand()&7);
+  const dx=px_-cx,dy=py-cy,adx=Math.abs(dx),toward=dx<0?J_LEFT:J_RIGHT,r=rand();
+  if(p.action===ACT_DEAD){if(cx<70)inp=J_RIGHT;else if(cx>90)inp=J_LEFT;}
+  else if(c.on_ground&&(p.action===ACT_ATTACK||projs[0].on)&&adx<36&&dy>-24&&dy<24&&r<cpu_shield[cpu_level]){inp=J_DOWN;cpu_timer=12;}
+  else if(adx<20&&dy>-18&&dy<10){const ok=(dx<0)===(c.facing!==0);
+    if(c.on_ground)inp=(!ok||(p.damage>80&&(r&3)===0)||(r&7)===0)?toward|J_B:J_B;else inp=toward|J_B;}
+  else if(adx<18&&dy<=-18&&dy>-30)inp=c.on_ground?(J_UP|J_B):J_B;
+  else if(c.on_ground&&adx<40&&dy<=-30)inp=toward|J_A;
+  else if(!c.on_ground&&adx<14&&dy>10)inp=J_DOWN|J_B;
+  else if(c.on_ground&&adx>44&&dy>-12&&dy<12&&(r&3)===0&&!projs[1].on)inp=J_DOWN|J_B|toward;
+  else{inp=toward;
+    if(c.on_ground){if(dy<-20&&(r&1))inp|=J_A;else if(dy>20&&plat_soft[c.plat]&&adx<40)inp=J_DOWN|J_A;
+      if(c.plat===0&&((cx<32&&toward===J_LEFT)||(cx>128&&toward===J_RIGHT)))inp&=~toward;}
+    else if(dy<-10&&c.vy>0&&c.jumps&&(r&1))inp|=J_A;
+    cpu_timer=3;}
+  if((inp&J_B)&&!(inp&J_DOWN))c.prev&=~J_B;
+  cpu_hold=inp&~(J_A|J_B|J_UP);if(inp&(J_B|J_A))cpu_hold&=~J_DOWN;return inp;
+}
+
+/* ---------- rendering ---------- */
+function draw_fighter(i){
+  const f=fs[i];let fr=FR_IDLE,flipy=0;
+  if(f.action===ACT_DEAD||(f.invuln&&(frame_count&4))){for(const n of[OAM_FIGHTER(i),OAM_FIGHTER(i)+1,OAM_BUBBLE(i),OAM_BUBBLE(i)+1,OAM_ARROW(i)])move_sprite(n,0,0);return;}
+  if(f.action===ACT_STUN){if(f.tumble){fr=FR_IDLE;flipy=1;}else fr=FR_JUMP;}
+  else if(f.action===ACT_ATTACK)fr=moves[f.move].frame;else if(f.action===ACT_SHIELD)fr=FR_SHIELD;
+  else if(!f.on_ground)fr=FR_JUMP;else if(f.vx>6||f.vx<-6)fr=(frame_count&8)?FR_WALK:FR_IDLE;
+  let sx=TOPX(f.x);const sy=TOPX(f.y);if(hitstop&&shaker===i)sx+=(frame_count&1)?1:-1;
+  put_fighter_sprite(OAM_FIGHTER(i),f.def,fr,f.facing,(i?S_PALETTE:0)|(flipy?S_FLIPY:0),sx,sy);
+  const b=OAM_BUBBLE(i);
+  if(f.action===ACT_SHIELD&&sx>=0&&sx<168){set_sprite_tile(b,H.SPR_BUBBLE);set_sprite_tile(b+1,H.SPR_BUBBLE+2);set_sprite_prop(b,0);set_sprite_prop(b+1,0);
+    if(f.shield<40&&(frame_count&2)){move_sprite(b,0,0);move_sprite(b+1,0,0);}else{move_sprite(b,sx,sy);move_sprite(b+1,sx+8,sy);}}
+  else{move_sprite(b,0,0);move_sprite(b+1,0,0);}
+  if(sy<4&&sx>=4&&sx<164){set_sprite_tile(OAM_ARROW(i),H.SPR_ARROW);set_sprite_prop(OAM_ARROW(i),i?S_PALETTE:0);move_sprite(OAM_ARROW(i),sx+4,16);}else move_sprite(OAM_ARROW(i),0,0);
+}
+function render(){draw_fighter(0);draw_fighter(1);
+  for(let i=0;i<2;i++){const p=projs[i];if(p.on){const X=TOPX(p.x),Y=TOPX(p.y);set_sprite_tile(OAM_PROJ(i),H.SPR_PROJ+fs[i].def*2);set_sprite_prop(OAM_PROJ(i),(i?S_PALETTE:0)|(p.vx<0?S_FLIPX:0));
+    if(X>-4&&X<164&&Y>-4&&Y<156)move_sprite(OAM_PROJ(i),X+4,Y+12);else move_sprite(OAM_PROJ(i),0,0);}else move_sprite(OAM_PROJ(i),0,0);}
+  if(spark_t&&spark_x>0&&spark_x<168&&spark_y>-8&&spark_y<150){spark_t--;set_sprite_tile(OAM_SPARK,H.SPR_SPARK);set_sprite_tile(OAM_SPARK+1,H.SPR_SPARK+2);set_sprite_prop(OAM_SPARK,0);set_sprite_prop(OAM_SPARK+1,0);
+    move_sprite(OAM_SPARK,spark_x,spark_y+8);move_sprite(OAM_SPARK+1,spark_x+8,spark_y+8);}
+  else{spark_t=0;move_sprite(OAM_SPARK,0,0);move_sprite(OAM_SPARK+1,0,0);}}
+function screen_effects(){if(flash){flash--;BGP=(flash&2)?0x1B:0xE4;}else BGP=0xE4;
+  if(shake){shake--;move_bkg(0,(shake&2)?2:-2);if(!shake)move_bkg(0,0);}}
+
+/* ---------- screens (generators: each yield is one frame / vblank) ---------- */
+function* title_screen(){
+  let t=0;hide_all_sprites();move_bkg(0,0);set_bkg_tiles(0,0,32,18,padMap(D.title));keys=joypad();
+  while(true){yield;t=(t+1)&255;
+    put_fighter_sprite(0,0,(t&64)?FR_JAB:FR_IDLE,0,0,52,104);
+    put_fighter_sprite(4,2,((t+32)&64)?FR_JUMP:FR_IDLE,1,0,108,((t+32)&64)?96:104);
+    put_fighter_sprite(2,1,((t+16)&64)?FR_UP:FR_IDLE,0,0,80,104);
+    if((t&31)===0)text(4,16,(t&32)?"           ":"PRESS START");
+    if(read_pressed()&(J_START|J_A)){sfx_blip();return;}}
+}
+function padMap(m){const o=new Uint8Array(32*18);for(let y=0;y<18;y++)for(let x=0;x<20;x++)o[y*32+x]=m[y*20+x];return o;}
+function setup_draw(cur){for(let i=0;i<4;i++)text(1,4+i*3,cur===i?">":" ");
+  text(3,4,"1P");text(7,4,"<");text(8,4,fnames[sel_fighter[0]]);text(12,4,">");text(8,5,fdesc[sel_fighter[0]]);
+  text(3,7,"CPU");text(7,7,"<");text(8,7,fnames[sel_fighter[1]]);text(12,7,">");text(8,8,fdesc[sel_fighter[1]]);
+  text(3,10,"LEVEL <");text(11,10,level_names[cpu_level]);text(17,10,">");
+  text(3,13,"STOCK <");text(10,13,"  "+stock_setting);text(13,13,">");
+  put_fighter_sprite(0,sel_fighter[0],FR_IDLE,1,0,140,48);put_fighter_sprite(2,sel_fighter[1],FR_IDLE,1,S_PALETTE,140,72);}
+function* setup_screen(){
+  let cur=0;hide_all_sprites();move_bkg(0,0);fill_bkg_rect(0,0,32,32,T_BLANK);
+  text(4,1,"MATCH  SETUP");fill_bkg_rect(0,2,20,1,T_BAR);
+  text(0,15,"A:JUMP  B:ATTACK");text(0,16,"DOWN:SHIELD +B:SHOT");text(0,17,"START: FIGHT!");
+  setup_draw(cur);keys=joypad();
+  while(true){yield;const pr=read_pressed();
+    if(pr&J_START){sfx_blip();return;}
+    if(pr&J_UP)cur=(cur+3)&3;if(pr&J_DOWN)cur=(cur+1)&3;
+    if(pr&(J_LEFT|J_RIGHT|J_A)){const back=(pr&J_LEFT)!==0;
+      if(cur<2)sel_fighter[cur]=back?(sel_fighter[cur]+2)%3:(sel_fighter[cur]+1)%3;
+      else if(cur===2)cpu_level=back?(cpu_level+2)%3:(cpu_level+1)%3;
+      else stock_setting=back?(stock_setting===1?5:stock_setting-1):(stock_setting===5?1:stock_setting+1);}
+    if(pr&(J_UP|J_DOWN|J_LEFT|J_RIGHT|J_A)){sfx_blip();setup_draw(cur);}}
+}
+function* play_match(){
+  let end_timer=0,winner=0;hide_all_sprites();move_bkg(0,0);fill_bkg_rect(0,0,32,32,T_BLANK);set_bkg_tiles(0,0,20,18,D.stage);
+  init_fighter(0,sel_fighter[0]);init_fighter(1,sel_fighter[1]);hitstop=shake=flash=spark_t=0;cpu_timer=30;cpu_hold=0;draw_hud();render();
+  text(7,3,"READY?");for(let i=0;i<70;i++){yield;frame_count=(frame_count+1)&255;render();}
+  restore_row(3);text(8,3,"GO!");sfx_blip();keys=joypad();
+  let go=40;
+  while(true){yield;frame_count=(frame_count+1)&255;if(go&&--go===0)restore_row(3);
+    const pr=read_pressed();
+    if((pr&J_START)&&!end_timer){text(7,3,"PAUSED");while(true){yield;if(read_pressed()&J_START)break;}restore_row(3);keys=joypad();}
+    screen_effects();
+    if(hitstop){hitstop--;render();continue;}
+    fs[0].in=end_timer?0:(keys&(J_LEFT|J_RIGHT|J_UP|J_DOWN|J_A|J_B));fs[1].in=end_timer?0:cpu_input();
+    update_fighter(0);update_fighter(1);push_apart();check_attack(0);check_attack(1);update_projs();
+    if(hud_dirty)draw_hud();render();
+    if(end_timer){if(--end_timer===0){move_bkg(0,0);BGP=0xE4;return winner;}}
+    else if((fs[0].stocks===0&&fs[0].action===ACT_DEAD)||(fs[1].stocks===0&&fs[1].action===ACT_DEAD)){winner=fs[0].stocks?0:1;end_timer=150;text(7,3,"GAME!");}}
+}
+function* results_screen(w){
+  let t=0;hide_all_sprites();fill_bkg_rect(0,0,32,32,T_BLANK);fill_bkg_rect(0,2,20,1,T_BAR);fill_bkg_rect(0,12,20,1,T_BAR);
+  text(w?5:6,4,w?"CPU WINS!":"1P WINS!");text(7,6,fnames[fs[w].def]);text(3,14,"PRESS START");keys=joypad();
+  while(true){yield;t=(t+1)&255;
+    put_fighter_sprite(0,fs[w].def,(t&32)?FR_UP:FR_IDLE,0,w?S_PALETTE:0,84,96);
+    put_fighter_sprite(2,fs[w^1].def,FR_SHIELD,1,w?0:S_PALETTE,120,96);
+    if(read_pressed()&J_START){sfx_blip();return;}}
+}
+function* gameMain(){yield* title_screen();while(true){yield* setup_screen();const w=yield* play_match();yield* results_screen(w);}}
+
+/* ---------- run at the Game Boy's ~59.7 fps ---------- */
+const game=gameMain(),STEP=1000/59.73;let acc=0,last=performance.now();
+function tick(now){acc+=Math.min(100,now-last);last=now;let n=0;while(acc>=STEP&&n<4){game.next();acc-=STEP;n++;}
+  if(n)present();showPressed();requestAnimationFrame(tick);}
+game.next();present();requestAnimationFrame(tick);
+window.__smashers={fs,get keys(){return keys}};
+}
+</script>
+</body>
+</html>
