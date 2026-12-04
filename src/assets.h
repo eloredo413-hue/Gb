@@ -3,7 +3,7 @@
 #define ASSETS_H
 #include <stdint.h>
 
-#define BG_TILE_COUNT 109
+#define BG_TILE_COUNT 89
 #define SPR_TILE_COUNT 100
 #define SPR_TILE_BASE 128
 #define SPR_FIGHTER0 128

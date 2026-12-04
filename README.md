@@ -1,4 +1,4 @@
-# Pocket Brawl
+# Smashers
 
 An original platform fighter for the Nintendo Game Boy (DMG). Build up your
 rival's damage percentage, then launch them past the edge of the screen. Each
@@ -29,7 +29,7 @@ KO costs a stock, and the last fighter with stocks left wins.
 Requires [GBDK-2020](https://github.com/gbdk-2020/gbdk-2020) and Python 3.
 
 ```sh
-make GBDK_HOME=/path/to/gbdk   # produces pocketbrawl.gb
+make GBDK_HOME=/path/to/gbdk   # produces smashers.gb
 ```
 
 All graphics are ASCII art in `tools/gen_assets.py`, which generates

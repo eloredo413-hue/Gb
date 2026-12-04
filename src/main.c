@@ -1,5 +1,5 @@
 /*
- * POCKET BRAWL - an original platform fighter for the Nintendo Game Boy.
+ * SMASHERS - an original platform fighter for the Nintendo Game Boy.
  *
  * Rack up damage, then knock your rival off the stage. Last fighter with
  * stocks left wins.

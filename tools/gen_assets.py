@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Game Boy tile data for Pocket Brawl from ASCII art.
+"""Generate Game Boy tile data for Smashers from ASCII art.
 
 Pixel characters:  '.' = colour 0 (transparent for sprites)
                    'o' = colour 1 (light)
@@ -203,7 +203,7 @@ def big_letter(ch):
     return tl, tr, bl, br
 
 
-for ch in sorted(set("POCKETBRAWL")):
+for ch in sorted(set("SMASHERS")):
     tl, tr, bl, br = big_letter(ch)
     add_bg('BIG_%s_TL' % ch, tl)
     add_bg('BIG_%s_TR' % ch, tr)
@@ -301,8 +301,7 @@ def make_title_map():
     for y in range(1, 7):
         for x in range(20):
             m[y][x] = T['BLANK']
-    big("POCKET", 4, 1)
-    big("BRAWL", 5, 4)
+    big("SMASHERS", 2, 3)
     put_text(m, 2, 7, "PLATFORM FIGHTER")
     put_text(m, 4, 16, "PRESS START")
     return m
