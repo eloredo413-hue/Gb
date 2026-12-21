@@ -74,6 +74,23 @@ def taubin(v, n, tris, iters=8, lam=0.5, mu=-0.53, crease_deg=55.0):
     # crease corners (3+ crease edges) and isolated points stay fixed
     ccount = np.bincount(np.array([x for e in crease_e for x in e] or [0], int), minlength=nv)
     fixed = (deg == 0) | (ccount > 2)
+    # leave small separate pieces (emblems, buttons, eyes, decals) exactly as authored
+    parent = np.arange(nv)
+
+    def root(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]; x = parent[x]
+        return x
+    for a, b in uniq:
+        ra, rb = root(a), root(b)
+        if ra != rb:
+            parent[ra] = rb
+    comp = np.array([root(x) for x in range(nv)])
+    height = np.ptp(P[:, 1])
+    for cid in np.unique(comp):
+        m = comp == cid
+        if np.linalg.norm(np.ptp(P[m], 0)) < 0.18 * height:
+            fixed |= m
     for _ in range(iters):
         for f in (lam, mu):
             acc = np.zeros_like(P)
