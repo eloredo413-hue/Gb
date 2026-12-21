@@ -320,6 +320,7 @@ def write_viewer(path, chars, tex_png):
             "n": base64.b64encode(c["sn"].astype(np.float32).tobytes()).decode(),
             "uv": base64.b64encode(c["uv"].astype(np.float32).tobytes()).decode(),
             "i": base64.b64encode(c["i"].astype(np.uint16).tobytes()).decode(),
+            "a": base64.b64encode(np.asarray(c.get("ao", np.ones(len(c["v"]))), np.float32).tobytes()).decode(),
             "count": int(c["i"].size), "h": float(c["v"][:, 1].max()),
         })
     tpl = open(os.path.join(HERE, "viewer_template.html")).read()

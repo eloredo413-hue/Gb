@@ -6,3 +6,4 @@
 *.lst
 *.asm
 preview/
+__pycache__/
