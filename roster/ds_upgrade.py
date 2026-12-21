@@ -104,7 +104,7 @@ def bake_ao(v, n, tris, k=24, res=144):
         seen = (vc[:, 2] >= best - 0.04 * rad).astype(float)
         vis += w * seen; wsum += w
     ao = vis / np.maximum(wsum, 1e-6)
-    return np.clip(0.35 + 0.65 * ao, 0, 1) ** 0.8
+    return np.clip(0.62 + 0.38 * ao, 0, 1) ** 0.7  # soft: shade creases, keep colours bright
 
 
 # ------------------------------------------------------------------ texture
