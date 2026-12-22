@@ -263,12 +263,12 @@ static void save(void) {
     dirty = true;
 }
 static bool valid(void) { return sv.magic == 0x53444741 && sv.sum == checksum(); }
-static bool load(void) {
+static bool load(bool skip) {
     u32 t[2];
     bool ok = false;
     memset(&blk, 0, sizeof blk);
     memcpy(blk.mark, MARK, 16);
-    sdon = sd_find(((u32)saverom - 0x08000000) >> 9, (const u8 *)blk.mark);
+    sdon = !skip && sd_find(((u32)saverom - 0x08000000) >> 9, (const u8 *)blk.mark);
     for (unsigned i = 0; i < sizeof sv; i++) ((u8 *)&sv)[i] = CARTRAM[i];
     for (unsigned i = 0; i < 8; i++) ((u8 *)t)[i] = CARTRAM[sizeof sv + i];
     if (valid()) ok = true, seq = t[0] == ~t[1] ? t[0] : 0;
@@ -1082,35 +1082,30 @@ static void start(bool fresh) {
     }
     fadelvl = 16; fadewhite = 0;
 }
-#ifndef WAITS
-// The fastest cartridge timing that reads the same as the slowest one: flashcards keep the game in memory of varying quality.
-static HOT u32 readtest(void) {
-    u32 h = 0, a = 12345;
-    for (int i = 0; i < 6000; i++) { a = a * 1664525 + 1013904223; h = (h ^ *(vu16 *)(0x08000000 + (a >> 8 & 0xfffffe))) * 31; }
-    for (int k = 0; k < 16; k++) { vu32 *p = (vu32 *)(0x08000000 + k * 0x110000); for (int i = 0; i < 512; i++) h = (h ^ *p++) * 31; }
-    return h;
-}
-#endif
-static void set_timing(void) {
-#ifdef WAITS
-    *(vu16 *)0x04000204 = WAITS;
-#else
-    static const u16 T[4] = { 0x4317, 0x4313, 0x4303, 0x0303 };           // 3 and 1 waits, 4 and 1, 4 and 2, the same without prefetch
-    *(vu16 *)0x04000204 = 0x030f;
-    u32 want = readtest();
-    for (int i = 0; i < 4; i++) {
-        *(vu16 *)0x04000204 = T[i];
-        if (readtest() == want && readtest() == want && readtest() == want) return;
-        *(vu16 *)0x04000204 = 0x030f;
-    }
-#endif
+// The title picture with a line of text, straight to the screen: shown before the SD card, sound or interrupts are touched.
+static void notice(const char *s) {
+    memcpy(pal, title_bin, 512);
+    int dark = 1, least = 99;
+    for (int i = 1; i < 255; i++) { int v = (pal[i] & 31) + (pal[i] >> 5 & 31) + (pal[i] >> 10 & 31); if (v < least) least = v, dark = i; }
+    pal[255] = 0x7fff;
+    memcpy(screenbuf, title_bin + 512, 38400);
+    int x = 120 - textw(0, s) / 2;
+    for (int y = 138; y < 156; y++) memset(screenbuf + y * 240 + x - 8, dark, textw(0, s) + 16);
+    for (; *s; s++) { const u8 *g; int a = glyph(0, *s, &g); for (int j = 0; j < 12; j++) for (int i = 0; i < 12; i++) if (g[j * 256 + i] > 1) screenbuf[(141 + j) * 240 + x + i] = 255; x += a; }
+    CpuFastSet(screenbuf, (void *)0x06000000, 9600);
+    CpuFastSet(pal, BG_PALETTE, 128);
+    REG_DISPCNT = MODE_4 | BG2_ON;
 }
 int main(void) {
-    set_timing();
+#ifdef WAITS
+    *(vu16 *)0x04000204 = WAITS;                                          // only for speed tests. The real game leaves the timing as the flashcard set it: a wrong one is a white screen
+#endif
+    bool skip = !(REG_KEYINPUT & KEY_B);                                // hold B while starting: leave the SD card alone
+    notice(skip ? "SD card skipped" : "Checking SD card...");
     memset(full, 160, sizeof full);
     *(vu16 *)0x0400010a = 0x83;                                                 // timer 2 measures our work
     irqInit();
-    bool have = load();                                                 // before the sound starts: looking through the SD card takes a moment
+    bool have = load(skip);                                                 // before the sound starts: looking through the SD card takes a moment
     mmInitDefault((mm_addr)soundbank_bin, 12);                          // all set up before the first interrupt may come
     mmSetVBlankHandler(vblank);
     irqSet(IRQ_VBLANK, mmVBlank);

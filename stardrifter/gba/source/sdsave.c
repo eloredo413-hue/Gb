@@ -16,16 +16,16 @@
 #define CMD (*(vu16 *)0x09800000)
 #define DAT (*(vu16 *)0x09000000)
 #define DAT4 0x09100000
-#define WAITCNT (*(vu16 *)0x04000204)
 #define IME (*(vu16 *)0x04000208)
 static u8 buf[512] __attribute__((aligned(4), section(".sbss")));
 static u32 dirs[96] __attribute__((section(".sbss")));
 static struct { u32 fat, data, root, lba[SD_SLOTS], fatsec; u32 bufsec; u16 rootn; u8 spc, f32, blk, ok; } d __attribute__((section(".sbss")));
-static u16 oldwait, oldime;
+static u16 oldime;
+static int left;                                                          // sectors we may still read; keeps the search short
 
 static void mode(int m) { vu16 *r = (vu16 *)0x09fffffe; *r = 0xa55a; *r = 0xa55a; *r = m; *r = m; }
-static void open_(void) { oldime = IME; IME = 0; oldwait = WAITCNT; WAITCNT = oldwait & ~0x401f; mode(3); }          // slowest timing for the interface
-static void close_(void) { mode(1); WAITCNT = oldwait; IME = oldime; }                                               // the game's memory again, write protected
+static void open_(void) { oldime = IME; IME = 0; mode(3); }
+static void close_(void) { mode(1); IME = oldime; }                                               // the game's memory again, write protected
 static void clocks(int n) { while (n--) (void)CMD; }
 
 // send a command; resp: 0 none wanted, 1 short, 2 long. Gives the 32 bits of a short answer, or -1 in *err
@@ -73,7 +73,7 @@ static u32 get16(void) {
     return b >> 16;
 }
 static bool read_(u32 s, bool check) {
-    if (!idle()) return false;
+    if (left-- <= 0 || !idle()) return false;
     d.bufsec = -1;
     command(17, d.blk ? s : s << 9, 0, 0);                                // the data may start before the answer ends, so only the data is awaited
     int n = 60000;
@@ -154,12 +154,11 @@ static bool check_file(u32 c, u32 first, const u8 *mark) {                // the
     return true;
 }
 static bool search(u32 first, const u8 *mark) {
-    int n = 1, budget = 2500;
+    int n = 1;
     dirs[0] = d.f32 ? d.root : 0;
     for (int i = 0; i < n; i++) {
         u32 c = dirs[i], k = 0, s = c ? sector(c) : d.root;
         for (;;) {
-            if (!budget--) return false;
             for (int o = 0; o < 512; o += 32) {
                 if (!load_(s)) return false;
                 if (!buf[o]) goto done;
@@ -202,7 +201,7 @@ static bool write_(u32 s, const u32 *src) {
 
 // ------------------------------------------------------------------ called by the game
 bool sd_find(u32 first, const u8 *mark) {
-    d.ok = 0; d.bufsec = -1;
+    d.ok = 0; d.bufsec = -1; left = 1500;
     open_();
     int high = 0;
     for (int i = 0; i < 64; i++) { u16 v = CMD; high += (v & 1) && !(v & 0x300); }
@@ -216,6 +215,7 @@ bool sd_find(u32 first, const u8 *mark) {
 }
 const u32 *sd_read(int slot) {
     if (!d.ok) return 0;
+    left = 9;
     open_();
     bool r = read_(d.lba[slot], true) || read_(d.lba[slot], true);
     close_();
@@ -225,6 +225,7 @@ const u32 *sd_read(int slot) {
 int sd_write(int slot, const u32 *block) {
     if (!d.ok) return 0;
     int r = 0;
+    left = 9;
     open_();
     if (read_(d.lba[slot], false)) {
         if (!marked((const u8 *)block)) r = -1;
