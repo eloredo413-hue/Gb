@@ -6,7 +6,19 @@ Game G;
 Input in;
 #define PI 3.14159265f
 #define SAVE_MAGIC 0x53445246
+#ifdef PHONE
+#define VERDARA_TIP "Fly close, then tap Land"
+#else
+#define VERDARA_TIP "Fly close, then press X to land"
+#endif
 static const V3 GATE = { 0, 420, 0 };
+#ifdef PHONE                                         // a wide screen, long view distances and a camera that also looks up and down
+static float view_k = 1.3f, cam_pitch;
+#define VIEWD(x) ((x) * 2.6f)
+#else
+#define view_k .95f
+#define VIEWD(x) (x)
+#endif
 
 const PlanetInfo PINFO[NPLANETS] = {
     { "VERDARA", "The Garden World", 0x3f8fe0, 0xc4eaf2, 0xff9a60, 0x070b22, 0x7fd0ff, 0x3a9cd0, MUS_LUSH },
@@ -130,7 +142,11 @@ void start_game(bool fresh) {
 }
 
 // ------------------------------------------------------------------ props close to the player (refreshed a few times a second)
+#ifdef PHONE
+#define MAXNEAR 96
+#else
 #define MAXNEAR 40
+#endif
 static struct { V3 pos; float r; int prop; } nearp[MAXNEAR];
 static int nnear, nscan;
 static void near_props_reset(void) { nnear = nscan = 0; }
@@ -157,6 +173,7 @@ static void refresh_near(void) {
     if (at == 0) nscan = 0;
     for (int k = 0; k < stepn && at < np; k++, at++) {
         const Prop *q = &p->props[at];
+        if (q->model >= M_TUFT0 && q->model <= M_TUFT4) continue;
         if (dot(q->dir, G.up) < lim || nscan >= MAXNEAR) continue;
         nearp[nscan].pos = mul(q->dir, ground_r(q->dir));
         nearp[nscan].r = q->solid == 1 ? solid_radius(q) : 0;
@@ -509,7 +526,12 @@ static void ground_update(float dt) {
     }
 camera:;
     float back = G.shardt > 0 ? 4.2f : 5.4f;
+#ifdef PHONE
+    float cp = cosf(cam_pitch + .23f), sp = sinf(cam_pitch + .23f);
+    V3 eye = mad(mad(G.pos, G.up, 1.25f + sp * back * 1.03f), G.cam, -back * cp * 1.03f);
+#else
     V3 eye = mad(mad(G.pos, G.up, 2.5f), G.cam, -back);
+#endif
     V3 ed = nrm(eye);
     float er = len(eye), eg = fmaxf(ground_r(ed), R + h->sea) + .7f;
     if (er < eg) eye = mul(ed, eg);
@@ -705,7 +727,9 @@ void game_update(float dt) {
     if (G.toast_t > 0) { G.toast_t -= dt; if (G.toast_t < 0) G.toast_t = 0; }
     if (G.flash > 0) G.flash -= dt * 1.4f;
     if (G.fade > 0) G.fade -= dt * 1.6f;
+#ifndef PHONE
     ui_update(dt);
+#endif
     switch (G.state) {
         case ST_TITLE: {
             const PlanetHdr *h = cur()->h;
@@ -728,7 +752,7 @@ void game_update(float dt) {
                 if (G.st < 100) { a_sfx(SFX_BLIP); G.pylont++; }
                 if (G.pylont > 3) {
                     G.pylont = 0; G.state = ST_SPACE; G.st = 0; G.speed = 20;
-                    toast(ICON_PLANET, "VERDARA AHEAD", "Fly close, then press X to land");
+                    toast(ICON_PLANET, "VERDARA AHEAD", VERDARA_TIP);
                     ui_dirty = true;
                 }
             }
@@ -838,7 +862,7 @@ static bool ahead(const Camera *c, V3 p, float r, float maxd) {
     V3 d = sub(p, c->eye);
     float z = dot(d, c->f);
     if (z < -r || z > maxd) return false;
-    return fabsf(dot(d, c->r)) < z * .95f + r * 1.6f;
+    return fabsf(dot(d, c->r)) < z * view_k + r * 1.6f;
 }
 
 static void draw_planet_things(const Camera *c, float maxd) {
@@ -890,9 +914,11 @@ static void draw_far_bodies(const Camera *c, float sky) {
     float ds = len(s);
     s = mad(c->eye, s, 235 / ds);
     float ss = 235 / ds * 95;
+#ifndef PHONE
     r_fx(s, ss * 3.4f, FX_GLOW, 0xff9030, .6f * sky);
     r_fx(s, ss * 1.8f, FX_FLARE, 0xffd070, .9f * sky);
     r_fx(s, ss, FX_DOT, 0xfff4c0, sky);
+#endif
     for (int i = 0; i < NPLANETS; i++) {
         if (i == G.near && pl_planet_ready() && G.state != ST_ENDING) continue;
         V3 d = sub(planets[i].h->pos, add(o, c->eye));
@@ -902,7 +928,9 @@ static void draw_far_bodies(const Camera *c, float sky) {
         V3 q = mad(c->eye, d, k);
         if (sky < .99f && i == G.near) continue;
         if (R / l > .012f) {
+#ifndef PHONE
             r_fx(mad(q, c->f, 2 * k), R * k * 1.42f, FX_HALO, PINFO[i].atmo, .55f * sky);
+#endif
             r_globe(i, q, R * k);
         } else { r_fx(q, 1.6f, FX_STAR, PINFO[i].atmo, sky); }
     }
@@ -967,14 +995,18 @@ void game_draw(void) {
     e.clear = haze;
     r_begin(&c, &e);
     if (space < 1 || G.near < 0 || 1) r_sky(top, haze, up);
+#ifndef PHONE                                        // phones paint stars, sun and halos in the sky shader
     if (space > .05f) draw_stars(&c, space);
+#endif
     draw_far_bodies(&c, G.state == ST_GROUND ? .95f : 1);
     if (G.near >= 0 && G.state != ST_ENDING) {
         const PlanetHdr *h = cur()->h;
+#ifndef PHONE
         if (alt > h->R * .5f) r_fx(v3(0, 0, 0), h->R * 1.36f * sqrtf(1 + .12f * h->R / alt), FX_HALO, PINFO[G.near].atmo, .5f * smoothf(h->R * .5f, h->R * 1.4f, alt));
+#endif
         if (pl_planet_ready()) {
             r_terrain(cur(), G.near, up, alt, G.t);
-            if (alt < 40) draw_planet_things(&c, G.state == ST_GROUND ? 30 : 44);
+            if (alt < 40) draw_planet_things(&c, VIEWD(G.state == ST_GROUND ? 30 : 44));
             r_water(cur(), up, alt, G.t);
         }
     }
@@ -1007,7 +1039,9 @@ void game_draw(void) {
         bool grow = p->fx == FX_PUFF || p->fx == FX_RING || p->fx == FX_CLOUD;
         r_fx(p->pos, p->size * (grow ? 1.5f - k * .7f : .4f + .6f * k), p->fx, p->rgb, (k < .5f ? k * 2 : 1) * (p->fx == FX_CLOUD ? .35f : p->fx == FX_PUFF ? .5f : .85f));
     }
+#ifndef PHONE
     hud(&c);
+#endif
 }
 
 // ------------------------------------------------------------------ heads-up display

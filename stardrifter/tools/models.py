@@ -33,7 +33,7 @@ class Mesh:
     def seg(s, n):
         if s.D == 1:                      # DS: 2048 polygons for the whole picture
             return 3 if n <= 4 else 4 if n <= 6 else 5 if n <= 8 else 6 if n <= 10 else 8
-        return int(round(n * 1.3))
+        return int(round(n * (1.3 if s.D == 2 else 2.1)))   # D=3 is the phone version
 
     def face(s, P, N, UV, col, sw, glow=0.0):
         P = np.asarray(P, float) @ s.M.T + s.T
@@ -434,7 +434,8 @@ def canopy(m, c, r, n, cell, dark, light, seed, size=.62):
     r = np.array(r, float)
     rr = np.random.RandomState(seed)
     m.at(*c).ball(r * .8, 7, 4, [dark, C(dark) * .6 + C(light) * .4], 'leaf')
-    n = n if m.D == 1 else int(n * 2.2)
+    n = n if m.D == 1 else int(n * (2.2 if m.D == 2 else 5))
+    size *= 1 if m.D < 3 else .8
     for i in range(n):                               # evenly spread directions
         y = 1 - 2 * (i + .5) / n
         a = i * 2.39996 + seed

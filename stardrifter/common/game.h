@@ -120,7 +120,11 @@ enum { ST_TITLE, ST_INTRO, ST_SPACE, ST_LANDING, ST_GROUND, ST_TAKEOFF, ST_ENDIN
 enum { C_WANDER, C_IDLE, C_FLEE, C_CHASE, C_STUN };
 typedef struct { V3 dir, fwd; float alt, vy, phase, timer, spd; int species, state; } Creature;
 typedef struct { V3 pos, vel; float life, max, size; uint32_t rgb; uint8_t fx; } Particle;
+#ifdef PHONE
+#define MAXPART 220
+#else
 #define MAXPART 64
+#endif
 
 typedef struct {
     int state;
