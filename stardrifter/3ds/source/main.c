@@ -659,7 +659,9 @@ int main(void) {
         extern void debug_step(void);
         debug_script(); debug_step();
 #endif
+#ifdef DEBUG
         { static int fc; static float ft; ft += dt; if (++fc == 60) { char q[80]; snprintf(q, sizeof q, "SD verts %d ms %.1f mus %d pos %lu 3d %.2f new %d mem %lu", nverts, ft * 1000 / 60, ndspChnIsPlaying(0), ndspChnGetSamplePos(0), osGet3DSliderState(), isnew, linearSpaceFree()); { FILE *f = fopen("sdmc:/stat.txt", "ab"); if (f) { fprintf(f, "%s\n", q); fclose(f); } } fc = 0; ft = 0; } nverts = 0; }
+#endif
         game_update(dt);
         build_step();
         float sl = osGet3DSliderState();

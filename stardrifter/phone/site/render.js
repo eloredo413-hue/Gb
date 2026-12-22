@@ -40,7 +40,7 @@ const Render = (() => {
     return o;
   }
   // every sampler name owns one texture unit, so binding never depends on the program in use
-  const UNIT = { uNoise: 0, uShadow: 1, uLand: 2, uMask: 3, uGround: 4, uGroundN: 5, uSwatch: 6, uSwatchN: 7, uLeaves: 8, uInst: 9, uScene: 10, uFx: 11, uA: 12, uB: 13, uBloom: 13, uAO: 14, uRays: 15, uTx: 12 };
+  const UNIT = { uNoise: 0, uShadow: 1, uLand: 2, uMask: 3, uGround: 4, uGroundN: 5, uSwatch: 6, uSwatchN: 7, uLeaves: 8, uInst: 9, uScene: 10, uFx: 11, uA: 12, uB: 13, uBloom: 13, uAO: 14, uRays: 15, uTx: 12, uWave: 12, uCopy: 13 };
   const bind = (n, target, t) => { gl.activeTexture(gl.TEXTURE0 + UNIT[n]); gl.bindTexture(target, t); };
   const use = n => { const o = finish(prog[n]); gl.useProgram(o.p); return o.u; };
   function programs() {
@@ -60,6 +60,7 @@ const Render = (() => {
     prog.sprite = compile('sprite', SPRITE_V, SPRITE_F);
     prog.weather = compile('weather', WEATHER_V, WEATHER_F);
     prog.copy = compile('copy', FULL_V, COPY_F);
+    prog.waves = compile('waves', FULL_V, WAVES_F);
     prog.ao = compile('ao', FULL_V, RAY + AO_F);
     prog.blur = compile('blur', FULL_V, BLUR_F);
     prog.rays = compile('rays', FULL_V, RAYS_F);
@@ -269,13 +270,24 @@ const Render = (() => {
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r.dep);
     r.msC = rb(hdr, n); r.msD = rb(gl.DEPTH_COMPONENT24, n); r.ms = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, r.ms); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r.msC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r.msD);
-    r.half = target(hw, hh, hdr); { const k = quality.sky || .5; r.cloud = target(Math.max(1, w * k | 0), Math.max(1, h * k | 0), hdr); }
+    r.copy = target(w, h, hdr); r.half = target(hw, hh, hdr); { const k = quality.sky || .5; r.cloud = target(Math.max(1, w * k | 0), Math.max(1, h * k | 0), hdr); }
     r.ao = target(hw, hh, gl.R8); r.ao2 = target(hw, hh, gl.R8);
     r.ray = target(hw + 1 >> 1, hh + 1 >> 1, gl.R8); r.ray2 = target(hw + 1 >> 1, hh + 1 >> 1, gl.R8);
     let bw = hw, bh = hh;
     for (let i = 0; i < 6 && Math.min(bw, bh) > 6; i++) { r.bloom.push(target(bw, bh, hdr)); bw = bw + 1 >> 1; bh = bh + 1 >> 1; }
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error('render target not supported');
     RT = r;
+  }
+  let waveTex = null;
+  function waveTexture() {
+    if (waveTex) return waveTex;
+    const N = 512, old = gl.getParameter(gl.FRAMEBUFFER_BINDING), vp = gl.getParameter(gl.VIEWPORT), p = gl.getParameter(gl.CURRENT_PROGRAM), va = gl.getParameter(gl.VERTEX_ARRAY_BINDING), on = [gl.DEPTH_TEST, gl.CULL_FACE, gl.BLEND].filter(k => gl.isEnabled(k)), f = gl.createFramebuffer();
+    waveTex = gl.createTexture(); bind('uWave', gl.TEXTURE_2D, waveTex); gl.texStorage2D(gl.TEXTURE_2D, 10, hdr, N, N);
+    params(gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, waveTex, 0);
+    on.forEach(k => gl.disable(k)); gl.viewport(0, 0, N, N); gl.bindVertexArray(vaoNone); use('waves'); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, old); gl.deleteFramebuffer(f); gl.viewport(...vp); gl.useProgram(p); gl.bindVertexArray(va); on.forEach(k => gl.enable(k));
+    return waveTex;
   }
   const full = (o, u) => { if (o) { gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.viewport(0, 0, o.w, o.h); } gl.drawArrays(gl.TRIANGLES, 0, 3); };
   const src = (name, o) => bind(name, gl.TEXTURE_2D, o.t);
@@ -511,7 +523,9 @@ const Render = (() => {
     const back = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, RT.scene.f); gl.viewport(0, 0, w, h); };
     if (wet.length && sea > -50) {
       back(); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE);
-      q = use('water'); const ww = WATER[near]; gl.uniform4f(q.uWa, ...ww[0], 0); gl.uniform4f(q.uWb, ...ww[1], 0); drawChunks(wet, S.lod, q);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, RT.scene.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, RT.copy.f);     // full size, so what lies under water stays sharp
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, RT.scene.f);
+      q = use('water'); src('uCopy', RT.copy); bind('uWave', gl.TEXTURE_2D, waveTexture()); const ww = WATER[near]; gl.uniform4f(q.uWa, ...ww[0], 0); gl.uniform4f(q.uWb, ...ww[1], 0); drawChunks(wet, S.lod, q);
       gl.bindVertexArray(vaoNone); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
     }
     const clouds = terrain && L && cl[0] > 0;

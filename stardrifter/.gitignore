@@ -4,6 +4,7 @@ __pycache__/
 *.gba
 *.nds
 *.3dsx
+*.cia
 *.smdh
 *.elf
 *.gbc

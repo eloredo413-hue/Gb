@@ -418,16 +418,27 @@ void main(){
     w=(sin(dot(q,vec3(.9,.5,1.1))+T*1.3)+sin(dot(q,vec3(-1.3,.8,.6))*1.4+T*1.7)*.6+sin(dot(q,vec3(.4,-1.2,1.7))*2.1+T*2.1)*.35)*a*smoothstep(0.,.6,vD);}
   vP=up*(PL.x+PL.y+w);vU=aU;gl_Position=VP*vec4(vP,1.);
 }`;
+// A tile of ripples, drawn once in high precision: slope in xy, height in z. Every wave fits the tile, so it repeats without a seam.
+const WAVES_F = `in vec2 vT;out vec4 O;
+void main(){
+  vec3 s=vec3(0.);
+  for(int i=0;i<44;i++){
+    float f=float(i),a=f*2.39996+sin(f*7.3)*.8,m=2.+12.*pow(f/43.,1.4);
+    vec2 k=floor(vec2(cos(a),sin(a))*m+.5);float l=max(length(k),1.),A=pow(l,-1.15),p=dot(k,vT)*6.2831853+f*f*1.7,e=exp(1.1*(sin(p)-1.));
+    s+=vec3(k/l*cos(p)*e*A*l*.42,(e-.45)*A);
+  }
+  O=vec4(s*.42,1.);
+}`;
 const WATER_F = `
 in vec3 vP; in vec2 vU; in float vD; out vec4 O;
-uniform sampler2DArray uGround,uGroundN; uniform sampler2D uScene; uniform vec3 uFu,uFv; uniform vec4 uTex,uMean; uniform vec4 uWa,uWb;
+uniform sampler2DArray uGround,uGroundN; uniform sampler2D uScene,uCopy,uWave; uniform vec3 uFu,uFv; uniform vec4 uTex,uMean; uniform vec4 uWa,uWb;
 vec2 wv(vec2 u){return texture(uNoise,vec3(u,T*.031)).ba*2.-1.;}
 void main(){
   vec3 up=normalize(vP),V=E.xyz-vP;float dist=length(V);V/=dist;int pl=int(PL.z+.5);
   float W=PL.x*1.5708;vec2 q=vU*W;vec2 sc=gl_FragCoord.xy*RES.zw;
   vec3 Tn=normalize(uFu-up*dot(uFu,up)),Bn=normalize(uFv-up*dot(uFv,up));
   float fade=exp(-dist*.018);
-  float sh=shadowAt(vP,up,gl_FragCoord.xy)*cloudShadow(vP);
+  float sh=shadowAt(vP,up,vec2(3.))*cloudShadow(vP);   // the same sample pattern everywhere: no grain on the smooth surface
   vec3 c;
   if(pl==4){                       // molten rock: dark crust drifting on bright melt
     vec2 u=q*.17;vec2 w=wv(q*.03)*.22;vec2 f1=u+w+vec2(T*.012,T*.007),f2=u*1.7-w*1.3+vec2(-T*.009,T*.013);
@@ -440,16 +451,24 @@ void main(){
   }
   vec2 b=vec2(0.);
   if(pl==2){vec4 n=texture(uGroundN,vec3(q*.11,8.));b=(n.xy*2.-1.)*.35+wv(q*.4)*.05;}
-  else{float k=pl==3?.6:1.;b=(wv(q*.045+vec2(T*.013,T*.009))+wv(q*.105+vec2(-T*.021,T*.012))*.8+wv(q*.26+vec2(T*.03,-T*.034))*.55*fade)*.17*k;
-    b+=(texture(uGroundN,vec3(q*.24+vec2(T*.03,T*.016),3.)).xy-.5)*.1*fade;}
+  else{float k=pl==3?.6:1.;vec2 q2=vec2(q.x*.8-q.y*.6,q.x*.6+q.y*.8);
+    vec2 b1=texture(uWave,q*.062+vec2(T*.011,T*.008)).xy,b2=texture(uWave,q2*.147+vec2(-T*.024,T*.015)).xy,b3=texture(uWave,q*.39+vec2(T*.05,-T*.043)).xy;
+    b=(b1+vec2(b2.x*.8+b2.y*.6,b2.y*.8-b2.x*.6)*.75+b3*.4*fade)*.15*k;}
   vec3 N=normalize(up+(Tn*b.x+Bn*b.y)*mix(.45,1.,fade));
   float nv=max(dot(N,V),.03),F=.02+.98*pow(1.-nv,5.);F*=mix(1.,.72,AMB.w);
   // what lies below, bent by the waves
   float cs=max(dot(up,V),.12);
-  vec2 off=vec2(dot(N-up,CR.xyz),dot(N-up,CU.xyz))*vec2(CU.w/CR.w,1.)*.55/max(dist*.12,1.)*sat(vD*2.);
-  vec4 bg=texture(uScene,sc+off);if(bg.a<dist)bg=texture(uScene,sc);
-  float th=max(min(bg.a-dist,vD/cs*1.4+.05),0.);
-  if(bg.a>8000.)th=vD/cs;
+  vec2 off=vec2(dot(N-up,CR.xyz),dot(N-up,CU.xyz))*vec2(CU.w/CR.w,1.)*.42/max(dist*.16,1.)*sat(vD*1.5)*vec2(1.,mix(.35,1.,cs));
+  vec2 px=1./vec2(textureSize(uCopy,0));vec4 b0=texture(uCopy,sc),bg=texture(uCopy,sc+off);
+  // edge of something standing in front: how much of this pixel it covers
+  float a1=texture(uCopy,sc+vec2(px.x,0.)).a,a2=texture(uCopy,sc-vec2(px.x,0.)).a,a3=texture(uCopy,sc+vec2(0.,px.y)).a,a4=texture(uCopy,sc-vec2(0.,px.y)).a;
+  float nr=min(b0.a,min(min(a1,a2),min(a3,a4))),fr=max(b0.a,max(max(a1,a2),max(a3,a4)));
+  float edge=nr<dist-.12?sat((min(fr,dist+vD/cs)-b0.a)/max(min(fr,dist+vD/cs)-nr,.05)):0.;
+  // depth of the water: the sea floor is known exactly; the picture's own rounded distances only count for things standing in the water
+  float tf=vD/cs,tol=.3+dist*.035;if(bg.a<dist+.02||tf-bg.a+dist>tol&&tf-b0.a+dist<tol)bg=b0;   // the bent ray caught the rim of something: look straight down
+  float to=bg.a-dist;
+  float ob=bg.a>8000.||nr<dist-.12?0.:smoothstep(tol,tol*2.,tf-to);
+  float th=max(mix(tf,to,ob),0.);
   float hi=smoothstep(18.,75.,dist);th*=mix(1.,4.,hi);          // from high up the sea reads as one deep colour
   vec3 ab=exp(-th*uWa.rgb);
   vec3 deep=uWb.rgb*(SUNC.rgb*.30*sat(dot(up,SUN.xyz)+.15)*mix(.55,1.,sh)+AMB.rgb*.9);
@@ -459,11 +478,13 @@ void main(){
   vec3 rf=skyBase(r);
   {vec2 s=shell(vP,r,PL.x+CLD.y+1.);if(s.y>0.&&CLD.x>0.&&PL.w<60.){vec3 cp=normalize(vP+r*s.y);float cc=cloudCover(cp);rf=mix(rf,CLC.rgb*(SUNC.rgb*.42+AMB.rgb*.9),cc*.8*smoothstep(.02,.2,dot(r,up)));}}
 #ifdef SSR
-  if(dist<60.){float t=.3,st=.35;float j=ign(gl_FragCoord.xy);t+=st*j;
-    for(int i=0;i<18;i++){vec3 p=vP+r*t;vec4 cl=VP*vec4(p,1.);vec2 u=cl.xy/cl.w*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.||cl.w<0.)break;
+  if(dist<42.){float t=.5,st=.32;vec3 rr=normalize(mix(r,reflect(-V,up),.45));   // calmer than the surface, so shapes stay whole
+    for(int i=0;i<22;i++){vec3 p=vP+rr*t;vec4 cl=VP*vec4(p,1.);vec2 u=cl.xy/cl.w*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.||cl.w<0.)break;
       float sd=textureLod(uScene,u,0.).a,pd=distance(p,E.xyz);
-      if(sd<pd&&pd-sd<st*2.2+.4){vec2 e=smoothstep(vec2(0.),vec2(.12),u)*smoothstep(vec2(1.),vec2(.88),u);rf=mix(rf,textureLod(uScene,u,0.).rgb,e.x*e.y*smoothstep(18.,13.,float(i)));break;}
-      st*=1.22;t+=st;}}
+      if(sd<pd&&pd-sd<st*2.2+.4){
+        float lo_=t-st,hi_=t;for(int j=0;j<5;j++){float m=(lo_+hi_)*.5;p=vP+rr*m;cl=VP*vec4(p,1.);vec2 w=cl.xy/cl.w*.5+.5;if(textureLod(uScene,w,0.).a<distance(p,E.xyz)){hi_=m;u=w;}else lo_=m;}
+        vec2 e=smoothstep(vec2(0.),vec2(.12),u)*smoothstep(vec2(1.),vec2(.88),u);rf=mix(rf,textureLod(uScene,u,0.).rgb,e.x*e.y*smoothstep(22.,15.,float(i))*smoothstep(42.,18.,dist));break;}
+      st*=1.18;t+=st;}}
 #endif
   c=mix(lo,rf,F);
   float ro=pl==2?.16:mix(.09,.2,1.-fade);vec3 H=normalize(SUN.xyz+V);
@@ -474,15 +495,16 @@ void main(){
     c+=(SUNC.rgb*.3*sh+AMB.rgb*.7)*k*.35;c=mix(c,vec3(.82,.88,.95)*(SUNC.rgb*.33*sh*sat(dot(up,SUN.xyz)+.2)+AMB.rgb),dr*.65);
   }else{                           // foam where it meets the land, sparkling crests further out
     float fo=texture(uGround,vec3(q*.21+b*.4+T*.01,3.)).r,f2=texture(uNoise,vec3(q*.11,T*.05)).g;
-    float e=smoothstep(.62,.0,vD+sin(T*.9+f2*7.)*.09),sf=max(e,smoothstep(.34,0.,th)*.9);
+    float e=smoothstep(.62,.0,vD+sin(T*.9+f2*7.)*.09),sf=max(e,smoothstep(.34,0.,th)*.9*ob);
     float w=smoothstep(1.-sf*.95,1.25-sf*.8,fo*.7+f2*.5);w+=smoothstep(.1,.0,abs(vD-.42-.18*sin(T*.7+f2*5.)))*.35*fo;
     float cr=pl==5?smoothstep(.62,.8,f2*.6+fo*.5)*.16*fade:0.;
     vec3 fc=(pl==3?vec3(.45,.9,.85):vec3(.93,.97,1.))*(SUNC.rgb*.33*sh*sat(dot(up,SUN.xyz)+.25)+AMB.rgb*1.05);
     c=mix(c,fc,sat(w*.85+cr)*(1.-hi*.75));
     if(pl==3){float g=smoothstep(.55,.9,texture(uGround,vec3(q*.08+b*.3,11.)).g);c+=vec3(.05,.65,.5)*g*(.25+.75*(1.-SUN.w))*.5;}
   }
-  c+=lamps(vP,N)*.12;
-  O=vec4(fogged(c,vP),dist);
+  c+=lamps(vP,N)*.12;c=fogged(c,vP);
+  c=mix(b0.rgb,c,smoothstep(0.,.05+dist*.0025,vD));       // the water line melts into the beach
+  O=vec4(mix(c,b0.rgb,edge),dist);
 }`;
 
 // ------------------------------------------------------------------ volumetric clouds, half resolution, premultiplied
