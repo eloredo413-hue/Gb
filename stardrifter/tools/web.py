@@ -1,5 +1,5 @@
 """Assets for the phone version: `python3 tools/web.py [part ...]` writes phone/site/data. Parts: planets models textures icons audio"""
-import gzip, os, struct, subprocess, sys
+import base64, gzip, os, struct, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
@@ -13,8 +13,8 @@ N, TX = 288, 512
 
 
 def gz(name, b):
-    with open(f'{OUT}/{name}.bin', 'wb') as f:
-        f.write(gzip.compress(b, 9, mtime=0))
+    with open(f'{OUT}/{name}.txt', 'wb') as f:      # as text, because page hosts are picky about binary files
+        f.write(base64.b64encode(gzip.compress(b, 9, mtime=0)))
 
 
 def u8(a):

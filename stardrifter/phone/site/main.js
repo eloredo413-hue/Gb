@@ -9,7 +9,8 @@ const str = (...a) => { const m = new Uint8Array(game.memory.buffer); let p = ga
 const setIcon = (e, i) => { e.style.backgroundPosition = `${i % 10 / 9 * 100}% ${(i / 10 | 0) / 5 * 100}%`; return e; }, icon = i => setIcon(el('i', 'ic'), i);
 
 // ------------------------------------------------------------------ loading
-const SIZE = { 'game.wasm': 109869, 'data/models.bin': 2223482, 'data/ground.jpg': 422792, 'data/swatch.jpg': 434260, 'data/leaves.webp': 117380, 'data/fx.png': 96104, 'data/sfx.bin': 766238, 'data/icons.webp': 245614, 'data/logo.webp': 28000, 'data/songs.json': 169, 'data/planet0.bin': 442266, 'data/planet1.bin': 521973, 'data/planet2.bin': 495178, 'data/planet3.bin': 546939, 'data/planet4.bin': 479615, 'data/planet5.bin': 446784, 'data/globe0.jpg': 253988, 'data/globe1.jpg': 277865, 'data/globe2.jpg': 234868, 'data/globe3.jpg': 288922, 'data/globe4.jpg': 199899, 'data/globe5.jpg': 226548, 'data/land0.jpg': 334158, 'data/mask0.jpg': 593376 };
+const b64 = { enc: u => btoa(String.fromCharCode(...u)), dec: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };   // data files travel as text
+const SIZE = { 'game.wasm': 109869, 'data/models.txt': 2964644, 'data/ground.jpg': 422792, 'data/swatch.jpg': 434260, 'data/leaves.webp': 117380, 'data/fx.png': 96104, 'data/sfx.txt': 1021652, 'data/icons.webp': 245614, 'data/logo.webp': 28000, 'data/songs.json': 169, 'data/planet0.txt': 589688, 'data/planet1.txt': 695964, 'data/planet2.txt': 660240, 'data/planet3.txt': 729252, 'data/planet4.txt': 639488, 'data/planet5.txt': 595712, 'data/globe0.jpg': 253988, 'data/globe1.jpg': 277865, 'data/globe2.jpg': 234868, 'data/globe3.jpg': 288922, 'data/globe4.jpg': 199899, 'data/globe5.jpg': 226548, 'data/land0.jpg': 334158, 'data/mask0.jpg': 593376 };
 const got = {}, total = Object.values(SIZE).reduce((a, b) => a + b);
 async function get(url) {
   for (let n = 0; ; n++) try {
@@ -21,7 +22,7 @@ async function get(url) {
   } catch (e) { if (n > 2) throw e; await new Promise(f => setTimeout(f, 600 * (n + 1))); }
 }
 const progress = () => { $('.bar i').style.transform = `scaleX(${Object.values(got).reduce((a, b) => a + b, 0) / total})`; };
-const unzip = async b => { const h = new Uint8Array(b); if (h[0] !== 31 || h[1] !== 139) return b; return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
+const unzip = async b => { return new Response(new Blob([b64.dec(new TextDecoder().decode(b))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 const image = async url => { const b = new Blob([await get(url)], { type: url.endsWith('png') ? 'image/png' : url.endsWith('webp') ? 'image/webp' : 'image/jpeg' }); return await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error(url)); i.src = URL.createObjectURL(b); }); };
 const looks = [];
 const loadLook = i => looks[i] = looks[i] || Promise.all([image(`data/land${i}.jpg`), image(`data/mask${i}.jpg`), globes[i]]).then(([land, mask, globe]) => Render.addPlanet(i, { land, mask, globe })).catch(() => { looks[i] = null; setTimeout(() => loadLook(i), 3000); });
@@ -257,10 +258,9 @@ function loop(now) {
 }
 function fail(e) { console.error(e); const l = $('#load'); l.classList.remove('done', 'hide'); l.querySelector('.bar').classList.add('hide'); l.querySelector('p').textContent = `Stardrifter could not run here.\n${e && e.message || e}`; }
 
-const b64 = { enc: u => btoa(String.fromCharCode(...u)), dec: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };
 async function boot() {
-  const need = { models: get('data/models.bin').then(unzip), ground: image('data/ground.jpg'), swatch: image('data/swatch.jpg'), leaves: image('data/leaves.webp'), fx: image('data/fx.png'), sfx: get('data/sfx.bin').then(unzip), icons: image('data/icons.webp'), logo: image('data/logo.webp'), songs: get('data/songs.json').then(b => JSON.parse(new TextDecoder().decode(b))), wasm: get('game.wasm') };
-  const planets = [0, 1, 2, 3, 4, 5].map(i => get(`data/planet${i}.bin`).then(unzip)); globes = [0, 1, 2, 3, 4, 5].map(i => image(`data/globe${i}.jpg`));
+  const need = { models: get('data/models.txt').then(unzip), ground: image('data/ground.jpg'), swatch: image('data/swatch.jpg'), leaves: image('data/leaves.webp'), fx: image('data/fx.png'), sfx: get('data/sfx.txt').then(unzip), icons: image('data/icons.webp'), logo: image('data/logo.webp'), songs: get('data/songs.json').then(b => JSON.parse(new TextDecoder().decode(b))), wasm: get('game.wasm') };
+  const planets = [0, 1, 2, 3, 4, 5].map(i => get(`data/planet${i}.txt`).then(unzip)); globes = [0, 1, 2, 3, 4, 5].map(i => image(`data/globe${i}.jpg`));
   const first = loadLook(0), a = {}; for (const k in need) a[k] = await need[k];
   icons = a.icons; sound.raw = a.sfx; sound.songs = a.songs; $('#logo').src = a.logo.src;
   const S = Render.scene, env = { begin: S.begin, sky: S.sky, model: S.model, globe: S.globe, terrain: S.terrain, fx: S.fx, quad: S.quad, streak: S.streak,
