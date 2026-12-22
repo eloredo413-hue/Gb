@@ -6,5 +6,5 @@ __pycache__/
 *.3dsx
 *.smdh
 *.elf
-!roms/*
 *.gbc
+!roms/*
