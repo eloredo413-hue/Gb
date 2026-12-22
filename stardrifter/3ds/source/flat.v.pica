@@ -1,0 +1,35 @@
+; Terrain, globes, sprites and the interface: vertex colour and three scaled texture coordinates
+; Uniform layout shared by every program
+.fvec projection[4], model[4], sunDir, sunCol, skyCol, upDir, camR, camU, misc, tint, tc0, tc1, tc2
+.constf k(0.0, 1.0, 0.5, 0.00392157)
+.constf q(0.00787402, 0.45, 0.55, 2.0)
+.out outpos position
+.out outclr color
+.out outt0 texcoord0
+.out outt1 texcoord1
+.out outt2 texcoord2
+.alias inpos v0
+.alias intex v1
+.alias incol v2
+.proc main
+	mov r0.xyz, inpos
+	mov r0.w, k.y
+	dp4 r1.x, model[0], r0
+	dp4 r1.y, model[1], r0
+	dp4 r1.z, model[2], r0
+	mov r1.w, k.y
+	dp4 outpos.x, projection[0], r1
+	dp4 outpos.y, projection[1], r1
+	dp4 outpos.z, projection[2], r1
+	dp4 outpos.w, projection[3], r1
+	mul r2, k.wwww, incol
+	mul outclr, tint, r2
+	mov r3, intex
+	mul r4.xy, tc0.xy, r3.xy
+	add outt0.xy, tc0.zw, r4.xy
+	mul r4.xy, tc1.xy, r3.xy
+	add outt1.xy, tc1.zw, r4.xy
+	mul r4.xy, tc2.xy, r3.xy
+	add outt2.xy, tc2.zw, r4.xy
+	end
+.end

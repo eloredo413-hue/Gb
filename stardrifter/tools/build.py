@@ -283,7 +283,7 @@ def main(which):
             if alpha is not None:
                 im = np.dstack([im, np.clip(alpha, 0, 1)])
             Image.fromarray(np.uint8(im * 255 + .5)).save(f'{tmp}/{name}.png')
-            jobs.append([os.environ.get('DEVKITPRO', '/opt/devkitpro') + '/tools/bin/tex3ds', '-f', fmt, '-q', 'medium', '-z', 'auto'] + (['-m', 'lanczos'] if mip else []) + ['-o', f'{rf}/{name}.t3x', f'{tmp}/{name}.png'])
+            jobs.append([os.environ.get('DEVKITPRO', '/opt/devkitpro') + '/tools/bin/tex3ds', '-f', fmt, '-q', 'medium', '-z', 'auto'] + (['-m', 'triangle'] if mip else []) + ['-o', f'{rf}/{name}.t3x', f'{tmp}/{name}.png'])
         for i, g in enumerate(T.GROUND):
             for k, f in enumerate(g):
                 emit(f'g{i}{k}', T.shrink(np.clip(f(), 0, 1), 256))
@@ -298,6 +298,7 @@ def main(which):
         emit('logo', full[..., :3], full[..., 3], 'rgba8', False)
         for i, q in enumerate(pl):
             emit(f'globe{i}', q[1])
+            emit(f'map{i}', q[2])
         sheet = np.zeros((1024, 1024, 4))
         for i, a in enumerate(ics):
             y, x = i // 10 * 100 + 2, i % 10 * 100 + 2

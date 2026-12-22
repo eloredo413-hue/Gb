@@ -1,0 +1,77 @@
+; Models: sun + sky lighting per vertex, rim light, and view-space coordinates for the gloss map
+; Uniform layout shared by every program
+.fvec projection[4], model[4], sunDir, sunCol, skyCol, upDir, camR, camU, misc, tint, tc0, tc1, tc2
+.constf k(0.0, 1.0, 0.5, 0.00392157)
+.constf q(0.00787402, 0.45, 0.55, 2.0)
+.out outpos position
+.out outclr color
+.out outt0 texcoord0
+.out outt1 texcoord1
+.alias inpos v0
+.alias intex v1
+.alias innrm v2
+.alias incol v3
+.alias inglow v4
+.proc main
+	mov r0.xyz, inpos
+	mov r0.w, k.y
+	dp4 r1.x, model[0], r0
+	dp4 r1.y, model[1], r0
+	dp4 r1.z, model[2], r0
+	mov r1.w, k.y
+	dp4 outpos.x, projection[0], r1
+	dp4 outpos.y, projection[1], r1
+	dp4 outpos.z, projection[2], r1
+	dp4 outpos.w, projection[3], r1
+	mov outt0, intex
+	; normal
+	mov r2, innrm
+	dp3 r3.x, model[0], r2
+	dp3 r3.y, model[1], r2
+	dp3 r3.z, model[2], r2
+	dp3 r4.x, r3, r3
+	rsq r4.x, r4.x
+	mul r3.xyz, r3.xyz, r4.xxx
+	; direction to the viewer (positions are relative to the eye)
+	dp3 r4.x, r1, r1
+	rsq r4.x, r4.x
+	mul r5.xyz, -r1.xyz, r4.xxx
+	; sun
+	; leaves wrap the light around: misc.z + misc.w * n.l
+	dp3 r6.x, sunDir, r3
+	mul r6.x, misc.w, r6.x
+	add r6.x, misc.z, r6.x
+	max r6.x, k.x, r6.x
+	mul r7.xyz, sunCol.xyz, r6.xxx
+	; sky from above, bounce from below
+	dp3 r6.y, upDir, r3
+	mov r8, q
+	mad r6.y, r6.yy, r8.yy, r8.zz
+	mov r9, skyCol
+	mad r7.xyz, r9.xyz, r6.yyy, r7.xyz
+	; rim: facing ratio squared, tinted by the sky
+	dp3 r6.z, r5, r3
+	max r6.z, k.x, r6.z
+	add r6.z, k.y, -r6.z
+	mul r6.z, r6.z, r6.z
+	mul r6.z, r6.z, r6.z
+	mul r6.z, misc.y, r6.z
+	mad r7.xyz, r9.xyz, r6.zzz, r7.xyz
+	; colour, halved so the combiner can double it
+	mul r8.xyz, k.www, incol.xyz
+	mul r8.xyz, tint.xyz, r8.xyz
+	mul r8.xyz, r8.xyz, r7.xyz
+	mul r9.xyz, k.www, inglow.xyz
+	add r8.xyz, r8.xyz, r9.xyz
+	mul r8.xyz, k.zzz, r8.xyz
+	min r8.xyz, k.yyy, r8.xyz
+	mov r8.w, misc.x
+	mov outclr, r8
+	; gloss lookup
+	dp3 r10.x, camR, r3
+	dp3 r10.y, camU, r3
+	mov r11, q
+	mad r10.xy, r10.xy, r11.yy, k.zz
+	mov outt1, r10
+	end
+.end

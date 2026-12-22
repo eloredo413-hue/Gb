@@ -1,0 +1,65 @@
+; Water: two drifting layers, horizon tint that grows at grazing angles, and a sun glint
+; Uniform layout shared by every program
+.fvec projection[4], model[4], sunDir, sunCol, skyCol, upDir, camR, camU, misc, tint, tc0, tc1, tc2
+.constf k(0.0, 1.0, 0.5, 0.00392157)
+.constf q(0.00787402, 0.45, 0.55, 2.0)
+.out outpos position
+.out outclr color
+.out outt0 texcoord0
+.out outt1 texcoord1
+.alias inpos v0
+.alias intex v1
+.alias incol v2
+.proc main
+	mov r0.xyz, inpos
+	mov r0.w, k.y
+	dp4 r1.x, model[0], r0
+	dp4 r1.y, model[1], r0
+	dp4 r1.z, model[2], r0
+	mov r1.w, k.y
+	dp4 outpos.x, projection[0], r1
+	dp4 outpos.y, projection[1], r1
+	dp4 outpos.z, projection[2], r1
+	dp4 outpos.w, projection[3], r1
+	; the planet is a sphere around its origin, so the normal is the position
+	dp3 r4.x, r0, r0
+	rsq r4.x, r4.x
+	mul r3.xyz, r0.xyz, r4.xxx
+	dp3 r4.x, r1, r1
+	rsq r4.x, r4.x
+	mul r5.xyz, -r1.xyz, r4.xxx
+	dp3 r6.x, r5, r3
+	max r6.x, k.x, r6.x
+	add r6.x, k.y, -r6.x
+	mul r6.x, r6.x, r6.x
+	mul r6.x, r6.x, r6.x
+	mul r6.x, misc.y, r6.x
+	; glint
+	add r7.xyz, sunDir.xyz, r5.xyz
+	dp3 r4.x, r7, r7
+	rsq r4.x, r4.x
+	mul r7.xyz, r7.xyz, r4.xxx
+	dp3 r6.y, r7, r3
+	max r6.y, k.x, r6.y
+	mul r6.y, r6.y, r6.y
+	mul r6.y, r6.y, r6.y
+	mul r6.y, r6.y, r6.y
+	mul r6.y, r6.y, r6.y
+	mul r6.y, r6.y, r6.y
+	mul r6.y, r6.y, r6.y
+	mul r6.y, misc.z, r6.y
+	mul r2, k.wwww, incol
+	mov r8, tint
+	add r8, r8, -r2
+	mad r2, r8, r6.xxxx, r2
+	mov r9, sunCol
+	mad r2.xyz, r9.xyz, r6.yyy, r2.xyz
+	add r2.w, r2.w, r6.y
+	min outclr, k.yyyy, r2
+	mov r3, intex
+	mul r4.xy, tc0.xy, r3.xy
+	add outt0.xy, tc0.zw, r4.xy
+	mul r4.xy, tc1.xy, r3.xy
+	add outt1.xy, tc1.zw, r4.xy
+	end
+.end

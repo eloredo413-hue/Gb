@@ -762,27 +762,50 @@ static void ui_frame(void) {
 }
 
 // ------------------------------------------------------------------ saves: a file on flashcards with an SD card, otherwise the cartridge EEPROM/flash
-static bool sd; static int etype;
+static bool sd;
+#ifdef DEBUG
+int svq;
+#endif
+static u8 spi(u8 v) { REG_AUXSPIDATA = v; while (REG_AUXSPICNT & CARD_SPI_BUSY); return REG_AUXSPIDATA; }
+static void sel(void) { REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE | CARD_SPI_HOLD; }
+static void ee_read(int at, u8 *d, int n) {
+    sel(); spi(3); spi(at >> 8); spi(at);
+    while (n--) { if (!n) REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE; *d++ = spi(0); }   // the last byte releases the chip
+    REG_AUXSPICNT = 0;
+}
+static void ee_cmd(u8 c) { REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE; spi(c); REG_AUXSPICNT = 0; }
+static void ee_write(int at, const u8 *d, int n) {      // 32-byte pages
+    while (n > 0) {
+        int k = n < 32 ? n : 32;
+        ee_cmd(6);
+        sel(); spi(2); spi(at >> 8); spi(at);
+        for (int i = 0; i < k; i++) { if (i == k - 1) REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE; spi(d[i]); }
+        REG_AUXSPICNT = 0;
+        for (int t = 0; t < 2000; t++) { sel(); spi(5); REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE; int s = spi(0); REG_AUXSPICNT = 0; if (!(s & 1)) break; }
+        at += k; d += k; n -= k;
+    }
+}
 static void save_init(void) {
     sd = fatInitDefault();
-    if (!sd) { sysSetCardOwner(BUS_OWNER_ARM9); etype = cardEepromGetType(); }
+    if (!sd) { u8 t; sysSetCardOwner(BUS_OWNER_ARM9); ee_read(0, &t, 1); }      // a one-byte read lets emulators recognise a 64 kbit chip
 }
 bool sv_load(void *p, int n) {
     if (sd) { FILE *f = fopen("/stardrifter.sav", "rb"); if (!f) return false; bool ok = fread(p, 1, n, f) == (size_t)n; fclose(f); return ok; }
-    if (etype < 1) return false;
-    cardReadEeprom(0, p, n, etype);
+    ee_read(0, p, n);
     return true;
 }
 void sv_save(const void *p, int n) {
     if (sd) { FILE *f = fopen("/stardrifter.sav", "wb"); if (f) { fwrite(p, 1, n, f); fclose(f); } return; }
-    if (etype < 1) return;
-    if (etype == 3) cardEepromSectorErase(0);
-    cardWriteEeprom(0, (u8 *)p, n, etype);
+    ee_write(0, p, n);
+#ifdef DEBUG
+    static u8 t[128]; ee_read(0, t, n); svq = memcmp(t, p, n) ? t[0] * 1000 + ((u8 *)p)[0] : 7777;
+#endif
 }
 
 // ------------------------------------------------------------------ main loop
 static volatile int vbl;
-static void on_vblank(void) { vbl++; }
+static volatile u32 tapped;                           // short taps between game frames still count
+static void on_vblank(void) { vbl++; tapped |= keysCurrent(); }
 #ifdef DEBUG
 volatile u32 dbg[8] __attribute__((used));
 #endif
@@ -817,14 +840,15 @@ int main(void) {
     int last = vbl;
     while (1) {
         scanKeys();
-        u32 h = keysHeld(), d = keysDown(), ph = in.held;
+        u32 h = keysHeld() | tapped, d = keysDown(), ph = in.held;
+        tapped = 0;
         static const u16 K[12][2] = { { KEY_A, K_A }, { KEY_B, K_B }, { KEY_X, K_X }, { KEY_Y, K_Y }, { KEY_L, K_L }, { KEY_R, K_R }, { KEY_START, K_START }, { KEY_SELECT, K_SELECT }, { KEY_UP, K_UP }, { KEY_DOWN, K_DOWN }, { KEY_LEFT, K_LEFT }, { KEY_RIGHT, K_RIGHT } };
         in.held = 0;
         for (int i = 0; i < 12; i++) if (h & K[i][0]) in.held |= K[i][1];
         in.down = in.held & ~ph;
         in.ax = !!(h & KEY_RIGHT) - !!(h & KEY_LEFT);
         in.ay = !!(h & KEY_UP) - !!(h & KEY_DOWN);
-        in.touch = h & KEY_TOUCH; in.tdown = d & KEY_TOUCH;
+        in.touch = keysHeld() & KEY_TOUCH; in.tdown = d & KEY_TOUCH;
         if (in.touch) { touchPosition t; touchRead(&t); in.tx = t.px; in.ty = t.py; }
         int now = vbl, n = now - last;
         last = now;
@@ -854,7 +878,7 @@ int main(void) {
         ui_frame();
         snd_tick();
 #ifdef DEBUG
-        dbg[2] = cpuEndTiming(); dbg[3] = polys; dbg[4] = submitted; submitted = 0; dbg[5] = n; dbg[6] = arena[0].left + arena[1].left; dbg[7] = arena_size[1];
+        dbg[2] = cpuEndTiming(); dbg[3] = polys; dbg[4] = svq; dbg[5] = n; dbg[6] = arena[0].left + arena[1].left; dbg[7] = arena_size[1];
 #endif
         swiWaitForVBlank();
         // keep scenery within the 2048-polygon budget by easing the draw distance

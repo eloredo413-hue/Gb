@@ -41,3 +41,7 @@ All graphics are ASCII art in `tools/gen_assets.py`, which generates
 
 Play the ROM in any Game Boy emulator (SameBoy, BGB, mGBA, PyBoy) or on real
 hardware with a flash cart.
+
+## Also in this repository
+
+[Stardrifter](stardrifter/), a 3D planet exploration game for Nintendo DS and Nintendo 3DS.

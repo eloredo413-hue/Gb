@@ -514,6 +514,17 @@ camera:;
     float er = len(eye), eg = fmaxf(ground_r(ed), R + h->sea) + .7f;
     if (er < eg) eye = mul(ed, eg);
     float k = clampf(9 * dt, 0, 1);
+    // raise the camera when a hill would come between it and the astronaut
+    V3 head = mad(G.pos, G.up, 1.3f);
+    float lift = 0;
+    for (int s = 1; s <= 4; s++) {
+        float q = s * .25f;
+        V3 m = mix(head, eye, q);
+        float l = len(m), need = ground_r(mul(m, 1 / l)) + .35f + .25f * q - l;
+        if (need > 0 && need / q > lift) lift = need / q;
+    }
+    if (lift > 7) lift = 7;
+    eye = mad(eye, G.up, lift);
     G.eye = mix(G.eye, eye, k);
     G.look = mix(G.look, mad(mad(G.pos, G.up, 1.25f), G.cam, 1.2f), clampf(14 * dt, 0, 1));
     G.cup = nrm(mix(G.cup, G.up, k));
