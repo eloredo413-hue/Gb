@@ -187,7 +187,9 @@ OUT(step) void step(float dt, int held, float ax, float ay, float yaw, float pit
     if (G.state == ST_GROUND && G.shardt <= 0) { G.cam = turn(G.cam, G.up, -yaw); cam_pitch = clampf(cam_pitch + pitch, -.75f, .85f); }
     if (G.state != ST_GROUND) cam_pitch = 0;
     debug_step();
-    game_update(dt);
+    // slow phones: several even steps of about 1/60 s, so speed and camera do not depend on how long the last frame took
+    int n = (int)(dt * 60 + .5f); if (n < 1) n = 1; if (n > 8) n = 8;
+    for (int i = 0; i < n; i++) { game_update(dt / n); in.down = 0; }
 }
 OUT(draw) void draw(float k) { view_k = k; game_draw(); }
 OUT(start) void start(int fresh) { G.pylont = 0; start_game(fresh); }

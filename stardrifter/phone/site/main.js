@@ -196,7 +196,7 @@ const photo = { on: false, want: false,
     c.toBlob(b => { const a = el('a'); a.href = URL.createObjectURL(b); a.download = 'stardrifter.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); say('Picture saved'); }, 'image/jpeg', .94);
   } };
 const cap = s => s[0] + s.slice(1).toLowerCase();
-let mapRect = null;
+let mapRect = null; const far_ = {};
 function radar(on) {
   const c = $('#radar'); show('#radar', on); mapRect = null; if (!on) return;
   const land = innerWidth > innerHeight, s = Math.round(Math.min(innerWidth, innerHeight) * (land ? .3 : .3)), q = getComputedStyle(document.documentElement), x = innerWidth - s - 14 - (parseFloat(getComputedStyle($('#topright')).right) - 12 || 0), y = $('#topright').getBoundingClientRect().bottom + 6;
@@ -207,12 +207,14 @@ function radar(on) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, s, s);
   const place = p => { const l = Math.hypot(...p), d = p.map(v => v / l); let px = dt(d, X), py = dt(d, C); const z = dt(d, U); if (z < .1) { const m = Math.hypot(px, py) + 1e-4; px /= m; py /= m; } return [H + px * RR, H - py * RR, z]; };
   const n = st[1], dot = (p, r, col, min) => { const [a, b, z] = place(p); if (z < min) return; g.beginPath(); g.arc(a, b, r, 0, 7); g.fillStyle = '#070b22'; g.arc(a, b, r + 1, 0, 7); g.fill(); g.beginPath(); g.arc(a, b, r, 0, 7); g.fillStyle = col; g.fill(); };
-  const mark = (p, col, pts) => { let [a, b] = place(p); const q = Math.min(1, (H - 12) / Math.hypot(a - H, b - H)); a = H + (a - H) * q; b = H + (b - H) * q; g.beginPath(); pts.forEach(([x, y]) => g.lineTo(a + x, b + y)); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#070b22'; g.stroke(); g.fillStyle = col; g.fill(); };
+  // the direction to something on the far side of the planet swings wildly with every step, so the closer to exactly opposite, the slower its mark turns
+  const steady = (k, p) => { const l = Math.hypot(...p), z = dt(p, U) / l; if (z > .1) { delete far_[k]; return p; } const t = p.map((v, i) => v / l - z * U[i]), m = Math.hypot(...t), o = far_[k], w = o ? Math.min(1, m * m * m * .5) : 1, e = t.map((v, i) => (o ? o[i] * (1 - w) : 0) + v / (m + 1e-6) * w), f = dt(e, U), h = e.map((v, i) => v - f * U[i]), q = Math.hypot(...h) || 1; return far_[k] = h.map(v => v / q); };
+  const mark = (k, p, col, pts) => { let [a, b] = place(steady(n + k, p)); const q = Math.min(1, (H - 12) / Math.hypot(a - H, b - H)); a = H + (a - H) * q; b = H + (b - H) * q; g.beginPath(); pts.forEach(([x, y]) => g.lineTo(a + x, b + y)); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#070b22'; g.stroke(); g.fillStyle = col; g.fill(); };
   for (let k = 0; k < st[50 + n]; k++) if (!(st[44 + n] >> k & 1)) dot(v3(150 + k * 3), 2.4, '#7ae8ff', st[29] ? .2 : .8);
   if (!(st[38 + n] >> 6 & 1)) dot(v3(115), 4, '#ff9ae0', .1);
-  for (let k = 0; k < 3; k++) if (!(st[32 + n] >> k & 1)) mark(v3(106 + k * 3), '#5cffc8', [[0, -8], [5, 6], [-5, 6]]);
-  if (!(st[16] >> n & 1)) mark(v3(103), st[32 + n] === 7 ? '#ffd166' : '#c9b3ff', [[0, -8], [8, 0], [0, 8], [-8, 0]]);
-  mark(v3(74), '#ff8a2b', [[0, -9], [8, 5], [0, 2], [-8, 5]]);
+  for (let k = 0; k < 3; k++) if (!(st[32 + n] >> k & 1)) mark('p' + k, v3(106 + k * 3), '#5cffc8', [[0, -8], [5, 6], [-5, 6]]);
+  if (!(st[16] >> n & 1)) mark('t', v3(103), st[32 + n] === 7 ? '#ffd166' : '#c9b3ff', [[0, -8], [8, 0], [0, 8], [-8, 0]]);
+  mark('s', v3(74), '#ff8a2b', [[0, -9], [8, 5], [0, 2], [-8, 5]]);
   const F = v3(71), a = Math.atan2(dt(F, X), dt(F, C)); g.save(); g.translate(H, H); g.rotate(a); g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 7); g.lineTo(0, 3.5); g.lineTo(-6.5, 7); g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = '#070b22'; g.lineWidth = 2; g.stroke(); g.fill(); g.restore();
 }
 
@@ -321,7 +323,7 @@ function loop(now) {
   if (auto.slow > 1 && last && now - last < 28) return;
   const ms = last ? now - last : 16.7; last = now;
   if (!menu.open && Render.ready()) auto.tick(ms);
-  try { frame(Math.min(.05, Math.max(.001, ms / 1000))); } catch (e) { running = false; fail(e); }
+  try { frame(Math.min(.12, Math.max(.001, ms / 1000))); } catch (e) { running = false; fail(e); }
   fpsN++; if (now - fpsT > 500) { const f = fpsN * 1000 / (now - fpsT); fpsN = 0; fpsT = now; if (showFps && !fpsBox) document.body.append(fpsBox = el('div')), fpsBox.id = 'fps'; if (!showFps && fpsBox) { fpsBox.remove(); fpsBox = null; } if (fpsBox) fpsBox.textContent = `${f.toFixed(0)} fps  ${Math.round(cw * auto.scale)}x${Math.round(ch * auto.scale)}  ${Render.TIERS[auto.tier].name}  ${(Render.stats.tris / 1000 | 0)}k tris  ${Render.stats.blades / 1000 | 0}k grass`; }
 }
 function fail(e) { console.error(e); const l = $('#load'); l.classList.remove('done', 'hide'); l.querySelector('.bar').classList.add('hide'); l.querySelector('p').textContent = `Stardrifter could not run here.\n${e && e.message || e}`; }
