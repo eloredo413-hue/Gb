@@ -515,9 +515,10 @@ const Render = (() => {
     gl.disable(gl.BLEND);
     // --- resolve, then everything that needs to look at the scene behind it
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, RT.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, RT.scene.f);
-    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    // the depth buffer is not copied: some phones round it so much that water and ground mix in stripes. Distances are in the picture's alpha.
     gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
-    gl.disable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, RT.scene.f); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); gl.disable(gl.DEPTH_TEST);   // from here on it only holds the water
     let q = use('copy'); src('uA', RT.scene); gl.uniform4f(q.uS, w, h, 1 / w, 1 / h); full(RT.half);
     src('uScene', RT.half);
     const back = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, RT.scene.f); gl.viewport(0, 0, w, h); };

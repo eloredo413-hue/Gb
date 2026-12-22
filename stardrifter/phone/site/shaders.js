@@ -435,6 +435,7 @@ uniform sampler2DArray uGround,uGroundN; uniform sampler2D uScene,uCopy,uWave; u
 vec2 wv(vec2 u){return texture(uNoise,vec3(u,T*.031)).ba*2.-1.;}
 void main(){
   vec3 up=normalize(vP),V=E.xyz-vP;float dist=length(V);V/=dist;int pl=int(PL.z+.5);
+  if(vD<0.||texture(uCopy,gl_FragCoord.xy*RES.zw).a<dist-.05-dist*.007)discard;   // under the ground, or behind something
   float W=PL.x*1.5708;vec2 q=vU*W;vec2 sc=gl_FragCoord.xy*RES.zw;
   vec3 Tn=normalize(uFu-up*dot(uFu,up)),Bn=normalize(uFv-up*dot(uFv,up));
   float fade=exp(-dist*.018);
@@ -463,11 +464,11 @@ void main(){
   // edge of something standing in front: how much of this pixel it covers
   float a1=texture(uCopy,sc+vec2(px.x,0.)).a,a2=texture(uCopy,sc-vec2(px.x,0.)).a,a3=texture(uCopy,sc+vec2(0.,px.y)).a,a4=texture(uCopy,sc-vec2(0.,px.y)).a;
   float nr=min(b0.a,min(min(a1,a2),min(a3,a4))),fr=max(b0.a,max(max(a1,a2),max(a3,a4)));
-  float edge=nr<dist-.12?sat((min(fr,dist+vD/cs)-b0.a)/max(min(fr,dist+vD/cs)-nr,.05)):0.;
+  float rim=.12+dist*.006,edge=nr<dist-rim?sat((min(fr,dist+vD/cs)-b0.a)/max(min(fr,dist+vD/cs)-nr,.05)):0.;
   // depth of the water: the sea floor is known exactly; the picture's own rounded distances only count for things standing in the water
   float tf=vD/cs,tol=.3+dist*.035;if(bg.a<dist+.02||tf-bg.a+dist>tol&&tf-b0.a+dist<tol)bg=b0;   // the bent ray caught the rim of something: look straight down
   float to=bg.a-dist;
-  float ob=bg.a>8000.||nr<dist-.12?0.:smoothstep(tol,tol*2.,tf-to);
+  float ob=bg.a>8000.||nr<dist-rim?0.:smoothstep(tol,tol*2.,tf-to);
   float th=max(mix(tf,to,ob),0.);
   float hi=smoothstep(18.,75.,dist);th*=mix(1.,4.,hi);          // from high up the sea reads as one deep colour
   vec3 ab=exp(-th*uWa.rgb);
@@ -558,7 +559,7 @@ void main(){vU=aU;vC=aC;vA=aA;vD=distance(aP,E.xyz);gl_Position=VP*vec4(aP,1.);}
 const SPRITE_F = `
 in vec2 vU; in vec4 vC; in float vA,vD; out vec4 O; uniform sampler2D uFx,uScene;
 void main(){float m=texture(uFx,vU).r;float z=texture(uScene,gl_FragCoord.xy*RES.zw).a;m*=vC.a;
-  if(vA<1.5)m*=sat((z-vD)/.35+.15);                  // 0 glow, 1 solid, 2 solid lying on the ground, 3 glow on the ground
+  m*=vA<1.5?sat((z-vD)/.35+.15):sat((z-vD)/(.2+vD*.02)+1.5);                  // 0 glow, 1 solid, 2 solid lying on the ground, 3 glow on the ground
   O=vec4(vC.rgb*m,vA>.5&&vA<2.5?m:0.);}`;
 const WEATHER_V = `
 uniform vec4 uW,uWC; out vec2 vU; out vec4 vC; out float vD;     // kind, size, spread, speed
