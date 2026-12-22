@@ -283,18 +283,20 @@ const menu = { open: false, page: 'map', logp: 0,
 // ------------------------------------------------------------------ picture quality: find the most this phone can do at a steady rate
 let cw = 1, ch = 1, dpr = 1, showFps = store.get('fps') === '1';
 const ORDER = ['low', 'medium', 'high', 'ultra'];
-const auto = { mode: store.get('quality') || 'auto', tier: 'high', scale: .8, sum: 0, n: 0, good: 0, cap: 1, ceil: +(store.get('ceiling') || 3), slow: +(store.get('slow') || 1), hold: 0, fps: 0,
+const auto = { mode: store.get('quality') || 'auto', tier: 'high', scale: .8, sum: 0, n: 0, good: 0, cap: 1, ceil: +(store.get('ceiling') || 3), slow: +(store.get('slow') || 1), hold: 0, big: 0, fps: 0,
   start(gpu) {
     let t = 'high'; if (/Adreno.*[1-6]\d\d|Mali-(T|G[3-7]\d\b)|PowerVR|Intel|SwiftShader|llvmpipe/i.test(gpu)) t = 'medium'; if (/Adreno.*[1-5]\d\d|Mali-T/i.test(gpu)) t = 'low';
     this.tier = this.mode === 'auto' ? store.get('tier') || t : this.mode; if (!Render.TIERS[this.tier]) this.tier = 'high'; this.scale = Render.TIERS[this.tier].max * .85; },
   choose(v) { this.mode = v; store.set('quality', v); if (v !== 'auto') this.set(v); else { this.ceil = 3; store.set('ceiling', 3); } this.cap = 1; },
   set(t) { this.tier = t; Render.setQuality(t); this.scale = Math.min(this.scale, Render.TIERS[t].max); store.set('tier', t); this.sum = this.n = this.good = 0; this.hold = 90; },
   tick(ms) {
-    if (this.hold > 0) { this.hold--; return; }
-    if (ms > 250) return; this.sum += ms; if (++this.n < 40) return;
+    if (this.hold > 0) { this.hold -= ms / 16.7; return; }           // waits are in time, so a slow phone does not wait longer
+    if (ms > 250) { if (++this.big < 4) return; } else this.big = 0;  // one long pause is loading, several are a slow phone
+    this.sum += ms; this.n++; if (this.n < 40 && (this.sum < 700 || this.n < 8)) return;
     const a = this.sum / this.n / this.slow, top = Render.TIERS[this.tier].max, i = ORDER.indexOf(this.tier); this.sum = this.n = 0; this.fps = 1000 / a / this.slow;
     if (a > 20.5) { this.good = 0;
-      if (this.scale > .56) { this.cap = this.scale - .04; this.scale = Math.max(.5, this.scale * (a > 30 ? .8 : .9)); this.hold = 12; }
+      if (a > 36 && this.mode === 'auto' && i > 0) { this.ceil = i - 1; store.set('ceiling', this.ceil); this.cap = 1; this.set(ORDER[i - 1]); }   // far too slow: a smaller picture alone will not do
+      else if (this.scale > .56) { this.cap = this.scale - .04; this.scale = Math.max(.5, this.scale * (a > 30 ? .8 : .9)); this.hold = 12; }
       else if (this.mode === 'auto' && i > 0) { this.ceil = i - 1; store.set('ceiling', this.ceil); this.scale = .8; this.cap = 1; this.set(ORDER[i - 1]); }
     } else if (a < 17.6 && ++this.good > 3) { this.good = 0;
       if (this.scale < Math.min(top, this.cap) - .01) { this.scale = Math.min(top, this.cap, this.scale + .07); this.hold = 12; }

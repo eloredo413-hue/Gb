@@ -12,9 +12,10 @@ OBJ := $(patsubst %,build/%.o,main sound game ui sphere lit.shbin flat.shbin wat
 all: stardrifter.3dsx stardrifter.cia
 stardrifter.3dsx: build/stardrifter.elf build/stardrifter.smdh $(wildcard gen/romfs/*)
 	3dsxtool build/stardrifter.elf $@ --smdh=build/stardrifter.smdh --romfs=gen/romfs
-stardrifter.cia: build/stardrifter.elf build/stardrifter.smdh certs.bin ../tools/cia.py $(wildcard gen/romfs/*)
-	mkromfs3ds gen/romfs build/romfs.bin
-	python3 ../tools/cia.py build/stardrifter.elf build/stardrifter.smdh build/romfs.bin certs.bin $@
+# The CIA needs makerom (github.com/3DSGuy/Project_CTR). Raise RemasterVersion in cia.rsf for updates.
+MAKEROM ?= makerom
+stardrifter.cia: build/stardrifter.elf build/stardrifter.smdh cia.rsf $(wildcard banner.bnr gen/romfs/*)
+	$(MAKEROM) -f cia -o $@ -rsf cia.rsf -target t -exefslogo -elf build/stardrifter.elf -icon build/stardrifter.smdh $(if $(wildcard banner.bnr),-banner banner.bnr)
 build/stardrifter.smdh: gen/icon.png
 	smdhtool --create "Stardrifter" "Explore six tiny planets" "2026" gen/icon.png $@
 build/stardrifter.elf: $(OBJ)

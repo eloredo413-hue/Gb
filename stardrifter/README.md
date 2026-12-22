@@ -53,7 +53,7 @@ volumetric clouds, ambient occlusion and bloom. Graphics quality adapts to the p
 
 `python3 tools/build.py ds` and `python3 tools/build.py 3ds` generate the assets (numpy, scipy, Pillow, ffmpeg; `tex3ds` for 3DS).
 `python3 tools/gba.py` does the same for the GBA (set `GBA_CACHE` to a folder to keep slow renders).
-Then run `make` in `gba/` (devkitARM, libgba, maxmod), `ds/` (BlocksDS) or `3ds/` (devkitARM, libctru, citro3d, 3ds-libvorbisidec; `tools/cia.py` packs the CIA).
+Then run `make` in `gba/` (devkitARM, libgba, maxmod), `ds/` (BlocksDS) or `3ds/` (devkitARM, libctru, citro3d, 3ds-libvorbisidec; makerom packs the CIA from `3ds/cia.rsf`).
 
 In `phone/`, `make` builds `site/game.wasm` (`pip install ziglang`), `make assets` the textures, models and music, `make sounds` the recorded sound effects (credits in `phone/SOUNDS.md`), and `make serve` runs it locally.
 
