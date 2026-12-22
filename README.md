@@ -44,4 +44,4 @@ hardware with a flash cart.
 
 ## Also in this repository
 
-[Stardrifter](stardrifter/), a 3D planet exploration game for Nintendo DS and Nintendo 3DS.
+[Stardrifter](stardrifter/), a 3D planet exploration game for Game Boy Advance, Nintendo DS and Nintendo 3DS.
