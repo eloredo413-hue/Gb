@@ -193,9 +193,6 @@ def song_job(k):
 
 def do_audio(ex):
     ln = list(ex.map(song_job, audio.SONGS))
-    fx = audio.sfx(32000)
-    b = b''.join((v * 32000).astype('<i2').tobytes() for v in fx.values())
-    gz('sfx', struct.pack('<2I', len(fx), 32000) + b''.join(struct.pack('<I', len(v)) for v in fx.values()) + b)
     open(f'{OUT}/songs.json', 'w').write('[' + ', '.join(f'["{k}", {l:.6f}]' for k, l in zip(audio.SONGS, ln)) + ']\n')
 
 

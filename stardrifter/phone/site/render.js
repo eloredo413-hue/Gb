@@ -5,8 +5,8 @@ const Render = (() => {
   const TIERS = {
     low: { name: 'Low', msaa: 2, shadow: 1024, taps: 4, grass: .3, radius: 13, ao: 0, rays: 0, ssr: 0, steps: 6, weather: 150, max: .75 },
     medium: { name: 'Medium', msaa: 4, shadow: 1536, taps: 5, grass: .55, radius: 17, ao: 0, rays: 1, ssr: 0, steps: 8, weather: 300, max: .85 },
-    high: { name: 'High', msaa: 4, shadow: 2048, taps: 7, grass: 1, radius: 21, ao: 1, rays: 1, ssr: 1, steps: 11, weather: 600, max: 1 },
-    ultra: { name: 'Ultra', msaa: 4, shadow: 3072, taps: 10, grass: 1.7, radius: 26, ao: 1, rays: 1, ssr: 1, steps: 18, weather: 1000, max: 1 },
+    high: { name: 'High', msaa: 4, shadow: 2048, taps: 7, grass: 1, radius: 21, ao: 1, rays: 1, ssr: 1, steps: 13, weather: 600, max: 1, wisps: 1, sky: .7, deep: 1 },
+    ultra: { name: 'Ultra', msaa: 4, shadow: 3072, taps: 10, grass: 1.7, radius: 26, ao: 1, rays: 1, ssr: 1, steps: 22, weather: 1000, max: 1, wisps: 1, sky: 1, deep: 1 },
   };
   const lin = c => [16, 8, 0].map(s => Math.pow((c >> s & 255) / 255, 2.2));
   const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -45,12 +45,12 @@ const Render = (() => {
   const use = n => { const o = finish(prog[n]); gl.useProgram(o.p); return o.u; };
   function programs() {
     const q = quality, L = `#define TAPS ${q.taps}\n`;
-    prog.terrain = compile('terrain', TERRAIN_V, SKY + LIGHT + TERRAIN_F, L);
+    prog.terrain = compile('terrain', TERRAIN_V, SKY + LIGHT + TERRAIN_F, L + (q.deep ? '#define DEEP\n' : ''));
     prog.model = compile('model', MODEL_V, SKY + LIGHT + MODEL_F, L);
     prog.leaf = compile('leaf', MODEL_V, SKY + LIGHT + MODEL_F, L + '#define LEAF\n');
     prog.grass = compile('grass', 'uniform sampler3D uNoise;\n' + GRASS_V, SKY + LIGHT + GRASS_F, `#define TAPS ${Math.min(q.taps, 5)}\n`);
     prog.water = compile('water', WATER_V, SKY + LIGHT + WATER_F, L + (q.ssr ? '#define SSR\n' : ''));
-    prog.cloud = compile('cloud', FULL_V, SKY + RAY + CLOUD_F, `#define STEPS ${q.steps}\n`);
+    prog.cloud = compile('cloud', FULL_V, SKY + RAY + CLOUD_F, `#define STEPS ${q.steps}\n${q.wisps ? '#define WISPS\n' : ''}`);
     if (prog.sky) return;
     prog.dTerrain = compile('dTerrain', DEPTH_TV, 'void main(){}');
     prog.dModel = compile('dModel', MODEL_V, DEPTH_F, '#define SHADOW\n');
@@ -269,7 +269,7 @@ const Render = (() => {
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r.dep);
     r.msC = rb(hdr, n); r.msD = rb(gl.DEPTH_COMPONENT24, n); r.ms = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, r.ms); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r.msC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r.msD);
-    r.half = target(hw, hh, hdr); r.cloud = target(hw, hh, hdr);
+    r.half = target(hw, hh, hdr); { const k = quality.sky || .5; r.cloud = target(Math.max(1, w * k | 0), Math.max(1, h * k | 0), hdr); }
     r.ao = target(hw, hh, gl.R8); r.ao2 = target(hw, hh, gl.R8);
     r.ray = target(hw + 1 >> 1, hh + 1 >> 1, gl.R8); r.ray2 = target(hw + 1 >> 1, hh + 1 >> 1, gl.R8);
     let bw = hw, bh = hh;

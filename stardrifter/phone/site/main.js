@@ -10,7 +10,7 @@ const setIcon = (e, i) => { e.style.backgroundPosition = `${i % 10 / 9 * 100}% $
 
 // ------------------------------------------------------------------ loading
 const b64 = { enc: u => btoa(String.fromCharCode(...u)), dec: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)) };   // data files travel as text
-const SIZE = { 'game.wasm': 109869, 'data/models.txt': 2964644, 'data/ground.jpg': 422792, 'data/swatch.jpg': 434260, 'data/leaves.webp': 117380, 'data/fx.png': 96104, 'data/sfx.txt': 1021652, 'data/icons.webp': 245614, 'data/logo.webp': 28000, 'data/songs.json': 169, 'data/planet0.txt': 589688, 'data/planet1.txt': 695964, 'data/planet2.txt': 660240, 'data/planet3.txt': 729252, 'data/planet4.txt': 639488, 'data/planet5.txt': 595712, 'data/globe0.jpg': 253988, 'data/globe1.jpg': 277865, 'data/globe2.jpg': 234868, 'data/globe3.jpg': 288922, 'data/globe4.jpg': 199899, 'data/globe5.jpg': 226548, 'data/land0.jpg': 334158, 'data/mask0.jpg': 593376 };
+const SIZE = { 'game.wasm': 109869, 'data/models.txt': 2964644, 'data/ground.jpg': 422792, 'data/swatch.jpg': 434260, 'data/leaves.webp': 117380, 'data/fx.png': 96104, 'data/fx.mp3': 695267, 'data/sounds.json': 1685, 'data/icons.webp': 245614, 'data/logo.webp': 28000, 'data/songs.json': 169, 'data/planet0.txt': 589688, 'data/planet1.txt': 695964, 'data/planet2.txt': 660240, 'data/planet3.txt': 729252, 'data/planet4.txt': 639488, 'data/planet5.txt': 595712, 'data/globe0.jpg': 253988, 'data/globe1.jpg': 277865, 'data/globe2.jpg': 234868, 'data/globe3.jpg': 288922, 'data/globe4.jpg': 199899, 'data/globe5.jpg': 226548, 'data/land0.jpg': 334158, 'data/mask0.jpg': 593376 };
 const got = {}, total = Object.values(SIZE).reduce((a, b) => a + b);
 async function get(url) {
   for (let n = 0; ; n++) try {
@@ -29,15 +29,47 @@ const loadLook = i => looks[i] = looks[i] || Promise.all([image(`data/land${i}.j
 let globes = [], icons;
 
 // ------------------------------------------------------------------ sound
-const sound = { ctx: null, fx: [], songs: [], want: -1, cur: -1, bufs: {}, on: store.get('sound') !== '0',
+const FX = ['jump', 'step', 'jet', 'crystal', 'blip', 'open', 'back', 'scan', 'found', 'pylon', 'shard', 'hurt', 'boost', 'land', 'pulse', 'chirp', 'growl', 'splash', 'buy', 'deny', 'heal'];
+const BUZZ = { hurt: [40, 30, 60], found: 25, pylon: [30, 40, 30, 40, 80], shard: [60, 60, 60, 60, 140], land: 60, boost: 40, crystal: 12, pulse: 20, splash: 15 };
+const buzz = v => { if (haptic && v && navigator.vibrate) try { navigator.vibrate(v); } catch (e) { /* blocked */ } };
+let haptic = store.get('buzz') !== '0';
+const sound = { ctx: null, songs: [], want: -1, cur: -1, bufs: {}, amb: {}, on: store.get('sound') !== '0', mv: +(store.get('music') ?? .7), ev: +(store.get('effects') ?? .8),
   unlock() {
-    if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; this.ctx = new C(); this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination); this.mus = this.ctx.createGain(); this.mus.gain.value = .55; this.mus.connect(this.out); this.out.gain.value = this.on ? 1 : 0; this.build(); }
+    if (!this.ctx) {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.ctx = new C(), G = to => { const g = c.createGain(); g.connect(to); return g; };
+      const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 6; lim.connect(c.destination);
+      this.out = G(lim); this.wet = c.createBiquadFilter(); this.wet.type = 'lowpass'; this.wet.frequency.value = 20000; this.wet.connect(this.out);
+      this.mus = G(this.out); this.eff = G(this.wet); this.volume();
+      const dec = b => new Promise((ok, no) => c.decodeAudioData(b.slice(0), ok, no));
+      dec(this.raw).then(b => { this.bank = b; }).catch(() => {});
+      for (const k in this.map.amb) get(`data/amb_${k}.mp3`).then(dec).then(b => { const g = G(this.eff), s = c.createBufferSource(); g.gain.value = 0; s.buffer = b; s.loop = true; s.loopStart = .5; s.loopEnd = .5 + this.map.amb[k]; s.connect(g); s.start(0, .5); this.amb[k] = { g, s, v: 0 }; }).catch(() => {});
+    }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     this.music(this.want);
   },
-  build() { const b = this.raw, d = new DataView(b), n = d.getUint32(0, true), sr = d.getUint32(4, true); let o = 8 + n * 4; for (let i = 0; i < n; i++) { const l = d.getUint32(8 + i * 4, true), a = this.ctx.createBuffer(1, l, sr), c = a.getChannelData(0), s = new Int16Array(b, o, l); for (let k = 0; k < l; k++) c[k] = s[k] / 32768; this.fx.push(a); o += l * 2; } },
-  play(i, vol = .5) { if (!this.ctx || !this.fx[i]) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.fx[i]; g.gain.value = i === 1 ? .22 : vol; if (i === 1) s.playbackRate.value = .9 + Math.random() * .2; s.connect(g).connect(this.out); s.start(); },
-  jet(on) { if (!this.ctx) return; if (this.js) { const j = this.js; this.js = null; j.g.gain.linearRampToValueAtTime(0, this.ctx.currentTime + .15); j.s.stop(this.ctx.currentTime + .2); } if (on) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.fx[2]; s.loop = true; g.gain.value = .3; s.connect(g).connect(this.out); s.start(); this.js = { s, g }; } },
+  volume() { if (!this.out) return; this.out.gain.value = this.on ? 1 : 0; this.mus.gain.value = this.mv * .8; this.eff.gain.value = this.ev; },
+  clip(name, vol, rate = 1) { const l = this.map.fx[name]; if (!this.bank || !l) return; const [at, len] = l[Math.random() * l.length | 0], s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.bank; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(this.eff); s.start(0, at, len); },
+  play(i) {
+    const n = FX[i], r = Math.random(); buzz(BUZZ[n]); if (!this.ctx) return;
+    if (n === 'step') { const w = st[1], low = Math.hypot(...v3(62)) - st[92] - st[93] < .7; this.clip('step_' + (st[27] ? 'water' : w === 5 && low ? 'sand' : ['grass', 'sand', 'snow', 'dirt', 'rock', 'grass'][w] || 'rock'), .5, .92 + r * .16); }
+    else this.clip(n, n === 'scan' ? .45 : n === 'blip' ? .6 : .9, ['jump', 'splash', 'growl', 'chirp', 'crystal'].includes(n) ? .92 + r * .16 : 1);
+  },
+  jet(on) { if (!this.ctx) return; const t = this.ctx.currentTime; if (this.js) { const j = this.js; this.js = null; j.g.gain.setTargetAtTime(0, t, .06); j.s.stop(t + .4); } if (on && this.bank) { const [at, len] = this.map.fx.jet[0], s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.bank; s.loop = true; s.loopStart = at; s.loopEnd = at + len; g.gain.value = 0; g.gain.setTargetAtTime(.55, t, .05); s.connect(g).connect(this.eff); s.start(0, at); this.js = { s, g }; } },
+  around(dt) {                                                      // what the place sounds like: wind, birds, water, lava, engines
+    if (!this.ctx || (this.at = (this.at || 0) - dt) > 0) return; this.at = .25;
+    const s = st[0], w = st[1], v = { birds: 0, wind: 0, night: 0, waves: 0, lava: 0, engine: 0 }; let cut = 20000;
+    if (!menu.open || s === ST.TITLE) {
+      if (s === ST.GROUND && w >= 0) {
+        const p = v3(62), r = Math.hypot(...p), day = Math.min(1, Math.max(0, (p[0] * st[94] + p[1] * st[95] + p[2] * st[96]) / r * 3 + .4)), alt = r - st[92], shore = Math.max(0, 1 - Math.max(0, alt - st[93]) / 3.5), high = Math.min(1, Math.max(0, alt / 14));
+        v.wind = [.3, .75, .95, .25, .5, .4][w] * (.7 + high * .7); v.birds = [.75, 0, 0, 0, 0, .55][w] * day; v.night = w === 4 || w === 2 ? 0 : w === 3 ? .55 : (1 - day) * .8;
+        if (w === 4) v.lava = .25 + shore * .9; else if (w !== 2) v.waves = shore * (w === 5 ? 1 : .6);
+        if (st[27]) cut = 900;
+        if (w === 4 && Math.random() < .008) this.clip('thunder', .3, .7 + Math.random() * .3);
+      } else if (s === ST.SPACE) v.engine = .2 + Math.min(1, st[6] / 60) * .6 + st[23] * .2; else if (s === ST.LANDING || s === ST.TAKEOFF) { v.engine = .8; v.wind = .5; } else if (s === ST.TITLE) v.wind = .15;
+    }
+    const t = this.ctx.currentTime; this.wet.frequency.setTargetAtTime(cut, t, .12);
+    for (const k in this.amb) { const a = this.amb[k]; if (Math.abs(a.v - v[k]) > .01) { a.v = v[k]; a.g.gain.setTargetAtTime(v[k], t, .7); } }
+  },
   async music(i) {
     this.want = i; if (!this.ctx || i === this.cur) return;
     this.cur = i; const c = this.ctx;
@@ -69,7 +101,7 @@ function bindInput() {
   T.addEventListener('pointermove', move); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) T.addEventListener(n, up);
   for (const [id, k] of [['#bA', K.A], ['#bB', K.B], ['#bX', K.X], ['#bY', K.Y]]) {
     const b = $(id), off = () => { b.classList.remove('on'); input.held &= ~k; };
-    b.addEventListener('pointerdown', e => { e.preventDefault(); sound.unlock(); b.classList.add('on'); input.held |= k; input.tap |= k; try { b.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) { /* blocked */ } });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); sound.unlock(); b.classList.add('on'); input.held |= k; input.tap |= k; try { b.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } buzz(8); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off);
   }
   const KEY = { Space: K.A, KeyJ: K.B, KeyE: K.X, KeyF: K.Y, Enter: K.START };
@@ -108,7 +140,7 @@ function hud() {
   set('toast', st[11] > .3 ? str(5) + '|' + str(6) + '|' + st[12] : '', v => { const t = $('#toast'); t.classList.toggle('on', !!v); if (!v) return; const [a, b, i] = v.split('|'); t.querySelector('b').textContent = a; t.querySelector('span').textContent = b; setIcon(t.querySelector('.ic'), +i); });
   const ban = ground && st[21] < 3.4 && st[11] <= 0 && !open;
   set('banner', ban ? st[1] + 1 : 0, v => { const b = $('#banner'); if (v) { b.querySelector('b').textContent = str(0, st[1]); b.querySelector('span').textContent = str(1, st[1]); b.style.setProperty('--c', '#' + game.info(st[1], 4).toString(16).padStart(6, '0')); } b.classList.toggle('on', v > 0); });
-  radar(ground && !open);
+  radar(ground && !open && !photo.on);
   if (!play || open) { label.forEach((l, i) => { if (l) { l.remove(); label[i] = null; } }); return; }
   set('lumens', st[5], v => { $('#lumens b').textContent = v; });
   show('#topleft', ground); show('#speed', fly);
@@ -126,6 +158,7 @@ function hud() {
   const r = ground && st[7] >= 0 ? toCss(v3(77)) : null, R = $('#reticle');
   set('ret', !!r, v => { R.style.display = v ? 'block' : 'none'; });
   if (r) { R.style.transform = `translate(${r[0]}px,${r[1]}px)`; R.querySelector('.prog').style.strokeDashoffset = 252 * (1 - Math.min(1, st[8])); }
+  goal(ground);
   // names of the worlds while flying
   const o = st[1] >= 0 ? v3(130 + st[1] * 3) : [0, 0, 0];
   for (let i = 0; i < 7; i++) {
@@ -135,6 +168,33 @@ function hud() {
     label[i].classList.toggle('goal', goal); label[i].style.transform = `translate(calc(${c[0]}px - 50%),${c[1]}px)`; const t = Math.round(d / 10) * 100 + ' km'; if (label[i].lastChild.textContent !== t) label[i].lastChild.textContent = t;
   }
 }
+function goal(on) {                                                // a marker over the next place to go, held at the edge of the screen when it is behind you
+  const n = st[1], G = $('#goal'); let p = null, i = ICON.SHIP;
+  if (on) {
+    const me = v3(62), d = q => Math.hypot(q[0] - me[0], q[1] - me[1], q[2] - me[2]);
+    if (st[16] >> n & 1) p = v3(74); else if (st[32 + n] === 7) { p = v3(103); i = ICON.TEMPLE; }
+    else { i = ICON.PYLON; for (let k = 0; k < 3; k++) if (!(st[32 + n] >> k & 1)) { const q = v3(106 + k * 3); if (!p || d(q) < d(p)) p = q; } }
+    const far = d(p), l = Math.hypot(...p), top = p.map(v => v * (1 + (i === ICON.TEMPLE ? 7 : 4) / l)); if (far < 10) p = null;
+    else {
+      const m = Render.view && Render.view.VP; if (!m) return; const f = k => m[k] * top[0] + m[4 + k] * top[1] + m[8 + k] * top[2] + m[12 + k], w = f(3); let x = f(0), y = f(1); if (w > .1) { x /= w; y /= w; } else { const q = Math.hypot(x, y) || 1; x = x / q * 9; y = y / q * 9; }
+      const W = innerWidth, H = innerHeight, ax = 1 - 76 / W, ay = 1 - (W > H ? 120 : 210) / H, q = Math.max(Math.abs(x) / ax, Math.abs(y) / ay, 1), out = q > 1; x /= q; y /= q;
+      let px = (x * .5 + .5) * W, py = (.5 - y * .5) * H; const box = Math.min(W, H) * .3 + 60; if (px > W - 250 && py > H - 250) W > H ? px = W - 250 : py = H - 280; if (px > W - box && py < box + 60) W > H ? px = W - box : py = box + 60;
+      if (px < 190 && py < 120) py = 120;
+      G.style.transform = `translate(${px}px,${py}px)`; G.classList.toggle('out', out); G.querySelector('b').style.transform = `rotate(${out ? Math.atan2(x * W, y * H) : Math.PI}rad)`;
+      set('goald', Math.round(far), v => { G.querySelector('span').textContent = v + ' m'; }); set('goali', i, v => setIcon(G.querySelector('.ic'), v));
+    }
+  }
+  show('#goal', !!p);
+}
+const photo = { on: false, want: false,
+  open() { menu.close(); this.on = true; last_.photo = 0; $('#photo').classList.remove('hide'); document.body.classList.add('shooting'); },
+  close() { this.on = false; $('#photo').classList.add('hide'); document.body.classList.remove('shooting'); },
+  take() {                                                          // called right after a frame is drawn, while the picture still exists
+    this.want = false; sound.clip('open', .8); buzz(20); const c = el('canvas'); c.width = cw; c.height = ch; c.getContext('2d').drawImage($('#view'), 0, 0); $('#photo').classList.remove('flash'); void $('#photo').offsetWidth; $('#photo').classList.add('flash');
+    const say = t => { const s = $('#photo span'); s.textContent = t; setTimeout(() => { s.textContent = ''; }, 2500); };
+    if (window.AndroidApp) return say(AndroidApp.savePhoto(c.toDataURL('image/jpeg', .94).split(',')[1]) ? 'Saved to your photos' : 'Could not save');
+    c.toBlob(b => { const a = el('a'); a.href = URL.createObjectURL(b); a.download = 'stardrifter.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); say('Picture saved'); }, 'image/jpeg', .94);
+  } };
 const cap = s => s[0] + s.slice(1).toLowerCase();
 let mapRect = null;
 function radar(on) {
@@ -198,18 +258,23 @@ const menu = { open: false, page: 'map', logp: 0,
   guide(m) {
     const sec = (h, r) => { const d = el('dl'); r.forEach(([a, b]) => d.append(el('dt', '', a), el('dd', '', b))); m.append(el('h3', '', h), d); };
     m.append(el('h2', '', 'How to play'), el('p', '', 'Wake the three pylons on each planet to open its ruin, take the star shard inside, and light the Star Gate with all six.'));
-    sec('On foot', [['Left thumb', 'Walk and run'], ['Right thumb', 'Look around'], ['Jump', 'Hold it in the air for the jetpack'], ['Pulse', 'Stuns animals. Cinderhounds bite!'], ['Scan', 'Hold it when a ring marks something new']]);
+    sec('On foot', [['Left thumb', 'Walk and run'], ['Right thumb', 'Look around'], ['Jump', 'Hold it in the air for the jetpack'], ['Pulse', 'Stuns animals. Cinderhounds bite!'], ['Marker', 'Points to the next pylon, the ruin or your ship'], ['Scan', 'Hold it when a ring marks something new']]);
     sec('Radar', [['Green', 'Sleeping pylons'], ['Violet, gold', 'The ruin: closed, open'], ['Orange', 'Your ship'], ['Blue, pink dots', 'Crystals, the landmark']]);
     sec('Flying', [['Left thumb', 'Steer'], ['Boost, Brake', 'Speed up and slow down'], ['Land', 'Shows up over dry, flat ground'], ['Map', 'Tap a planet, then let the autopilot take you']]);
     sec('Keyboard', [['WASD, K L', 'Move, turn the camera (or drag)'], ['Space J E F', 'Jump or boost, pulse or brake, use, scan'], ['M', 'Menu. Game controllers work too']]);
+    sec('Recorded sounds', sound.map.credits.map(([a, b, c]) => [a, `${b}, ${c}`]));
   },
   gfx(m) {
-    m.append(el('h2', '', 'Graphics')); const opts = (h, list, cur, f) => { const o = el('div', 'opts'); list.forEach(([v, t]) => { const b = el('button', v === cur ? 'sel' : '', t); b.onclick = () => { f(v); game.blip(4); this.draw(); }; o.append(b); }); m.append(el('h3', '', h), o); };
+    m.append(el('h2', '', 'Settings')); const opts = (h, list, cur, f) => { const o = el('div', 'opts'); list.forEach(([v, t]) => { const b = el('button', v === cur ? 'sel' : '', t); b.onclick = () => { f(v); game.blip(4); this.draw(); }; o.append(b); }); m.append(el('h3', '', h), o); };
     m.append(el('p', '', 'Automatic raises the quality until your phone starts to struggle, then keeps the best setting that stays smooth.'));
     opts('Quality', [['auto', 'Automatic'], ...Object.entries(Render.TIERS).map(([k, v]) => [k, v.name])], auto.mode, v => auto.choose(v));
     m.append(el('p', '', `Now: ${Render.TIERS[auto.tier].name}, ${Math.round(cw * auto.scale)} x ${Math.round(ch * auto.scale)}`));
+    opts('Frame rate', [[1, 'As smooth as possible'], [2, '30 a second: sharper and cooler']], auto.slow, v => { auto.slow = v; store.set('slow', v); auto.cap = 1; auto.sum = auto.n = 0; });
     opts('Frame counter', [[true, 'Show'], [false, 'Hide']], showFps, v => { showFps = v; store.set('fps', v ? 1 : 0); });
-    opts('Sound', [[true, 'On'], [false, 'Off']], sound.on, v => { sound.on = v; store.set('sound', v ? 1 : 0); sound.unlock(); if (sound.out) sound.out.gain.value = v ? 1 : 0; });
+    opts('Sound', [[true, 'On'], [false, 'Off']], sound.on, v => { sound.on = v; store.set('sound', v ? 1 : 0); sound.unlock(); sound.volume(); });
+    const vol = (h, k, key) => { const l = el('label', 'vol'), r = el('input'); r.type = 'range'; r.min = 0; r.max = 1; r.step = .05; r.value = sound[k]; r.oninput = () => { sound[k] = +r.value; store.set(key, r.value); sound.volume(); }; r.onchange = () => sound.play(3); l.append(el('span', '', h), r); m.append(l); };
+    vol('Music', 'mv', 'music'); vol('Effects', 'ev', 'effects');
+    if (navigator.vibrate) opts('Vibration', [[true, 'On'], [false, 'Off']], haptic, v => { haptic = v; store.set('buzz', v ? 1 : 0); buzz(20); });
     opts('Look speed', [[.65, 'Slow'], [1, 'Normal'], [1.5, 'Fast']], sens, v => { sens = v; store.set('sens', v); });
     opts('Up and down', [[false, 'Normal'], [true, 'Inverted']], invert, v => { invert = v; store.set('invert', v ? 1 : 0); });
     if (st[0] !== ST.TITLE) { const b = el('button', 'link', 'Save and return to the title'); b.onclick = () => { game.to_title(); this.close(); }; m.append(b); }
@@ -218,7 +283,7 @@ const menu = { open: false, page: 'map', logp: 0,
 // ------------------------------------------------------------------ picture quality: find the most this phone can do at a steady rate
 let cw = 1, ch = 1, dpr = 1, showFps = store.get('fps') === '1';
 const ORDER = ['low', 'medium', 'high', 'ultra'];
-const auto = { mode: store.get('quality') || 'auto', tier: 'high', scale: .8, sum: 0, n: 0, good: 0, cap: 1, ceil: +(store.get('ceiling') || 3), hold: 0, fps: 0,
+const auto = { mode: store.get('quality') || 'auto', tier: 'high', scale: .8, sum: 0, n: 0, good: 0, cap: 1, ceil: +(store.get('ceiling') || 3), slow: +(store.get('slow') || 1), hold: 0, fps: 0,
   start(gpu) {
     let t = 'high'; if (/Adreno.*[1-6]\d\d|Mali-(T|G[3-7]\d\b)|PowerVR|Intel|SwiftShader|llvmpipe/i.test(gpu)) t = 'medium'; if (/Adreno.*[1-5]\d\d|Mali-T/i.test(gpu)) t = 'low';
     this.tier = this.mode === 'auto' ? store.get('tier') || t : this.mode; if (!Render.TIERS[this.tier]) this.tier = 'high'; this.scale = Render.TIERS[this.tier].max * .85; },
@@ -227,7 +292,7 @@ const auto = { mode: store.get('quality') || 'auto', tier: 'high', scale: .8, su
   tick(ms) {
     if (this.hold > 0) { this.hold--; return; }
     if (ms > 250) return; this.sum += ms; if (++this.n < 40) return;
-    const a = this.sum / this.n, top = Render.TIERS[this.tier].max, i = ORDER.indexOf(this.tier); this.sum = this.n = 0; this.fps = 1000 / a;
+    const a = this.sum / this.n / this.slow, top = Render.TIERS[this.tier].max, i = ORDER.indexOf(this.tier); this.sum = this.n = 0; this.fps = 1000 / a / this.slow;
     if (a > 20.5) { this.good = 0;
       if (this.scale > .56) { this.cap = this.scale - .04; this.scale = Math.max(.5, this.scale * (a > 30 ? .8 : .9)); this.hold = 12; }
       else if (this.mode === 'auto' && i > 0) { this.ceil = i - 1; store.set('ceiling', this.ceil); this.scale = .8; this.cap = 1; this.set(ORDER[i - 1]); }
@@ -246,11 +311,12 @@ function frame(dt) {
   sync(); Render.buildStep();
   game.draw(Math.max(1.05, cw / ch * .62));
   if (Render.ready() || st[1] < 0 || st[0] !== ST.TITLE) Render.frame(st, cw, ch, { scale: auto.scale, map: mapRect });
-  hud();
+  hud(); sound.around(dt); if (photo.want) photo.take();
 }
 function loop(now) {
   if (!running) return; requestAnimationFrame(loop);
   if (menu.open && ++ticks % 3) return;                           // the menu does not need a fast picture behind it
+  if (auto.slow > 1 && last && now - last < 28) return;
   const ms = last ? now - last : 16.7; last = now;
   if (!menu.open && Render.ready()) auto.tick(ms);
   try { frame(Math.min(.05, Math.max(.001, ms / 1000))); } catch (e) { running = false; fail(e); }
@@ -259,10 +325,10 @@ function loop(now) {
 function fail(e) { console.error(e); const l = $('#load'); l.classList.remove('done', 'hide'); l.querySelector('.bar').classList.add('hide'); l.querySelector('p').textContent = `Stardrifter could not run here.\n${e && e.message || e}`; }
 
 async function boot() {
-  const need = { models: get('data/models.txt').then(unzip), ground: image('data/ground.jpg'), swatch: image('data/swatch.jpg'), leaves: image('data/leaves.webp'), fx: image('data/fx.png'), sfx: get('data/sfx.txt').then(unzip), icons: image('data/icons.webp'), logo: image('data/logo.webp'), songs: get('data/songs.json').then(b => JSON.parse(new TextDecoder().decode(b))), wasm: get('game.wasm') };
+  const need = { models: get('data/models.txt').then(unzip), ground: image('data/ground.jpg'), swatch: image('data/swatch.jpg'), leaves: image('data/leaves.webp'), fx: image('data/fx.png'), sfx: get('data/fx.mp3'), sounds: get('data/sounds.json').then(b => JSON.parse(new TextDecoder().decode(b))), icons: image('data/icons.webp'), logo: image('data/logo.webp'), songs: get('data/songs.json').then(b => JSON.parse(new TextDecoder().decode(b))), wasm: get('game.wasm') };
   const planets = [0, 1, 2, 3, 4, 5].map(i => get(`data/planet${i}.txt`).then(unzip)); globes = [0, 1, 2, 3, 4, 5].map(i => image(`data/globe${i}.jpg`));
   const first = loadLook(0), a = {}; for (const k in need) a[k] = await need[k];
-  icons = a.icons; sound.raw = a.sfx; sound.songs = a.songs; $('#logo').src = a.logo.src;
+  icons = a.icons; sound.raw = a.sfx; sound.map = a.sounds; sound.songs = a.songs; $('#logo').src = a.logo.src;
   const S = Render.scene, env = { begin: S.begin, sky: S.sky, model: S.model, globe: S.globe, terrain: S.terrain, fx: S.fx, quad: S.quad, streak: S.streak,
     planet(i) { loadLook(i); Render.loadPlanet(i); }, ready: () => Render.ready() ? 1 : 0, music: i => sound.music(i), sfx: i => sound.play(i), loop: on => sound.jet(on),
     load(p, n) { const s = store.get('save'); if (!s) return 0; try { const d = b64.dec(s); if (d.length !== n) return 0; new Uint8Array(game.memory.buffer, p, n).set(d); return 1; } catch (e) { return 0; } },
@@ -280,11 +346,14 @@ async function boot() {
   $('#cont').onclick = () => startGame(0); $('#fresh').onclick = () => { if (st[19]) $('#confirm').classList.remove('hide'); else startGame(1); }; $('#yes').onclick = () => startGame(1); $('#no').onclick = () => $('#confirm').classList.add('hide');
   $('#titleGfx').onclick = () => { sound.unlock(); menu.toggle('gfx'); }; $('#story button').onclick = () => { sound.unlock(); input.tap |= K.A; }; $('#ending button').onclick = () => { input.tap |= K.A; }; $('#title').addEventListener('pointerdown', () => sound.unlock());
   $('#menuBtn').onclick = () => { sound.unlock(); menu.toggle(); }; $('#close').onclick = () => menu.close(); document.querySelectorAll('nav [data-p]').forEach(b => { b.onclick = () => { menu.page = b.dataset.p; game.blip(4); menu.draw(); }; });
+  $('#photo .big').onclick = () => { photo.want = true; }; $('#photo .link').onclick = () => { photo.close(); game.blip(6); }; $('#photoBtn').onclick = () => photo.open();
+  const full = $('#fullBtn'), de = document.documentElement; if (!window.AndroidApp && document.fullscreenEnabled && de.requestFullscreen) { full.classList.remove('hide'); full.onclick = () => { sound.unlock(); document.fullscreenElement ? document.exitFullscreen() : de.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.unlock && 0).catch(() => full.classList.add('hide')); }; }
+  window.appBack = () => { if (photo.on) photo.close(); else if (menu.open) menu.close(); else if (st[0] === ST.GROUND || st[0] === ST.SPACE) menu.toggle('map'); else return false; return true; };   // Android's back gesture
   setIcon($('#lumens .ic'), ICON.CRYSTAL);
   sync(); running = true; requestAnimationFrame(loop);
   $('#load').classList.add('done'); setTimeout(() => $('#load').classList.add('hide'), 700);
   for (let i = 1; i < 6; i++) await loadLook(i);
 }
-window.Stardrifter = { auto, menu, input, sound, frame, get game() { return game; }, get st() { return st; }, pause(p) { running = !p; if (!p) { last = 0; requestAnimationFrame(loop); } } };
+window.Stardrifter = { photo, auto, menu, input, sound, frame, get game() { return game; }, get st() { return st; }, pause(p) { running = !p; if (!p) { last = 0; requestAnimationFrame(loop); } } };
 boot().catch(fail);
 }

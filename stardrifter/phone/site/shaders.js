@@ -135,6 +135,11 @@ void main(){
   float big=texture(uNoise,vP*.021).b*.6+texture(uNoise,vP*.09).b*.4;
   float sl=1.-dot(N,up);
   // ground, then shore, then cliff, each blended by its own relief so stones poke through grass
+#ifdef DEEP
+  if(dist<24.){                    // the relief of the ground shifts with the eye, so stones and clods stand up
+    vec2 vt=vec2(dot(V,Tn),dot(V,Bn))/max(dot(V,up),.3)*.034*(1.-dist/24.);float ly=mk.g>.5?uTex.y:uTex.x;
+    vec2 o=vec2(0.);for(int i=0;i<4;i++)o=mix(o,vt*(gn(q+o,ly,dx,dy).z-.62),.7);q+=o;}
+#endif
   vec4 c0=gc(q,uTex.x,dx,dy),n0=gn(q,uTex.x,dx,dy);
   vec2 q2=q*.31+.37;c0.rgb=mix(c0.rgb,gc(q2,uTex.x,dx*.31,dy*.31).rgb,.38);
   vec3 det=c0.rgb/uMean.x;vec2 bump=n0.xy*2.-1.;float rel=n0.z;
@@ -339,6 +344,13 @@ void main(){
   vec3 d=ray(vT),up=normalize(E.xyz);float R=PL.x;
   vec3 c=skyBase(d);
   float sp=AMB.w;
+  if(PL.z>1.5&&PL.z<2.5&&sp<.5&&SUN.w<.75){   // curtains of light over the frozen world at night
+    vec3 ax=normalize(cross(up,vec3(.3,.9,.2))),ay=cross(up,ax);float e=dot(d,up);
+    if(e>.04){vec3 a=vec3(0.);for(int i=0;i<14;i++){float k=float(i)/14.;vec2 p=vec2(dot(d,ax),dot(d,ay))/(e+.12)*(.55+.5*k);
+      float w=texture(uNoise,vec3(p*.11+vec2(T*.004,0.),T*.006)).b,l=1.-smoothstep(0.,.055,abs(w-.5+.03*sin(p.x*3.+T*.3)));l*=.45+.9*texture(uNoise,vec3(p.x*.9,p.y*.12,T*.03)).r;
+      a+=l*mix(vec3(.08,1.,.5),vec3(.5,.16,1.),k)*exp(-k*1.7);}
+      c+=a*.16*smoothstep(.04,.3,e)*smoothstep(.75,.2,SUN.w);}
+  }
   float night=max(sp,(1.-SUN.w)*.9*smoothstep(-.02,.25,dot(d,up)));
   if(night>.01){                   // stars and gas clouds
     vec3 n=d*1.1+vec3(.3,.1,.7);
@@ -483,6 +495,9 @@ float dens(vec3 p){
   float n=smoothstep(1.-CLD.x,1.32-CLD.x,a);
   n*=smoothstep(0.,.18,h)*smoothstep(1.,.35+.4*n,h);
   float e=texture(uNoise,p*.085+vec3(0.,T*.006,0.)).g;
+#ifdef WISPS
+  if(n>.01)e-=(texture(uNoise,p*.27+vec3(T*.004,0.,T*.007)).g-.45)*.5*(1.-n*.6);
+#endif
   return sat(n*1.25-(1.-e)*.5*(1.-n*.55));
 }
 void main(){
