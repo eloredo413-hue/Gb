@@ -4,6 +4,7 @@
 #include <tex3ds.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../../common/game.h"
 #include "lit_shbin.h"
 #include "flat_shbin.h"
@@ -30,7 +31,20 @@ static void prog_load(Prog *p, const u8 *bin, u32 size, bool model) {
     AttrInfo_AddLoader(&p->a, model ? 3 : 2, GPU_UNSIGNED_BYTE, 4);
     if (model) AttrInfo_AddLoader(&p->a, 4, GPU_UNSIGNED_BYTE, 4);
 }
-static inline void uni(int u, float x, float y, float z, float w) { C3D_FVUnifSet(GPU_VERTEX_SHADER, u, x, y, z, w); }
+#ifdef NANCHECK
+static int nans;
+static void nanck(const float *f, int n, int w) {
+    for (int i = 0; i < n; i++) {
+        u32 v; memcpy(&v, f + i, 4);
+        if ((v & 0x7f800000) == 0x7f800000 && nans++ < 40) { FILE *o = fopen("sdmc:/nan.txt", "ab"); fprintf(o, "%d comp %d\n", w, i); fclose(o); }
+    }
+}
+static void mtxck(int s, int u, const C3D_Mtx *m) { nanck((const float *)m, 16, u); C3D_FVUnifMtx4x4(s, u, m); }
+#define C3D_FVUnifMtx4x4 mtxck
+#else
+#define nanck(...)
+#endif
+static inline void uni(int u, float x, float y, float z, float w) { nanck((float[]){ x, y, z, w }, 4, u); C3D_FVUnifSet(GPU_VERTEX_SHADER, u, x, y, z, w); }
 static inline void univ(int u, V3 v, float w) { uni(u, v.x, v.y, v.z, w); }
 static inline void unic(int u, u32 c, float k, float w) { uni(u, (c >> 16) * k / 255, (c >> 8 & 255) * k / 255, (c & 255) * k / 255, w); }
 static inline u32 abgr(u32 c, int a) { return c >> 16 | (c & 0xff00) | (c & 255) << 16 | (u32)a << 24; }
@@ -234,6 +248,7 @@ void r_begin(const Camera *c, const Env *e) {
             if (i < 128) d[i] = v;
             if (i > 0) d[i + 127] = v - d[i - 1];
         }
+        nanck(d, 256, 1000);
         FogLut_FromArray(&foglut, d);
     }
     fog(false);
@@ -586,12 +601,38 @@ static void debug_script(void) {                                  // sdmc:/cmd.t
 }
 #endif
 
+// ------------------------------------------------------------------ startup monitor
+// If the first frames never finish, say where it stopped: on the bottom screen and in sdmc:/3ds/stardrifter-log.txt
+static volatile int stage, frames;
+static bool isnew3;
+static void monitor(void *arg) {
+    int s = -1, f = -1, still = 0;
+    while (frames < 120 && still < 75) {
+        svcSleepThread(200000000LL);
+        if (s == stage && f == frames) still++; else still = 0;
+        s = stage; f = frames;
+    }
+    if (frames >= 120) return;
+    char t[200];
+    snprintf(t, sizeof t, "Stardrifter stopped while starting\nstage %d frame %d new %d\nlinear free %lu vram free %lu\n", s, f, isnew3, (unsigned long)linearSpaceFree(), (unsigned long)vramSpaceFree());
+    mkdir("sdmc:/3ds", 0777);
+    FILE *o = fopen("sdmc:/3ds/stardrifter-log.txt", "wb");
+    if (o) { fputs(t, o); fclose(o); }
+    consoleInit(GFX_BOTTOM, NULL);
+    printf("%s\nPlease send a photo of this screen.\nHold POWER to turn off.\n", t);
+}
+
 int main(void) {
     osSetSpeedupEnable(true);
     gfxInitDefault();
     romfsInit();
     bool isnew = false;
     APT_CheckNew3DS(&isnew);
+    isnew3 = isnew;
+    s32 prio = 0x30;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    threadCreate(monitor, NULL, 16 * 1024, prio - 2, -2, true);
+    stage = 1;
     C3D_Init(0x180000);
     prog_load(&lit, lit_shbin, lit_shbin_size, true);
     prog_load(&flat, flat_shbin, flat_shbin_size, false);
@@ -608,6 +649,7 @@ int main(void) {
     C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, aa);
     C3D_RenderTargetSetOutput(bot, GFX_BOTTOM, GFX_LEFT, fmt);
 
+    stage = 2;
     char b[24];
     tex(&t_atlas, "atlas", false, true); tex(&t_fol, "foliage", false, true); tex(&t_fx, "fx", false, true); tex(&t_font, "font", false, false);
     tex(&t_logo, "logo", false, false); tex(&t_icons, "icons", false, false);
@@ -618,6 +660,7 @@ int main(void) {
         snprintf(b, sizeof b, "planet%d.bin", i);
         planet_parse(&planets[i], load(b, NULL, false), true);
     }
+    stage = 3;
     make_gloss();
     models = load("models.bin", NULL, true);
     for (int i = 0; i < 2; i++) qbuf[i] = linearAlloc(MAXQ * sizeof(QV));
@@ -629,8 +672,11 @@ int main(void) {
     Mtx_Identity(&ident);
     Mtx_OrthoTilt(&proj2d[0], 0, 320, 192, 0, 1, -1, true);
     Mtx_OrthoTilt(&proj2d[1], 0, 256, 192, 0, 1, -1, true);
+    stage = 4;
     snd_init();
+    stage = 5;
     game_init();
+    stage = 6;
     u64 last = svcGetSystemTick();
     bool was3d = false;
     while (aptMainLoop()) {
@@ -690,8 +736,10 @@ int main(void) {
         d_target(1);
         ui_draw();
         leave();
+        for (int i = 0; i < qn; i++) nanck(&qbuf[qf][i].x, 5, 2000);
         GSPGPU_FlushDataCache(qbuf[qf], qn * sizeof(QV));
         C3D_FrameEnd(0);
+        frames++;
     }
     snd_exit();
     C3D_Fini();

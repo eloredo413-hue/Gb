@@ -57,9 +57,13 @@
 	add r2.w, r2.w, r6.y
 	min outclr, k.yyyy, r2
 	mov r3, intex
+	; the GPU hangs unless every component of an output is written
+	mov r4, k.xxxx
 	mul r4.xy, tc0.xy, r3.xy
-	add outt0.xy, tc0.zw, r4.xy
+	add r4.xy, tc0.zw, r4.xy
+	mov outt0, r4
 	mul r4.xy, tc1.xy, r3.xy
-	add outt1.xy, tc1.zw, r4.xy
+	add r4.xy, tc1.zw, r4.xy
+	mov outt1, r4
 	end
 .end

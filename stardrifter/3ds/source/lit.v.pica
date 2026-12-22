@@ -68,6 +68,7 @@
 	mov r8.w, misc.x
 	mov outclr, r8
 	; gloss lookup
+	mov r10, k.xxxx
 	dp3 r10.x, camR, r3
 	dp3 r10.y, camU, r3
 	mov r11, q

@@ -128,7 +128,7 @@ AccessControlInfo:
     - y2r:u
 SystemControlInfo:
   SaveDataSize: 0KB
-  RemasterVersion: 2               # the title's version, raise for every release
+  RemasterVersion: 3               # the title's version, raise for every release
   StackSize: 0x40000
   Dependency:
     ac: 0x0004013000002402L
