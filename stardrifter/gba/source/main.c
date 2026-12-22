@@ -1,9 +1,8 @@
 // Stardrifter for Game Boy Advance: game logic, cameras and scenes.
 // Map positions are 10.22 fixed-point texels that wrap by themselves; heights are 8.8 steps (18 steps per unit, 7 texels per unit).
-#include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include <stdarg.h>
 #include "engine.h"
+#include "sdsave.h"
 #include "soundbank.h"
 
 const char SAVETYPE[] __attribute__((used, aligned(4))) = "SRAM_V113";
@@ -27,27 +26,45 @@ static const u8 PMUS[6] = { MUS_LUSH, MUS_DRY, MUS_COLD, MUS_ODD, MUS_FIRE, MUS_
 static const u16 MODS[] = { MUS_LIST }, SFXS[] = { SFX_LIST };
 #include "text.h"
 
+// the real sprintf needs six kilobytes of internal RAM; here only %d and %s are used
+static void fmt(char *o, const char *f, ...) {
+    va_list v;
+    va_start(v, f);
+    for (; *f; f++) {
+        if (*f != '%') { *o++ = *f; continue; }
+        if (*++f == 's') { for (const char *s = va_arg(v, const char *); *s; ) *o++ = *s++; continue; }
+        int d = va_arg(v, int), n = 0;
+        char t[12];
+        if (d < 0) *o++ = '-', d = -d;
+        do t[n++] = '0' + d % 10; while (d /= 10);
+        while (n) *o++ = t[--n];
+    }
+    *o = 0;
+    va_end(v);
+}
+
 typedef struct { u32 magic, crystals[6]; u8 log[6], pylons[6], shards, upgrades, visited, ended; s32 lumens, where; u32 sum; } Save;
 static Save sv;
 static struct { u32 x, y; s32 z; int yaw, hor; } cam;                   // terrain camera
-static EW s16 sintab[2048];
+#include "tables.h"
 static EW u8 screenbuf[240 * 160] __attribute__((aligned(4)));
 static u8 ybmem[128] __attribute__((aligned(128)));
 #define yb (ybmem + 8)
 #define NSNAP 24
 static EW u8 snap[NSNAP][120] __attribute__((aligned(4)));
 static u8 lut[8][256] __attribute__((aligned(4)));
-static u8 half[128];
 static u8 full[120];
-typedef struct { s32 z, dz, scale, drop; } Step;
-static EW Step steps[2][112];
-static int nsteps[2];
+#define LODS 5
+static int lod;                                                         // level of detail of the terrain, 0 is the finest
 static u32 skytab[160];
 static int state, st, pl, frame;                                        // st counts ticks in this state
 static u32 keys, down;
 
 // ------------------------------------------------------------------ display
 static volatile int vbl, ready;
+#define TICKS() (*(vu16 *)0x04000108)                                     // timer 2: 1024 cycles each, 274 per screen refresh
+#define REFRESH 274
+static volatile u16 shownat;                                                // when the last picture appeared
 static u16 *back = (u16 *)0x0600a000;
 static EW OBJATTR oam[128];
 static int noam;
@@ -58,6 +75,7 @@ static int fadelvl, fadewhite;                                  // screen fade 0
 static void vblank(void) {
     vbl++;
     if (ready) {
+        shownat = TICKS();
         CpuFastSet(oam, OAM, 256);                                      // not DMA: this interrupts the main loop's transfers
         if (paldirty) { CpuFastSet(pal, BG_PALETTE, 128); paldirty = false; }
         if (herowant != herof) { CpuFastSet(hero_bin + herowant * 4096, (void *)0x06014000, 1024); herof = herowant; }
@@ -70,11 +88,34 @@ static void vblank(void) {
     REG_IME = 1;
     mmFrame();
 }
+static int sdtime;                                                       // time the SD card took of this picture
+static int pace = 2, lastflip, workt, terrt, calm, late, hold, wait_ = 120;
+// Every picture stays up for the same number of refreshes. When the work gets close to that time the terrain is drawn
+// with fewer steps; only if that is not enough does the pace go down from 30 to 20 pictures a second, and it stays there for a while.
+static void govern(void) {
+    static const u8 SAVED[LODS] = { 0, 15, 28, 38, 47 };                // percent of the terrain time that each level saves
+    int room = pace * REFRESH - 34, full_ = terrt * 100 / (100 - SAVED[lod]);
+#define AT(l) (workt + (full_ * (SAVED[lod] - SAVED[l])) / 100)
+    if (hold > 0) hold--;
+    workt -= sdtime;
+    if (workt > room) {
+        calm = 0;
+        if (lod < LODS - 1) lod++;
+        else if (pace == 2 && workt > 2 * REFRESH && ++late > 12) { pace = 3; late = 0; hold = wait_; if (wait_ < 1920) wait_ *= 2; while (lod && AT(lod - 1) < 3 * REFRESH - 40) lod--; }
+        return;
+    }
+    if (++calm < 50) return;
+    calm = 0; late = 0;
+    if (pace == 3 && !hold && AT(LODS - 1) < 2 * REFRESH - 30) pace = 2, lod = LODS - 1;
+    else if (lod && AT(lod - 1) < room - 24) lod--;
+}
 static void flip(void) {
     for (int i = noam; i < 128; i++) oam[i].attr0 = ATTR0_DISABLED;
     noam = 0;
+    while (vbl - lastflip < pace - 1) VBlankIntrWait();
     ready = 1;
     while (ready) VBlankIntrWait();
+    lastflip = vbl;
     back = back == (u16 *)0x0600a000 ? (u16 *)0x06000000 : (u16 *)0x0600a000;
 }
 // shape/size codes: size is width | height << 8
@@ -102,50 +143,79 @@ static int textw(int f, const char *s) { int w = 0; const u8 *g; while (*s) w +=
 static const struct { u16 tile, w, h, ow, oh; } CAN[4] = { { T_CAN, 192, 32, 64, 32 }, { 840, 192, 32, 64, 32 }, { 800, 128, 16, 32, 16 }, { 832, 32, 16, 32, 16 } };
 static EW u32 canbuf[192 * 32 / 8];
 static EW char canstr[4][80];
-static void can_px(int k, int x, int y, int c) {
-    if (x < 0 || y < 0 || x >= CAN[k].w || y >= CAN[k].h) return;
-    int ow = CAN[k].ow, t = (x / ow) * (ow * CAN[k].oh / 64) + (y >> 3) * (ow >> 3) + ((x % ow) >> 3);
-    u32 *p = &canbuf[t * 8 + (y & 7)];
-    int s = (x & 7) * 4;
-    *p = (*p & ~(15u << s)) | (u32)c << s;
-}
-static void can_text(int k, int f, int x, int y, const char *s, int col) {   // col: 3 white, 6 gold, 9 cyan
-    int hh = f ? 17 : 12;
+static HOT void can_text(int k, int f, int x, int y, const char *s, int col) {   // col: 3 white, 6 gold, 9 cyan
+    int hh = f ? 17 : 12, sh = CAN[k].ow == 64 ? 6 : 5, om = CAN[k].ow - 1, tn = CAN[k].ow * CAN[k].oh >> 6, w = CAN[k].w, h = CAN[k].h;
+#define PX4(X, Y, C) do { int X_ = X, Y_ = Y; if ((u32)X_ < (u32)w && (u32)Y_ < (u32)h) { u32 *p_ = &canbuf[((X_ >> sh) * tn + (Y_ >> 3) * ((om + 1) >> 3) + ((X_ & om) >> 3)) * 8 + (Y_ & 7)]; int s_ = (X_ & 7) * 4; *p_ = (*p_ & ~(15u << s_)) | (u32)(C) << s_; } } while (0)
     for (; *s; s++) {
+        int c = *s - 32;
         const u8 *g;
-        int a = glyph(f, *s, &g);
-        for (int j = 0; j < hh; j++) for (int i = 0; i < hh; i++) if (g[j * 256 + i] > 1) can_px(k, x + i, y + j + 1, 1), can_px(k, x + i + 1, y + j + 1, 1);
-        for (int j = 0; j < hh; j++) for (int i = 0; i < hh; i++) { int v = g[j * 256 + i]; if (v) can_px(k, x + i, y + j, v > 2 ? col : v == 2 ? col - 1 : 1); }
-        x += a;
+        int gi = c;
+        if (f) { if (gi >= 60) gi -= 32; int q = gi * 137 >> 11; g = font_bin + (60 + q * 17) * 256 + (gi - q * 15) * 17; }
+        else { int q = gi * 98 >> 11; g = font_bin + q * 12 * 256 + (gi - q * 21) * 12; }
+        if (c) {
+            for (int j = 0; j < hh; j++) for (int i = 0; i < hh; i++) if (g[j * 256 + i] > 1) { PX4(x + i, y + j + 1, 1); PX4(x + i + 1, y + j + 1, 1); }
+            for (int j = 0; j < hh; j++) for (int i = 0; i < hh; i++) { int v = g[j * 256 + i]; if (v) PX4(x + i, y + j, v > 2 ? col : v == 2 ? col - 1 : 1); }
+        }
+        x += FONT_ADV[f][gi];
     }
 }
+static struct { int k, x, xb, col, colb, f; const char *p; char a[48], b[64]; } job = { .k = -1 };     // one canvas at a time is drawn, a few letters per picture
+static bool canok[4];
 static bool can_new(int k, const char *key) {
-    if (!strncmp(canstr[k], key, 79)) return false;
-    strncpy(canstr[k], key, 79);
+    if (!strcmp(canstr[k], key)) return false;
+    strcpy(canstr[k], key);
     memset(canbuf, 0, sizeof canbuf);
     return true;
 }
-static void can_box(int k, int w) {
-    int x0 = (CAN[k].w - w) / 2;
-    for (int y = 0; y < CAN[k].h; y++) for (int x = 0; x < w; x++) {
-        int e = (x < 2 && (y < 2 || y >= CAN[k].h - 2)) || (x >= w - 2 && (y < 2 || y >= CAN[k].h - 2));
-        if (!e) can_px(k, x0 + x, y, y == 0 || y == CAN[k].h - 1 || x == 0 || x == w - 1 ? 11 : 10);
+static void can_box(int k, int bw) {
+    int sh = CAN[k].ow == 64 ? 6 : 5, om = CAN[k].ow - 1, tn = CAN[k].ow * CAN[k].oh >> 6, w = CAN[k].w, h = CAN[k].h, x0 = (w - bw) >> 1, x1 = x0 + bw;
+    for (int x = x0 & ~7; x < x1; x += 8) {                             // eight pixels at a time
+        u32 m = ~0u;
+        if (x < x0) m &= ~0u << (x0 - x) * 4;
+        if (x1 - x < 8) m &= ~0u >> (8 - (x1 - x)) * 4;
+        u32 *p = &canbuf[((x >> sh) * tn + ((x & om) >> 3)) * 8];
+        for (int y = 0; y < h; y++) p[(y >> 3) * ((om + 1) >> 3) * 8 + (y & 7)] = (y == 0 || y == h - 1 ? 0xbbbbbbbb : 0xaaaaaaaa) & m;
     }
+    for (int y = 2; y < h - 2; y++) { PX4(x0, y, 11); PX4(x1 - 1, y, 11); }
+    for (int i = 0; i < 4; i++) { int y = i & 1 ? h - 1 - (i >> 1) : i >> 1; PX4(x0, y, 0); PX4(x0 + 1, y, 0); PX4(x1 - 1, y, 0); PX4(x1 - 2, y, 0); }
 }
-static void can_send(int k) { memcpy((void *)(0x06010000 + CAN[k].tile * 32), canbuf, CAN[k].w * CAN[k].h / 2); }
+static void can_send(int k) { CpuFastSet(canbuf, (void *)(0x06010000 + CAN[k].tile * 32), CAN[k].w * CAN[k].h / 8); }
 static void can_show(int k, int x, int y) {
+    if (!canok[k]) return;
     int n = CAN[k].w / CAN[k].ow, t = CAN[k].ow * CAN[k].oh / 64;
     for (int i = 0; i < n; i++) obj(x + i * CAN[k].ow, y, CAN[k].tile + i * t, TXBANK, 1, CAN[k].ow == 64 ? 3 : 2, 0);
 }
 static void can_lines(int k, int f, const char *a, const char *b, int ca, int cb, bool box) {
     char key[80];
-    snprintf(key, 80, "%d%.38s|%.38s", box, a, b);
-    if (!can_new(k, key)) return;
-    int wa = textw(f, a), wb = textw(0, b), w = CAN[k].w;
-    if (box) can_box(k, (wa > wb ? wa : wb) + 14 > w ? w : (wa > wb ? wa : wb) + 14);
-    can_text(k, f, (w - wa) / 2, b[0] ? (f ? 1 : 4) : (CAN[k].h - 12) / 2, a, ca);
-    if (b[0]) can_text(k, 0, (w - wb) / 2, 17, b, cb);
+    int l = 0;
+    key[l++] = '0' + box;
+    for (const char *s = a; *s && l < 39; ) key[l++] = *s++;
+    key[l++] = '|';
+    for (const char *s = b; *s && l < 79; ) key[l++] = *s++;
+    key[l] = 0;
+    if (strcmp(canstr[k], key)) {
+        if (job.k >= 0 && job.k != k) { canok[k] = false; return; }     // another one is being drawn
+        can_new(k, key);
+        canok[k] = false;
+        strncpy(job.a, a, 47); strncpy(job.b, b, 63);
+        int wa = textw(f, a), wb = textw(0, b), w = CAN[k].w;
+        if (box) can_box(k, (wa > wb ? wa : wb) + 14 > w ? w : (wa > wb ? wa : wb) + 14);
+        job.k = k; job.f = f; job.col = ca; job.colb = cb; job.p = job.a;
+        job.x = (w - wa) / 2; job.xb = (w - wb) / 2;
+        return;
+    }
+    if (job.k != k) return;
+    char part[8];
+    int n = 0, two = job.b[0], h = CAN[k].h;
+    bool second = job.p >= job.b && job.p < job.b + sizeof job.b;
+    while (n < 6 && *job.p) part[n++] = *job.p++;
+    part[n] = 0;
+    if (second) can_text(k, 0, job.xb, 17, part, job.colb), job.xb += textw(0, part);
+    else can_text(k, job.f, job.x, two ? (job.f ? 1 : 4) : (h - 12) / 2, part, job.col), job.x += textw(job.f, part);
+    if (*job.p) return;
+    if (!second && two) { job.p = job.b; return; }
     can_send(k);
+    job.k = -1; canok[k] = true;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -154,9 +224,9 @@ static u32 rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; retu
 static int rr(int a, int b) { return a + (int)(rnd() >> 8) % (b - a + 1); }
 static int bits(u32 v) { int n = 0; for (; v; v &= v - 1) n++; return n; }
 static int clamp(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
-static int isq(u32 v) { u32 r = 0, b = 1u << 30; while (b > v) b >>= 2; while (b) { if (v >= r + b) v -= r + b, r = (r >> 1) + b; else r >>= 1; b >>= 2; } return r; }
+static HOT int isq(u32 v) { u32 r = 0, b = 1u << 30; while (b > v) b >>= 2; while (b) { if (v >= r + b) v -= r + b, r = (r >> 1) + b; else r >>= 1; b >>= 2; } return r; }
 static int angdiff(int a, int b) { return (s16)(a - b); }
-static int atan2i(int y, int x) {                                       // 0..65535, 0 along +x
+static HOT int atan2i(int y, int x) {                                       // 0..65535, 0 along +x
     int ax = ABS(x), ay = ABS(y);
     if (!ax && !ay) return 0;
     while (ax > 32000 || ay > 32000) ax >>= 1, ay >>= 1;
@@ -174,15 +244,64 @@ static int curmus = -1;
 static void music(int m) { if (m != curmus) { curmus = m; mmStart(MODS[m], MM_PLAY_LOOP); mmSetModuleVolume(700); } }
 static bool has(int u) { return sv.upgrades >> u & 1; }
 static u32 checksum(void) { const u8 *p = (u8 *)&sv; u32 h = 2166136261u; for (unsigned i = 0; i < sizeof sv - 4; i++) h = (h ^ p[i]) * 16777619u; return h; }
+// The save lives in the cartridge's battery memory and, on a SuperCard, also in two blocks of the game's file on the SD card
+// (sdsave.c). Each copy carries a number; the highest valid one is the latest.
+typedef struct { char mark[16]; Save s; u32 seq, nseq; u8 rest[512 - 16 - sizeof(Save) - 8]; } Block;
+#define MARK "STARDRIFTER SAVE"
+static const Block saverom[SD_SLOTS] __attribute__((used, aligned(512))) = { { .mark = MARK }, { .mark = MARK } };
+static EW Block blk __attribute__((aligned(4)));
+static u32 seq;
+static bool sdon, dirty, unproven;
+static int sdwait, sdfail;
+#define CARTRAM ((vu8 *)0x0e000000)
 static void save(void) {
     sv.sum = checksum();
-    for (unsigned i = 0; i < sizeof sv; i++) ((vu8 *)0x0e000000)[i] = ((u8 *)&sv)[i];
+    seq++;
+    u32 t[2] = { seq, ~seq };
+    for (unsigned i = 0; i < sizeof sv; i++) CARTRAM[i] = ((u8 *)&sv)[i];
+    for (unsigned i = 0; i < 8; i++) CARTRAM[sizeof sv + i] = ((u8 *)t)[i];
+    dirty = true;
 }
+static bool valid(void) { return sv.magic == 0x53444741 && sv.sum == checksum(); }
 static bool load(void) {
-    for (unsigned i = 0; i < sizeof sv; i++) ((u8 *)&sv)[i] = ((vu8 *)0x0e000000)[i];
-    if (sv.magic == 0x53444741 && sv.sum == checksum()) return true;
-    memset(&sv, 0, sizeof sv);
-    return false;
+    u32 t[2];
+    bool ok = false;
+    memset(&blk, 0, sizeof blk);
+    memcpy(blk.mark, MARK, 16);
+    sdon = sd_find(((u32)saverom - 0x08000000) >> 9, (const u8 *)blk.mark);
+    for (unsigned i = 0; i < sizeof sv; i++) ((u8 *)&sv)[i] = CARTRAM[i];
+    for (unsigned i = 0; i < 8; i++) ((u8 *)t)[i] = CARTRAM[sizeof sv + i];
+    if (valid()) ok = true, seq = t[0] == ~t[1] ? t[0] : 0;
+    static EW Save best;
+    best = sv;
+    for (int k = 0; k < SD_SLOTS && sdon; k++) {
+        const Block *q = (const Block *)sd_read(k);
+        if (!q) { sdon = false; break; }
+        sv = q->s;
+        if (valid() && q->seq == ~q->nseq && (!ok || q->seq > seq)) ok = true, seq = q->seq, best = sv;
+    }
+    sv = best;
+    if (!ok) memset(&sv, 0, sizeof sv);
+    return ok;
+}
+static int sd_state(void) { return !sdon ? 0 : dirty || unproven ? 1 : 2; }
+// Called right after a new picture appeared, so that the two or three thousandths of a second without interrupts disturb nothing.
+static void sd_run(void) {
+    sdtime = 0;
+    if (!sdon || sdwait-- > 0) return;
+    u16 t = TICKS();
+    if (unproven) {                                                     // half a second after a save: is it really there?
+        const Block *q = (const Block *)sd_read(blk.seq & 1);
+        unproven = false;
+        if (!q || q->seq != blk.seq || q->s.sum != blk.s.sum) { dirty = true; if (++sdfail > 3) sdon = false; } else sdfail = 0;
+        sdwait = 20;
+    } else if (dirty) {
+        sv.sum = checksum(); blk.s = sv; blk.seq = seq; blk.nseq = ~seq;
+        int k = sd_write(seq & 1, (const u32 *)&blk);
+        if (k > 0) { dirty = false; unproven = true; sdwait = 15; }
+        else if (k < 0 || ++sdfail > 3) sdon = false; else sdwait = 30;
+    }
+    sdtime = (u16)(TICKS() - t);
 }
 static char toasta[48], toastb[64];
 static int toastt;
@@ -195,7 +314,7 @@ static void load_planet(int i) {
     memcpy(lut, PL[i]->lut, sizeof lut);
 }
 static int texel(u32 x, u32 y) { return MAPS[pl][(y >> 22) << 10 | x >> 22]; }
-static int ground(u32 x, u32 y) {                                       // smooth height, 8.8 steps
+static HOT int ground(u32 x, u32 y) {                                       // smooth height, 8.8 steps
     x -= 1 << 21; y -= 1 << 21;
     int i = x >> 22, j = y >> 22, fx = (x >> 14) & 255, fy = (y >> 14) & 255, i1 = (i + 1) & 1023, j1 = (j + 1) & 1023;
     const u16 *m = MAPS[pl];
@@ -204,22 +323,12 @@ static int ground(u32 x, u32 y) {                                       // smoot
     return a + ((c - a) >> 4) * fy / 16;
 }
 static int water(u32 x, u32 y) { int c = texel(x, y) & 255; return pl == 2 || c < 28 || c >= 44 ? 0 : c >= 36 ? 2 : 1; }   // 1 shallow, 2 deep
-static int dist(u32 x, u32 y, u32 a, u32 b) { int dx = (s32)(x - a) >> 14, dy = (s32)(y - b) >> 14; dx >>= 2; dy >>= 2; return isq(dx * dx + dy * dy); }   // 448 per unit
+static HOT int dist(u32 x, u32 y, u32 a, u32 b) { int dx = (s32)(x - a) >> 14, dy = (s32)(y - b) >> 14; dx >>= 2; dy >>= 2; return isq(dx * dx + dy * dy); }   // 448 per unit
 #define DU 448
 
 // ------------------------------------------------------------------ terrain view
-static void make_steps(int k, float z, float end, float R, float g0, float g1) {
-    int n = 0;
-    for (; z < end && n < 112; n++) {
-        float u = z / 7;
-        steps[k][n] = (Step){ z * 256, z * 256 * 16 / 75, 150 / 18.f / u * 65536, u * u / (2 * R) * 18 * 16 };
-        z += fmaxf(.5f, z * (g0 + g1 * z / end));
-    }
-    nsteps[k] = n;
-}
 #ifdef DEBUG
 static int tp[8];
-#define TICKS() (*(vu16 *)0x04000108)                                     // 1024 cycles each, 274 per frame
 #define TIME(i) tp[i] = TICKS()
 #else
 #define TIME(i)
@@ -242,10 +351,10 @@ static void set_palette(void) {                                         // time 
     paldirty = true;
 }
 static int nightness(void) { int s = COS((cam.x >> 16) - 32768); return s > -2500 ? 0 : s < -7500 ? 16 : (-2500 - s) * 16 / 5000; }
-static void terrain(int roll) {
-    const Step *s = steps[mode];
-    int n = nsteps[mode], fx = SIN(cam.yaw), fy = -COS(cam.yaw), rx = COS(cam.yaw), ry = SIN(cam.yaw);
-    int l1 = 118 << 8, l2 = 235 << 8, fog0 = s[n - 1].z * 3 / 10, fogk = (7 << 16) / (s[n - 1].z - fog0);
+static HOT void terrain(int roll) {
+    const Step *s = steps[mode][lod];
+    int n = nsteps[mode][lod], fx = SIN(cam.yaw), fy = -COS(cam.yaw), rx = COS(cam.yaw), ry = SIN(cam.yaw);
+    int l1 = 118 << 8, l2 = 235 << 8, fog0 = zend[mode] * 3 / 10, fogk = (7 << 16) / (zend[mode] - fog0);
     Row r;
     memset(yb, 160, 120);
     r.dst = (u8 *)back - 2 * ((u32)yb + 1); r.roll = roll;
@@ -286,7 +395,7 @@ static void terrain(int roll) {
     }
 }
 // world point -> screen; returns depth in 1/256 texel (0 = behind)
-static int project(u32 x, u32 y, int z, int *sx, int *sy) {
+static HOT int project(u32 x, u32 y, int z, int *sx, int *sy) {
     int dx = (s32)(x - cam.x) >> 14, dy = (s32)(y - cam.y) >> 14, fx = SIN(cam.yaw), fy = -COS(cam.yaw);
     int zz = (dx * fx + dy * fy) >> 14, xx = (dx * -fy + dy * fx) >> 14;
     if (zz < 8 << 8 || ABS(xx) > zz * 5 / 4 + 1500) return 0;
@@ -302,11 +411,11 @@ typedef struct { u32 x, y; int z, zz, sx, sy; const Frame *f; int ppu, scale, fl
 static EW Spr spr[72];
 static u8 order[72];
 static int nspr;
-static void put(u32 x, u32 y, int z, int set, int fr, int scale, int flip) {
+static HOT void put(u32 x, u32 y, int z, int set, int fr, int scale, int flip) {
     if (nspr >= 72) return;
     Spr *s = &spr[nspr];
     s->zz = project(x, y, z, &s->sx, &s->sy);
-    if (!s->zz || s->zz > steps[mode][nsteps[mode] - 1].z) return;
+    if (!s->zz || s->zz > zend[mode]) return;
     s->f = &FRAMES[SETS[set].first + fr]; s->ppu = SETS[set].ppu; s->scale = scale; s->flip = flip;
     int i = nspr++;
     while (i > 0 && spr[order[i - 1]].zz < s->zz) order[i] = order[i - 1], i--;
@@ -322,9 +431,9 @@ static void put_facing(u32 x, u32 y, int z, int set, int base, int n, int dir, i
     facing(dir - cam.yaw, n, &k, &fl);
     put(x, y, z, set, base + k, scale, fl);
 }
-static void draw_sprites(int hx, int hzz) {                             // hx, hzz: the astronaut, never covered by things in front
-    const Step *s = steps[mode];
-    int n = nsteps[mode], fog0 = s[n - 1].z * 3 / 10, fogk = (7 << 16) / (s[n - 1].z - fog0);
+static HOT void draw_sprites(int hx, int hzz) {                             // hx, hzz: the astronaut, never covered by things in front
+    const Step *s = steps[mode][lod];
+    int n = nsteps[mode][lod], fog0 = zend[mode] * 3 / 10, fogk = (7 << 16) / (zend[mode] - fog0);
     int i = n - 1;
     for (int j = 0; j < nspr; j++) {
         Spr *p = &spr[order[j]];
@@ -338,7 +447,7 @@ static void draw_sprites(int hx, int hzz) {                             // hx, h
         int left = (p->sx << 15) - (int)(ax * (inv >> 1)), top = (p->sy << 16) - (int)(p->f->ay * inv);
         if ((left >> 16) >= 120 || top >= 160 << 16 || left + (int)(w * inv) <= 0 || top + (int)(h * inv) <= 0) continue;
         int f = p->zz < fog0 ? 0 : (p->zz - fog0) * fogk >> 16;
-        blit((const u16 *)(sprites_bin + p->f->off), w, h, left, top, step, inv, p->flip, snap[i / 5], f ? lut[f > 7 ? 7 : f] : 0, back);
+        blit((const u16 *)(sprites_bin + p->f->off), w, h, left, top, step, inv, p->flip | (step < (lod == LODS - 1 ? 0xb000u : 0x8000u)) << 1, snap[i / 5], f ? lut[f > 7 ? 7 : f] : 0, back);
     }
     nspr = 0;
 }
@@ -441,7 +550,7 @@ static void discover(int id) {
     sv.lumens += r;
     char b[40];
     if (sv.log[pl] == 127) sv.lumens += 15, strcpy(b, "Planet log complete! +15 lumens");
-    else sprintf(b, "Added to your log. +%d lumens", r);
+    else fmt(b, "Added to your log. +%d lumens", r);
     toast(LOGTXT[pl][id][0], b);
     sfx(SND_FOUND);
     scan = -1; scanp = 0;
@@ -493,7 +602,7 @@ static void hero_run(int n) {
         if (shardt <= 0) {
             int k = bits(sv.shards);
             char b[40];
-            sprintf(b, "%d of 6 found", k);
+            fmt(b, "%d of 6 found", k);
             if (k == 6) toast("THE STAR GATE AWAKENS", "Fly to it on the star map!"); else toast("STAR SHARD!", b);
         }
         return;
@@ -575,7 +684,7 @@ static void hero_run(int n) {
             sv.pylons[pl] |= 1 << k; sv.lumens += 5; sfx(SND_PYLON);
             burst(POI(P_PYLON + k), ground(POI(P_PYLON + k)) + 3 * HU, 16, T_STAR);
             char t[40];
-            sprintf(t, "%d of 3 are glowing", bits(sv.pylons[pl]));
+            fmt(t, "%d of 3 are glowing", bits(sv.pylons[pl]));
             if (sv.pylons[pl] == 7) toast("THE RUIN HAS OPENED", "Its seal is gone. Find the shard!"); else toast("PYLON AWAKENED", t);
             save();
         }
@@ -662,9 +771,10 @@ static void hud(void) {
         if (hero.heat > 1300 && (hero.heat < 40000 || frame & 8)) for (int i = 0; i < 6; i++) if (hero.heat > i * 11000) icon(3 + i * 7, 28, pl == 2 ? T_GLOW : T_FLAME);
     }
     if (state == ST_GROUND || state == ST_FLY || state == ST_SPACE) {
-        char b[12];
-        sprintf(b, "%d", (int)sv.lumens);
-        if (can_new(3, b)) { can_text(3, 0, 30 - textw(0, b), 2, b, 3); can_send(3); }
+        static char b[12];
+        static int shown = -1;
+        if (shown != sv.lumens) fmt(b, "%d", (int)(shown = sv.lumens));
+        if (job.k < 0 && can_new(3, b)) { canok[3] = true; can_text(3, 0, 30 - textw(0, b), 2, b, 3); can_send(3); }
         can_show(3, 206, 3);
         icon(206 + 14 - textw(0, b), 2, T_CRYS);
     }
@@ -688,7 +798,9 @@ static void draw_ground(int n) {
     TIME(0);
     set_palette();
     TIME(5);
+    u16 tt = TICKS();
     terrain(0);
+    terrt = (u16)(TICKS() - tt) + 1;
     TIME(2);
     put_world(state == ST_GROUND ? 27 * DU : 36 * DU);
     TIME(3);
@@ -922,7 +1034,7 @@ static void space_run(int n) {
     if (l > 1900) { sp.x = sp.x / l * 1899; sp.y = sp.y / l * 1899; sp.z = sp.z / l * 1899; if (!toastt) toast("EDGE OF THE SYSTEM", "Nothing but dark ahead"); }
     hint[0] = 0;
     if (cd < SRAD[close] * 17 / 10) { enter_planet(close); return; }
-    if (cd < 260 && !sp.autop) sprintf(hint, "%s", NAME[close]);
+    if (cd < 260 && !sp.autop) fmt(hint, "%s", NAME[close]);
     if (sp.autop) strcpy(hint, "AUTOPILOT");
     else if (st > 60 && !hint[0]) strcpy(hint, "START: star map");
     if (sv.shards == 63) {
@@ -970,25 +1082,43 @@ static void start(bool fresh) {
     }
     fadelvl = 16; fadewhite = 0;
 }
-int main(void) {
-    *(vu16 *)0x04000204 = 0x4317;                                               // fastest cartridge timing with prefetch
-    for (int i = 0; i < 2048; i++) sintab[i] = lrintf(sinf(i * 6.2831853f / 2048) * 16384);
-    for (int i = 0; i < 128; i++) { float y = (i + .5f) / 64 - 1; half[i] = sqrtf(1 - y * y) * 64 + .5f; }
-    memset(full, 160, sizeof full);
-    make_steps(0, 13, 290, 60, .035f, .022f);
-    make_steps(1, 20, 440, 75, .032f, .018f);
-#ifdef DEBUG
-    *(vu16 *)0x0400010a = 0x83;
+#ifndef WAITS
+// The fastest cartridge timing that reads the same as the slowest one: flashcards keep the game in memory of varying quality.
+static HOT u32 readtest(void) {
+    u32 h = 0, a = 12345;
+    for (int i = 0; i < 6000; i++) { a = a * 1664525 + 1013904223; h = (h ^ *(vu16 *)(0x08000000 + (a >> 8 & 0xfffffe))) * 31; }
+    for (int k = 0; k < 16; k++) { vu32 *p = (vu32 *)(0x08000000 + k * 0x110000); for (int i = 0; i < 512; i++) h = (h ^ *p++) * 31; }
+    return h;
+}
 #endif
+static void set_timing(void) {
+#ifdef WAITS
+    *(vu16 *)0x04000204 = WAITS;
+#else
+    static const u16 T[4] = { 0x4317, 0x4313, 0x4303, 0x0303 };           // 3 and 1 waits, 4 and 1, 4 and 2, the same without prefetch
+    *(vu16 *)0x04000204 = 0x030f;
+    u32 want = readtest();
+    for (int i = 0; i < 4; i++) {
+        *(vu16 *)0x04000204 = T[i];
+        if (readtest() == want && readtest() == want && readtest() == want) return;
+        *(vu16 *)0x04000204 = 0x030f;
+    }
+#endif
+}
+int main(void) {
+    set_timing();
+    memset(full, 160, sizeof full);
+    *(vu16 *)0x0400010a = 0x83;                                                 // timer 2 measures our work
     irqInit();
+    bool have = load();                                                 // before the sound starts: looking through the SD card takes a moment
+    mmInitDefault((mm_addr)soundbank_bin, 12);                          // all set up before the first interrupt may come
+    mmSetVBlankHandler(vblank);
     irqSet(IRQ_VBLANK, mmVBlank);
     irqEnable(IRQ_VBLANK);
-    mmInitDefault((mm_addr)soundbank_bin, 12);
-    mmSetVBlankHandler(vblank);
     memcpy(OBJ_COLORS, objpal_bin, 176 * 2);
     memcpy((void *)(0x06010000 + T_HEART * 32), icons_bin, (T_DOT + 4 - T_HEART) * 32);
-    bool have = load();
     pl = -1;
+    int jobf = 0;
     int last = vbl, tsel = have ? 0 : 1;
     go(ST_TITLE);
     music(MUS_TITLE);
@@ -999,11 +1129,14 @@ int main(void) {
         scanKeys();
         keys = keysHeld(); down = keysDown();
         frame++; st += n;
+        if (job.k >= 0 && jobf++ > 24) canstr[job.k][0] = 0, job.k = -1;     // whoever wanted it has gone
+        if (job.k < 0) jobf = 0;
         if (toastt > 0) toastt -= n;
         if (fadelvl > 0 && frame & 1) { fadelvl -= n > 1 ? 2 : 1; if (fadelvl <= 0) fadelvl = 0, fadewhite = 0; }
+        terrt = 0;
 #ifdef DEBUG
         debug_run();
-        int t0 = TICKS();
+        u16 t0 = shownat;
 #endif
         if ((down & (KEY_START | KEY_SELECT)) && (state == ST_GROUND || state == ST_FLY || state == ST_SPACE) && !shardt) { menu(); last = vbl; continue; }
         switch (state) {
@@ -1033,7 +1166,7 @@ int main(void) {
         case ST_SPACE: space_run(n); if (state == ST_SPACE) { space_palette(); hud(); draw_space(); ship_sprite(); } break;
         case ST_FLY: fly_run(n); if (state == ST_FLY) { if (st < 60 || 1) mobs_run(n); hud(); draw_ground(n); } break;
         case ST_LAND: case ST_TAKEOFF: land_run(n); hud(); draw_ground(n); break;
-        case ST_GROUND: near_scan(); hero_run(n); mobs_run(n); if (state == ST_GROUND) hero_cam(n); hud(); draw_ground(n); break;
+        case ST_GROUND: if ((frame & 3) == 0 || st < 8) near_scan(); hero_run(n); mobs_run(n); if (state == ST_GROUND) hero_cam(n); hud(); draw_ground(n); break;
         case ST_ENDING: {
             space_palette();
             int a = st * 14;
@@ -1047,8 +1180,11 @@ int main(void) {
         }
         }
 #ifdef DEBUG
-        dbg_info[0] = TICKS() - t0; dbg_info[1] = state; dbg_info[2] = pl; dbg_info[3] = n; dbg_info[4] = tp[5] - tp[0]; dbg_info[5] = tp[1] - tp[0]; dbg_info[6] = tp[2] - tp[1]; dbg_info[7] = tp[3] - tp[2]; dbg_info[8] = tp[4] - tp[3]; dbg_info[9]++;
+        dbg_info[0] = (u16)(TICKS() - t0); dbg_info[1] = state; dbg_info[2] = pl; dbg_info[3] = lod | pace << 4 | n << 8; dbg_info[4] = tp[5] - tp[0]; dbg_info[5] = tp[1] - tp[0]; dbg_info[6] = tp[2] - tp[1]; dbg_info[7] = tp[3] - tp[2]; dbg_info[8] = tp[4] - tp[3]; dbg_info[9]++;
 #endif
+        workt = (u16)(TICKS() - shownat);
+        if (terrt) govern();
         flip();
+        sd_run();
     }
 }

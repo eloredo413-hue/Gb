@@ -60,3 +60,8 @@ On a 3DS, sound needs the usual DSP firmware dump (`sdmc:/3ds/dspfirm.cdc`, made
 
 `phone/android/build.sh` packs the phone version into an Android app with Ubuntu's packaged tools; everything is inside, so it plays offline.
 It signs with a key made on the first run. To install a new build over an old one, keep that key (`KEYSTORE=...`).
+
+The GBA version suits slow flashcards: at the start it tests which cartridge timing reads reliably, its busiest code runs from internal RAM,
+and it lowers the terrain detail a little rather than drop frames (30 pictures a second, 20 in the heaviest places).
+Progress is kept in battery memory and, on a SuperCard SD, miniSD or microSD, also inside the game's own file on the SD card (`gba/source/sdsave.c`), so it needs no battery and no trip to the card's save menu.
+Replacing the ROM file on the card with a newer one replaces that copy of the save too.

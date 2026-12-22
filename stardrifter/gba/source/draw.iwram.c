@@ -29,6 +29,22 @@ void blit(const u16 *px, int w, int h, int left, int top, u32 step, u32 inv, int
             p1 = p1 > (sx >> 16) * 2 + 1 ? 1 : p1 & 1;
             if (p0 == p1) one = 1 + (p0 ^ (flags & 1));
         }
+        if (flags & 2) {                                 // much magnified: two lines at a time
+            const u32 st2 = step * 2;
+            int sh = one == 2 ? 8 : 0;
+            for (; n > 1 && sy < hh; n -= 2, sy += st2, d += 240) {
+                u32 p = s[sy >> 16];
+                if (!p) continue;
+                u32 a = p & 0xff, b = p >> 8;
+                if (one) a = b = p >> sh & 0xff;
+                if (lut) a = a ? lut[a] : 0, b = b ? lut[b] : 0;
+                if (flags & 1) { u32 t = a; a = b; b = t; }
+                if (a && b) d[0] = d[120] = a | b << 8;
+                else if (a) d[0] = (d[0] & 0xff00) | a, d[120] = (d[120] & 0xff00) | a;
+                else if (b) d[0] = (d[0] & 0xff) | b << 8, d[120] = (d[120] & 0xff) | b << 8;
+            }
+            if (n > 1) continue;
+        }
         if (one) {
             int sh = one == 2 ? 8 : 0;
             for (; n && sy < hh; n--, sy += step, d += 120) {

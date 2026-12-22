@@ -8,7 +8,10 @@
 #undef DMA3COPY
 #define DMA3COPY(s, d, c) do { REG_IME = 0; REG_DMA3SAD = (u32)(s); REG_DMA3DAD = (u32)(d); REG_DMA3CNT = DMA_ENABLE | (c); REG_IME = 1; } while (0)
 #define EW __attribute__((section(".sbss")))
+#define EWD __attribute__((section(".ewram")))
 #define IW __attribute__((section(".bss")))
+// the busiest code runs from internal RAM: cartridge memory is slow, on flashcards above all
+#define HOT __attribute__((section(".iwram"), long_call, noinline, target("arm")))
 typedef struct { u32 u, v; s32 du, dv, base, nscale; const u16 *map; u8 *line; s32 roll; const u8 *lut; u8 *dst; } Row;
 void sky_table(u32 *tab, int hor) __attribute__((long_call));
 int lowest(const u8 *yb) __attribute__((long_call));

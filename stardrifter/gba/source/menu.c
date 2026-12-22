@@ -46,11 +46,11 @@ static void page_map(int sel, int cy) {
         if (sel < 6) {
             const char *const L[4] = { "Pylons", "Crystals", "Logged", "Shard" };
             for (int i = 0; i < 4; i++) {
-                if (i == 0) sprintf(b, "%d/3", bits(sv.pylons[sel])); else if (i == 1) sprintf(b, "%d/20", bits(sv.crystals[sel])); else if (i == 2) sprintf(b, "%d/7", bits(sv.log[sel])); else strcpy(b, sv.shards >> sel & 1 ? "Found" : "---");
+                if (i == 0) fmt(b, "%d/3", bits(sv.pylons[sel])); else if (i == 1) fmt(b, "%d/20", bits(sv.crystals[sel])); else if (i == 2) fmt(b, "%d/7", bits(sv.log[sel])); else strcpy(b, sv.shards >> sel & 1 ? "Found" : "---");
                 m_text(0, 144, 46 + i * 14, L[i], C_DIM); m_text(0, 230 - textw(0, b), 46 + i * 14, b, C_WHITE);
             }
             if ((sel == 2 && !has(UP_COLD)) || (sel == 4 && !has(UP_HEAT))) m_text(0, 144, 104, sel == 2 ? "Very cold!" : "Very hot!", C_GOLD);
-        } else { sprintf(b, "%d of 6 shards", bits(sv.shards)); m_text(0, 144, 46, b, C_WHITE); m_text(0, 144, 60, sv.shards == 63 ? "It is awake!" : "Asleep", C_DIM); }
+        } else { fmt(b, "%d of 6 shards", bits(sv.shards)); m_text(0, 144, 46, b, C_WHITE); m_text(0, 144, 60, sv.shards == 63 ? "It is awake!" : "Asleep", C_DIM); }
         m_text(0, 144, 126, "A  Fly there", C_CYAN);
         return;
     }
@@ -76,16 +76,16 @@ static void page_map(int sel, int cy) {
     const char *const L[4] = { "Pylons", "Shard", "Crystals", "Logged" };
     for (int i = 0; i < 4; i++) {
         int y = 56 + i * 21;
-        if (i == 0) sprintf(b, "%d/3", bits(sv.pylons[pl])); else if (i == 1) strcpy(b, sv.shards >> pl & 1 ? "Found" : "---"); else if (i == 2) sprintf(b, "%d/20", bits(sv.crystals[pl])); else sprintf(b, "%d/7", bits(sv.log[pl]));
+        if (i == 0) fmt(b, "%d/3", bits(sv.pylons[pl])); else if (i == 1) strcpy(b, sv.shards >> pl & 1 ? "Found" : "---"); else if (i == 2) fmt(b, "%d/20", bits(sv.crystals[pl])); else fmt(b, "%d/7", bits(sv.log[pl]));
         m_icon(IC[i], 130, y - 5); m_text(0, 158, y + 2, L[i], C_DIM); m_text(0, 232 - textw(0, b), y + 2, b, C_WHITE);
     }
     (void)cy;
 }
 static void page_log(int p, int sel) {
     char b[32];
-    sprintf(b, "< %s >", NAME[p]);
+    fmt(b, "< %s >", NAME[p]);
     m_text(0, 6, 23, b, C_GOLD);
-    sprintf(b, "%d/7", bits(sv.log[p]));
+    fmt(b, "%d/7", bits(sv.log[p]));
     m_text(0, 118 - textw(0, b), 23, b, C_DIM);
     for (int i = 0; i < 7; i++) {
         bool k = sv.log[p] >> i & 1;
@@ -119,12 +119,12 @@ static void page_ship(int sel) {
         bool own = has(i);
         m_frame(4, y, 232, 16, i == sel ? 23 : 20, i == sel ? 24 : 22);
         m_text(0, 10, y + 2, UPINFO[i].name, own ? C_CYAN : C_WHITE);
-        if (own) strcpy(b, "INSTALLED"); else sprintf(b, "%d", UPINFO[i].cost);
+        if (own) strcpy(b, "INSTALLED"); else fmt(b, "%d", UPINFO[i].cost);
         m_text(0, (own ? 230 : 214) - textw(0, b), y + 2, b, own ? C_CYAN : sv.lumens >= UPINFO[i].cost ? C_GOLD : C_DIM);
         if (!own) m_icon(I_CRYSTAL, 210, y - 5);
     }
     m_text(0, 10, 128, UPINFO[sel].desc, C_DIM);
-    sprintf(b, "%d lumens", (int)sv.lumens);
+    fmt(b, "%d lumens", (int)sv.lumens);
     m_text(0, 230 - textw(0, b), 128, b, C_GOLD);
 }
 static void page_guide(void) {
@@ -138,8 +138,10 @@ static void menu(void) {
     static int page, up, lsel;
     int tsel = sp.target, lp = pl < 0 || state == ST_SPACE ? 0 : pl;
     bool redraw = true;
+    int shown = 0;
     page = PG_MAP;
     sfx(SND_OPEN);
+    save();
     fadelvl = 0;
     for (;;) {
         if (redraw) {
@@ -151,11 +153,16 @@ static void menu(void) {
             m_text(0, 5, 3, "L", C_CYAN); m_text(0, 229, 3, "R", C_CYAN);
             for (int i = 0; i < 4; i++) { if (i == page) m_frame(17 + i * 52, 1, 50, 16, 23, 24); m_text(0, 17 + i * 52 + (50 - textw(0, T[i])) / 2, 3, T[i], i == page ? C_WHITE : C_DIM); }
             if (page == PG_MAP) page_map(tsel, 0); else if (page == PG_LOG) page_log(lp, lsel); else if (page == PG_SHIP) page_ship(up); else page_guide();
-            m_text(0, 120 - textw(0, "START  Back to the game") / 2, 146, "START  Back to the game", C_DIM);
+            m_text(0, 6, 146, "START  Back to the game", C_DIM);
+            static const char *const SV[3] = { "Saved", "Saving...", "Saved to SD" };
+            shown = sd_state();
+            m_text(0, 234 - textw(0, SV[shown]), 146, SV[shown], shown == 2 ? C_GOLD : C_DIM);
             DMA3COPY(M, back, DMA32 | DMA_IMMEDIATE | 9600);
             paldirty = true;
             flip();
         } else VBlankIntrWait();
+        sd_run();
+        if (sd_state() != shown) redraw = true;
         scanKeys();
         u32 d = keysDown();
         int dy = !!(d & KEY_DOWN) - !!(d & KEY_UP), dx = !!(d & KEY_RIGHT) - !!(d & KEY_LEFT);
