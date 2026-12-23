@@ -17,8 +17,8 @@ int main(int n, char **v) {
     if (!st) { fr(40, 0); snap(); fr(4, 8); fr(60, 0); }
     snap(); fr(4, 1); fr(70, 0); snap(); c->busWrite32(c, A[TICK], 77);
     int w = 0; while (W(A[TICK]) != 0 && w++ < 400) fr(1, 0);
-    int last = -1, t = 0, mx = 0, slow = 0, same = 0; w = 0;
-    while (w++ < 60000) { int q = W(A[TICK]); if (q == last) { if (q) slow++; if (++same > 200) break; } else same = 0; last = q; if (q > 3 && W(A[BUSY]) > mx) mx = W(A[BUSY]); if (W(A[WON]) || W(A[DEAD])) break; if (q % 220 == 100 && !same) snap(); fr(1, q < nk ? k[q] : 0); }
+    int st_ = getenv("STEP") ? atoi(getenv("STEP")) : 220; int last = -1, t = 0, mx = 0, slow = 0, same = 0; w = 0;
+    while (w++ < 60000) { int q = W(A[TICK]); if (q == last) { if (q) slow++; if (++same > 200) break; } else same = 0; last = q; if (q > 3 && W(A[BUSY]) > mx) mx = W(A[BUSY]); if (W(A[WON]) || W(A[DEAD])) break; if (q % st_ == st_ * 5 / 11 && !same) snap(); fr(1, q < nk ? k[q] : 0); }
     printf("stage %d: won %d dead %d at %d (keys %d) x %d khp %d, %d late frames, busiest %d of 228 lines\n", W(A[STAGE]), W(A[WON]), W(A[DEAD]), W(A[TICK]), nk, W(A[XX]) / 16, W(A[KHP]), slow, mx);
     fr(60, 0); snap(); for (int i = 0; i < 6; i++) { fr(st == 12 ? 500 : 90, 0); snap(); } printf("then stage %d, open %d, lives %d\n", W(A[STAGE]), c->busRead8(c, A[SV] + 4), W(A[LIVES])); return 0;
 }

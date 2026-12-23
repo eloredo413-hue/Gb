@@ -98,10 +98,16 @@ def box(k):
         for x in(0,5.33,10.66): c.draw([(x+.4,16,1),(x+2.67,3.4,1),(x+4.95,16,1)],[STL[1],STL[1],STL[2],STL[3],STL[4]],k=1.2,edge=.55); c.rect(x,14,x+5.4,16,[STL[0]])
         c.rect(0,13.6,16,14.4,[LN]); o,p=c.done(False); return o,p
     return c.done(False)
+class Soft(Clay):
+    """decoration: it is not there to be touched, so it has a coloured line instead of a black one, and paler colours"""
+    def __init__(s,w,h,th):
+        from worlds import AIR,mix
+        s.air,s.mix=AIR[th],mix; Clay.__init__(s,w,h,mix((56,32,96),AIR[th],.30))
+    def col(s,c): return 0 if tuple(c)==(0,0,0) else Clay.col(s,s.mix(c,s.air,.24))
 def deco(th):
     """things that stand on the ground: (width, height in blocks, picture)"""
     D=[]; g=G[th][1]
-    def new(w,h): c=Clay(16*w,16*h,LN); D.append((w,h,c)); return c
+    def new(w,h): c=Soft(16*w,16*h,th); D.append((w,h,c)); return c
     if th==0:
         c=new(1,1); c.paint(c.limb([(12,13.6),(15,15),(13,15.6)],[.5,.5,.4]),RED,light=0,edge=.2); m=c.draw([(1.6,10.4),(3.4,6.6),(7.4,5),(11.6,6.6),(13.2,10.6),(11.4,14.6),(7.4,16),(3.2,14.6)],RED,k=1.4); [c.ink(P,RED[k],.45) for P,k in(([(3,9),(7,7),(12,8.6)],3),([(2.6,11.6),(7.4,9.4),(12.6,11.4)],1),([(4.6,14),(8.4,11.6),(12,13.2)],3),([(5,6.6),(8.6,10),(9.4,15)],1))]
         c=new(1,2); [c.draw([(8,21),(8+a*.5,14),(8+a,b,1),(8+a*.9+2,12),(9.4,21)],GRN,k=.8,edge=.4) for a,b in((-6,9),(5.4,8),(-2,2),(2,4))]; c.draw([(3,20,1),(13,20,1),(11.6,31.6,1),(4.4,31.6,1)],BRK[2],k=1.2,edge=.5); c.draw([(2,18.6,1),(14,18.6,1),(14,22,1),(2,22,1)],BRK[2],k=.8,edge=.5)

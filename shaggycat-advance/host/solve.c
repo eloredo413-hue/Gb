@@ -3,7 +3,7 @@
 #include "../source/game.c"
 Save sv; void sfx(int n) {} void music(int n) {}
 typedef struct { Ent e[NE]; Mover m[2]; u8 map[256*ROWS]; int v[64]; const u8 *nx; u32 seed; char crb[sizeof cr]; } Snap;
-#define VARS X_(px)X_(py)X_(vx)X_(vy)X_(X)X_(Y)X_(face)X_(ground)X_(dead)X_(won)X_(swipe)X_(pounce)X_(still)X_(anim)X_(ride)X_(cam)X_(camy)X_(inv)X_(hearts)X_(coyote)X_(buffer)X_(sprung)X_(tsub)X_(wasair)X_(look)X_(timer)X_(tick)X_(check)X_(gold)X_(fishes)X_(khp)X_(kx)X_(ky)X_(kv)X_(kd)X_(kt)X_(kinv)X_(kjump)X_(kthrow)X_(shake)X_(score)X_(lives)
+#define VARS X_(px)X_(py)X_(vx)X_(vy)X_(X)X_(Y)X_(face)X_(ground)X_(dead)X_(won)X_(swipe)X_(pounce)X_(still)X_(anim)X_(ride)X_(cam)X_(camy)X_(inv)X_(hearts)X_(coyote)X_(buffer)X_(sprung)X_(tsub)X_(wasair)X_(look)X_(timer)X_(tick)X_(check)X_(gold)X_(fishes)X_(khp)X_(kx)X_(ky)X_(kv)X_(kd)X_(kt)X_(kinv)X_(kjump)X_(kthrow)X_(shake)X_(score)X_(lives)X_(tilt)X_(squash)X_(tiltv)
 static void take(Snap *s) { int i = 0; memcpy(s->e, ent, sizeof ent); memcpy(s->m, mov, sizeof mov); memcpy(s->map, map, sizeof map); memcpy(s->crb, cr, sizeof cr); s->nx = next; s->seed = seed;
 #define X_(q) s->v[i++] = q;
 VARS }

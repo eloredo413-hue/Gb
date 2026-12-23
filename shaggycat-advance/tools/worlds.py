@@ -9,8 +9,8 @@ FAR=[(255,208,208),(212,164,255),(144,48,184),(176,208,255),(44,16,104),(120,88,
 def mix(c,a,t): return tuple(int(round(x+(y-x)*t)) for x,y in zip(c,a))
 class L(Clay):
     """a layer of scenery: colours go through the air of the world"""
-    def __init__(s,w,h,th,t):
-        s.air,s.t=(FAR if t>=.3 else AIR)[th],t; Clay.__init__(s,w,h,(0,0,0),4,True); s.pal=[mix((32,16,64),s.air,t*.8)]; s.fog=1
+    def __init__(s,w,h,th,t,far=0):
+        s.air,s.t=(FAR if far else AIR)[th],t; Clay.__init__(s,w,h,(0,0,0),4,True); s.pal=[mix((56,40,112),s.air,.46 if t<.3 or th in(2,4,5) else .62)]; s.fog=1
     def col(s,c): return Clay.col(s,mix(c,s.air,s.t))
 def r3(a,b,c): return [a,b,c]
 OAK=[(120,56,40),(184,96,56),(232,144,80)]; RD=[(144,24,56),(216,56,72),(255,120,112)]; GR=[(16,104,72),(48,168,80),(136,224,96)]; BL=[(32,56,144),(64,112,224),(136,184,255)]; YL=[(200,120,24),(255,200,56),(255,240,152)]; CR=[(208,152,120),(255,224,176),(255,248,224)]; ST=[(88,96,136),(144,152,184),(200,208,232)]; WT=[(176,192,224),(255,255,255),(255,255,255)]; PU=[(80,40,128),(136,80,192),(192,144,240)]; BR=[(128,40,48),(192,80,64),(232,128,88)]
@@ -50,7 +50,7 @@ def house(c,x,y,w,h,wall,roof,n=2,snow=0,lit=1):
         a=x+w*(i+.5)/n; c.rect(a-3.4,y-h+6,a+3.4,y-h+15,[YL[1] if lit else BL[2]],edge=.9); c.rect(a-.5,y-h+6,a+.5,y-h+15,[wall[0]]); c.rect(a-3.4,y-h+10,a+3.4,y-h+11,[wall[0]])
 # ---------------------------------------------------------------- far layers
 def far(th):
-    c=L(256,168,th,[.34,.42,.34,.34,.34,.34][th]); R=random.Random(th+5)
+    c=L(256,168,th,[.44,.50,.46,.50,.50,.48][th],1); R=random.Random(th+5)
     if th==0:
         for x in range(0,256,32): c.rect(x,0,x+16,168,[(255,200,152)]); c.rect(x+15,0,x+16,168,[(240,168,128)])
         for x in range(0,256,16):
@@ -106,7 +106,7 @@ def far(th):
     return c.done(False)
 # ---------------------------------------------------------------- near layers: things stand at y = 134
 def near(th):
-    c=L(512,168,th,[.13,.10,.18,.10,.17,.12][th]); B=134
+    c=L(512,168,th,[.36,.34,.36,.34,.38,.34][th]); B=134
     if th==0:
         W=[(136,64,48),(192,104,64),(232,152,96)]; c.rect(0,B,512,168,[W[0]]); c.rect(0,B-1,512,B+3,W,edge=.7,g=(0,1)); [c.rect(x,B+4,x+1,168,[(104,40,40)]) for x in range(0,512,24)]
         def sofa(x):

@@ -34,6 +34,7 @@ extern u8 map[256 * ROWS];
 extern int stage, theme, width, lives, hearts, fishes, inv, gold, shake, score, timer, tick, check;
 extern int px, py, vx, vy, X, Y, face, ground, dead, won, swipe, pounce, still, anim, ride, cam, camy, skid;
 extern int khp, kx, ky, kv, kd, kt, kinv, kjump, kthrow;
+extern int tilt, squash;                                               // the boss's platform: 1/16 of 1/4096 turn; how flat the king has just been pressed
 extern u32 keys, down;
 extern int chx[8], chn;                                               // blocks that changed: the screen must follow
 void load_stage(int n); void begin(void); void step(void); int kind(int x, int y);

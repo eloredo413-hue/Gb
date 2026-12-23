@@ -3,6 +3,7 @@
 Ent ent[NE]; Mover mov[2]; Bit bit[NB]; EW u8 map[256 * ROWS];
 int stage, theme, width, lives, hearts, fishes, inv, gold, shake, score, timer, tick, check;
 int px, py, vx, vy, X, Y, face, ground, dead, won, swipe, pounce, still, anim, ride, cam, camy, skid;
+int tilt, squash; static int tiltv;
 int khp, kx, ky, kv, kd, kt, kinv, kjump, kthrow; u32 keys, down;
 int chx[8], chn;
 static int coyote, buffer, sprung, tsub, goldx[3], wasair, look, end; static u32 seed = 7;
@@ -73,7 +74,7 @@ static void cat(void) {
         if (swipe == 12) { nx = face ? X - 5 : X + 20; strike(nx, Y + 5); if (((Y + 5) >> 4) != ((Y + 13) >> 4)) strike(nx, Y + 13); }
     }
     // across
-    nx = px + vx;
+    nx = px + vx; if (stage == BOSS && ground) nx += tilt / 128;         // the platform slopes: everybody slides down
     if (nx < 0) { nx = 0; vx = 0; }
     X = nx >> 4; Y = py >> 4;
     if (vx > 0) { k = kind(X + 12, Y - 4) | kind(X + 12, Y + 4) | kind(X + 12, Y + 15); if (k & SOLID) { nx = (((X + 12) & ~15) - 13) << 4; vx = 0; } }
@@ -192,7 +193,7 @@ static void entities(void) {
             case E_PUFF: if (e->tm > 19) e->t = 0; continue;
             case E_POP: e->y--; if (e->tm > 16) e->t = 0; continue;
             case E_GONE: e->vy += 4; if (e->vy > 70) e->vy = 70; e->y += e->vy >> 4; e->x += e->d; continue;
-            case E_CHEESE: e->x += e->d * 2; e->vy += 3; e->y += e->vy >> 4; if (e->y > 132) { e->t = E_PUFF; e->tm = 0; } if (!e->t) continue; break;
+            case E_CHEESE: e->x += e->d * 2; e->vy += 3; e->y += e->vy >> 4; if (e->y > 132 && e->x > 22 && e->x < 218) { e->t = E_PUFF; e->tm = 0; } if (!e->t) continue; break;
         }
         // the cat's paw
         dx = e->x - X; dy = e->y - Y;
@@ -217,15 +218,21 @@ static void entities(void) {
 static void cheese(int x, int y, int d, int v) { Ent *e = spawn(E_CHEESE, x, y); if (e) { e->d = d; e->vy = v; } }
 static void king(void) {
     int dx, t, b = 0;
-    if (!khp) { if (kt) { kt--; if (!(kt & 7)) { spawn(E_PUFF, kx + (rnd() & 47), (ky >> 4) + (rnd() & 47)); sfx(S_HIT); } if (!kt) won = 1; } return; }
+    if (!khp) { tilt -= tilt / 16; if (kt) { kt--; if (!(kt & 7)) { spawn(E_PUFF, kx + (rnd() & 47), (ky >> 4) + (rnd() & 47)); sfx(S_HIT); } if (!kt) won = 1; } return; }
     dx = X + 8 - (kx + 32);
+    if (squash) squash--;
+    {   // the platform tips under the king's weight, a little under the cat's; it swings before it settles
+        int want = khp ? ((kjump ? 0 : (kx - 96) * 7 / 4) + (ground ? (X - 120) / 4 : 0)) * 16 : 0; if (tick < 70) want = 0;
+        tiltv += (want - tilt) / 48; tiltv -= tiltv / 14; tilt += tiltv; if (tilt > 1920) { tilt = 1920; tiltv = 0; } if (tilt < -1920) { tilt = -1920; tiltv = 0; }
+    }
+    if (tick < 70) { kt = 40; if (tick == 69) { shake = 18; squash = 16; sfx(S_BOOM); } return; }       // he is still on his way down
     if (kinv) kinv--;
     if (kthrow) kthrow--;
     if (kjump) {
         ky += kv; kv += 3;
-        if (kd > 0) { if (kx < 186) kx++; } else if (kx > 6) kx--;
+        if (kd > 0) { if (kx < 164) kx++; } else if (kx > 28) kx--;
         if (ky >= KFLOOR) {
-            ky = KFLOOR; kjump = 0; kt = 24 + (khp << 3); shake = 16; sfx(S_BOOM);
+            ky = KFLOOR; kjump = 0; squash = 16; tiltv += (kx - 96) / 2; kt = 24 + (khp << 3); shake = 16; sfx(S_BOOM);
             for (int i = 0; i < 4; i++) spark(P_DUST, kx + 8 + i * 14, 138, (i - 2) * 12 + 6, -6, 20);
             if (khp < 4) { cheese(kx + 8, 122, -1, -30); cheese(kx + 40, 122, 1, -30); }
         }
@@ -255,6 +262,7 @@ static void camera(int now) {
     int m = (width << 4) - 240, want, wy;
     if (ground || ride) { if (vx > 10 && look < 28) look++; else if (vx < -10 && look > -28) look--; }
     want = X - 104 + look; if (want < 0) want = 0; if (want > m) want = m;
+    if (stage == BOSS) { cam = 8; camy = 16; return; }
     if (now) cam = want; else if (want > cam + 4) cam += 4; else if (want < cam - 4) cam -= 4; else cam = want;
     wy = Y - 64; if (wy < 0) wy = 0; if (wy > 16) wy = 16;
     if (now) camy = wy; else if (wy > camy) camy++; else if (wy < camy) camy--;
@@ -267,7 +275,7 @@ void begin(void) {                                                    // put the
     px = x << 8; py = 128 << 4; vx = vy = 0; X = px >> 4; Y = 128; hearts = 3; look = 0;
     inv = face = swipe = still = anim = dead = won = sprung = buffer = ride = wasair = shake = pounce = skid = tsub = 0; ground = coyote = 1;
     timer = 300; end = ((width << 4) - 16) << 4;
-    khp = stage == BOSS ? 8 : 0; kx = 170; ky = KFLOOR; kt = 100; kinv = kjump = kthrow = 0; kd = -1;
+    khp = stage == BOSS ? 8 : 0; tilt = tiltv = squash = 0; kx = 160; ky = KFLOOR; kt = 100; kinv = kjump = kthrow = 0; kd = -1;
     camera(1); 
 }
 void step(void) {

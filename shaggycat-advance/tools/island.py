@@ -4,7 +4,7 @@ from PIL import Image,ImageDraw
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
 from clay import Clay,turn
 W,H=512,256; K=(0,0,0)
-NODES=[(62,196,0),(88,212),(118,206,1),(134,176),(100,154,2),(56,142),(44,104),(72,80,3),(110,92),(146,84,4),(178,76),(212,94,5),(214,126),(196,152,6),(212,186),(258,192,7),(300,188),(316,158,8),(306,124),(326,92,9),(360,84),(400,88,10),(424,108),(404,140,11),(412,172),(456,166,12)]
+NODES=[(62,196,0),(88,212),(118,206,1),(134,176),(100,154,2),(56,142),(44,104),(72,80,3),(110,92),(146,84,4),(178,76),(212,94,5),(214,126),(196,152,6),(212,186),(258,192,7),(300,188),(316,158,8),(306,124),(326,92,9),(360,84),(400,88,10),(406,114),(401,142,11),(412,172),(456,166,12)]
 def road():
     P=[np.array(n[:2],float) for n in NODES]; Q=[2*P[0]-P[1]]+P+[2*P[-1]-P[-2]]; o=[]; at=[]
     for i in range(1,len(Q)-2):
@@ -107,13 +107,13 @@ def objects(L,d):
     def put(x,b,f,*a):
         o,p=get(f,*a); h,w=o.shape; x0,y0=(int(x)-w//2)&~7,((int(b)+4)&~7)-h; return y0+h,x0,y0,o,p
     Z=[put(60,186,cottage),put(24,192,fence),put(24,176,shroom,RED),put(140,56,house,BLU,20,24,2),put(166,64,house,RED,20,34,-2),put(196,80,clock),put(228,64,house,TEA,20,28,-2),put(240,86,house,ORG,24,16,2),put(120,72,house,PUR,18,18,1),
-       put(172,190,light),put(240,170,crate),put(228,174,crate),put(448,248,boat,RED),put(196,248,boat,TEA),put(376,40,whale),
+       put(164,200,light),put(240,170,crate),put(228,174,crate),put(448,248,boat,RED),put(196,248,boat,TEA),put(376,40,whale),
        put(300,64,peak,56,56),put(340,70,peak,40,40,BLU),put(280,56,peak,40,36,BLU),put(340,136,igloo),put(292,116,snowman),
-       put(456,160,castle),put(392,72,deadtree),put(480,184,deadtree),put(388,168,deadtree),put(424,72,crystal,PNK),put(440,192,crystal,TEA),put(376+10,120,crystal,TEA),put(488,72,crystal,PNK),
+       put(464,160,castle),put(392,72,deadtree),put(480,184,deadtree),put(388,168,deadtree),put(424,72,crystal,PNK),put(440,192,crystal,TEA),put(376+10,120,crystal,TEA),put(488,72,crystal,PNK),
        put(28,96,sunflower),put(88,72,sunflower),put(76,120,shroom,PNK),put(104,128,shroom,RED),put(372,228,shroom,RED),put(26,32,flower,YEL),put(292,240,flower,PNK)]
     for _,x0,y0,o,p in Z: a,b=max(0,y0),max(0,x0); q=o[a-y0:H-y0,b-x0:W-x0]>0; used[a:a+q.shape[0],b:b+q.shape[1]]|=q
     big=edt(~used); lz=edt(L)
-    def ok(x,b,q): b=min(b,H-1); x=min(x,W-1); return 0<=x and L[b,x] and lz[b,x]>5 and d[max(0,b-3),x]>q and d[max(0,b-14),x]>q-1 and big[max(0,b-5),x]>7
+    def ok(x,b,q): b=min(b,H-1); x=min(x,W-1); return 0<=x and L[b,x] and lz[b,x]>5 and d[max(0,b-3),x]>q and d[max(0,b-14),x]>q-1 and d[max(0,b-26),x]>q-3 and big[max(0,b-5),x]>7
     n=0
     for _ in range(1500):
         x,b=R.randrange(2,63)*8,R.randrange(4,30)*8; f=None

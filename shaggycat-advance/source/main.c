@@ -9,6 +9,8 @@ int busy;                                                             // lines o
 vu32 vbl; int on, obase; u16 pal[512] EW; static u16 shp[512] EW; static vu8 paldirty, ready;
 static OBJATTR oam[128]; int iris = -1, irisx, irisy;
 u16 hbuf[2][162]; u16 skyt[176]; static u16 skys[176]; const u16 *hline; u16 *hdest; static const u16 *vhline; static u16 *vhdest; int skyon, skyv; static int vskyv, vskyon;
+static s32 a_reg[6] = { 256, 0, 0, 256, 0, 0 }, v_reg[6] = { 256, 0, 0, 256, 0, 0 };                                         // the turning layer: matrix and start
+static int turning, cs, sn;                                           // the world is turned: cosine and sine, 1/4096
 static u16 r_hofs[4], r_vofs[4], v_hofs[4], v_vofs[4];
 static const u32 *catp, *bigp, *kingp, *wavep; static int catat, bigat, kingat, waveat;
 // ------------------------------------------------------------------ the blank
@@ -23,9 +25,10 @@ static void vblank(void) {
         if (bigp) { DMA3COPY(bigp, 0x06010000 + bigat * 32, 512 | DMA32); bigp = 0; }
         if (kingp) { DMA3COPY(kingp, 0x06010000 + kingat * 32, 512 | DMA32); kingp = 0; }
         if (wavep) { DMA3COPY(wavep, 0x06000000 + waveat * 32, 16 | DMA32); wavep = 0; }
-        memcpy(v_hofs, r_hofs, 8); memcpy(v_vofs, r_vofs, 8); vhline = hline; vhdest = hdest; vskyv = skyv; vskyon = skyon;
+        memcpy(v_hofs, r_hofs, 8); memcpy(v_vofs, r_vofs, 8); memcpy(v_reg, a_reg, sizeof a_reg); vhline = hline; vhdest = hdest; vskyv = skyv; vskyon = skyon;
     }
     for (int i = 0; i < 4; i++) { ((vu16 *)0x04000010)[i * 2] = v_hofs[i]; ((vu16 *)0x04000012)[i * 2] = v_vofs[i]; }
+    { REG_BG2PA = v_reg[0]; REG_BG2PB = v_reg[1]; REG_BG2PC = v_reg[2]; REG_BG2PD = v_reg[3]; REG_BG2X = v_reg[4]; REG_BG2Y = v_reg[5]; }
     if (vskyon) { BG_COLORS[0] = skys[vskyv]; REG_DMA0SAD = (u32)(skys + vskyv + 1); REG_DMA0DAD = (u32)BG_COLORS; REG_DMA0CNT = 1 | DMA_ENABLE | DMA_HBLANK | DMA_REPEAT | DMA16 | DMA_DST_FIXED; }
     if (vhline) { *vhdest = vhline[0]; REG_DMA3SAD = (u32)(vhline + 1); REG_DMA3DAD = (u32)vhdest; REG_DMA3CNT = 1 | DMA_ENABLE | DMA_HBLANK | DMA_REPEAT | DMA16 | DMA_DST_FIXED; }
 }
@@ -44,14 +47,14 @@ void bright(int lv) {                                                 // 0 dark 
 void fade_in(void) { for (int i = 1; i <= 8; i++) { bright(i * 2); frame(); frame(); } }
 void fade_out(void) { for (int i = 7; i >= 0; i--) { bright(i * 2); frame(); frame(); } }
 void blank(void) {                                                    // everything off, to load something new
-    hline = 0; skyon = 0; iris = -1; on = 0; hide(); memset(r_hofs, 0, 8); memset(r_vofs, 0, 8); bright(0); frame(); frame();
+    hline = 0; skyon = 0; iris = -1; on = 0; turning = 0; a_reg[0] = a_reg[3] = 256; a_reg[1] = a_reg[2] = a_reg[4] = a_reg[5] = 0; hide(); memset(r_hofs, 0, 8); memset(r_vofs, 0, 8); bright(0); frame(); frame();
     REG_DISPCNT = 0; REG_BLDCNT = 0;                                   // no layers: the backdrop is black (a switched-off screen would be white)
     REG_MOSAIC = 0; obase = 0; catp = bigp = kingp = wavep = 0;
     memset(pal, 0, sizeof pal); u32 z = 0; CpuFastSet(&z, (void *)0x06000000, 0x6000 | FILL);
 }
 void show(void) { fade_in(); }
 // ------------------------------------------------------------------ sprites
-static int gt[NGROUP], gp[NGROUP], npal, fontat; static int aff;
+static int gt[NGROUP], gp[NGROUP], npal, fontat; static int aff = 4;
 static int newpal(const u16 *p) { memcpy(pal + 256 + npal * 16, p, 32); return npal++; }
 static void vload(int at, const u32 *s, int tiles) { copy32((void *)(0x06010000 + at * 32), s, tiles * 32); }
 void loadcat(int f) { catp = CATT + f * 128; }
@@ -62,8 +65,17 @@ int loadgroup(int g) {
     int n = g == GR_KING ? 1 : GROUPS[g].n; if (obase + n * GROUPS[g].size > 1024 || npal > 14) return 0;
     gt[g] = obase; obase += n * GROUPS[g].size; if (g == GR_KING) kingat = gt[g]; else vload(gt[g], GROUPS[g].t, n * GROUPS[g].size); gp[g] = newpal(GROUPS[g].p); return 1;
 }
+#define PX 120                                                        // the axle on the screen
+#define PY 158
+static void matrix(int n, int a, int b, int c, int d) { s16 *m = (s16 *)oam + n * 16; m[3] = a; m[7] = b; m[11] = c; m[15] = d; }
 static void put(int x, int y, int tile, int shape, int size, int p, int fl, int prio) {
     if (on > 127) return;
+    if (turning) {                                                    // the sprite goes round the axle and is turned itself (matrix 0; 1 mirrored, 2 upside down)
+        int w = 8 << size, h = w; if (shape) { w = 32; h = 16; }
+        int dx = x + w / 2 - PX, dy = y + h / 2 - PY; x = PX + ((dx * cs - dy * sn) >> 12) - w; y = PY + ((dx * sn + dy * cs) >> 12) - h;
+        if (x <= -2 * w || x >= 240 || y <= -2 * h || y >= 160) return;
+        OBJATTR *o = &oam[on++]; o->attr0 = (y & 255) | shape << 14 | 0x300 | (fl & GLASS ? 0x400 : 0); o->attr1 = (x & 511) | (fl & HF ? 1 : fl & VF ? 2 : 0) << 9 | size << 14; o->attr2 = tile | prio << 10 | p << 12; return;
+    }
     OBJATTR *o = &oam[on++]; o->attr0 = (y & 255) | shape << 14 | (fl & GLASS ? 0x400 : 0); o->attr1 = (x & 511) | (fl & (HF | VF)) | size << 14; o->attr2 = tile | prio << 10 | p << 12;
 }
 void spr(int g, int f, int x, int y, int fl, int prio) {
@@ -71,9 +83,10 @@ void spr(int g, int f, int x, int y, int fl, int prio) {
     if (gt[g] < 0 || x <= -w || x >= 240 || y <= -w || y >= 160) return;
     put(x, y, gt[g] + (g == GR_KING ? 0 : f * n), n == 8, n == 4 ? 1 : n == 64 ? 3 : 2, gp[g], fl, prio);
 }
-static void turned(int g, int f, int x, int y, int a) {               // a 32 x 32 sprite, turned
-    if (aff > 3 || gt[g] < 0 || x <= -48 || x >= 272 || y <= -48 || y >= 176 || on > 127) { return; }
-    int s = SINT[a & 255], c = SINT[(a & 255) + 64]; OBJATTR *o = &oam[on++]; ((s16 *)oam)[aff * 16 + 3] = c; ((s16 *)oam)[aff * 16 + 7] = s; ((s16 *)oam)[aff * 16 + 11] = -s; ((s16 *)oam)[aff * 16 + 15] = c;
+void turned(int g, int f, int x, int y, int a) {               // a 32 x 32 sprite, turned
+    if (aff > 15 || gt[g] < 0 || x <= -48 || x >= 272 || y <= -48 || y >= 176 || on > 127) { return; }
+    // beaten foes spin towards the player: up to twice as large
+    int k = a < 0 ? -a : a, z = 256 + k; if (z > 512) z = 512; int s = SINT[a & 255] * 256 / z, c = SINT[(a & 255) + 64] * 256 / z; OBJATTR *o = &oam[on++]; matrix(aff, c, s, -s, c);
     o->attr0 = ((y - 16) & 255) | 0x300; o->attr1 = ((x - 16) & 511) | aff << 9 | 2 << 14; o->attr2 = (gt[g] + f * 16) | 1 << 10 | gp[g] << 12; aff++;
 }
 void catspr(int x, int y, int fl, int prio) { put(x, y, catat, 0, 2, 0, fl, prio); }
@@ -81,7 +94,7 @@ void bigspr(int x, int y) { put(x, y, bigat, 0, 3, 1, 0, 1); }
 void bigload(void) { bigat = obase; obase += 64; npal = 2; }
 void logoat(int y) { r_vofs[1] = y & 511; r_hofs[1] = 0; }
 void layer(int n, int x, int y) { r_hofs[n] = x; r_vofs[n] = y; }
-void hide(void) { for (int i = on; i < 128; i++) oam[i].attr0 = 0x200; aff = 0; }
+void hide(void) { for (int i = on; i < 128; i++) oam[i].attr0 = 0x200; aff = 4; }
 int code(char c) { static const char F[] = FONTSTR; for (int i = 0; F[i]; i++) if (F[i] == c) return i + 1; return 0; }
 void otext(int x, int y, const char *s) { for (; *s; s++, x += 8) { int c = code(*s); if (c) put(x, y, fontat + c, 0, 0, 15, 0, 0); } }
 int slen(const char *s) { return strlen(s) * 8; }
@@ -126,6 +139,7 @@ static void column(int c) {
 }
 static void columns(void) {
     int l = (cam >> 4) - 1, r = l + 18;
+    if (stage == BOSS) { if (l == coll) return; }
     if (l > colr || r < coll) { for (int c = l; c <= r; c++) column(c); coll = l; colr = r; }
     while (coll > l) column(--coll); while (colr < r) column(++colr);
     if (coll < l) coll = l; if (colr > r) colr = r;
@@ -156,7 +170,7 @@ static void hud(void) {
     spr(GR_FISH, 0, 96, 4, 0, 0); onum(114, 9, fishes, 2);
     for (int i = 0; i < 3 && stage != BOSS; i++) if (gold & 1 << i) spr(GR_FISH, 4, 137 + i * 16, 4, 0, 0); else spr(GR_STUFF, 4, 137 + i * 16, 4, 0, 0);
     spr(GR_FISH, 12, 190, 4, 0, 0); onum(208, 9, timer, 3);
-    if (stage == BOSS) for (int i = 0; i < khp; i++) spr(GR_STUFF, 2, 44 + i * 19, 140, 0, 0);
+    if (stage == BOSS) for (int i = 0; i < khp; i++) spr(GR_STUFF, 2, 56 + i * 16, 21, 0, 0);
 }
 static void objects(void) {                                           // fish, bells, cushions and baskets are sprites
     int c = cam >> 4, a = tick >> 3; const u8 *m = map + c * ROWS;
@@ -174,7 +188,7 @@ static void draw_bits(void) {
     static const u8 A[4] = { 1, 2, 3, 1 };
     for (Bit *b = bit; b < bit + NB; b++) if (b->life) {
         int x = (b->x >> 4) - sx, y = (b->y >> 4) - sy;
-        if (b->t == P_NUM) { onum(x - (b->vx > 9 ? 0 : -4), y, b->vx, b->vx > 9 ? 2 : 1); continue; }
+        if (b->t == P_NUM) { int q = turning; turning = 0; onum(x - (b->vx > 9 ? 0 : -4), y, b->vx, b->vx > 9 ? 2 : 1); turning = q; continue; }
         if (b->t == P_ZED) { spr(GR_BITS, 0, x + (SINT[b->life * 6 & 255] >> 6), y, 0, 1); continue; }
         spr(GR_BITS, b->t == P_DUST ? (b->life > 7 ? 7 : 8) : b->t == P_STAR ? A[b->life >> 2 & 3] : b->t == P_SHARD ? 9 : b->t == P_DROP ? 6 : 4 + (tick >> 3 & 1), x - 4, y - 4, b->t == P_DUST ? GLASS : 0, 1);
     }
@@ -212,21 +226,39 @@ static void draw_foes(void) {
         spr(foeg(t), f, x - 8, y + DY[t] + (t == E_DOG && e->st && e->tm <= 18 ? -(e->tm & 2) : 0), fl, 1);
     }
 }
+static int SINTF(int a) { a &= 1023; int i = a >> 2, f = a & 3; return (SINT[i] * (4 - f) + SINT[i + 1] * f) * 4; }     // sine of 1/1024 turns, 1/4096
 static void draw_king(void) {
     static int last = -1; int f = tick >> 4 & 1;
     if (!khp || kinv > 56) f = 6; else if (kjump) f = 3; else if (kthrow > 12) f = 4; else if (kthrow) f = 5; else if (kt < 14) f = 2; else if (tick < 100 && tick > 30) f = 7;
     if (!kt && !khp) return;
     if ((kinv & 4) || (!khp && (kt & 2))) return;
     if (f != last || tick < 3) { kingp = G_KING + f * 512; last = f; }
-    spr(GR_KING, 0, kx - sx, (ky >> 4) + 1 - sy, kd < 0 ? HF : 0, 1);
+    // he is stretched, squashed, leans into his leaps, grows with his rage, and arrives from far away
+    int zx = 256 + (8 - khp) * 7, zy = zx, lean = 0, fx = kx + 32, fy = (ky >> 4) + 64;
+    if (squash) { zx += squash * 7; zy -= squash * 7; } else if (kjump) { int v = abs(kv); zy += v; zx -= v / 2; lean = kd * (24 + kv / 2); } else if (kt < 14 && khp) { zy -= 34; zx += 26; } else zy += SINT[(tick * 5) & 255] >> 5;
+    if (kinv > 40 && khp) lean += SINT[(kinv * 16) & 255] >> 3;
+    if (tick < 70) { int q = tick < 56 ? tick : 56; zx = zy = 40 + q * 216 / 56; fy -= (56 - q) * 2 + (SINT[q * 128 / 56 & 255] >> 3); lean = (56 - q) * 8; }
+    if (!khp) { int q = 130 - kt; zx = zy = 312 - q * 2; if (zx < 24) return; lean = q * q / 2; fy -= SINT[q & 127] / 3; }
+    int s = SINTF(lean), c = SINTF(lean + 256), sg = kd < 0 ? -1 : 1, wx = fx + ((32 * zy >> 8) * s >> 12) - sx - PX, wy = fy - ((32 * zy >> 8) * c >> 12) - sy - PY;      // the middle of him
+    int X0 = PX + ((wx * cs - wy * sn) >> 12), Y0 = PY + ((wx * sn + wy * cs) >> 12), S_ = (s * cs + c * sn) >> 12, C_ = (c * cs - s * sn) >> 12;
+    if (on > 127 || X0 < -64 || X0 > 304 || Y0 < -90 || Y0 > 224) return;
+    matrix(3, sg * C_ * 16 / zx, sg * S_ * 16 / zx, -S_ * 16 / zy, C_ * 16 / zy);
+    OBJATTR *o = &oam[on++]; o->attr0 = ((Y0 - 64) & 255) | 0x300; o->attr1 = ((X0 - 64) & 511) | 3 << 9 | 3 << 14; o->attr2 = kingat | 1 << 10 | gp[GR_KING] << 12;
 }
 static void view(int catf, int fl) {                                  // everything on the screen for one frame
     sx = cam; sy = camy + (shake ? (shake & 2 ? 2 : -1) : 0); if (sy < 0) sy = 0; if (sy > 16) sy = 16;
-    on = 0; hud(); if (catf >= 0) draw_cat(catf, fl); draw_bits(); if (stage == BOSS) draw_king(); draw_foes();
+    on = 0; hud();
+    if (stage == BOSS) {                                              // the angle is small: two terms of the series are enough
+        int r = tilt * 1647 >> 14; if (iris >= 0) r = 0; sn = r - r * (r * r >> 12) / 6 / 4096; cs = 4096 - (r * r >> 13); turning = 1;
+        int c = cs >> 4, s = sn >> 4, px_ = PX + sx - 0, py_ = PY + sy; matrix(0, c, s, -s, c); matrix(1, -c, -s, -s, c); matrix(2, c, s, s, -c);
+        a_reg[0] = c; a_reg[1] = s; a_reg[2] = -s; a_reg[3] = c; a_reg[4] = (px_ << 8) - PX * c - PY * s; a_reg[5] = (py_ << 8) + PX * s - PY * c;
+    }
+    if (catf >= 0) draw_cat(catf, fl); draw_bits(); if (stage == BOSS) draw_king(); draw_foes();
     for (int i = 0; i < 2; i++) if (mov[i].t) spr(MOVG[theme], 0, mov[i].x - sx, mov[i].y - sy - 1, 0, 1);
-    objects(); weather(); hide();
+    objects(); turning = 0; weather(); hide();
     if (iris >= 0) { irisx = X + 8 - sx; irisy = Y - sy; lines(sx, sy, theme); circle(iris); } else lines(sx, sy, theme);
     r_hofs[0] = r_hofs[1] = sx; r_vofs[0] = r_vofs[1] = sy;
+    if (stage == BOSS) { if (iris < 0) hline = 0; r_hofs[1] = sx >> 1; r_vofs[1] = sy >> 1; }
     if (!(tick & 7)) wavep = WORLDS[theme].wave ? WORLDS[theme].wave + (tick >> 3 & 3) * 16 : 0;
     if (theme == 0 || theme == 2) wavep = 0;
 }
@@ -242,13 +274,16 @@ static void doiris(int out) {
 static int hudon(void) { static const u8 G[] = { GR_FISH, GR_STUFF, GR_BITS, GR_PUFF }; int ok = 1; for (int i = 0; i < 4; i++) ok &= loadgroup(G[i]); return ok; }
 static void load(void) {
     load_stage(stage); blank(); W = &WORLDS[theme]; scenery(theme, 1); loadfont(); hudon(); loadgroup(GR_SPRING); loadgroup(GR_BASKET); loadgroup(MOVG[theme]);
-    if (stage == BOSS) loadgroup(GR_KING);
+    if (stage == BOSS) {                                              // mode 1: the platform is the layer that can turn; the scenery moves to layer 1
+        loadgroup(GR_KING); loadgroup(GR_PUFF); copy32((void *)0x06008000, ARENAT, ARENAT_N * 64); copy32((void *)0x0600c000, ARENAM, 1024); memcpy(pal + 16, ARENAP, 192);
+        REG_BG1CNT = 2 | W->nb << 2 | 29 << 8 | 1 << 14; REG_BG2CNT = 1 | 2 << 2 | 1 << 7 | 24 << 8 | 1 << 14; turning = 0;
+    }
     for (const u8 *p = STAGES[stage].foes; *p != 255; p += 3) if (p[2] < 20) loadgroup(foeg(p[2]));
     lastcat = -1; coll = 1000; colr = -1000; tick = 0;
 }
 int playstage(void) {                                                 // 1 won, 0 lost a life
     load(); begin(); bright(16); columns(); view(F_STAND, 0); frame();
-    REG_DISPCNT = MODE_0 | BG0_ON | BG1_ON | BG2_ON | BG3_ON | OBJ_ON | OBJ_1D_MAP;
+    REG_DISPCNT = stage == BOSS ? MODE_1 | BG0_ON | BG1_ON | BG2_ON | OBJ_ON | OBJ_1D_MAP : MODE_0 | BG0_ON | BG1_ON | BG2_ON | BG3_ON | OBJ_ON | OBJ_1D_MAP;
     music(stage == BOSS ? M_BOSS : (u8[]){ M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW }[theme]);
     doiris(0);
     while (1) {

@@ -10,7 +10,7 @@ def emit(n,v,t='u16'):
 D=lambda n,v:hdr.append(f'#define {n} {v}\n')
 def c15(p): p=np.clip(np.round(np.asarray(p,float).reshape(-1,3)/255*31),0,31).astype(int); return p[:,0]|p[:,1]<<5|p[:,2]<<10
 from vivid import vivid
-def pal16(p,n=16): v=[0]+list(c15(vivid(p))); assert len(v)<=n,len(v); return v+[0]*(n-len(v))
+def pal16(p,n=16,**k): v=[0]+list(c15(vivid(p,**k))); assert len(v)<=n,len(v); return v+[0]*(n-len(v))
 def enc(t): t=np.asarray(t); return (t[:,::2]|t[:,1::2]<<4).astype(np.uint8).tobytes()
 def tiles(a): return b''.join(enc(a[y:y+8,x:x+8]) for y in range(0,a.shape[0],8) for x in range(0,a.shape[1],8))
 def words(b): return np.frombuffer(b,'<u4')
@@ -46,7 +46,7 @@ for th in range(6):
     S=Set(0); S.add(np.zeros((8,8),int)); pals=np.zeros((16,16),int)
     gr,gp=limit(*merge(ART[th][0])); br,bp=limit(*merge(ART[th][1])); bx,xp=limit(*merge([GD.box(k) for k in(0,1,3)])); ms,mp=limit(*merge([GD.box(k) for k in(2,4,5,6)]))
     de=ART[th][2]; half=[limit(*merge([d[2] for d in de[i::2]])) for i in(0,1)]
-    pals[1]=pal16(gp); pals[2]=pal16(bp); pals[3]=pal16(xp); pals[4]=pal16(mp); pals[5]=pal16(half[0][1]); pals[6]=pal16(half[1][1]); pals[7]=pal16(lay[th][1][1]); pals[8]=pal16(lay[th][0][1]); pals[0]=pal16([(16,12,40),(255,255,255),(176,212,255)])
+    pals[1]=pal16(gp); pals[2]=pal16(bp); pals[3]=pal16(xp); pals[4]=pal16(mp); pals[5]=pal16(half[0][1]); pals[6]=pal16(half[1][1]); pals[7]=pal16(lay[th][1][1],sat=1.25,con=.15,tint=.4); pals[8]=pal16(lay[th][0][1],sat=1.2,con=.1,tint=.2); pals[0]=pal16([(16,12,40),(255,255,255),(176,212,255)])
     MT=np.zeros((128,4),int)
     def blk(i,a,p): MT[i]=S.map(a,p).reshape(-1)
     for k,(n,q) in enumerate((('box',0),('milk',1),('life',2))): blk(FUNC.index(n),bx[k],3)
@@ -82,6 +82,30 @@ for th in range(6):
     assert first<=1600,(th,first); emit(f'BGPAL{th}',pals); emit(f'SKY{th}',c15(WO.sky(th)))
     print('world',th,'tiles',np_,q[0][2],q[1][2],'of 1600:',first); Wt.append(f'{{TILES{th},NEART{th},FART{th},BLOCKS{th},FBLOCKS{th},NEARM{th},FARM{th},BGPAL{th},SKY{th},WAVE{th},{np_},{q[0][2]},{q[1][2]},{q[0][0]},{q[1][0]},{q[0][1]},{q[1][1]},{wt}}}'); prev.append((MT,S,pals,dl))
 hdr.append('typedef struct { const u32 *tiles, *neart, *fart; const u16 *blocks, *fblocks, *nearm, *farm, *pal, *sky; const u32 *wave; u16 nt, nn, nf, nb, fb, na, fa, wt; } World;\n#ifdef TABLES\nconst World WORLDS[] = { '+', '.join(Wt)+' };\n#endif\nextern const World WORLDS[];\n')
+# ---------------------------------------------------------------- the Rat King's platform: one picture that the hardware can turn, 256 colours
+def arena():
+    from clay import Clay
+    K=(0,0,0); A=np.zeros((256,256,3),int); M=np.zeros((256,256),bool)
+    def paste(o,p,x,y): q=np.array([K]+list(p))[o]; m=o>0; A[y:y+o.shape[0],x:x+o.shape[1]][m]=q[m]; M[y:y+o.shape[0],x:x+o.shape[1]]|=m
+    ST=[(40,16,72),(72,48,128),(112,88,176),(168,152,224),(168,152,224)]; GD_=[(136,56,24),(216,120,32),(255,200,56),(255,248,160),(255,248,160)]
+    c=Clay(256,64,K,4); c.tex='flat'; c.draw([(36,0,1),(220,0,1),(196,10),(166,16),(152,40,1),(104,40,1),(90,16),(60,10)],ST,k=4)
+    for x in range(48,212,22): c.ink([(x,1),(128+(x-128)*.72,14)],ST[0],.6)
+    paste(*c.done(),0,158)
+    for x in(2,3,12,13):                           # the two shelves on their posts
+        if x in(3,12): c=Clay(16,32,K); c.tex='flat'; c.draw([(5,0,1),(11,0,1),(11,26,1),(5,26,1)],ST,k=1); paste(*c.done(),(x-(x==3)*0)*16,118)
+        paste(*ART[4][1][16+(x in(2,12))+2*(x in(3,13))],x*16,112)
+    for x in range(2,14): paste(*ART[4][0][(x==2)+2*(x==13)+4+8],x*16,144)
+    c=Clay(48,48,K,6); c.tex='flat'
+    for a in range(8): T=__import__('clay').turn(24,24,a*45); c.draw([(-4,-21,1),(4,-21,1),(5,-12,1),(-5,-12,1)],GD_,T,k=1.6)
+    c.draw([(24+16*np.cos(t),24+16*np.sin(t)) for t in np.linspace(0,6.283,20,endpoint=False)],GD_,k=2.6); c.draw([(24+7*np.cos(t),24+7*np.sin(t)) for t in np.linspace(0,6.283,14,endpoint=False)],ST,k=1.4,edge=.8); paste(*c.done(),104,150)
+    key=A[...,0]<<16|A[...,1]<<8|A[...,2]; C=sorted(set(key[M].tolist())); assert len(C)<=95,len(C); I=np.where(M,np.searchsorted(C,key)+17,0); T=[np.zeros((8,8),int)]; k={T[0].tobytes():0}; m=[]
+    for y in range(0,256,8):
+        for x in range(0,256,8):
+            t=I[y:y+8,x:x+8]; b=t.tobytes()
+            if b not in k: k[b]=len(T); T.append(t)
+            m.append(k[b])
+    assert len(T)<=256,len(T); emit('ARENAT',words(b''.join(t.astype(np.uint8).tobytes() for t in T)),'u32'); D('ARENAT_N',len(T)); emit('ARENAM',[m[i]|m[i+1]<<8 for i in range(0,1024,2)]); emit('ARENAP',[0]+list(c15(vivid([(q>>16,q>>8&255,q&255) for q in C])))+[0]*(95-len(C))); print('arena',len(T),'tiles',len(C),'colours')
+arena()
 # ---------------------------------------------------------------- stages
 CH={'.':'empty','C':'crate','?':'box','M':'milk','L':'life','f':'fish','^':'spikes','S':'spring','~':'crumb','K':'bell','G':'basket','H':'basket2','g':'gold'}
 EN=dict(m=1,c=2,r=3,s=4,d=5,b=6,p=7,j=8,w=9,h=20,v=21); Lt=[]
@@ -115,6 +139,7 @@ for i,(th,names) in enumerate(levels.STAGES):
     if LIQ[th]:
         for x in range(w):
             if r[10][x] not in S: fm[10,x]=1
+    if names=='boss': gm[:]=np.where(gm>0,gm,0)
     en.sort(); D(f'W_{i}',w); emit(f'LV{i}',gm.T,'u8'); emit(f'FV{i}',fm.T,'u8'); emit(f'EN{i}',sum((list(e) for e in en),[])+[255],'u8'); Lt.append(f'{{LV{i},FV{i},EN{i},{w},{th}}}')
 D('NSTAGE',len(levels.STAGES)); hdr.append('typedef struct { const u8 *map, *front, *foes; u16 w; u8 theme; } Stage;\n#ifdef TABLES\nconst Stage STAGES[] = { '+', '.join(Lt)+' };\n#endif\nextern const Stage STAGES[];\n')
 emit('SINT',np.round(np.sin(np.arange(320)/128*np.pi)*256),'s16')
