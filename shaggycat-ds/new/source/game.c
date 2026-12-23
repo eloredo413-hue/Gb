@@ -1,4 +1,7 @@
 #include "game.h"
+#ifndef JMP
+#define JMP 74                                                            // a jump from standing: three and a half blocks
+#endif
 Game g; Bit bit[NB]; unsigned char map[336 * ROWS]; int stage, theme, width, lives, fishes, gold, score; uint32_t keys; int chx[64], chy[64], chn;
 #ifndef __arm__
 uint32_t down;
@@ -90,6 +93,7 @@ static void cat(void) {
     int X = nx >> 4, Y = g.py >> 4, hit = 0;
     if (g.vx > 0) { k = kind(X + 12, Y - 4) | kind(X + 12, Y + 4) | kind(X + 12, Y + 15); if (k & SOLID) { nx = (((X + 12) & ~15) - 13) << 4; g.vx = 0; hit = 1; } }
     else if (g.vx < 0) { k = kind(X + 3, Y - 4) | kind(X + 3, Y + 4) | kind(X + 3, Y + 15); if (k & SOLID) { nx = (((X + 3) & ~15) + 13) << 4; g.vx = 0; hit = 1; } }
+    if (!hit && g.vx > 0 && (kind(X + 16, Y + 15) & DOORS)) nx = (((X + 16) & ~15) - 17) << 4, g.vx = 0, hit = 1; else if (!hit && g.vx < 0 && (kind(X - 1, Y + 15) & DOORS)) nx = (((X - 1) & ~15) + 17) << 4, g.vx = 0, hit = 1;      // a cardboard box: his nose stops at it, not inside
     g.px = nx; if (g.px > g.bounds1 << 4) { g.px = g.bounds1 << 4; g.vx = 0; }
     X = g.X = g.px >> 4;
     // walls: slide down slowly, and jump off
@@ -99,7 +103,7 @@ static void cat(void) {
         for (int d = -1; d < 2; d += 2) { int wx = d > 0 ? X + 14 : X + 1; if ((kind(wx, Y + 2) & SOLID) && (kind(wx, Y + 13) & SOLID)) { if (side == d && g.vy > 0) g.wall = d; if (g.wall == d || (side == d && g.vy > -20)) { g.wallt = 8 * d; } } }
         if (g.wall && !was) sfx(S_WALL);
         int d = g.wall ? g.wall : 0;
-        if (d && g.buffer) { leap(-64); g.vx = -d * 32; g.face = d > 0; g.lock = 11; g.wall = 0; g.flip = 0; g.combo = 0; g.sprung = 0; sfx(S_JUMP); spark(P_STAR, X + (d > 0 ? 12 : 0), Y + 8, 0, 0, 12); }
+        if (d && g.buffer) { leap(-70); g.vx = -d * 32; g.face = d > 0; g.lock = 11; g.wall = 0; g.flip = 0; g.combo = 0; g.sprung = 0; sfx(S_JUMP); spark(P_STAR, X + (d > 0 ? 12 : 0), Y + 8, 0, 0, 12); }
         if (g.wall) { g.face = g.wall > 0 ? 0 : 1; if (!(g.tick & 7)) spark(P_DUST, X + (g.wall > 0 ? 12 : 0), Y + 2, 0, -4, 14); }
     }
     // up and down
@@ -107,9 +111,9 @@ static void cat(void) {
     if (g.combot) { if (!--g.combot) g.combo = 0; }
     if (g.buffer && g.coyote) {
         int fast = abs(g.vx) >= 26;
-        if (g.combo == 2 && g.combot && fast) { leap(-82); g.flip = 34; g.combo = 0; sfx(S_FLIP); sfx(S_MEOW); }
-        else if (g.combo == 1 && g.combot && fast) { leap(-72); g.combo = 2; sfx(S_JUMP); }
-        else { leap(-66 - (g.mega ? 6 : 0)); g.combo = 1; sfx(S_JUMP); }
+        if (g.combo == 2 && g.combot && fast) { leap(-JMP - 14); g.flip = 34; g.combo = 0; sfx(S_FLIP); sfx(S_MEOW); }
+        else if (g.combo == 1 && g.combot && fast) { leap(-JMP - 6); g.combo = 2; sfx(S_JUMP); }
+        else { leap(-JMP - (g.mega ? 6 : 0)); g.combo = 1; sfx(S_JUMP); }
         g.combot = 0;
     }
     if ((down & K_DOWN) && !g.ground && !g.pounce && !g.ride && !g.wall && g.inv < 94) { g.pounce = 1; g.spin = 14; g.swipe = g.flip = 0; g.vy = 0; g.vx = 0; sfx(S_POUNCE); }

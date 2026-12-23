@@ -10,7 +10,7 @@ def cached(n,f,*src):
     if not os.path.exists(p) or os.path.getmtime(p)<t: pickle.dump(f(),open(p,'wb'))
     return pickle.load(open(p,'rb'))
 # ------------------------------------------------------------------ models
-GR=[('cat',['cat'],128,256),('foes','mouse crow robo spider dog crab puffer frog bat'.split(),256,256),('king',['king'],256,128),('items',props.ITEMS,128,256)]+[(f'scene{i}',list(s),256,128) for i,s in enumerate(props.SCENE)]+[(f'more{i}',list(s),128,128) for i,s in enumerate(props.MORE)]
+GR=[('cat',['cat'],128,256),('foes','mouse crow robo spider dog crab puffer frog bat'.split(),256,256),('king',['king'],256,128),('items',props.ITEMS,128,256)]+[(f'scene{i}',list(s)+(['treelow','bushlow'] if i==1 else []),256,128) for i,s in enumerate(props.SCENE)]+[(f'more{i}',list(s),128,128) for i,s in enumerate(props.MORE)]
 def models(g):
     k,L,w,h=g; at,ms=build([shaggy.cat if n=='cat' else getattr(foes,n) if hasattr(foes,n) and k in('foes','king') else getattr(props,n) for n in L],w,h); return [(n,m.pack()) for n,m in zip(L,ms)],texture(at)
 def allmodels():
@@ -73,7 +73,7 @@ if __name__=='__main__':
     for _ in range(900):
         x,y=rr.randrange(8,504),rr.randrange(20,226); s,i,z=(4,rr.choice([1,5]),.6) if x>366 else (5,rr.choice([0,0,0,4]),.5) if x>282 and y<190 else (1,rr.choice([0,1]),.42) if 112<x<256 and y<112 else (3,2,.6) if x>164 and y>150 else (1,rr.choice([0,0,1,2,5]),.5)
         if s==4: continue
-        if ok(x,y,12) and all(np.hypot(x-a,(y-b))>17 for a,b,*_ in Z): Z.append((x,y,s,i,z))
+        if ok(x,y,12) and all(np.hypot(x-a,(y-b))>23 for a,b,*_ in Z): Z.append((x,y,s,i,z))
     print('map things',len(Z)); O.raw(f'#define NMAPT {len(Z)}\nstatic const struct {{ s16 x, y; u8 s, i; s16 z; }} MAPT[NMAPT]={{'+','.join(f'{{{x},{y},{s},{i},{int(z*4096)}}}' for x,y,s,i,z in Z)+'};')
     # -------------------------------------------------------------- letters, small pictures, logo
     fs,fb=fontbits(); O.bin('FONTB',fb); O.raw('#define FONTSTR "'+fs+'"'); ic=np.asarray(Image.open(H+'/icons.png').convert('RGBA')).astype(int); k_=ic[...,:3].sum(-1)<60; ic[k_,:3]=(32,24,56)

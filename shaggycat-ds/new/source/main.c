@@ -114,11 +114,12 @@ static void drawcat(int t) {
     Mtx m; where(&m, g.X + 8, y, 0, catyaw(), s);
     if (g.warpt) { int k = g.warpt < 34 ? g.warpt * 130 : 0; m.m[10] -= k > ONE + 1800 ? ONE + 1800 : k; if (g.warpt > 33) return; }
     if (g.won && stage != BOSS && g.won < 24) { Mtx r; m_euler(&r, v3(0, 0, 0), -8192, 0, 0, s); int c = 0; (void)c; m.m[9] += 0; }
+    if (g.wall && an == 11) m.m[9] += g.wall * mulq(s, 2000);              // right up against the wall
     if (sy != ONE) m_scale(&m, sx, sy, sx);
     if (g.pounce && !g.spin) for (int i = 0; i < 4; i++) { static const s8 LX[4] = { -7, -2, 3, 8 }, LH[4] = { 20, 34, 28, 16 }; int h = LH[(i + frameno / 2) & 3]; e_bind(-1); e_quad(v3(WX(g.X + 8 + LX[i]), WY(g.Y - 6 - h / 2), -1200), 300, h << 8, 0, 0, 1, 1, 0, 0xffffff, 13, 49); }      // the wind of the drop
     if (g.power) e_soft(0xffd8ec, 0x604858);
     e_actor(a, tcat, &m, 20, 31, F_TOON); if (++blinkt > 190) blinkt = 0; int eye = an == 9 || an == 8 ? 5 : an == 14 ? 3 : an == 15 ? 4 : blinkt < 4 ? 2 : blinkt < 7 ? 3 : 1; e_part(a->m, eye); if (g.power) lights();
-    if (g.power) { V3 o; a_bone(a, &m, 1, v3(0, 5200, -1200), &o); Mtx w; m_euler(&w, v3(o.x, o.y + (sinq(frameno * 700) >> 5), o.z + 600), frameno * 300, 0, 0, 2600); e_model(MODEL(M_yarn), titem, &w, 21, 31, F_TOON); }
+    if (g.power) { V3 o; a_bone(a, &m, 3, v3(0, 3400, 3480), &o); Mtx w; m_euler(&w, o, 2600, yaw, 1500, mulq(s, 3500)); e_model(MODEL(M_yarn), titem, &w, 21, 31, F_TOON); }
 }
 static void cheap(const u32 *m, int x, int y, int z, int yw, int s, int id) { Mtx w; where(&w, x, y, z, yw, s); e_model(MODEL(m), titem, &w, id, 31, F_TOON); }
 typedef struct { short t, an, yaw; int pos; } Pose; static Pose pose_[NE]; static int tspr[10];
@@ -162,7 +163,7 @@ static void drawworld(int run) {
             case B_BELL: { Mtx w; m_yaw(&w, v3(WX(X + 8), foot(Y, -1000), -1000), 0, 5000); e_actor(&bell_, titem, &w, 7, 31, F_TOON); break; }
             case B_POST: { Mtx w; m_yaw(&w, v3(WX(X), foot(Y, -5200), -5200), 0, 5000); a_tick(&post_, 90); e_actor(&post_, titem, &w, 7, 31, F_TOON); break; }
             case B_SPIKES: flat(tbox, 32, 16, 16, 16, X * 16, Y * 16, K_TILE, ONE, ONE, 7, 0); break;
-            case B_CIN: case B_COUT: case B_CEND: { Mtx w; m_yaw(&w, v3(WX(X), WY(Y), 0), 0, 3700); int k = g.warpt && ABS(g.X + 8 - X) < 14 ? sinq(g.warpt * 2200) / 6 : 0; if (k) m_scale(&w, ONE + k, ONE - k, ONE); e_model(MODEL(M_carton), titem, &w, 7, 31, F_TOON | F_TWO); break; }
+            case B_CIN: case B_COUT: case B_CEND: { Mtx w; m_yaw(&w, v3(WX(X), WY(Y), 0), 0, ONE); m_scale(&w, 3010, 4870, 3300); int k = g.warpt && ABS(g.X + 8 - X) < 14 ? sinq(g.warpt * 2200) / 6 : 0; if (k) m_scale(&w, ONE + k, ONE - k, ONE); e_model(MODEL(M_carton), titem, &w, 7, 31, F_TOON | F_TWO); break; }
         }
     }
     for (Mover *q = g.mov; q < g.mov + 2; q++) if (q->t) flat(tbox, 16, 32, 32, 8, (q->x + 16) * 16, (q->y + 8) * 16, K_TILE - 20, ONE, ONE, 5, 0);
@@ -172,7 +173,7 @@ static void drawworld(int run) {
     for (int i = 0; i < NE; i++) if (g.ent[i].t) drawfoe(i, run);
     static int dt; dt = g.dead ? dt + 1 : 0; drawcat(dt);
     // scenery, behind everything: models set back, but made larger so that they keep their place on the ground while the view moves
-    for (int i = 0; i < nprop; i++) if (ABS(prop[i].x - cx) < 176) { enum { KP = 4440 }; int k = prop[i].m; const Model *m = MODEL(k < 6 ? PROPS[theme][k] : MORE[theme][k - 6]); if (e_polys + m->polys > e_lim) continue; Mtx w; m_yaw(&w, sheet_(v3(WX(prop[i].x), WY(prop[i].y), 0), KP), 0, mulq(prop[i].s, KP)); m_scale(&w, 4096, 4096, 1900); e_model(m, k < 6 ? tscene : tmore, &w, 8 + i % 4, 31, F_TOON); }
+    for (int i = 0; i < nprop; i++) if (ABS(prop[i].x - cx) < 200) { enum { KP = 4440 }; int k = prop[i].m; const Model *m = MODEL(k < 6 ? PROPS[theme][k] : MORE[theme][k - 6]); Mtx w; m_yaw(&w, sheet_(v3(WX(prop[i].x), WY(prop[i].y), 0), KP), 0, mulq(prop[i].s, KP)); m_scale(&w, 4096, 4096, 1900); e_model(m, k < 6 ? tscene : tmore, &w, 8 + i % 4, 31, F_TOON); }
     // water: one sheet behind the cat and one before him, running against each other
     if (twater >= 0) {
         tilted = 0; int n = stage == BOSS ? 1 : 2;
@@ -257,7 +258,7 @@ static int worldmap(void) {
           for (int k = 0; k < 8; k++) { V3 c = v3((k % 4 * 8 + 4) * ONE, 0, (k / 4 * 8 + 4) * ONE); if (!e_seen(c, 7 * ONE)) continue; m_yaw(&m, c, 0, ONE); e_world(&m); e_poly(31, 1, F_FLAT); e_bind(tm[k]); GFX_COLOR = 0x7fff;
             for (int q = 0; q < 16; q++) { int X0 = ((q & 3) * 2 - 4) * ONE, Z0 = ((q >> 2) * 2 - 4) * ONE, X1 = X0 + 2 * ONE, Z1 = Z0 + 2 * ONE, U = (q & 3) * 32, W = (q >> 2) * 32; GFX_BEGIN = GL_QUADS; GFX_TEX_COORD = TEXTURE_PACK(U << 4, (W + 32) << 4); e_vtx(X0, 0, Z1); GFX_TEX_COORD = TEXTURE_PACK((U + 32) << 4, (W + 32) << 4); e_vtx(X1, 0, Z1); GFX_TEX_COORD = TEXTURE_PACK((U + 32) << 4, W << 4); e_vtx(X1, 0, Z0); GFX_TEX_COORD = TEXTURE_PACK(U << 4, W << 4); e_vtx(X0, 0, Z0); } } }
         for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i], 300); if (!e_seen(n, ONE)) continue; u32 c = i > sv.open ? 0x8888a0 : i == sv.open ? 0xff4048 : sv.gold[i] == 7 ? 0xffd030 : 0x40a0ff; Mtx m; m_yaw(&m, n, 0, ONE); e_world(&m); e_poly(31, 2, F_FLAT); e_bind(tfx); GFX_COLOR = COL5(c); GFX_BEGIN = GL_QUADS; int w = 2300; GFX_TEX_COORD = TEXTURE_PACK(48 << 4, 32 << 4); e_vtx(-w, 0, w); GFX_TEX_COORD = TEXTURE_PACK(64 << 4, 32 << 4); e_vtx(w, 0, w); GFX_TEX_COORD = TEXTURE_PACK(64 << 4, 16 << 4); e_vtx(w, 0, -w); GFX_TEX_COORD = TEXTURE_PACK(48 << 4, 16 << 4); e_vtx(-w, 0, -w); }
-        for (int i = 0; i < NMAPT && e_polys < e_lim; i++) { V3 q = v3(MAPT[i].x << 8, 0, MAPT[i].y << 8); if (!e_seen(q, 2 * ONE)) continue; Mtx m; m_yaw(&m, q, (i * 811 & 4095) - 2048, MAPT[i].z); e_model(MODEL(PROPS[MAPT[i].s][MAPT[i].i]), ts[MAPT[i].s], &m, 8 + i % 24, 31, F_TOON); }
+        for (int i = 0; i < NMAPT; i++) { V3 q = v3(MAPT[i].x << 8, 0, MAPT[i].y << 8); if (!e_seen(q, 2 * ONE)) continue; Mtx m; m_yaw(&m, q, (i * 811 & 4095) - 2048, MAPT[i].z); const u32 *q_ = MAPT[i].s == 1 && MAPT[i].i == 0 ? M_treelow : MAPT[i].s == 1 && MAPT[i].i == 1 ? M_bushlow : PROPS[MAPT[i].s][MAPT[i].i]; e_model(MODEL(q_), ts[MAPT[i].s], &m, 8 + i % 24, 31, F_TOON); }
         { V3 k = roadat(NODEAT[12], 0); k.x += 5000; k.z -= 3000; if (e_seen(k, 3 * ONE) && !sv.crown) { Mtx m; m_yaw(&m, k, -3000, 2600); a_play(&king_, 0, 0); a_tick(&king_, 128); e_actor(&king_, tking, &m, 40, 31, F_TOON); } }
         { a_play(&cat_, out ? 15 : mv ? 2 : 0, 5); a_tick(&cat_, 128); V3 q = roadat(CLAMP(at + (go > node ? 4 : -4), 0, NROAD - 1), 0); int want = mv ? -(int)angleToDegrees(0) : 0; if (mv) { int dx = q.x - p.x, dz = q.z - p.z; want = ABS(dx) > ABS(dz) * 2 ? (dx > 0 ? 8192 : -8192) : ABS(dz) > ABS(dx) * 2 ? (dz > 0 ? 0 : 16384) : dx > 0 ? (dz > 0 ? 4096 : 12288) : dz > 0 ? -4096 : -12288; } int d = (short)((want - yaw) * 2) / 2; yaw += d / 5; Mtx m; p.y = 300; m_yaw(&m, p, yaw, 3600); e_actor(&cat_, tcat, &m, 50, 31, F_TOON); e_part(cat_.m, out ? 4 : (frameno % 190) < 6 ? 3 : 1); }
         if (out) { if (++out > 34) fd -= 1; } else if (fd < 0) fd++;

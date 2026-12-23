@@ -122,7 +122,7 @@ def carton(at):
     front=when(when(card,lambda P,N,A,B:(np.abs(A-.5)<.05)&(B>.78),tape),paw,'8c5c30'); m.box((0,Y/2,0),(2*X,Y,2*Z),front,(24,16),skip='td',paints={'l':when(card,lambda P,N,A,B:(np.abs(A-.5)<.07)&(B>.7),tape),'r':when(card,lambda P,N,A,B:(np.abs(A-.5)<.07)&(B>.7),tape)})
     ins=lambda P,N,A,B:rgb('a87444')*(.45+.55*np.asarray(B)[...,None]); x,z=X-.02,Z-.02; q=m.face([(x,.03,z),(-x,.03,z),(-x,Y,z),(x,Y,z)],ins,(8,8)); [m.face(F,ins,(8,8),share=q) for F in([(-x,.03,-z),(x,.03,-z),(x,Y,-z),(-x,Y,-z)],[(-x,.03,z),(-x,.03,-z),(-x,Y,-z),(-x,Y,z)],[(x,.03,-z),(x,.03,z),(x,Y,z),(x,Y,-z)])]
     m.face([(-x,.03,z),(x,.03,z),(x,.03,-z),(-x,.03,-z)],flat('5c3c24'),(4,4)); fl=when(card,lambda P,N,A,B:B>.93,'b07c48'); sh=None
-    for s,dn in((1,.10),(-1,.02)): F=[(s*X,Y,s*Z),(s*X,Y,-s*Z),(s*(X+.36),Y+dn,-s*Z),(s*(X+.36),Y+dn,s*Z)]; sh=m.face(F,fl,(16,8),double=True) if sh is None else m.face(F,fl,(24,14),share=sh,double=True)
+    for s,dn in((1,.34),(-1,.30)): F=[(s*X,Y,s*Z),(s*X,Y,-s*Z),(s*(X+.11),Y+dn,-s*Z),(s*(X+.11),Y+dn,s*Z)]; sh=m.face(F,fl,(16,8),double=True) if sh is None else m.face(F,fl,(24,14),share=sh,double=True)
     m.face([(X,Y,-Z),(-X,Y,-Z),(-X,Y+.30,-Z-.24),(X,Y+.30,-Z-.24)],fl,(16,8),share=sh,double=True); m.face([(-X,Y,Z),(X,Y,Z),(X,Y-.26,Z+.24),(-X,Y-.26,Z+.24)],fl,(24,14),share=sh,double=True); return m
 def post(at):
     """the end of a stage: a scratching post"""
@@ -168,10 +168,16 @@ def plant(at):
 def tv(at): m=Model(at); m.box((0,.45,0),(2.4,.9,1.0),planks('b87840','704020',2),(24,16),skip='d'); m.box((0,1.65,0),(2.0,1.5,.8),side('403850'),(16,16),paints={'f':lambda P,N,A,B:over(over(np.broadcast_to(rgb('403850'),P.shape).copy(),(np.abs(A-.44)<.36)&(np.abs(B-.5)<.38),np.where((B<.42)[...,None],rgb('58c058'),rgb('78d0ff'))),(A>.86)&(np.abs(B*4%1-.5)<.2)&(B>.4),rgb('f0c040'))},skip='d',top=.94); [m.surf(limb([(0,2.4,-.1),(s*.5,3.1,-.1)],[.025,.02]),4,1,plain('b0b8d8'),(4,8)) for s in(-1,1)]; return m
 # world 1: the garden
 def tree(at,lf=('30a048','70d860','186838'),fruit='f03848'):
-    m=Model(at); b=lambda P,N,A,B:over(np.broadcast_to(rgb('9c6030'),P.shape).copy(),strokes(A,B,9,4,.7,2,.8),rgb('683818')); m.surf(limb([(0,0,0),(.05,.9,0),(-.03,1.8,0),(0,2.6,0)],[.36,.22,.20,.26]),7,4,b,(24,32)); L=coat(lf[0],lf[1],lf[2],30,9,.76,uy=-.35); L=when(L,lambda P,N,A,B:(noise(P,2.6,8)>.80)&(N[...,1]>-.3),fruit) if fruit else L
-    for c,r in(((0,3.4,0),(1.35,1.15,1.25)),((-.85,2.9,.25),(.85,.72,.8)),((.85,3.0,-.15),(.85,.75,.8))): m.surf(ball(c,r),9,6,L,(40,40))
+    m=Model(at); b=lambda P,N,A,B:over(np.broadcast_to(rgb('9c6030'),P.shape).copy(),strokes(A,B,9,4,.7,2,.8),rgb('683818')); at.trunk=m.surf(limb([(0,0,0),(.05,.9,0),(-.03,1.8,0),(0,2.6,0)],[.36,.22,.20,.26]),6,3,b,(24,32)); L=coat(lf[0],lf[1],lf[2],30,9,.76,uy=-.35); L=when(L,lambda P,N,A,B:(noise(P,2.6,8)>.80)&(N[...,1]>-.3),fruit) if fruit else L
+    for c,r in(((0,3.4,0),(1.35,1.15,1.25)),((-.85,2.9,.25),(.85,.72,.8)),((.85,3.0,-.15),(.85,.75,.8))): at.leaf=m.surf(ball(c,r),*((9,6) if c[0]==0 else (7,5)),L,(40,40))
     return m
-def bush(at): m=Model(at); L=when(coat('38b050','80e068','1c7840',20,6,.75),lambda P,N,A,B:noise(P,4,8)>.80,'ffb0d0'); [m.surf(ball(c,r),8,5,L,(32,24)) for c,r in(((0,.42,0),(.75,.62,.6)),((-.62,.28,.1),(.5,.42,.45)),((.62,.30,.05),(.5,.44,.45)))]; return m
+def bush(at): m=Model(at); L=when(coat('38b050','80e068','1c7840',20,6,.75),lambda P,N,A,B:noise(P,4,8)>.80,'ffb0d0'); at.shrub=[m.surf(ball(c,r),*((8,5) if c[0]==0 else (7,4)),L,(32,24)) for c,r in(((0,.42,0),(.75,.62,.6)),((-.62,.28,.1),(.5,.42,.45)),((.62,.30,.05),(.5,.44,.45)))]; return m
+# the same two with few faces, for the island map where dozens stand together
+def treelow(at):
+    m=Model(at); m.surf(limb([(0,0,0),(-.03,1.8,0),(0,2.6,0)],[.36,.20,.26]),4,1,None,(24,32),share=at.trunk)
+    for c,r in(((0,3.4,0),(1.35,1.15,1.25)),((-.85,2.9,.25),(.85,.72,.8)),((.85,3.0,-.15),(.85,.75,.8))): m.surf(ball(c,r),*((7,4) if c[0]==0 else (5,3)),None,(40,40),share=at.leaf)
+    return m
+def bushlow(at): m=Model(at); [m.surf(ball(c,r),6,3,None,(32,24),share=at.shrub[0]) for c,r in(((0,.42,0),(.75,.62,.6)),((-.62,.28,.1),(.5,.42,.45)),((.62,.30,.05),(.5,.44,.45)))]; return m
 def sunflower(at):
     m=Model(at); m.surf(limb([(0,0,-.06),(.05,.8,-.09),(0,1.5,-.12),(0,1.84,-.06)],[.06,.05,.045,.03]),5,3,plain('38a040','1c7030'),(8,16)); m.surf(limb([(.03,.7,0),(.35,1.0,.1),(.62,.9,.15)],[(.02,.03),(.03,.18),(.004,.01)],ref=(0,0,1)),4,3,plain('48b848','1c7030'),(8,12),twin=True)
     q=lambda P,N,A,B:(lambda r,a:over(over(np.broadcast_to(rgb('ffc820'),P.shape).copy(),(a%1)<.14,rgb('d88810')),r<.30,rgb('784018')))(np.hypot(P[...,0],P[...,1]-1.85),np.arctan2(P[...,0],P[...,1]-1.85)/(2*pi)*11+5)
@@ -182,10 +188,14 @@ def snowroof(P,N,A,B):
     e=.20+.055*sin(A*31)+.035*sin(A*13+1); c=tiles('b04838','d87058','702030')(P,N,A,B); t=np.clip((B-e)/(1-e),0,1); s=rgb('c8dcf8')+(rgb('ffffff')-rgb('c8dcf8'))*np.clip(t*2.2+.15*sin(A*19+B*9),0,1)[...,None]
     s=over(s,(np.abs(B-.52-.05*sin(A*17+2))<.022)&(sin(A*23)>-.1),rgb('dce8fc')); s=over(s,(np.abs(B-.76-.04*sin(A*14))<.020)&(sin(A*17+1)>.1),rgb('dce8fc')); c=over(c,B>e-.05,rgb('6c2c48')); return over(over(c,B>e,s),(B>e)&(B<e+.05),rgb('9cb8e8'))
 def cottage(at,wall='fff0d0',roof=('e04838','ff8860','901c30'),snow=False):
-    m=Model(at); W=coat(wall,'ffffff',mix(rgb(wall),rgb('8060a0'),.25),14,6,.92); f=when(panes(W,((.12,.38,.36,.72),(.64,.38,.88,.72)),lit='ffe078' if snow else None),lambda P,N,A,B:(np.abs(A-.5)<.09)&(B<.62),'8c4828'); m.box((0,1.4,0),(4,2.8,3),W,(24,24),paints={'f':f,'r':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None),'l':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None)},skip='td')
-    R=snowroof if snow else tiles(*roof); Q=[(-2.4,2.6,1.9),(2.4,2.6,1.9),(2.4,4.5,0),(-2.4,4.5,0)]; sh=m.face(Q,R,(48,32)); m.face([(-a,b,-c) for a,b,c in Q],R,(48,32),share=sh); 
-    for s in(1,-1): m.face([(s*2.0,2.8,1.7*s),(s*2.0,2.8,-1.7*s),(s*2.0,4.4,0),(s*2.0,4.4,0)],W,(16,16))
-    m.box((1.2,4.3,-.6),(.55,1.5,.55),bricks('c86850','e08868','703040',2,5),(16,24),skip='d'); return m
+    m=Model(at); W=coat(wall,'ffffff',mix(rgb(wall),rgb('8060a0'),.25),14,6,.92); f=when(panes(W,((.12,.38,.36,.72),(.64,.38,.88,.72)),lit='ffe078' if snow else None),lambda P,N,A,B:(np.abs(A-.5)<.09)&(B<.62),'8c4828'); m.box((0,1.36,0),(4,2.72,3),W,(24,24),paints={'f':f,'r':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None),'l':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None)},skip='td')
+    R=snowroof if snow else tiles(*roof); Q=[(-2.4,2.6,1.95),(2.4,2.6,1.95),(2.4,4.6,0),(-2.4,4.6,0)]; sh=m.face(Q,R,(48,32)); m.face([(-a,b,-c) for a,b,c in Q],R,(48,32),share=sh)
+    U=flat(mix(rgb(roof[2]),rgb('201018'),.25)) if not snow else flat('6c4030'); E=flat('e4ecfc') if snow else flat(roof[1]); u=.24                    # the roof is a slab: a board along each end and along the eaves, and an underside, well clear of the walls
+    for s in(1,-1):
+        m.face([(-s*2.4,2.6-u,s*1.95),(s*2.4,2.6-u,s*1.95),(s*2.4,2.6,s*1.95),(-s*2.4,2.6,s*1.95)],E,(4,4)); m.face([(s*2.4,2.6-u,s*1.95),(-s*2.4,2.6-u,s*1.95),(-s*2.4,4.6-u,0),(s*2.4,4.6-u,0)],U,(4,4))
+        for k in(1,-1): q=[(s*2.4,2.6-u,k*1.95),(s*2.4,4.6-u,0),(s*2.4,4.6,0),(s*2.4,2.6,k*1.95)]; m.face(q if s*k<0 else q[::-1],E,(4,4))
+        m.face([(s*2.0,2.7,1.5*s),(s*2.0,2.7,-1.5*s),(s*2.0,4.22,0),(s*2.0,4.22,0)],W,(16,16))
+    m.box((1.2,4.3,.62),(.55,1.6,.5),bricks('c86850','e08868','703040',2,5),(16,24),skip='d'); return m
 def shroom(at): m=Model(at); m.surf(limb([(0,0,0),(0,.3,0),(0,.62,0)],[.24,.17,.20]),7,3,plain('fff0d8','d0b0b0'),(12,12)); m.surf(lathe([(.16,.52),(.62,.56),(.58,.78),(.36,1.0),(.01,1.08)]),10,4,when(when(plain('f04058','a02048'),lambda P,N,A,B:(noise(P,4.2,2)>.66)&(P[...,1]>.58),'fff8f0'),lambda P,N,A,B:B<.24,'f0d8c0'),(32,24)); return m
 # world 2: over the roofs
 def chimney(at): m=Model(at); m.box((0,.9,0),(1.0,1.8,.9),bricks('c86050','e08068','68283c',3,7),(24,40),skip='d'); m.box((0,1.88,0),(1.2,.22,1.1),side('b0a0b8'),(8,8)); [cyl(m,x,1.95,2.4,0,.17,plain('d87848','903828'),(12,8),7,flat('301828')) for x in(-.24,.24)]; return m
@@ -300,6 +310,7 @@ def crystals(at):
     return m
 MORE=[('cattree','clock','aquarium'),('tulips','birdhouse','log'),('washing','dish','skylight'),('anchor','nets','palm'),('chest','jar','cheeses'),('sled','gifts','crystals')]
 def get(n):
+    if n in('treelow','bushlow'): return globals()[n],'scene1',256,128
     if n in ITEMS: return globals()[n],'items',128,256
     t=[i for i,s in enumerate(MORE) if n in s]
     if t: return globals()[n],f'more{t[0]}',128,128
