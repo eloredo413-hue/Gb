@@ -12,7 +12,7 @@ A platform game for the **Game Boy Color only** (an older Game Boy shows a messa
 
 ## Building
 
-Needs GBDK-2020, and Python with numpy, scipy and Pillow:
+Needs GBDK-2020, and Python with numpy and Pillow:
 
     python3 tools/build.py
     make GBDK_HOME=/path/to/gbdk
