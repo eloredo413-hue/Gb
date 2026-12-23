@@ -6,3 +6,5 @@ __pycache__/
 *_shbin.h
 *.elf
 *.map
+view/view.3dsx
+view/view.cia

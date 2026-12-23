@@ -1,5 +1,5 @@
 #include "ui.h"
-#include "ui_gen.h"      // GLY: where every letter is: x, y, w in dots of a 512 x 256 sheet; letters are 24 high in rows of 36
+#include "ui_gen.h"      // GLY: where every letter is: x, y, w in dots of a 512 x 256 sheet; letters are 24 high in rows of 31
 #include <stdio.h>
 #include <sys/stat.h>
 typedef struct { s16 x, y, w, h; u8 kind, size; u32 col; char s[60]; } Op; enum { O_PANEL, O_RECT, O_CARD, O_TEXT, O_INK, O_ICON };
@@ -24,7 +24,7 @@ void ui_ink(int x, int y, const char *s, u32 c) { ui_text(x, y, s, 1, c ? c : 1)
 void ui_center(int x, int y, const char *s, int z, u32 c) { ui_text(x - ui_width(s, z) / 2, y, s, z, c); }
 void ui_num(int x, int y, int n, int d, int z, u32 c) { char b[16]; snprintf(b, sizeof b, "%0*d", d, n); ui_text(x, y, b, z, c); }
 static float letters(float x, float y, const char *s, float z, u32 c, int line) {      // line: with the dark line round them
-    for (int k; (k = *s & 127); s++) { if (!gi[k]) { x += 3.6f * z; continue; } const typeof(GLY[0]) *g = GLY + gi[k] - 1; float q = 8.f / 24 * z, gx = g->x - 5, gy = g->y - 5 + (line ? 128 : 0), gw = g->w + 10, gh = 34; e_flat(x - 5 * q, y - 5 * q, gw * q, gh * q, gx / 512, 1 - gy / 256, (gx + gw) / 512, 1 - (gy + gh) / 256, tfont, c); x += (g->w * 8.f / 24 + .9f) * z; } return x;
+    for (int k; (k = *s & 127); s++) { if (!gi[k]) { x += 3.6f * z; continue; } const typeof(GLY[0]) *g = GLY + gi[k] - 1; float q = 8.f / 24 * z, gx = g->x - 5, gy = g->y - 3.5f + (line ? 128 : 0), gw = g->w + 10, gh = 30.5f; e_flat(x - 5 * q, y - 3.5f * q, gw * q, gh * q, gx / 512, 1 - gy / 256, (gx + gw) / 512, 1 - (gy + gh) / 256, tfont, c); x += (g->w * 8.f / 24 + .9f) * z; } return x;
 }
 static void round_(float x, float y, float w, float h, float r, u32 a, u32 b) {      // a rectangle with round corners, from colour a above to b below. the corners are a disc on the sheet of letters
     r = MIN(r, MIN(w, h) / 2); float u = DISC_X / 512.f, v = 1 - DISC_Y / 256.f, k = DISC_R / 512.f, l = DISC_R / 256.f; u32 m0 = a, m1 = b; e_flat(x, y, r, r, u - k, v + l, u, v, tfont, a); e_flat(x + w - r, y, r, r, u, v + l, u + k, v, tfont, a); e_flat(x, y + h - r, r, r, u - k, v, u, v - l, tfont, b); e_flat(x + w - r, y + h - r, r, r, u, v, u + k, v - l, tfont, b);

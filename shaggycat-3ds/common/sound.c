@@ -32,7 +32,7 @@ static void fill(OggVorbis_File *vf, ndspWaveBuf *b) {
     DSP_FlushDataCache(b->data_pcm16, BUFLEN * 4);
     ndspChnWaveBufAdd(0, b);
 }
-static void music(void *arg) {
+static void player(void *arg) {
     OggVorbis_File vf;
     int cur = -1;
     bool open = false;
@@ -84,7 +84,7 @@ void snd_init(void) {
     for (int c = 1; c < 24; c++) { ndspChnSetInterp(c, NDSP_INTERP_LINEAR); ndspChnSetRate(c, 22050); ndspChnSetFormat(c, NDSP_FORMAT_MONO_PCM16); float m[12] = { .8f, .8f }; ndspChnSetMix(c, m); }
     s32 pr = 0x30;
     svcGetThreadPriority(&pr, CUR_THREAD_HANDLE);
-    th = threadCreate(music, NULL, 32 * 1024, pr - 1, -2, false);
+    th = threadCreate(player, NULL, 32 * 1024, pr - 1, -2, false);
 }
 void snd_exit(void) {
     if (!ok) return;

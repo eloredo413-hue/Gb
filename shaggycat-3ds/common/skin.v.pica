@@ -14,7 +14,7 @@
 	mov r0.w, k.y
 	mov r1, inbon
 	mova a0.xy, r1.xy
-	mul r2.zw, k.ww, r1.zw
+	mul r2, k.wwww, r1
 	; both bones move the corner
 	dp4 r3.x, bones[a0.x+0], r0
 	dp4 r3.y, bones[a0.x+1], r0

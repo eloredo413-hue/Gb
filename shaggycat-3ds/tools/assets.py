@@ -11,7 +11,7 @@ def tex(path,c,w=None,h=None,fmt=None,mip=True,q='high'):
     key=hashlib.sha1(c.tobytes()+repr((c.shape,fmt,mip,q)).encode()).hexdigest(); cp=f'{CK}/{key}.raw'
     if not os.path.exists(cp):
         with tempfile.TemporaryDirectory() as d: Image.fromarray(c).save(d+'/a.png'); subprocess.check_call([T3,'-r','-f',fmt,'-q',q,'-z','none',*(['-m','gaussian'] if mip else []),'-o',d+'/a.raw',d+'/a.png']); os.replace(d+'/a.raw',cp+str(os.getpid())) if os.stat(d).st_dev==os.stat(CK).st_dev else open(cp+str(os.getpid()),'wb').write(open(d+'/a.raw','rb').read()); os.replace(cp+str(os.getpid()),cp)
-    r=open(cp,'rb').read(); n=0; lv=0; a,b=W,H
+    r=open(cp,'rb').read(); r=r[4:] if len(r)&4 else r; n=0; lv=0; a,b=W,H
     while True:
         n+=a*b*BPP[fmt]//8
         if n>=len(r) or not mip: break

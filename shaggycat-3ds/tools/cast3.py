@@ -277,7 +277,7 @@ def ermine(sp=.16,n=9):      # white fur with small black tails
     return g
 def king(at):
     """the Rat King: hunched and heavy, a long snout with a jaw that really opens, five-fingered hands, a fur ruff and a split cape that hangs behind his arms and round his tail"""
-    m=start(at,foes.king); G=fur('7c6888','b8a4c4','443454',64,12); SK=skin('ee98a4','a85068'); m.tag={}
+    m=start(at,foes.king); m.tiny=.75; m.thin=1; G=fur('7c6888','b8a4c4','443454',64,12); SK=skin('ee98a4','a85068'); m.tag={}
     def tag(n): m.tag[n]=len(m.lists.get('main',[]))
     BEL=fur('ecd0bc','fff0e0','b89494',56,10,.8)
     bel=lambda P,N,A,B:np.maximum(np.abs(P[...,0])-np.interp(P[...,1],[.40,.6,1.0,1.4,1.8,2.1],[.05,.36,.54,.52,.40,.30])+wob(B,26,3,.06),.05-P[...,2])

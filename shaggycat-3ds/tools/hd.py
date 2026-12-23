@@ -15,9 +15,11 @@ def light(T,P,N,rays=48,length=1.,sun=None,sr=0,soft=.05,bias=.004):
     L.open_(t,P.ctypes.data,N.ctypes.data,len(P),rays,length,u.ctypes.data,sr,soft,bias,o.ctypes.data,s.ctypes.data); L.untree(t); return o,s
 def finer(a,k): a=np.asarray(a,float); return np.concatenate([np.linspace(p,q,k,endpoint=False) for p,q in zip(a[:-1],a[1:])]+[a[-1:]])
 class Hd(kit.Model):
-    sub=None
+    sub=None; tiny=.46; thin=0
     def surf(s,f,nu,nv,paint,tex=(32,32),bones=None,sym=True,twin=False,rows=None,cols=None,hard=False,wrap=True,flip=False,lift=0,share=None,key=False,fine=None):
-        k=1 if hard else fine or s.sub or SUB; us=np.linspace(0,1,nu+1) if cols is None else np.array(cols,float); vs=np.linspace(0,1,nv+1) if rows is None else np.array(rows,float); nv=len(vs)-1; U,W=np.meshgrid(finer(us,k),finer(vs,k)); P=f(U,W); w,h=[max(8,q*TS) for q in tex]
+        k=1 if hard else fine or s.sub or SUB; us=np.linspace(0,1,nu+1) if cols is None else np.array(cols,float); vs=np.linspace(0,1,nv+1) if rows is None else np.array(rows,float); nv=len(vs)-1; U,W=np.meshgrid(finer(us,k),finer(vs,k)); P=f(U,W); small=0 if hard or fine or k<2 else np.ptp(P.reshape(-1,3),axis=0).max()
+        if small and (small<s.tiny or s.thin and nu>=14) and nu>=6: k=1; U,W=np.meshgrid(us,vs); P=f(U,W)      # fingers, teeth and studs are fine enough as they are
+        w,h=[max(8,q*TS) for q in tex]
         if share is None:
             x0,y0=s.at.place(w,h)
             if not s.at.dry:
