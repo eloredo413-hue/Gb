@@ -8,3 +8,7 @@ __pycache__/
 *.map
 view/view.3dsx
 view/view.cia
+3d/*.3dsx
+3d/*.cia
+new/*.3dsx
+new/*.cia

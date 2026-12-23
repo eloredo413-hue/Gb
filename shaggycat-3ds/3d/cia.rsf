@@ -1,6 +1,6 @@
-# How makerom packs Shaggy Cat 3D
+# How makerom packs Shaggy Cat 3DS
 BasicInfo:
-  Title: ShagCat3D
+  Title: ShagCat3DS
   ProductCode: CTR-H-SHG3
   Logo: Homebrew                   # what shows while the game starts
 TitleInfo:

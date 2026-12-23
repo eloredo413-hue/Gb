@@ -12,6 +12,20 @@ WORLD=[list(w) for w in S3.WORLD]; WORLD[5][4]='rocks'; WORLD[3][5]='bollard'; E
 def fn(n): return next(getattr(m,n) for m in(scene3,cast3 if n in CAST else scene3,S3,props) if hasattr(m,n)) if n not in('pillar','pipes') else getattr(S3,n+'_3d') if not hasattr(scene3,n) else getattr(scene3,n)
 def stamp(*f): h=hashlib.sha1(); [h.update(open(p,'rb').read()) for p in f]; return h.hexdigest()
 TOOLS=[H+'/'+f for f in('hd.py','trace.c','cast3.py','moves.py','scene3.py','assets.py','mats3.py')]+[hd.DS+'/'+f for f in('kit.py','props.py','scenery3d.py','foes.py','shaggy.py')]
+import ast,functools
+@functools.lru_cache(None)
+def parts():
+    """scene3.py cut into its definitions: a model is only made again when something it uses has changed"""
+    t=open(H+'/scene3.py').read(); D={}; rest=[]
+    for q in ast.parse(t).body:
+        g=ast.get_source_segment(t,q); nm=[q.name] if isinstance(q,ast.FunctionDef) else [e.id for e in q.targets if isinstance(e,ast.Name)] if isinstance(q,ast.Assign) else []
+        if nm: [D.__setitem__(e,(g,{w.id for w in ast.walk(q) if isinstance(w,ast.Name)})) for e in nm]
+        else: rest.append(g)
+    return D,rest
+def key3(n):
+    D,rest=parts(); see=set(); st=[n]
+    while st: k=st.pop(); (see.add(k),st.extend(D[k][1])) if k in D and k not in see else None
+    return stamp(*[q for q in TOOLS if not q.endswith('scene3.py')])+hashlib.sha1('\n'.join([D[k][0] for k in sorted(see)]+rest).encode()).hexdigest()
 def cached(name,key,f,*a):
     p=f'{CK}/{name}.pkl'
     if os.path.exists(p): k,v=pickle.load(open(p,'rb')); 
@@ -33,7 +47,7 @@ def model_(n):
     else: col=None; T=None
     return b,np.uint8(np.clip(p,0,255)),s,m.polys,(T,col)
 def model(n):
-    b,p,s,polys,sh=cached('m_'+n,stamp(*TOOLS),model_,n); assets.write(R+n+'.mdl',b); a=(p[...,3]<255).any(); mip=3 if n in CAST else 4; z=assets.tex(R+n+'.tx',p if a else p[...,:3],*s,most=mip)
+    b,p,s,polys,sh=cached('m_'+n,key3(n) if n in parts()[0] else stamp(*[q for q in TOOLS if not q.endswith('scene3.py')]),model_,n); assets.write(R+n+'.mdl',b); a=(p[...,3]<255).any(); mip=3 if n in CAST else 4; z=assets.tex(R+n+'.tx',p if a else p[...,:3],*s,most=mip)
     if n=='fish': q=p.copy(); q[...,:3]=q[...,[2,1,0]]; assets.tex(R+'fishb.tx',q if a else q[...,:3],*s,most=mip)
     return n,polys,len(b),z,s,sh,a
 def mist(): c=panel3.C('efb4b2'); a=np.linspace(0,1,256)**1.25; return np.concatenate([np.ones((256,64,3))*c,np.repeat((a*255)[:,None,None],64,1)],-1)
@@ -61,7 +75,7 @@ def course(i):
     P=[];J=[]
     for j,L in enumerate(F):
         L=sorted(L); L=[y for k,y in enumerate(L) if k==len(L)-1 or L[k+1]-y>1.2][-3:]; P+=[(j%nx+x0+.5,y+.75,j//nx+z0+.5) for y in L]; J+=[(j,k) for k in range(len(L))]
-    P=np.array(P); N=np.tile([[0,1.,0]],(len(P),1)); b=w.shine(P,N,np.ones(len(P)),occ,24,lamps).mean(1); ref=.70*(world3.rgb(world3.SKY[w.theme][1]).mean())+.88*.8*world3.rgb(world3.SKY[w.theme][0]).mean() if not(w.inside or w.theme==4) else .60 if w.theme==0 else .42; gr=np.zeros((nx*nz,3,2),np.int16)-[[[32000,0]]]*1; gr=gr.astype(np.int16)
+    P=np.array(P); N=np.tile([[0,1.,0]],(len(P),1)); b=w.shine(P,N,np.ones(len(P)),occ,24,lamps).mean(1); ref=.88*(world3.rgb(world3.SKY[w.theme][1]).mean())+.78*.8*world3.rgb(world3.SKY[w.theme][0]).mean() if not(w.inside or w.theme==4) else .80 if w.theme==0 else .60; gr=np.zeros((nx*nz,3,2),np.int16)-[[[32000,0]]]*1; gr=gr.astype(np.int16)
     for (j,k),p,v in zip(J,P,b): gr[j,k]=(round((p[1]-.75)*128),round(256*np.clip(v/ref,.35,1.25)))
     pp=np.array([(x,y+.9*s,z) for m,x,y,z,yaw,s,big in w.props] or [(0,0,0)]); d=np.array([.42,.45,.43]); pv=[]
     for (m,x,y,z,yaw,s,big) in w.props: j=int(np.clip(z-z0,0,nz-1))*nx+int(np.clip(x-x0,0,nx-1)); c=[a for a in gr[j] if a[1]>0]; pv.append(int(min(c,key=lambda a:abs(a[0]-y*128))[1]) if c else 256)
@@ -122,7 +136,7 @@ def screens(i):
     if i==0: hud.font(R+'font.tx',O+'/gen/ui_gen.h')
     if i==1: hud.icons(R+'icons.tx')
     if i==2: assets.tex(R+'fx.tx',panel3.sparks(),64,64,'rgba4',mip=False)
-    if i==3: l=panel3.logo(('SHAGGY','CAT 3D')); assets.tex(R+'logo.tx',l.reshape(256,2,512,2,4).mean((1,3)),256,128,'rgba8',mip=False)
+    if i==3: l=panel3.logo(('SHAGGY','CAT 3DS')); assets.tex(R+'logo.tx',l.reshape(256,2,512,2,4).mean((1,3)),256,128,'rgba8',mip=False)
     if i==4: panel3.save(R+'title.tx',panel3.title())
     print('screen',i,round(time.time()-T0),'s',flush=True)
 def matjob(a): m,c=a; h,w=c.shape[:2]; return assets.tex(f'{R}m_{m}.tx',c,w//4,h//4,most=5)

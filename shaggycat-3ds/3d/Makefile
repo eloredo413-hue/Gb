@@ -1,5 +1,5 @@
-NAME := shaggycat3d
-TITLE := Shaggy Cat 3D
+NAME := shaggycat3ds
+TITLE := Shaggy Cat 3DS
 TEXT := Out of the box
 SRC := main g3 sin
 EXTRA := -DPAD

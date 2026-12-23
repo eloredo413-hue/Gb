@@ -143,10 +143,10 @@ class World(world.World):
             c=min(k_,m-i); L.open_(t,ad(p,i),ad(n,i),c,rays,float(far),u.ctypes.data,0 if ins else 20,.035,.03,ad(o,i),ad(v,i))
             if len(J): L.lamps(t,ad(p,i),ad(n,i),c,J.ctypes.data,len(J),12,.03,ad(lc,i))
         with TP(4) as q: list(q.map(job,range(0,m,k_)))
-        L.untree(t); ao=np.clip(o*1.06,0,1)[:,None]; up=(.5+.5*n[:,1])[:,None]; d=np.clip(n@u,0,1)[:,None]*v[:,None]; a=(gnd*(1-up)+sky*up)*(.30+.70*ao)
-        if s.theme==4: c=a*.62+lc
-        elif s.inside: c=a*(.60)+lc
-        else: c=a*.70+sun*d*.88
+        L.untree(t); ao=np.clip(o*1.06,0,1)[:,None]; up=(.5+.5*n[:,1])[:,None]; d=np.clip(n@u,0,1)[:,None]*v[:,None]; a=(gnd*(1-up)+sky*up)*(.44+.56*ao)
+        if s.theme==4: c=a*1.05+lc
+        elif s.inside: c=a*.80+lc
+        else: c=a*.88+sun*d*.78
         kk=np.clip(k,.55,1.2)[:,None]; return c*(.55+.45*kk)
     def look(s): return s.lm
 class Sky:
@@ -205,7 +205,7 @@ def ground(s,size):
                 if lu is None: col=[int(255*min(1,c*.5*2))for c in(1,1,1)]; cs=[(int(np.clip(q[5],0,1)*255)|int(np.clip(q[6],0,1)*255)<<8|int(np.clip(q[7],0,1)*255)<<16|255<<24) for q in Q]; lu=np.zeros((len(Q),2))
                 else: cs=[0xffffffff]*len(Q)
                 # a hair wider on every side, so that no light shines through between neighbours
-                c=Q[:,:3].mean(0); d=Q[:,:3]-c; e=np.linalg.norm(d,axis=1,keepdims=True); g=1+.012/np.maximum(e,.05); f=lambda A:A.mean(0)+(A-A.mean(0))*g; PP=f(Q[:,:3]); UU=f(U)-o; id_=[at(PP[k],np.array([UU[k,0]/w,1-UU[k,1]/h]),lu[k],cs[k]) for k in range(len(Q))]; ix+=[id_[k] for t in tri(Q) for k in t]
+                c=Q[:,:3].mean(0); d=Q[:,:3]-c; e=np.linalg.norm(d,axis=1,keepdims=True); g=1+.012/np.maximum(e,.05); f=lambda A:A.mean(0)+(A-A.mean(0))*g; PP=f(Q[:,:3]); UU=f(U)-o; UU[:,1]=np.where(UU[:,1].round(2).max()<=h+.2,np.clip(UU[:,1],.6,h-.6),UU[:,1]) if np.ptp(U[:,1])>.8*h or s.mats[m][:3] in('lip','top','pla') else UU[:,1]; id_=[at(PP[k],np.array([UU[k,0]/w,1-UU[k,1]/h]),lu[k],cs[k]) for k in range(len(Q))]; ix+=[id_[k] for t in tri(Q) for k in t]
             ls.append((m,pg,a,len(ix)-a))
         pc.append((*ce,r,n0,len(ls)-n0))
     assert len(vl)<65536,(s.name,len(vl)); v=np.zeros(len(vl),[('p','<f4',7),('c','<u4')]); v['p']=[q[:7] for q in vl]; v['c']=[q[7] for q in vl]; s.count=(len(ix)//3,len(vl),len(s.S))
