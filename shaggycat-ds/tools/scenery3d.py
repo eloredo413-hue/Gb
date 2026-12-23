@@ -58,28 +58,18 @@ def _carton(at,closed):
 def carton3(at): return _carton(at,0)
 def cartonc(at): return _carton(at,1)
 def _door(at,out):
-    """a door that stands open: white frame, a step, a leaf with panels, and a painted view of what is behind. Faces +z. out: seen from the garden, warm light inside"""
-    m=Model(at); w=flat('fff6e8'); fr=lambda P,N,A,B:over(np.broadcast_to(rgb('fff6e8'),P.shape).copy(),np.abs(A-.5)>.34,rgb('dccdb8'))
-    for x in(-1.12,1.12): m.box((x,1.5,.10),(.26,3.0,.24),fr,(8,16),skip='td')
-    m.box((0,3.12,.11),(2.70,.28,.30),lambda P,N,A,B:over(np.broadcast_to(rgb('fff6e8'),P.shape).copy(),(B<.2),rgb('d0bfa8')),(16,8)); m.box((0,.04,.16),(2.5,.08,.36),planks('c88848','905828',1,nail=False),(16,6),skip='d')
-    def view(P,N,A,B):
-        x,y=(A-.5)*2,B; c=np.zeros(P.shape)
-        if out:                                                            # a hall: striped paper, a picture, a lamp's glow, floor boards that run to the back
-            c[:]=rgb('ffd890'); c=over(c,(A*9%1)<.5,rgb('ffcc7c')); c=over(c,(y<.46),rgb('e8a868')); c=over(c,(y<.46)&((A*7%1)<.12),rgb('c88448')); c=over(c,np.abs(y-.46)<.014,rgb('fff0d0')); f=y<.24; k=x/(np.clip(.52-y,.05,1)); c=over(c,f,rgb('c07c40')); c=over(c,f&((k*3%1)<.14),rgb('8c5428')); c=over(c,(y<.17)&(np.abs(k)<.95),rgb('e05848')); c=over(c,(y<.17)&(np.abs(np.abs(k)-.80)<.07),rgb('ffe0a0'))
-            c=over(c,(np.abs(A-.5)<.20)&(y>.56)&(y<.80),rgb('a06030')); c=over(c,(np.abs(A-.5)<.155)&(y>.59)&(y<.77),rgb('a8e0f8')); c=over(c,(np.abs(A-.5)<.155)&(y>.59)&(y<.655+.03*np.sin(A*20)),rgb('68b850')); g=np.clip(1-np.hypot(x*.8,(y-.95)*1.6),0,1)[...,None]; return c+(rgb('fff8d8')-c)*g*.65
-        c[:]=rgb('58b4f8'); c=c+(rgb('d8f4ff')-c)*np.clip(1.35-y*1.25,0,1)[...,None]                                   # the garden: sky, clouds, hills, hedge and the way to the gate
-        for a,b,r in((.22,.86,.09),(.33,.89,.10),(.44,.86,.08),(.72,.74,.07),(.82,.76,.085)): c=over(c,(np.hypot(A-a,(y-b)*1.5)<r),rgb('ffffff'))
-        c=over(c,y<.50+.07*np.sin(A*7+1),rgb('98dca0')); c=over(c,y<.44+.05*np.sin(A*9+4),rgb('6cc470')); c=over(c,y<.41+.012*np.sin(A*40),rgb('3c9844')); c=over(c,y<.33,rgb('78d858')); c=over(c,(y<.33)&(np.abs(x)<.16+(.33-y)*1.9),rgb('f0d898')); c=over(c,(y>.27)&(y<.36)&(np.abs(x)>.34)&((A*13%1)<.62),rgb('ffffff')); return over(c,(np.abs(y-.32)<.012)&(np.abs(x)>.34),rgb('ffffff'))
-    m.face([(-1.0,.06,.03),(1.0,.06,.03),(1.0,3.0,.03),(-1.0,3.0,.03)],view,(48,64))
+    """the way in and out: a deep white frame that sits in the wall (the wall is at z 0, the frame begins behind it), a step, and the door itself, swung wide open towards the viewer. The light in the doorway is drawn by the game. Faces +z"""
+    m=Model(at); fr=lambda P,N,A,B:over(np.broadcast_to(rgb('fff6e8'),P.shape).copy(),np.abs(A-.5)>.38,rgb('dccdb8'))
+    for x in(-1.16,1.16): m.box((x,1.5,.14),(.32,3.0,.60),fr,(8,16),skip='tdb')
+    m.box((0,3.16,.16),(2.86,.32,.72),lambda P,N,A,B:over(np.broadcast_to(rgb('fff6e8'),P.shape).copy(),(B<.2),rgb('d0bfa8')),(16,8),skip='b'); m.box((0,.04,.24),(2.0,.08,.60),planks('c88848','905828',1,nail=False),(16,6),skip='db')
     def leaf(P,N,A,B):
         a,hi,lo=rgb('3c88d8'),rgb('78b8f4'),rgb('2460a8'); c=np.broadcast_to(a,P.shape).copy(); x,y=np.abs(A-.5),B
         for y0,y1 in((.07,.34),(.40,.60)):
             for s in(-1,1): X=(A-.5-s*.20); q=(np.abs(X)<.145)&(y>y0)&(y<y1); c=over(c,q,lo); c=over(c,q&(X<.115)&(y>y0+.022),hi); c=over(c,(np.abs(X)<.115)&(y>y0+.022)&(y<y1-.022),a)
         q=(x<.34)&(y>.67)&(y<.93); c=over(c,q,rgb('fff6e8')); c=over(c,(x<.29)&(x>.03)&(y>.69)&(y<.91),rgb('b8e8ff')); c=over(c,(x<.29)&(x>.03)&(y>.69)&(y<.91)&(((A+B*1.4)*5%1)<.3),rgb('e8faff')); c=over(c,(x>.46)|(B<.02)|(B>.98),lo); return over(c,np.hypot(A-.87,(B-.47)*2.6)<.055,rgb('ffd040'))
-    M=rot(0,-112,0); q=lambda x,y,z:M@V(x,y,z)+V(.98,0,.24); L=1.9; t=.09                                          # hinged on the right, swung towards the viewer
-    s=m.face([q(0,.08,0),q(0,.08,0)+M@V(-L,0,0),q(-L,2.94,0),q(0,2.94,0)],leaf,(36,64),double=False) if 0 else None
-    A_=[q(-L,.08,t),q(0,.08,t),q(0,2.94,t),q(-L,2.94,t)]; B_=[q(0,.08,-t),q(-L,.08,-t),q(-L,2.94,-t),q(0,2.94,-t)]; s=m.face(A_,lambda P,N,A,B:leaf(P,N,1-A,B),(36,64)); m.surf(lambda u,v:(np.asarray(B_[0])+(np.asarray(B_[1])-B_[0])*np.asarray(u,float)[...,None])*(1-np.asarray(v,float))[...,None]+(np.asarray(B_[3])+(np.asarray(B_[2])-B_[3])*np.asarray(u,float)[...,None])*np.asarray(v,float)[...,None],1,1,None,sym=False,hard=True,share=s)
-    e=flat('2c68b0'); m.face([q(-L,.08,-t),q(-L,.08,t),q(-L,2.94,t),q(-L,2.94,-t)],e,(4,4)); m.face([q(-L,2.94,t),q(0,2.94,t),q(0,2.94,-t),q(-L,2.94,-t)],e,(4,4)); return m
+    M=rot(0,-128,0); q=lambda x,y,z:M@V(x,y,z)+V(1.20,0,.50); L=1.95; t=.06                                       # hinged on the front of the right post, wide open
+    A_=[q(-L,.10,t),q(0,.10,t),q(0,2.96,t),q(-L,2.96,t)]; B_=[q(0,.10,-t),q(-L,.10,-t),q(-L,2.96,-t),q(0,2.96,-t)]; s=m.face(A_,lambda P,N,A,B:leaf(P,N,1-A,B),(36,64)); m.surf(lambda u,v:(np.asarray(B_[0])+(np.asarray(B_[1])-B_[0])*np.asarray(u,float)[...,None])*(1-np.asarray(v,float))[...,None]+(np.asarray(B_[3])+(np.asarray(B_[2])-B_[3])*np.asarray(u,float)[...,None])*np.asarray(v,float)[...,None],1,1,None,sym=False,hard=True,share=s)
+    e=flat('2c68b0'); m.face([q(-L,.10,-t),q(-L,.10,t),q(-L,2.96,t),q(-L,2.96,-t)],e,(4,4)); m.face([q(0,.10,t),q(0,.10,-t),q(0,2.96,-t),q(0,2.96,t)],e,(4,4)); m.face([q(-L,2.96,t),q(0,2.96,t),q(0,2.96,-t),q(-L,2.96,-t)],e,(4,4)); return m
 def spotted(at):
     m=props.Model(at); S_=[norm(V(*q)) for q in((-.45,.55,.7),(.35,.35,.85),(.05,.95,.35),(-.85,.15,.5),(.85,.45,.35),(-.05,.05,1.))]; m.surf(limb([(0,0,0),(0,.3,0),(0,.62,0)],[.24,.17,.20]),7,3,plain('fff0d8','d0b0b0'),(12,12))
     def cap(P,N,A,B): q=norm((P-V(0,.55,0))*V(1,1.25,1)); c=over(np.broadcast_to(rgb('f04050'),P.shape).copy(),P[...,1]<.60,rgb('f0d8c0')); return over(c,(P[...,1]>.62)&np.any([(q@s)>.962 for s in S_],0),rgb('fff8f0'))

@@ -190,13 +190,13 @@ def snowroof(P,N,A,B):
     e=.20+.055*sin(A*31)+.035*sin(A*13+1); c=tiles('b04838','d87058','702030')(P,N,A,B); t=np.clip((B-e)/(1-e),0,1); s=rgb('c8dcf8')+(rgb('ffffff')-rgb('c8dcf8'))*np.clip(t*2.2+.15*sin(A*19+B*9),0,1)[...,None]
     s=over(s,(np.abs(B-.52-.05*sin(A*17+2))<.022)&(sin(A*23)>-.1),rgb('dce8fc')); s=over(s,(np.abs(B-.76-.04*sin(A*14))<.020)&(sin(A*17+1)>.1),rgb('dce8fc')); c=over(c,B>e-.05,rgb('6c2c48')); return over(over(c,B>e,s),(B>e)&(B<e+.05),rgb('9cb8e8'))
 def cottage(at,wall='fff0d0',roof=('e04838','ff8860','901c30'),snow=False):
-    m=Model(at); W=coat(wall,'ffffff',mix(rgb(wall),rgb('8060a0'),.25),14,6,.92); f=when(panes(W,((.12,.38,.36,.72),(.64,.38,.88,.72)),lit='ffe078' if snow else None),lambda P,N,A,B:(np.abs(A-.5)<.09)&(B<.62),'8c4828'); m.box((0,1.36,0),(4,2.72,3),W,(24,24),paints={'f':f,'r':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None),'l':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None)},skip='td')
+    m=Model(at); W=coat(wall,'ffffff',mix(rgb(wall),rgb('8060a0'),.25),14,6,.92); f=when(panes(W,((.12,.38,.36,.72),(.64,.38,.88,.72)),lit='ffe078' if snow else None),lambda P,N,A,B:(np.abs(A-.5)<.09)&(B<.62),'8c4828'); m.box((0,1.45,0),(4,2.90,3),W,(24,24),paints={'f':f,'r':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None),'l':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None)},skip='td')
     R=snowroof if snow else tiles(*roof); Q=[(-2.4,2.6,1.95),(2.4,2.6,1.95),(2.4,4.6,0),(-2.4,4.6,0)]; sh=m.face(Q,R,(48,32)); m.face([(-a,b,-c) for a,b,c in Q],R,(48,32),share=sh)
     U=flat(mix(rgb(roof[2]),rgb('201018'),.25)) if not snow else flat('6c4030'); E=flat('e4ecfc') if snow else flat(roof[1]); u=.24                    # the roof is a slab: a board along each end and along the eaves, and an underside, well clear of the walls
     for s in(1,-1):
         m.face([(-s*2.4,2.6-u,s*1.95),(s*2.4,2.6-u,s*1.95),(s*2.4,2.6,s*1.95),(-s*2.4,2.6,s*1.95)],E,(4,4)); m.face([(s*2.4,2.6-u,s*1.95),(-s*2.4,2.6-u,s*1.95),(-s*2.4,4.6-u,0),(s*2.4,4.6-u,0)],U,(4,4))
         for k in(1,-1): q=[(s*2.4,2.6-u,k*1.95),(s*2.4,4.6-u,0),(s*2.4,4.6,0),(s*2.4,2.6,k*1.95)]; m.face(q if s*k<0 else q[::-1],E,(4,4))
-        m.face([(s*2.0,2.7,1.5*s),(s*2.0,2.7,-1.5*s),(s*2.0,4.22,0),(s*2.0,4.22,0)],W,(16,16))
+        m.face([(s*2.0,2.88,1.5*s),(s*2.0,2.88,-1.5*s),(s*2.0,4.46,0),(s*2.0,4.46,0)],W,(16,16))
     m.box((1.2,4.3,.62),(.55,1.6,.5),bricks('c86850','e08868','703040',2,5),(16,24),skip='d'); return m
 def shroom(at): m=Model(at); m.surf(limb([(0,0,0),(0,.3,0),(0,.62,0)],[.24,.17,.20]),7,3,plain('fff0d8','d0b0b0'),(12,12)); m.surf(lathe([(.16,.52),(.62,.56),(.58,.78),(.36,1.0),(.01,1.08)]),10,4,when(when(plain('f04058','a02048'),lambda P,N,A,B:(noise(P,4.2,2)>.66)&(P[...,1]>.58),'fff8f0'),lambda P,N,A,B:B<.24,'f0d8c0'),(32,24)); return m
 # world 2: over the roofs
@@ -223,9 +223,10 @@ def umbrella(at): m=Model(at); cyl(m,0,0,2.3,0,.05,plain('fff0d8'),(4,8),5,cap=F
 def bollard(at): m=Model(at); m.surf(lathe([(.30,0),(.24,.1),(.24,.6),(.36,.68),(.34,.86),(.01,.92)]),8,5,when(plain('485078','282c50'),lambda P,N,A,B:(P[...,1]>.25)&(P[...,1]<.45),'e8c080'),(16,16)); return m
 # world 4: the cellar
 def rack(at):
-    m=Model(at); w=planks('885040','502838',3); [m.box((x,1.1,0),(.18,2.2,1.0),w,(8,24),skip='d') for x in(-1.45,0,1.45)]; p=lambda P,N,A,B:(lambda r:over(over(np.broadcast_to(rgb('b07040'),P.shape).copy(),((P[...,0]*7)%1)<.14,rgb('683820')),(r>.42),rgb('686890')))(np.hypot(P[...,0]-np.round(P[...,0]/1.45-.5)*1.45-.725,(P[...,1]-.55)%1.1-.55+.0)) ; sh=None
+    m=Model(at); w=planks('885040','502838',3); [m.box((x,1.23,0),(.18,2.46,1.0),w,(8,24),skip='d') for x in(-1.45,0,1.45)]; [m.box((x,y,0),(1.27,.12,.96),w,(16,4),skip='rl') for x in(-.725,.725) for y in(.07,1.23,2.36)];      # every barrel lies on a board
+    p=lambda P,N,A,B:(lambda r:over(over(np.broadcast_to(rgb('b07040'),P.shape).copy(),((P[...,0]*7)%1)<.14,rgb('683820')),(r>.42),rgb('686890')))(np.hypot(P[...,0]-np.round(P[...,0]/1.45-.5)*1.45-.725,(P[...,1]-.55)%1.1-.55+.0)) ; sh=None
     for x in(-.725,.725):
-        for y in(.52,1.6): c=V(x,y,0); sh2=m.surf(moved(lathe([(.42,-.5),(.52,0),(.42,.5)]),rot(90),c),9,2,lambda P,N,A,B:over(np.where((((A*9)%1)<.12)[...,None],rgb('683820'),rgb('b07040')),np.abs(np.abs(B-.5)-.36)<.05,rgb('686890')),(24,16),share=sh,sym=False); sh=sh or sh2; m.surf(moved(lathe([(.42,.5),(.38,.46),(.01,.46)]),rot(90),c),9,2,when(plain('c08850','804828'),lambda P,N,A,B:(np.abs(P[...,0]-x)<.07)&(np.abs(P[...,1]-y+.18)<.07),'382030'),(16,16))
+        for y in(.64,1.80): c=V(x,y,0); sh2=m.surf(moved(lathe([(.42,-.5),(.52,0),(.42,.5)]),rot(90),c),9,2,lambda P,N,A,B:over(np.where((((A*9)%1)<.12)[...,None],rgb('683820'),rgb('b07040')),np.abs(np.abs(B-.5)-.36)<.05,rgb('686890')),(24,16),share=sh,sym=False); sh=sh or sh2; m.surf(moved(lathe([(.42,.5),(.38,.46),(.01,.46)]),rot(90),c),9,2,when(plain('c08850','804828'),lambda P,N,A,B:(np.abs(P[...,0]-x)<.07)&(np.abs(P[...,1]-y+.18)<.07),'382030'),(16,16))
     return m
 def lantern(at): m=Model(at); m.box((0,-.2,0),(.05,.8,.05),side('585878'),(4,4)); m.surf(lathe([(.02,-.56),(.30,-.64),(.24,-.72)]),6,2,plain('686890'),(8,8)); m.surf(lathe([(.20,-1.2),(.24,-.72)]),6,1,lambda P,N,A,B:np.where((((A*6)%1)<.16)[...,None],rgb('484868'),rgb('fff090')),(24,12),sym=False); m.surf(lathe([(.01,-1.28),(.26,-1.24),(.20,-1.18)]),6,2,plain('686890'),(8,8)); return m
 def pillar(at): m=Model(at); s=bricks('7c78a8','9890c0','40386c',2,8); m.box((0,2.5,0),(.9,5,.9),s,(24,64),skip='td'); m.box((0,.25,0),(1.2,.5,1.2),side('9890c0'),(8,8),skip='d'); m.box((0,4.8,0),(1.2,.5,1.2),side('9890c0'),(8,8)); return m

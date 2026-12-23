@@ -89,13 +89,16 @@ class World:
             if cap: s.quad([(cx,y1,cz),p(a,r1,y1),p(b,r1,y1)],top,fl,k=k)
             if bot: s.quad([(cx,y0,cz),p(b,r,y0),p(a,r,y0)],side,k=k*.7)
     def gable(s,x0,z0,x1,z1,y,h,roof,wallm,axis='x',over=.5,fl=0):
-        """a pitched roof over a house, ridge along axis"""
-        if axis=='x':
-            zm=(z0+z1)/2; q=over*h/((z1-z0)/2); s.quad([(x0-over,y-q,z1+over),(x1+over,y-q,z1+over),(x1+over,y+h,zm),(x0-over,y+h,zm)],roof,fl); s.quad([(x1+over,y-q,z0-over),(x0-over,y-q,z0-over),(x0-over,y+h,zm),(x1+over,y+h,zm)],roof,fl); s.quad([(x1,y,z1),(x1,y,z0),(x1,y+h,zm)],wallm); s.quad([(x0,y,z0),(x0,y,z1),(x0,y+h,zm)],wallm)
-            for sx,sg in((x0-over,-1),(x1+over,1)):                                   # the underside of the eaves
-                pass
-        else:
-            xm=(x0+x1)/2; q=over*h/((x1-x0)/2); s.quad([(x1+over,y-q,z1+over),(x1+over,y-q,z0-over),(xm,y+h,z0-over),(xm,y+h,z1+over)],roof,fl); s.quad([(x0-over,y-q,z0-over),(x0-over,y-q,z1+over),(xm,y+h,z1+over),(xm,y+h,z0-over)],roof,fl); s.quad([(x0,y,z1),(x1,y,z1),(xm,y+h,z1)],wallm); s.quad([(x1,y,z0),(x0,y,z0),(xm,y+h,z0)],wallm)
+        """a pitched roof over a house, ridge along axis: a slab as thick as a plank, with an underside and boards along its edges. The walls end inside it, so nothing shows through and no gap is left"""
+        if axis=='x': a0,a1,b0,b1=x0,x1,z0,z1; p=lambda a,y_,b:(a,y_,b)
+        else: a0,a1,b0,b1=z0,z1,x0,x1; p=lambda a,y_,b:(b,y_,a)
+        bm=(b0+b1)/2; q=over*h/((b1-b0)/2); up,dn=0.,.30; f=lambda P,*o,**k:s.quad(P if axis=='x' else P[::-1],*o,**k)
+        for b,sg in((b1,1),(b0,-1)):
+            e=b+sg*over; l,r=(a0-over,a1+over)[::sg]
+            f([p(l,y-q+up,e),p(r,y-q+up,e),p(r,y+h+up,bm),p(l,y+h+up,bm)],roof,fl); f([p(r,y-q-dn,e),p(l,y-q-dn,e),p(l,y+h-dn,bm),p(r,y+h-dn,bm)],wallm,solid=False,k=.62)
+            f([p(l,y-q-dn,e),p(r,y-q-dn,e),p(r,y-q+up,e),p(l,y-q+up,e)],wallm,solid=False,k=1.05)
+            for a,o in((l,1),(r,-1)): f([p(a,y+h-dn,bm),p(a,y-q-dn,e),p(a,y-q+up,e),p(a,y+h+up,bm)][::o],wallm,solid=False,k=1.)
+        y-=.12; f([p(a1,y,b1),p(a1,y,b0),p(a1,y+h,bm)],wallm); f([p(a0,y,b0),p(a0,y,b1),p(a0,y+h,bm)],wallm)
     def terrain(s,f,x0,z0,x1,z1,st,mat,steep='fill1',fl=None,cut=.62):
         """a landscape: f(x,z) -> height (nan: hole); mat: name or f(x,z,y)"""
         nx,nz=int(round((x1-x0)/st)),int(round((z1-z0)/st)); X=x0+np.arange(nx+1)*st; Z=z0+np.arange(nz+1)*st; H=np.array([[f(x,z) for x in X] for z in Z],float); e=.6; s.fh=f
@@ -140,8 +143,8 @@ class World:
         else: s.hard(m,x,z,y,yaw,size)
         q=s.HARD.get(s.theme,{}).get(m)                                        # only round things (trees, plants, posts) have a shadow: none under boxes, furniture and fences
         if not (isinstance(q,tuple) and q[0]>0): s.shade(x,z,y+.03,max(r*1.6,.9*size))
-    HARD={0:{0:(1.9,1.0,.85),1:(1.35,4.2,.45),2:.3,3:(1.7,1.65,.95),4:.45,5:(1.2,2.4,.55),6:(1.0,3.5,.75),7:(.65,4.,.4),8:(1.05,2.45,.5)},1:{2:.2,3:(1.05,1.1,.14),4:(2.,2.8,1.5),5:(-.5,1.05),6:(1.1,.45,.4),7:.2,8:(1.15,.84,.42)},2:{0:(.55,2.,.5),1:(-1.2,3.4),2:.15,3:(.7,1.1,.45),5:.45,6:0,7:(-.5,1.3),8:(1.1,.8,.7)},
-          3:{0:1.1,1:(1.5,.8,.5),2:(-.45,1.05),4:.12,5:(-.34,.9),6:(.9,1.,.2),7:(1.1,.9,.55),8:.24},4:{0:(1.5,2.2,.5),2:(.5,5.,.5),4:(1.0,1.0,.35),5:(-.45,1.05),6:(.9,1.3,.55),7:(-.8,1.3),8:(1.2,3.,.5)},5:{1:(-.6,2.3),2:(2.,2.8,1.5),3:(-1.4,1.4),4:(-.75,.9),5:.2,6:(1.2,.62,.5),7:(1.,1.,.55),8:(-.7,1.2)}}
+    HARD={0:{0:(1.9,1.0,.85),1:(1.35,4.2,.45),2:.3,3:(1.7,1.65,.95),4:.45,5:(1.2,2.4,.55),6:(1.0,3.5,.75),7:(.65,4.,.4),8:(1.05,2.45,.5)},1:{2:.2,3:(1.05,1.1,.14),4:(2.,4.5,1.5,40),5:(-.5,1.05),6:(1.1,.45,.4),7:.2,8:(1.15,.84,.42)},2:{0:(.55,2.,.5),1:(-1.2,3.4),2:.15,3:(.7,1.1,.45),5:.45,6:0,7:(-.5,1.3),8:(1.1,.8,.7)},
+          3:{0:1.1,1:(1.5,.8,.5),2:(-.45,1.05),4:.12,5:(-.34,.9),6:(.9,1.,.2),7:(1.1,.9,.55),8:.24},4:{0:(1.5,2.2,.5),2:(.5,5.,.5),4:(1.0,1.0,.35),5:(-.45,1.05),6:(.9,1.3,.55),7:(-.8,1.3),8:(1.2,3.,.5)},5:{1:(-.6,2.3),2:(2.,4.5,1.5,40),3:(-1.4,1.4),4:(-.75,.9),5:.2,6:(1.2,.62,.5),7:(1.,1.,.55),8:(-.7,1.2)}}
     def hard(s,m,x,z,y,yaw,k):
         """makes a piece of scenery solid without drawing anything: a number: a thin post; (-r,h): round; (w,h,d): a box. what is not in the list (bushes) can be walked through"""
         q=s.HARD.get(s.theme,{}).get(m)
@@ -149,8 +152,12 @@ class World:
         if not isinstance(q,tuple): s.cyl.append((x,z,q*k,y-.5,y+2.*k,0)); return
         if q[0]<0: r,h=-q[0]*k,q[1]*k; P=[(x+np.sin(i*pi_/4)*r,z+np.cos(i*pi_/4)*r) for i in range(8)]
         else: w,h,d=q[0]*k,q[1]*k,q[2]*k; a=np.radians(yaw); c,n=np.cos(a),np.sin(a); P=[(x+u*c+v*n,z-u*n+v*c) for u,v in((-w,d),(w,d),(w,-d),(-w,-d))]
-        for i in range(len(P)): s.quad([(P[i][0],y-.6,P[i][1]),(P[(i+1)%len(P)][0],y-.6,P[(i+1)%len(P)][1]),(P[(i+1)%len(P)][0],y+h,P[(i+1)%len(P)][1]),(P[i][0],y+h,P[i][1])],s.mats[0],32,vis=False)
+        for i in range(len(P)): s.quad([(P[i][0],y-.6,P[i][1]),(P[(i+1)%len(P)][0],y-.6,P[(i+1)%len(P)][1]),(P[(i+1)%len(P)][0],y+h,P[(i+1)%len(P)][1]),(P[i][0],y+h,P[i][1])],s.mats[0],q[3] if len(q)>3 else 32,vis=False)
         for j in range(1,len(P)-1,2) if len(P)==4 else (1,3,5): s.quad([(P[i][0],y+h,P[i][1]) for i in((0,j,j+1,j+2) if len(P)>4 else (0,1,2,3))],s.mats[0],32,vis=False)
+    def block(s,x0,y0,z0,x1,y1,z1):
+        """solid, not drawn, nothing to hold on to: for a model that stands there"""
+        for a,b in(((x0,z1),(x1,z1)),((x1,z1),(x1,z0)),((x1,z0),(x0,z0)),((x0,z0),(x0,z1))): s.wall(a,b,y0,y1,s.mats[0],40,vis=False)
+        s.quad([(x0,y1,z1),(x1,y1,z1),(x1,y1,z0),(x0,y1,z0)],s.mats[0],40,vis=False)
     def shade(s,x,z,y,r): s.dark.append((x,y,z,r,r,0,1))
     def drape(s,x,y,z,rx,rz,yaw):
         """the ground inside a turned rectangle, cut to its edges"""
@@ -158,7 +165,8 @@ class World:
         for T,n,fl,m in s.S:
             if n[1]<.34 or fl&32: continue
             P=[np.asarray(p,float) for p in T]
-            for k,g,c in((U_,1,rx),(U_,-1,-rx),(V_,1,rz),(V_,-1,-rz)):
+            for j in range(10):                                                   # ten corners: the kind of shadow the DS keeps off things that stand in it takes no picture, so the shape itself is round
+                k=U_*np.cos(j*np.pi/5)+V_*np.sin(j*np.pi/5); g=1; c=rx*.93*np.cos(np.pi/10)
                 Q=[]
                 for i,p in enumerate(P):
                     q=P[(i+1)%len(P)]; a=(c-(p-O_)@k)*g; b=(c-(q-O_)@k)*g
@@ -167,7 +175,7 @@ class World:
                 P=Q
                 if len(P)<3: break
             if len(P)<3 or max(p[1] for p in P)<y-r*.8-.2 or min(p[1] for p in P)>y+r*.8: continue
-            P=[p+np.array([0,.02,0]) for p in P]; o+=[P] if len(P)==4 else [[P[0],P[i],P[i+1]] for i in range(1,len(P)-1)]
+            P=[p+np.array([0,.02,0]) for p in P]; o+=[[P[0],P[i],P[i+1],P[i+2]] for i in range(1,len(P)-2,2)]+([[P[0],P[-2],P[-1]]] if len(P)%2 else [])
         return [[p for p in q] for q in o if np.linalg.norm(np.cross(q[1]-q[0],q[2]-q[0]))+(np.linalg.norm(np.cross(q[2]-q[0],q[3]-q[0])) if len(q)>3 else 0)>2e-3]
     def clean(s):
         """no two surfaces in the same place, no gaps between neighbours, no dots from the other rim of a picture"""

@@ -61,6 +61,8 @@ if __name__=='__main__':
     put(8,np.ones((16,16),bool),3); put(8,(Y>-7)&(((X+8).astype(int)+(Y>-4)*4)%16<9)&(np.abs(Y+4.5)<1),2)   # water body
     w=2.2+1.4*np.sin((X+8)/16*2*pi); put(9,Y+8>w,3); put(9,(Y+8>w)&(Y+8<w+2),5); put(9,(Y+8>w+4)&(Y+8<w+5.2),2)
     lf=(np.hypot(X-3,Y+3)<8)&(np.hypot(X+3,Y-3)<8); put(10,lf,1); lf=(np.hypot(X-3.5,Y+3.5)<7.3)&(np.hypot(X+3.5,Y-3.5)<7.3); put(10,lf,3); put(10,lf&(np.abs(X+Y)<.8),2)
+    k=(a/(2*pi)*9)%1; put(11,r<(4.6+3.4*np.abs(k*2-1)*(1+.18*np.sin(a*3+1))),3)                                         # a burst of fire, spikes all round
+    cl=lambda s:np.min([np.hypot(X-x,Y-y)-q*s for x,y,q in((-3.4,1.6,3.6),(3.2,2.2,3.7),(-1.6,-2.8,3.9),(2.6,-2.2,3.6),(0,3.4,3.4),(0,0,4))],0)<0; put(12,cl(1),2); put(12,np.min([np.hypot(X-x,Y-y)-q for x,y,q in((-3.8,.8,2.4),(2.8,1.4,2.4),(-2.0,-3.6,2.7),(2.2,-3.0,2.4),(-.6,-.6,2.6))],0)<0,3)      # a lump of smoke
     O.bin('T_fx',tex(F,[(255,0,255),(96,80,96),(200,200,216),(255,255,255),(24,20,48),(255,255,255)]))
     # -------------------------------------------------------------- the map: 8 pieces of 128 x 128 with 15 colours each, and what stands on it
     import island as IL

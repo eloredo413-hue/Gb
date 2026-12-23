@@ -32,6 +32,8 @@ The worlds again as open places. Cardboard boxes in the yard lead to a garden hi
 
 Poles, tree trunks, ivy and curtains can be climbed, ledges can be held; whoever hangs about too long slides down. In water A dives, B swims up and leaps out. The front door of the house in the yard is open: inside are a basket that heals and a shelf for the golden fish.
 
+For testing: on the title screen of Shaggy Cat 3D hold L and R and press Select. A list of all places opens (D-pad and A, or touch one twice), and every box in the yard is open too.
+
 Both save by themselves: to a file on a flashcard with an SD card, otherwise to the cartridge's own memory.
 
 ## Building
