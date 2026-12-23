@@ -8,7 +8,7 @@ def one(n):
     for s in([size(n)] if size(n) else [(128,128),(128,256),(256,256)]):
         try: at,ms=hd.build([f],*s); break
         except ValueError: continue
-    m=ms[0]; b=m.pack(); p=hd.picture(at); a=assets.write(f'{O}/romfs/{n}.mdl',b); t=assets.tex(f'{O}/romfs/{n}.tx',p[...,:3],*s); return n,m.polys,a,t,s,[(q[0],len(q[1])) for q in m.anims],(p[...,3]<255).any()
+    m=ms[0]; b=m.pack(); p=hd.picture(at); a=assets.write(f'{O}/romfs/{n}.mdl',b); t=assets.tex(f'{O}/romfs/{n}.tx',p[...,:3],*s,most=3); return n,m.polys,a,t,s,[(q[0],len(q[1])) for q in m.anims],(p[...,3]<255).any()
 if __name__=='__main__':
     os.makedirs(O+'/romfs',exist_ok=True); os.makedirs(O+'/gen',exist_ok=True); hud.font(O+'/romfs/font.tx',O+'/gen/ui_gen.h'); hud.icons(O+'/romfs/icons.tx')
     with Pool(4) as p: R=p.map(one,NAMES,1)

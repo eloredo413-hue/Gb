@@ -5,7 +5,7 @@ from PIL import Image,ImageDraw,ImageFont
 import hd,kit
 T3=os.environ.get('DEVKITPRO','/opt/devkitpro')+'/tools/bin/tex3ds'; FMT=dict(rgba8=0,rgb8=1,rgba5551=2,rgb565=3,rgba4=4,la8=5,l8=7,a8=8,la4=9,etc1=12,etc1a4=13); BPP=dict(rgba8=32,rgb8=24,rgba5551=16,rgb565=16,rgba4=16,la8=16,l8=8,a8=8,la4=8,etc1=4,etc1a4=8)
 CK=os.path.join(hd.H3,'../build/cache'); os.makedirs(CK,exist_ok=True)
-def tex(path,c,w=None,h=None,fmt=None,mip=True,q='high'):
+def tex(path,c,w=None,h=None,fmt=None,mip=True,q='high',most=9):
     """c: height x width x 3 or 4, 0..255. w, h: its size in the dots the games count in"""
     c=np.uint8(np.clip(np.asarray(c,float),0,255)+.5) if c.dtype!=np.uint8 else c; H,W=c.shape[:2]; al=c.shape[2]==4 and (c[...,3]<255).any(); c=c if al else c[...,:3]; fmt=fmt or ('etc1a4' if al else 'etc1'); w,h=w or W//4,h or H//4; import hashlib; assert W&(W-1)==0 and H&(H-1)==0 and max(W,H)<=1024,(path,W,H)
     key=hashlib.sha1(c.tobytes()+repr((c.shape,fmt,mip,q)).encode()).hexdigest(); cp=f'{CK}/{key}.raw'
@@ -16,7 +16,7 @@ def tex(path,c,w=None,h=None,fmt=None,mip=True,q='high'):
         n+=a*b*BPP[fmt]//8
         if n>=len(r) or not mip: break
         a//=2; b//=2; lv+=1
-    assert n==len(r),(path,n,len(r)); b=struct.pack('<8H',w,h,W,H,FMT[fmt],lv,int(al),0)+r
+    assert n==len(r),(path,n,len(r)); lv=min(lv,most); r=r[:sum((W>>i)*(H>>i)*BPP[fmt]//8 for i in range(lv+1))]; b=struct.pack('<8H',w,h,W,H,FMT[fmt],lv,int(al),0)+r
     if not os.path.exists(path) or open(path,'rb').read()!=b: open(path,'wb').write(b)
     return len(b)
 def write(path,b):

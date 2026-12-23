@@ -88,14 +88,14 @@ void e_model(const Model *m, int t, const Mtx *w, int id, int al, int fl) { (voi
 static const u32 *animtab(const Model *m, int a) { return m->tab + m->nlists * 4 + a * 2; }      // every list twice: fine and coarse
 static s16 pose[NBONE][12];
 static void getpose(const Actor *a, s16 *o) {
-    const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; const s16 *F = (const s16 *)((const u32 *)m + t[0]); int g = f + 1; if (f >= n) f = loop ? f % n : n - 1; if (g >= n) g = loop ? 0 : n - 1;
+    const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16 & 1, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; const s16 *F = (const s16 *)((const u32 *)m + t[0]); int g = f + 1; if (f >= n) f = loop ? f % n : n - 1; if (g >= n) g = loop ? 0 : n - 1;
     const s16 *p = F + f * len, *q = F + g * len; for (int i = 0; i < len; i++) o[i] = p[i] + ((q[i] - p[i]) * k >> 8);
     if (a->blend > 0 && a->from) { const s16 *z = a->from[0]; int w = a->blend * 256 / a->blen; for (int i = 0; i < len; i++) o[i] += (z[i] - o[i]) * w >> 8; }
 }
 int a_grown; void a_reset(Actor *a, int n) { for (; n--; a++) { s16 (*f)[12] = a->from; memset(a, 0, sizeof *a); a->from = f; } }
 void a_play(Actor *a, int anim, int blend) { if (a->anim == anim) return; if (!a->from) a->from = calloc(NBONE, 24); if (a->bones != a->m->nb) { if (a->bones) blend = 0; a->bones = a->m->nb; } if (blend && a->from) { getpose(a, pose[0]); memcpy(a->from, pose, a->m->nb * 24); } a->anim = anim; a->pos = 0; a->blend = a->blen = blend; }
-void a_tick(Actor *a, int sp) { u32 t = animtab(a->m, a->anim)[1]; int n = (t & 0xffff) << 8; a->pos += sp; if (t >> 16) { while (a->pos >= n) a->pos -= n; while (a->pos < 0) a->pos += n; } else if (a->pos > n - 256) a->pos = n - 256; if (a->blend > 0) a->blend--; }
-int a_done(const Actor *a) { u32 t = animtab(a->m, a->anim)[1]; return !(t >> 16) && a->pos >= ((int)(t & 0xffff) - 1) << 8; }
+void a_tick(Actor *a, int sp) { u32 t = animtab(a->m, a->anim)[1]; int n = (t & 0xffff) << 8; a->pos += sp * ((int)(t >> 20) + 1); if (t >> 16 & 1) { while (a->pos >= n) a->pos -= n; while (a->pos < 0) a->pos += n; } else if (a->pos > n - 256) a->pos = n - 256; if (a->blend > 0) a->blend--; }
+int a_done(const Actor *a) { u32 t = animtab(a->m, a->anim)[1]; return !(t >> 16 & 1) && a->pos >= ((int)(t & 0xffff) - 1) << 8; }
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o) { getpose(a, pose[0]); const s16 *m = pose[b]; V3 q = { m[9] + ((at.x * m[0] + at.y * m[3] + at.z * m[6]) >> 12), m[10] + ((at.x * m[1] + at.y * m[4] + at.z * m[7]) >> 12), m[11] + ((at.x * m[2] + at.y * m[5] + at.z * m[8]) >> 12) }; m_place(w, q, o); }
 void e_actor(Actor *a, int t, const Mtx *w, int id, int al, int fl) { (void)id; getpose(a, pose[0]); model(a->m, t, (const s16 (*)[12])pose, w, al, fl); }
 // ------------------------------------------------------------------ the ground

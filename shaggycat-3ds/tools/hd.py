@@ -19,17 +19,17 @@ class Hd(kit.Model):
     def surf(s,f,nu,nv,paint,tex=(32,32),bones=None,sym=True,twin=False,rows=None,cols=None,hard=False,wrap=True,flip=False,lift=0,share=None,key=False,fine=None):
         k=1 if hard else fine or s.sub or SUB; us=np.linspace(0,1,nu+1) if cols is None else np.array(cols,float); vs=np.linspace(0,1,nv+1) if rows is None else np.array(rows,float); nv=len(vs)-1; U,W=np.meshgrid(finer(us,k),finer(vs,k)); P=f(U,W); small=0 if hard or fine or k<2 else np.ptp(P.reshape(-1,3),axis=0).max()
         if small and (small<s.tiny or s.thin and nu>=14) and nu>=6: k=1; U,W=np.meshgrid(us,vs); P=f(U,W)      # fingers, teeth and studs are fine enough as they are
-        w,h=[max(8,q*TS) for q in tex]
+        w,h=[max(8,q*TS) for q in tex]; gx,gy=[4 if q>=48 else 2 if q>=24 else 1 for q in (w,h)]      # a margin round every picture: neighbours never bleed into it when it shrinks
         if share is None:
             x0,y0=s.at.place(w,h)
             if not s.at.dry:
-                SS=2; tu=(np.arange(w*SS)+.5)/(w*SS); tv=(np.arange(h*SS)+.5)/(h*SS); lo,hi=us[0],us[-1]; uu=(tu*.5 if sym else lo+(hi-lo)*tu); vv=vs[0]+(vs[-1]-vs[0])*(1-tv); A,B=np.meshgrid(uu,vv); Q=f(A,B); e=2e-3
+                SS=2; tu=np.clip(((np.arange(w*SS)+.5)/SS-gx)/(w-2*gx),0,1); tv=np.clip(((np.arange(h*SS)+.5)/SS-gy)/(h-2*gy),0,1); lo,hi=us[0],us[-1]; uu=(tu*.5 if sym else lo+(hi-lo)*tu); vv=vs[0]+(vs[-1]-vs[0])*(1-tv); A,B=np.meshgrid(uu,vv); Q=f(A,B); e=2e-3
                 va,vb=np.clip(B-e,0,1),np.clip(B+e,0,1); N=norm(np.cross(f(A+e,B)-f(A-e,B),f(A,vb)-f(A,va))); N=-N if flip else N
                 c=np.asarray(paint(Q,N,A,B),float); c=np.broadcast_to(c,Q.shape[:2]+(c.shape[-1],)) if c.ndim<3 else c; c=np.concatenate([c,np.ones(c.shape[:2]+(1,))],-1) if c.shape[-1]==3 else c
                 a=c[...,3:]; q=(c[...,:3]*a).reshape(h,SS,w,SS,3).mean((1,3)); a=a.reshape(h,SS,w,SS,1).mean((1,3)); q=kit.soften(q/np.maximum(a,1e-6),a[...,0]>=.5)*a; s.at.img[y0:y0+h,x0:x0+w]=np.concatenate([q/np.maximum(a,1e-6),a>=.5],-1)
             share=(x0,y0,w,h)
         if s.at.dry: return share
-        x0,y0,w,h=share; fu,fv=finer(us,k),finer(vs,k); tcu=(1-np.abs(1-2*fu) if sym else (fu-us[0])/(us[-1]-us[0])); tcv=1-(fv-vs[0])/(vs[-1]-vs[0]); TX,TY=np.meshgrid(x0+.5+tcu*(w-1),y0+.5+tcv*(h-1))
+        x0,y0,w,h=share; gx,gy=[4 if q>=48 else 2 if q>=24 else 1 for q in (w,h)]; fu,fv=finer(us,k),finer(vs,k); tcu=(1-np.abs(1-2*fu) if sym else (fu-us[0])/(us[-1]-us[0])); tcv=1-(fv-vs[0])/(vs[-1]-vs[0]); TX,TY=np.meshgrid(x0+gx+tcu*(w-2*gx),y0+gy+tcv*(h-2*gy))
         b=np.array([s.bi(q[0] if isinstance(q,tuple) else q) for q in bones]) if isinstance(bones,(list,tuple)) else np.full(nv+1,s.bi(bones) if bones else 0); i=np.arange(nv*k+1); b0=b[np.minimum(i//k,nv)]; b1=b[np.minimum(i//k+1,nv)]; t=(i%k)/k; t=t*t*(3-2*t)
         if isinstance(bones,(list,tuple)) and any(isinstance(q,tuple) for q in bones):      # (bone, bone, share of the second): wide soft bends
             D=[{q[0]:1-q[2],q[1]:q[2]} if isinstance(q,tuple) else {q:1.} for q in bones]; b0,b1,t=np.zeros(nv*k+1,int),np.zeros(nv*k+1,int),np.zeros(nv*k+1)
@@ -79,7 +79,7 @@ class Hd(kit.Model):
             if main and nm!='main': continue
             for q in L: P=q['P']; a,b,c,d=P[:-1,:-1],P[:-1,1:],P[1:,1:],P[1:,:-1]; T+=[np.stack([a,b,c],2).reshape(-1,3,3),np.stack([a,c,d],2).reshape(-1,3,3)]
         T=np.vstack(T); return T[np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)>1e-9]
-    shade=1.; hidden=()
+    shade=1.; hidden=(); rate={}
     def pack(s,tex=0):
         """head as on the DS (bones, scale, lists, reach, moves, place of the corners, faces, number of corners), table, faces, corners (place, picture, normal and openness, two bones and weights), moves"""
         W,Hh=s.at.w,s.at.h; V=[]; Lo=[]; F=[]; nv=0; allT=s.tris(1)
@@ -102,7 +102,7 @@ class Hd(kit.Model):
         nb=len(s.names); head=[nb,4096,nl,int(reach*4096),len(s.anims),0,sum(map(len,F[:nl])),len(V)]; at=8+2*len(F)+2*len(s.anims); t=[]; body=b''
         for f in F: t+=[at*4+len(body),f.size]; body+=f.astype('<u2').tobytes(); body+=b'\0'*(-len(body)%4)
         head[5]=at*4+len(body); r=np.zeros(len(V),[('p','<f4',3),('t','<f4',2),('n','i1',4),('b','u1',4)]); r['p']=V[:,:3]; r['t']=V[:,3:5]; r['n'][:,:3]=np.round(V[:,5:8]*127); r['n'][:,3]=np.round(ao*127); w=np.round(V[:,10]*255); r['b'][:,0]=V[:,8]*3; r['b'][:,1]=V[:,9]*3; r['b'][:,2]=255-w; r['b'][:,3]=w; body+=r.tobytes()
-        for n,A,loop in s.anims: t+=[at+len(body)//4,len(A)|loop<<16]; body+=np.clip(np.round(A*4096),-32767,32767).astype('<i2').tobytes(); body+=b'\0'*(-len(body)%4)
+        for n,A,loop in s.anims: t+=[at+len(body)//4,len(A)|int(bool(loop))<<16|(s.rate.get(n,1)-1)<<20]; body+=np.clip(np.round(A*4096),-32767,32767).astype('<i2').tobytes(); body+=b'\0'*(-len(body)%4)
         s.polys=head[6]; return np.array(head+t,'<u4').tobytes()+body
 def build(fns,w,h,cols=256,ts=None):
     p=kit.Atlas(w*TS,h*TS,cols); p.dry=1
