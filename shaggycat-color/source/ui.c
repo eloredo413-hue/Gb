@@ -93,27 +93,29 @@ static void label(void) {
     line[0] = C_GOLD; digits(line + 1, goldcount(), 2); line[3] = 0; cells(15, 1, 3);
 }
 u8 worldmap(void) BANKED {                                       // walk to a stage; 0 goes back to the title
-    s16 x, y, tx, ty; u8 mv = 0, f, flip = 0;
-    if (stage != 255 && stage == at && at < sv.open) mv = 1;     // a new stage has opened: walk there
-    x = NODE[at << 1]; y = NODE[(at << 1) + 1]; if (mv) at++;
-    tx = NODE[at << 1]; ty = NODE[(at << 1) + 1]; if (!mv) { x = tx; y = ty; }
-    x <<= 4; y <<= 4; tx <<= 4; ty <<= 4; cam = 0;
+    u16 p, to, q; u8 f, e, flip = 0; s16 sx, sy;                 // p: where the cat is along the road
+    p = STOP[at];
+    if (stage != 255 && stage == at && at < sv.open) at++;       // a new stage has opened: walk there
+    to = STOP[at]; cam = 0;
     music(M_MAP); picture(2); label();
     while (1) {
         frame();
-        if (x != tx || y != ty) {
-            for (f = 0; f < 14; f++) { if (x < tx) { x++; flip = 0; } else if (x > tx) { x--; flip = S_FLIPX; } if (y < ty) y++; else if (y > ty) y--; }
+        if (p != to) {
+            q = p; if (p < to) p++; else p--;
+            if (ROAD[p << 1] > ROAD[q << 1]) flip = 0; else if (ROAD[p << 1] < ROAD[q << 1]) flip = S_FLIPX;
             f = tick & 8 ? F_WALK1 : F_WALK2;
         } else {
-            f = tick & 32 ? F_SIT : F_SIT2;
-            if ((down & (J_RIGHT | J_UP)) && at < sv.open) { at++; mv = 2; }
-            else if ((down & (J_LEFT | J_DOWN)) && at) { at--; mv = 2; }
-            if (mv == 2) { mv = 0; tx = (s16)NODE[at << 1] << 4; ty = (s16)NODE[(at << 1) + 1] << 4; sfx(S_BUMP); label(); }
-            if (down & (J_A | J_START)) { sfx(S_POWER); stage = at; wait(30); fade_out(); return 1; }
-            if (down & J_B) { fade_out(); return 0; }
+            f = tick & 32 ? F_SIT : F_SIT2; e = at;
+            if ((down & (J_RIGHT | J_UP)) && at < sv.open) at++;
+            else if ((down & (J_LEFT | J_DOWN)) && at) at--;
+            if (at != e) { to = STOP[at]; sfx(S_BUMP); label(); }
+            else if (down & (J_A | J_START)) { sfx(S_POWER); stage = at; wait(30); fade_out(); return 1; }
+            else if (down & J_B) { fade_out(); return 0; }
         }
-        on = 0;
-        { u8 e = f == F_SIT || f == F_SIT2 ? 4 : 8; s16 sx = (x >> 4) - 8, sy = (y >> 4) - 14; if (f == F_WALK1) e = 8; spr1(sx + (flip ? 8 - e : e), sy, T_EYES + (f << 1), 1 | flip); if (sx < 0) sx = 0; spr(sx, sy, f << 2, flip); }
+        on = 0; e = f == F_SIT || f == F_SIT2 ? 4 : 8;
+        sx = (s16)ROAD[p << 1] - 8; sy = (s16)ROAD[(p << 1) + 1] - 14;
+        spr1(sx + (flip ? 8 - e : e), sy, T_EYES + (f << 1), 1 | flip);
+        spr(sx, sy, f << 2, flip);
         hide(on);
     }
 }

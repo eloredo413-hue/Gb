@@ -262,9 +262,12 @@ extern const uint8_t PAWS[256];
 extern const uint16_t PAWPAL[20];
 #define PAWPAL_N 20
 #define PAWPAL_B 2
-extern const uint8_t NODE[22];
-#define NODE_N 22
-#define NODE_B 1
+extern const uint8_t ROAD[584];
+#define ROAD_N 584
+#define ROAD_B 1
+extern const uint16_t STOP[11];
+#define STOP_N 11
+#define STOP_B 1
 #define NSONG 11
 extern const uint8_t SONG0_0[55];
 #define SONG0_0_N 55

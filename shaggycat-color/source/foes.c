@@ -120,17 +120,25 @@ void king(void) BANKED {
 }
 
 // ------------------------------------------------------------------ leaves, sparkles, drops
-static u8 bx[4], by[4];
-void bits(void) BANKED {
-    static const u8 T[] = { T_SPARK, T_LEAF, T_SPARK, T_DROP, T_DROP }, P[] = { 6, 5, 6, 0, 0 };
-    u8 i;
-    if (stage == 10) return;
+static u8 bx[4], by[4]; static u16 was;
+void bits(void) BANKED {                                         // garden: leaves in the wind. rooftops: stars, high up only. cellar: dripping pipes
+    u8 i, d = (u8)(cam - was);
+    was = cam;
+    if (stage == 10 || theme == 0 || theme == 3) return;
     for (i = 0; i < 4; i++) {
-        if (theme == 1) { by[i] += (tick + i) & 1; bx[i] -= 1 - ((tick >> 4 ^ i) & 1); }
-        else if (theme == 3 || theme == 4) { if ((tick + i) & 1) by[i]--; if (!((tick + (i << 3)) & 31)) bx[i] += i & 1 ? 1 : -1; }
-        else if (!((tick + (i << 4)) & 63)) by[i] = 200;
-        if (by[i] > 120) { bx[i] = DIV_REG; bx[i] = bx[i] % 160; by[i] = theme == 1 ? 0 : theme > 2 ? 118 : 8 + (DIV_REG & 63); }
-        if (theme == 0 && i > 1) continue;
-        spr1(bx[i], by[i], T[theme], P[theme]);
+        if (theme == 1) {
+            bx[i] -= d + 1 - ((tick >> 4 ^ i) & 1); by[i] += (tick + i) & 1;
+            if (by[i] > 120) { by[i] = 0; bx[i] = DIV_REG; }
+            spr1(bx[i], by[i], T_LEAF, 5);
+        } else if (theme == 2) {
+            d = tick + (i << 6);
+            if (!d) { bx[i] = DIV_REG % 152; by[i] = 2 + (DIV_REG & 15); }
+            if (d < 28 && by[i]) spr1(bx[i], by[i], T_SPARK, 6);
+        } else if (i < 2) {
+            bx[i] -= d; by[i] += 2;
+            if (by[i] > 84 && by[i] < 180) { by[i] = 180; bx[i] = DIV_REG; }
+            if (by[i] < 4) by[i] = 40;                           // it hung from the pipe for a moment
+            if (by[i] < 85) spr1(bx[i], by[i], T_DROP, 0);
+        }
     }
 }

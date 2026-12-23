@@ -77,38 +77,60 @@ def title():
 def ending():
     A=np.zeros((144,160,3)); A[:]=NAVY; A[:112]=shrink(colour_photo(),(120,60,920,620),160,112,.75); A[111:113]=(248,184,64)
     write(A,'THE FISH IS SAVED!',8,118,CREAM); write(A,'GOOD KITTY!',36,131,(248,200,88)); return A
-NODES=[(22,92),(40,72),(30,46),(56,30),(80,52),(98,70),(116,48),(140,40),(136,70),(118,94),(82,100)]
+NODES=[(22,93),(41,74),(32,48),(54,33),(77,49),(96,67),(119,61),(139,44),(145,67),(121,92),(80,100)]
+def curve(P,step=1.0):
+    """a smooth line through the points, one point every pixel or so; also where each given point comes on it"""
+    P=[np.array(p,float) for p in P]; Q=[2*P[0]-P[1]]+P+[2*P[-1]-P[-2]]; o=[]; at=[]
+    for i in range(1,len(Q)-2):
+        a,b,c,e=Q[i-1:i+3]; t0=0; t1=t0+np.linalg.norm(b-a)**.5; t2=t1+np.linalg.norm(c-b)**.5; t3=t2+np.linalg.norm(e-c)**.5
+        def f(t):
+            A1=(t1-t)/(t1-t0)*a+(t-t0)/(t1-t0)*b; A2=(t2-t)/(t2-t1)*b+(t-t1)/(t2-t1)*c; A3=(t3-t)/(t3-t2)*c+(t-t2)/(t3-t2)*e
+            B1=(t2-t)/(t2-t0)*A1+(t-t0)/(t2-t0)*A2; B2=(t3-t)/(t3-t1)*A2+(t-t1)/(t3-t1)*A3; return (t2-t)/(t2-t1)*B1+(t-t1)/(t2-t1)*B2
+        F=np.array([f(t) for t in np.linspace(t1,t2,400)]); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(F,axis=0),axis=1))]; n=max(2,int(round(L[-1]/step)))
+        at.append(len(o)); o+=[(np.interp(k*L[-1]/n,L,F[:,0]),np.interp(k*L[-1]/n,L,F[:,1])) for k in range(n)]
+    at.append(len(o)); o.append(tuple(P[-1])); return o,at
+def stroke(im,pts,rad,col,dy=0):
+    a=np.asarray(im).copy(); yy,xx=np.mgrid[0:144,0:160]; m=np.zeros((144,160),bool)
+    for x,y in pts: m|=(xx-x)**2+(yy-y-dy)**2<=rad*rad
+    a[m]=col; return Image.fromarray(a)
+G,G2,CR,BR,K_,RED=(120,200,96),(96,176,80),(248,224,152),(136,72,48),(40,32,64),(232,72,72); SEA,FOAM,DG,PU,GO=(56,152,224),(216,240,255),(40,128,72),(136,136,176),(255,208,72)
+MAPPAL=[(G,DG,K_,(136,88,56)),(G,CR,BR,RED),(G,CR,K_,RED),(G,PU,K_,GO),(SEA,FOAM,CR,G),(SEA,FOAM,K_,RED),(G,G2,CR,BR)]   # chosen by hand, so that every edge keeps one colour
 def worldmap():
-    im=Image.new('RGB',(160,144),(120,200,96)); d=ImageDraw.Draw(im); K=(40,32,64)
+    im=Image.new('RGB',(160,144),G); d=ImageDraw.Draw(im); K=K_
     for y in range(0,128,4):                                          # mown grass
-        for x in range((y//4%2)*4,160,8): d.point((x,y),fill=(96,176,80)); d.point((x+1,y),fill=(96,176,80))
-    d.polygon([(160,0),(108,0),(112,10),(124,18),(122,28),(134,32),(160,30)],fill=(56,152,224)); d.line([(108,0),(112,10),(124,18),(122,28),(134,32),(160,30)],fill=(248,224,152),width=3)
-    for x,y in((128,6),(144,12),(134,20),(152,22),(120,8)): d.line((x,y,x+5,y),fill=(168,224,248))
-    for a,b in zip(NODES,NODES[1:]): d.line([a,b],fill=(168,112,64),width=5)
-    for a,b in zip(NODES,NODES[1:]): d.line([a,b],fill=(248,224,152),width=3)
-    def tree(x,y): d.ellipse((x-5,y-6,x+5,y+4),fill=(48,136,72),outline=K); d.ellipse((x-3,y-5,x+1,y-1),fill=(128,208,96)); d.rectangle((x-1,y+4,x+1,y+7),fill=(136,80,56))
-    for p in((12,28),(44,16),(18,60),(70,16),(66,68),(96,24),(150,90),(60,116),(28,118),(100,118),(8,112)): tree(*p)
-    def house(x,y,w,h,wall,roof):
-        d.rectangle((x,y,x+w,y+h),fill=wall,outline=K); d.polygon([(x-3,y),(x+w//2,y-10),(x+w+3,y)],fill=roof,outline=K); d.rectangle((x+w//2-2,y+h-7,x+w//2+2,y+h),fill=(136,80,56)); d.rectangle((x+3,y+3,x+5,y+5),fill=(255,240,144)); d.rectangle((x+w-5,y+3,x+w-3,y+5),fill=(255,240,144))
-    house(4,76,22,12,(255,232,192),(216,72,72))
-    for x in range(20,52,4):                                          # garden
-        d.point((x,36),fill=(255,136,176)); d.point((x+2,39),fill=(255,240,144)); d.point((x+1,58),fill=(255,136,176))
-    for x,h in((74,18),(84,26),(95,20)):                              # town
-        d.rectangle((x,48-h+14,x+9,48),fill=(152,112,184),outline=K)
-        for y in range(48-h+17,46,4): d.point((x+3,y),fill=(255,240,144)); d.point((x+6,y),fill=(255,240,144))
-    d.polygon([(140,14),(140,2),(150,12)],fill=(255,255,255),outline=K); d.polygon([(134,15),(152,15),(149,20),(137,20)],fill=(200,96,64),outline=K)
-    d.rectangle((124,30,128,42),fill=(255,255,255),outline=K); d.rectangle((124,26,128,30),fill=(232,72,72),outline=K)
-    d.ellipse((66,84,98,106),fill=(128,136,152),outline=K); d.ellipse((72,88,92,106),fill=(56,48,80),outline=K); d.rectangle((66,103,98,107),fill=(120,200,96))   # the cellar door
-    d.polygon([(76,82),(76,74),(79,78),(82,73),(85,78),(88,74),(88,82)],fill=(255,208,72),outline=K)
-    d.rectangle((0,128,160,144),fill=NAVY); d.line((0,127,160,127),fill=(248,184,64)); d.line((0,126,160,126),fill=(248,184,64)); return np.asarray(im,float)
+        for x in range((y//4%2)*4,160,8): d.point((x,y),fill=G2); d.point((x+1,y),fill=G2)
+    sea,_=curve([(104,-8),(109,5),(116,15),(119,24),(132,30),(148,29),(168,31)])
+    im=stroke(im,sea,3.2,CR); d=ImageDraw.Draw(im); d.polygon([(168,-8)]+[(x+1,y-1) for x,y in sea]+[(168,-8)],fill=SEA); im=stroke(im,sea,1.6,CR); d=ImageDraw.Draw(im)
+    for x,y in((120,4),(152,24),(124,13),(130,22)): d.line((x,y,x+4,y),fill=FOAM)
+    road,_=curve(NODES)
+    im=stroke(im,road,3.7,BR,.5); im=stroke(im,road,2.7,CR); d=ImageDraw.Draw(im)
+    def tree(x,y): d.rectangle((x-1,y+4,x+1,y+7),fill=(136,88,56)); d.ellipse((x-5,y-6,x+5,y+4),fill=DG,outline=K); d.ellipse((x-3,y-4,x,y-1),fill=G)
+    for t in((12,28),(36,12),(12,56),(76,16),(58,68),(152,92),(52,112),(28,112),(100,112),(8,112),(140,112)): tree(*t)
+    for x,y in((58,8),(62,12),(20,42),(16,12),(48,90),(72,116),(124,108),(44,100),(116,78),(108,82)): d.point((x,y),fill=CR); d.point((x+1,y+1),fill=CR); d.point((x-1,y+1),fill=CR); d.point((x,y+2),fill=CR)      # flowers
+    x,y,w,h=3,75,20,12                                               # home
+    d.rectangle((x,y,x+w,y+h),fill=CR,outline=K); d.polygon([(x-3,y),(x+w//2,y-10),(x+w+3,y)],fill=RED,outline=K); d.rectangle((x+w//2-2,y+h-7,x+w//2+2,y+h),fill=K); d.rectangle((x+3,y+4,x+5,y+6),fill=K); d.rectangle((x+w-5,y+4,x+w-3,y+6),fill=K)
+    for x,h in((88,11),(97,20),(107,14)):                             # town
+        d.rectangle((x,48-h,x+10,48),fill=PU,outline=K)
+        for y in range(51-h,46,4): d.rectangle((x+3,y,x+4,y+1),fill=GO); d.rectangle((x+7,y,x+8,y+1),fill=GO)
+    d.polygon([(141,14),(141,2),(151,12),(141,12)],fill=FOAM,outline=K); d.polygon([(136,15),(152,15),(149,20),(139,20)],fill=RED,outline=K)
+    d.rectangle((153,41,158,53),fill=CR,outline=K); d.rectangle((153,36,158,41),fill=RED,outline=K); d.line((154,47,157,47),fill=RED)
+    d.ellipse((64,84,95,106),fill=PU,outline=K); d.ellipse((70,88,89,106),fill=K); d.rectangle((64,104,95,107),fill=G)   # the cellar door
+    im=stroke(im,[q for q in road if q[0]>98],2.7,CR); d=ImageDraw.Draw(im)
+    d.polygon([(74,82),(74,74),(77,78),(80,73),(83,78),(86,74),(86,82)],fill=GO,outline=K)
+    d.rectangle((0,128,160,144),fill=NAVY); d.line((0,126,160,126),fill=GO); d.line((0,127,160,127),fill=GO); return np.asarray(im,float)
 def nodes(A):
     im=Image.fromarray(A.astype(np.uint8)); d=ImageDraw.Draw(im)
-    for x,y in NODES: d.ellipse((x-4,y-3,x+4,y+3),fill=(255,255,255),outline=(40,32,64)); d.ellipse((x-2,y-1,x+2,y+1),fill=(232,72,72))
+    for x,y in NODES: d.ellipse((x-5,y-4,x+5,y+4),fill=CR,outline=BR if x!=80 else K_); d.ellipse((x-2,y-2,x+2,y+2),fill=RED)
     return np.asarray(im,float)
+def byhand(A,pals):
+    """every tile gets the set of colours that suits it best"""
+    P=np.array(pals,float); T=A.reshape(18,8,20,8,3).swapaxes(1,2).reshape(360,64,3); e=((T[:,None,:,None]-P[None,:,None])**2).sum(-1); a=e.min(-1).sum(-1).argmin(1); I=e[np.arange(360),a].argmin(-1)
+    return I.reshape(18,20,8,8).swapaxes(1,2).reshape(144,160),a,P
 def all():
     R=[]
-    for n,A,k,s,t,hot in(('TITLE',title(),7,.65,9,(64,65,66)),('ENDPIC',ending(),8,.65,7,(85,86,88,105,106,108)),('MAPPIC',nodes(worldmap()),7,0,10,())):
+    for n,A,k,s,t,hot in(('TITLE',title(),7,.65,9,(64,65,66)),('ENDPIC',ending(),8,.65,7,(85,86,88,105,106,108))):
         a,p=fit(A,k,trials=t,hot=hot); I=dither(A,a,p,s); R.append((n,I,a,p))
+    I,a,p=byhand(nodes(worldmap()),MAPPAL); R.append(('MAPPIC',I,a,p))
     return R
 if __name__=='__main__':
     o=Image.new('RGB',(3*484,436))

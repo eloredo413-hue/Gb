@@ -141,7 +141,7 @@ for y,x,h,w_ in((3,4,3,2),(2,7,3,2),(3,10,3,2),(7,5,4,6),(9,4,3,8)): paw[y:y+h,x
 pt=np.zeros((32,32),int); pt[:16,:16]=paw; pt[16:,16:]=paw; pt[:16,16:]=2; pt[16:,:16]=2; pt[16:,:16][paw>0]=3; pt[:16,16:][paw>0]=3
 emit(2,'PAWS',sum((enc(pt[y*8:y*8+8,x*8:x*8+8]) for y in range(4) for x in range(4)),[]))
 emit(2,'PAWPAL',c15([(248,176,72),(255,208,112),(240,152,56),(255,192,96), (96,184,240),(136,208,255),(72,160,224),(112,192,248), (176,136,224),(200,168,240),(152,112,208),(184,144,232), (88,200,176),(128,224,200),(64,176,160),(104,208,184), (240,128,152),(255,160,176),(224,104,136),(248,144,168)]),'uint16_t')
-emit(1,'NODE',sum((list(n) for n in pics.NODES),[]))
+rd,ra=pics.curve(pics.NODES); emit(1,'ROAD',sum(([int(round(x)),int(round(y))] for x,y in rd),[])); emit(1,'STOP',ra,'uint16_t')     # the way over the map, a point for every pixel
 # ---------------------------------------------------------------- music
 SO=music.songs(); D('NSONG',len(SO))
 for i,(t,once,ch) in enumerate(SO):

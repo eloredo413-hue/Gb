@@ -39,7 +39,7 @@ void fade_in(void) { u8 i; for (i = 0; i < 4; ) { bright(++i); wait(3); } }
 static void pcopy(u8 bank, u8 at, const u16 *from, u8 n) { u8 b = CURRENT_BANK; SWITCH_ROM(bank); memcpy(pal + at, from, (u16)n << 1); SWITCH_ROM(b); }
 
 // ------------------------------------------------------------------ screens and text
-static u8 META[160], MATT[160], ROW[48], KD[64]; u8 line[21];
+u8 META[160], MATT[160], ROW[48]; static u8 KD[64]; u8 line[21];
 void hide(u8 from) { u8 *p = (u8 *)shadow_OAM + (from << 2); for (; from < 40; from++, p += 4) *p = 0; }
 u8 code(char c) { static const char F[] = FONTSTR; u8 i; if (c >= 'A' && c <= 'Z') return c - 'A' + 1; for (i = 26; F[i]; i++) if (F[i] == c) return i + 1; return 0; }
 void cells(u8 x, u8 y, u8 n) {                                   // line[] onto the window (letters live in bank 1 from tile 128)
@@ -150,7 +150,7 @@ void earn(u8 n) { score += n; hudnew = 1; }
 static void getfish(void) { fishes++; earn(1); sfx(S_FISH); if (fishes >= 50) { fishes -= 50; if (lives < 9) lives++; sfx(S_LIFE); } hudnew = 1; }
 static void strike(u16 x, s16 y) {                               // a paw or a head meets a block
     u8 *p, b, c, r; Ent *e;
-    if (y < 0 || y > 127) return;
+    if (y < 0 || y > 127 || x >> 4 >= width) return;             // a paw can reach past either end
     p = cellp(x, (u8)y); b = *p; c = x >> 4; r = (u8)y >> 4;
     if (KD[b] & BREAKS) { put(c, r, B_EMPTY); puff((u16)c << 4, r << 4); sfx(S_HIT); earn(1); }
     else if (KD[b] & BOX) {
@@ -329,6 +329,7 @@ static void load(void) {
     SWITCH_ROM(2); memset(KD, 0, sizeof KD); memcpy(KD, KINDS, KINDS_N);
     SWITCH_ROM(3);
     p = FOE[stage]; for (n = 0; ; ) { v = list[n] = p[n]; n++; if (v == 255) break; list[n] = p[n]; n++; list[n] = p[n]; n++; }
+    memset(map, 0, sizeof map);
     p = LEVEL[stage]; w = width = *p++;
     for (r = 0; r < 8; r++) { o = r; c = w; while (c) { n = *p++; v = *p++; c -= n; while (n--) { map[o] = v; o += 8; } } }
     SWITCH_ROM(1);
@@ -392,7 +393,7 @@ static u8 play(void) {                                           // 1 won, 0 los
     shake = 0; parallax();
     if (dead) {
         music(M_NONE); hearts = 0; hud(); sfx(S_HURT); wait(20);
-        if (dead == 1) { vy = -64; while (Y < 140) { frame(); vy += 4; py += vy; Y = py >> 4; on = 0; body(F_HURT, tick & 8 ? S_FLIPX : 0); draw_objects(); hide(on); } }
+        if (dead == 1) { vy = -64; while (Y < 140) { frame(); if (vy < 60) vy += 4; py += vy; Y = py >> 4; on = 0; body(F_HURT, tick & 8 ? S_FLIPX : 0); draw_objects(); hide(on); } }
         wait(50); fade_out(); return 0;
     }
     music(M_CLEAR);
