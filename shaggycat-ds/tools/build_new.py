@@ -2,7 +2,7 @@
 import sys
 from kit import *
 from lib2d import *
-import shaggy,foes,props,newstages,random,sprites
+import shaggy,foes,props,newstages,random,sprites,tiles
 O=Out(os.path.join(H,'../new/gen'))
 CK=os.path.join(H,'../build'); os.makedirs(CK,exist_ok=True)
 def cached(n,f,*src):
@@ -22,7 +22,7 @@ def softland(C,T):
 if __name__=='__main__':
     R=cached('models',allmodels,'kit.py','props.py','foes.py','shaggy.py'); seen=set()
     for (k,L,_,_),(ms,t) in zip(GR,R):
-        if k=='foes': continue                                            # these are drawn as sprites
+        if k in('foes','small'): continue                                            # these are drawn as sprites
         O.lz('T_'+k,t)
         for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
     O.raw('#define NPROP 6\nstatic const u32 *const PROPS[6][6]={'+','.join('{'+','.join('M_'+(n if f'scene{i}'==[g[0] for g in GR if n in g[1]][0] else n+f'_scene{i}') for n in s)+'}' for i,s in enumerate(props.SCENE))+'};\nstatic const u8 *const T_scene[6]={'+','.join(f'T_scene{i}' for i in range(6))+'};')
@@ -35,9 +35,13 @@ if __name__=='__main__':
         from multiprocessing import Pool
         with Pool(4) as p: return p.map(soft.far,range(6),1),p.map(soft.near,range(6),1),p.map(soft.ground,range(6),1)
     FAR,NEAR,GRD=cached('paint',paint,'soft.py')
+    SC=cached('scenes',sprites.scenes,'sprites.py','raster.c','props.py','kit.py'); O.raw('typedef struct { u8 u, v, w, h; s16 fx, fy; } Piece2;      // scenery: place on the picture, size, the point it stands on\nstatic const Piece2 PIECE[6][6]={'+','.join('{'+','.join('{%d,%d,%d,%d,%d,%d}'%tuple(int(v) for v in q) for q in r[1])+'}' for r in SC)+'};')
+    O.bin('T_tiles',tiles.a3i5(tiles.sheet()))
+    for t in range(6): O.bin(f'T_piece{t}',SC[t][0]); O.bin(f'T_edge{t}',tiles.a3i5(tiles.edges(t,GRD[t])))
+    for n in('piece','edge'): O.raw(f'static const u8 *const T_{n}[6]={{'+','.join(f'T_{n}{i}' for i in range(6))+'};')
     for t in range(6):
-        for n,c in zip('fill lip top brick plank'.split(),GRD[t]): O.bin(f'G_{n}{t}',rgbtex(c,None,64))
-    for n in 'fill lip top brick plank'.split(): O.raw(f'static const u8 *const GT_{n}[6]={{'+','.join(f'G_{n}{i}' for i in range(6))+'};')
+        for n,c in zip('fill lip top brick plank'.split(),GRD[t]): n!='top' and O.bin(f'G_{n}{t}',rgbtex(c,None,64))
+    for n in 'fill lip brick plank'.split(): O.raw(f'static const u8 *const GT_{n}[6]={{'+','.join(f'G_{n}{i}' for i in range(6))+'};')
     for t in range(6): O.bg(t,FAR[t],NEAR[t],soft.run(soft.SKY[t],192))
     O.bgtab()
     # -------------------------------------------------------------- small things that face the camera: 16 pictures of 16 x 16

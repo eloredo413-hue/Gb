@@ -24,7 +24,7 @@ class Big(Model):
         return share
 def draw(m,anim,frame,yaw,scale,lib,box=(64,64),foot=8,shear=.125):
     """one pose, seen from the front with the camera a little above; scale: dots for one unit -> rgba 0..1"""
-    w,h=box[0]*SS,box[1]*SS; F=m.anims[anim][1][frame]; out=np.zeros((h,w,7),np.float32); z=np.full((h,w),-1e9,np.float32); R=rot(0,yaw,0); q=scale*SS
+    w,h=box[0]*SS,box[1]*SS; F=m.anims[anim][1][frame] if m.anims else np.tile(np.eye(4,3),(max(1,len(m.names)),1,1)); out=np.zeros((h,w,7),np.float32); z=np.full((h,w),-1e9,np.float32); R=rot(0,yaw,0); q=scale*SS
     for P,C,b0,b1,k,fl in m.parts:
         X=[np.einsum('rci,rij->rcj',P,F[b][:,:3])+F[b][:,3][:,None] for b in(b0,b1)]; X=X[0]*(1-k[:,None,None])+X[1]*k[:,None,None]; X=X@R.T
         gu=np.gradient(X,axis=1); gv=np.gradient(X,axis=0); wr=np.allclose(X[:,0],X[:,-1],atol=1e-4)
@@ -50,6 +50,12 @@ def one(i):
         a=k; F=len(m.anims[a][1]); loop=m.anims[a][2]; acts.append((len(P),c,F)); P+=[draw(m,a,int(round(j*F/c)) if loop else int(round(j*(F-1)/max(1,c-1))),YAW.get(n,64) if turn else 0,q,lib) for j in range(c)]
     if turn: P+=[draw(m,0,0,30,q,lib),draw(m,0,0,0,q,lib)]
     P=np.stack(P); al=P[...,3].max(0)>.08; ys,xs=np.where(al); half=int(max(32-xs.min(),xs.max()+1-32)); w=-(-half*2//8)*8; top=int(ys.min()); bot=int(ys.max())+1; h=-(-(bot-top)//8)*8; top=bot-h; P=P[:,top:bot,32-w//2:32+w//2]; return n,P,acts,56-top
+def a3i5(S):
+    """rgba 0..1 -> texture with 32 colours and 8 steps of see-through"""
+    from PIL import Image
+    H,W=S.shape[:2]
+    a=S[...,3]; px=np.uint8(S[...,:3]*255+.5); im=Image.fromarray(px[a>.3][None]); pal=np.array(im.quantize(32,method=0,dither=0,kmeans=3).getpalette()[:96]).reshape(-1,3).astype(int); pal=np.vstack([pal,np.zeros((32-len(pal),3),int)]); I=((px[...,None,:].astype(int)-pal)**2*np.array([.9,1.2,.8])).sum(-1).argmin(-1); A=np.clip(np.rint(a*7),0,7).astype(int); A[a>.93]=7; I[A==0]=0
+    d=(I|A<<5).astype(np.uint8).tobytes(); t=np.array([W,H,1,32,len(d)&65535,len(d)>>16],'<u2').tobytes()+c15(pal).astype('<u2').tobytes()+d; return lz.pack(t)
 def sheet(r):
     """-> texture (32 colours, 8 steps of see-through) and what the game must know: cell, where the feet are, actions"""
     from PIL import Image
@@ -57,9 +63,33 @@ def sheet(r):
     while H<-(-N//per)*h: H*=2
     S=np.zeros((H,W,4))
     for i in range(N): y,x=i//per*h,i%per*w; S[y:y+h,x:x+w]=P[i]
-    a=S[...,3]; px=np.uint8(S[...,:3]*255+.5); im=Image.fromarray(px[a>.3][None]); pal=np.array(im.quantize(32,method=0,dither=0,kmeans=3).getpalette()[:96]).reshape(-1,3).astype(int); pal=np.vstack([pal,np.zeros((32-len(pal),3),int)]); I=((px[...,None,:].astype(int)-pal)**2*np.array([.9,1.2,.8])).sum(-1).argmin(-1); A=np.clip(np.rint(a*7),0,7).astype(int); A[a>.93]=7; I[A==0]=0
-    d=(I|A<<5).astype(np.uint8).tobytes(); t=np.array([W,H,1,32,len(d)&65535,len(d)>>16],'<u2').tobytes()+c15(pal).astype('<u2').tobytes()+d; return lz.pack(t),(w,h,per,foot,acts,N),(S,W*H)
+    return a3i5(S),(w,h,per,foot,acts,N),(S,W*H)
 from lib2d import c15
+def prop(a):
+    """one piece of scenery; the point it stands on is kept"""
+    import props
+    n,i,k=a; keep=props.Model; props.Model=Big; m=getattr(props,n)(Atlas(8,8)); props.Model=keep; big=(i,k) in((1,4),(3,3),(5,2),(2,4)); I=draw(m,0,0,0,10.2 if big else 13.4,clib(),(160,224),64,.10); al=I[...,3]>.45; ys,xs=np.where(al); x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1; return I[y0:y1,x0:x1],80-x0,160-y0
+def scene(i,L):
+    """six pieces on one picture of 256 colours -> texture, rows (u, v, w, h, foot x, foot y)"""
+    from PIL import Image; from lib2d import tex
+    o=sorted(range(6),key=lambda k:-L[k][0].shape[0])
+    for H in(64,128,256):
+        S=np.zeros((H,256,4)); y=x=h=0; R=[None]*6; ok=True; free=[]
+        for k in o:
+            q,fx,fy=L[k]; qh,qw=q.shape[:2]; at=next((f for f in free if f[2]>=qw and f[3]>=qh),None)
+            if at: free.remove(at); X,Y=at[:2]; free+=[(X+qw+1,Y,at[2]-qw-1,at[3]),(X,Y+qh+1,qw,at[3]-qh-1)]
+            else:
+                if x+qw>256: x=0; y+=h+1; h=0
+                if h==0: h=qh
+                if y+qh>H: ok=False; break
+                X,Y=x,y; free.append((X,Y+qh+1,qw,h-qh-1)); x+=qw+1
+            S[Y:Y+qh,X:X+qw]=q; R[k]=(X,Y,qw,qh,fx,fy)
+        if ok: break
+    assert ok,i; a=S[...,3]>.45; px=np.uint8(S[...,:3]*255+.5); p=np.array(Image.fromarray(px[a][None]).quantize(255,method=0,dither=0,kmeans=2).getpalette()); p=np.pad(p,(0,max(0,765-len(p))))[:765].reshape(-1,3).astype(int); I=np.stack([((q[:,None].astype(int)-p[None])**2).sum(-1).argmin(-1) for q in px.reshape(-1,256,3)])+1; I[~a]=0; return tex(I,np.vstack([[0,0,0],p])),R,S
+def scenes():
+    from multiprocessing import Pool; import props
+    with Pool(4) as p: L=p.map(prop,[(n,i,k) for i,s in enumerate(props.SCENE) for k,n in enumerate(s)],1)
+    return [scene(i,L[i*6:i*6+6]) for i in range(6)]
 def allofthem():
     from multiprocessing import Pool
     with Pool(4) as p: return p.map(one,range(9),1)

@@ -15,7 +15,7 @@ static void store(void) { sv.sum = sum(); sv_save(&sv, sizeof sv); }
 static int golds(void) { int n = 0; for (int i = 0; i < BOSS; i++) for (int k = 0; k < 3; k++) n += sv.gold[i] >> k & 1; return n; }
 static void picture(void) { e_end(); hud_end(); e_vsync(1); frameno++; }
 static void fadeout(void) { for (int i = 0; i > -17; i -= 2) { fade(i); e_vsync(1); } }
-// ------------------------------------------------------------------ the ground as 3D blocks: one display list for every 8 columns
+// ------------------------------------------------------------------ the ground, flat tiles: one display list for every 8 columns
 #define NCH 42
 static u32 *chl[NCH][5]; static short chn_[NCH][5]; static u32 buf[6000]; static int bn, bk; static u32 *bcmd;
 static void cb(void) { bn = 0; bk = 4; }
@@ -23,51 +23,42 @@ static void c1(int c, u32 v) { if (bk == 4) { bcmd = &buf[bn++]; *bcmd = 0; bk =
 static void vx_(int x, int y, int z, int u, int v) { c1(0x22, (u16)(u << 4) | v << 20); if (bk == 4) { bcmd = &buf[bn++]; *bcmd = 0; bk = 0; } *bcmd |= 0x23 << 8 * bk++; buf[bn++] = (u16)x | y << 16; buf[bn++] = (u16)z; }
 static int G_(int x, int y) { if (x < 0 || x >= width) return 1; if (y >= ROWS) return map[x * ROWS + ROWS - 1] == B_GROUND; return y >= 0 && map[x * ROWS + y] == B_GROUND; }
 static int Q_(int x, int y) { if (x < 0 || x >= width || y < 0 || y >= ROWS) return 0; int b = map[x * ROWS + y]; return b == B_BRICK ? 1 : b == B_IRON ? 2 : 0; }
-#define ZF 2048
-#define ZB (-10240)
 #define CX(x) (((x) - c0 - 4) << 12)
 #define CY(y) MIN((8 - (y)) << 12, 32767)
-static void tint(int k) { static const u16 T[4] = { 0x7fff, RGB15(20, 19, 25), RGB15(14, 12, 20), RGB15(27, 27, 30) }; c1(0x20, T[k]); }
-static void corner(int d) { static const u16 D[4] = { 0x7fff, RGB15(24, 22, 25), RGB15(14, 11, 16), RGB15(10, 7, 12) }; c1(0x20, D[MIN(d, 3)]); }
-static void round_(int c0, int x, int y, int z, int u, int v) {             // one square with a shade in every corner
-    int L = !G_(x - 1, y), R = !G_(x + 1, y), B = !G_(x, y + 1); int bl = L * 2 + B * 2, br = R * 2 + B * 2, tl = L * 2, tr = R * 2;
-    corner(bl); vx_(CX(x), CY(y + 1), z, u, v + 16); corner(br); vx_(CX(x + 1), CY(y + 1), z, u + 16, v + 16); corner(tr); vx_(CX(x + 1), CY(y), z, u + 16, v); corner(tl); vx_(CX(x), CY(y), z, u, v);
-}
-#define EDGE(x, y) (!G_((x) - 1, y) || !G_((x) + 1, y) || !G_(x, (y) + 1))
-static void front(int c0, int x0, int x1, int y0, int y1, int z, int u, int v) { vx_(CX(x0), CY(y1), z, u, v + (y1 - y0) * 16); vx_(CX(x1), CY(y1), z, u + (x1 - x0) * 16, v + (y1 - y0) * 16); vx_(CX(x1), CY(y0), z, u + (x1 - x0) * 16, v); vx_(CX(x0), CY(y0), z, u, v); }
-static void level(int c0, int x0, int x1, int y, int z0, int z1, int u, int dn) { int w = (x1 - x0) * 16, h = (z0 - z1) >> 8, Y = CY(y); if (!dn) { vx_(CX(x0), Y, z0, u, h); vx_(CX(x1), Y, z0, u + w, h); vx_(CX(x1), Y, z1, u + w, 0); vx_(CX(x0), Y, z1, u, 0); } else { vx_(CX(x0), Y, z1, u, 0); vx_(CX(x1), Y, z1, u + w, 0); vx_(CX(x1), Y, z0, u + w, h); vx_(CX(x0), Y, z0, u, h); } }
-static void flank(int c0, int x, int y0, int y1, int z0, int z1, int right, int v) { int h = (y1 - y0) * 16, w = (z0 - z1) >> 8, X = CX(x), a = right ? z0 : z1, b = right ? z1 : z0; vx_(X, CY(y1), a, 0, v + h); vx_(X, CY(y1), b, w, v + h); vx_(X, CY(y0), b, w, v); vx_(X, CY(y0), a, 0, v); }
+static void front(int c0, int x0, int x1, int y0, int y1, int u, int v) { vx_(CX(x0), CY(y1), 0, u, v + (y1 - y0) * 16); vx_(CX(x1), CY(y1), 0, u + (x1 - x0) * 16, v + (y1 - y0) * 16); vx_(CX(x1), CY(y0), 0, u + (x1 - x0) * 16, v); vx_(CX(x0), CY(y0), 0, u, v); }
+static void bit_(int X, int Y, int w, int h, int u, int v) { X <<= 8; Y <<= 8; w <<= 8; h <<= 8; vx_(X, MIN(Y - h, 32767), 0, u, v + (h >> 8)); vx_(X + w, MIN(Y - h, 32767), 0, u + (w >> 8), v + (h >> 8)); vx_(X + w, MIN(Y, 32767), 0, u + (w >> 8), v); vx_(X, MIN(Y, 32767), 0, u, v); }      // in dots
 static void keep(int ch, int k) { while (bk < 4) bk++; free(chl[ch][k]); chl[ch][k] = 0; chn_[ch][k] = bn; if (bn > 2) { chl[ch][k] = malloc(bn * 4); memcpy(chl[ch][k], buf, bn * 4); DC_FlushRange(chl[ch][k], bn * 4); } else chn_[ch][k] = 0; }
 static void chunk(int ch) {
-    int c0 = ch * 8, c1_ = MIN(c0 + 8, width);
-    static u8 done[16][ROWS + 1]; 
-    // 0: fill of the ground, front and sides
-    cb(); c1(0x40, 1); tint(0); memset(done, 0, sizeof done);
-    for (int y = 0; y < ROWS; y++) for (int x = c0; x < c1_; x++) if (G_(x, y) && G_(x, y - 1) && EDGE(x, y)) { round_(c0, x, y, ZF, (x & 3) * 16, (y & 3) * 16); done[x - c0][y] = 1; }
-    tint(0); for (int y = 0; y < ROWS; y++) for (int x = c0; x < c1_; x++) if (G_(x, y) && G_(x, y - 1) && !done[x - c0][y]) { int a = x, b = y; while (a < c1_ && G_(a, y) && G_(a, y - 1) && !done[a - c0][y]) a++; for (;;) { b++; if (b >= ROWS + 0) break; int i; for (i = x; i < a; i++) if (!G_(i, b) || !G_(i, b - 1) || done[i - c0][b]) break; if (i < a) break; } for (int i = x; i < a; i++) for (int j = y; j < b; j++) done[i - c0][j] = 1; front(c0, x, a, y, b, ZF, (x & 3) * 16, (y & 3) * 16); }
-    tint(1); for (int s = 0; s < 2; s++) for (int x = c0; x < c1_; x++) for (int y = 0; y < ROWS; y++) if (G_(x, y) && !G_(x + (s ? 1 : -1), y)) { int b = y; while (b < ROWS && G_(x, b) && !G_(x + (s ? 1 : -1), b)) b++; flank(c0, x + s, y, b, ZF, ZB, s, (y & 3) * 16); y = b; }
-    tint(2); for (int y = 0; y < ROWS - 1; y++) for (int x = c0; x < c1_; x++) if (G_(x, y) && !G_(x, y + 1)) { int a = x; while (a < c1_ && G_(a, y) && !G_(a, y + 1)) a++; level(c0, x, a, y + 1, ZF, ZB, (x & 3) * 16, 1); x = a; }
-    keep(ch, 0);
-    cb(); c1(0x40, 1); tint(0); for (int y = 0; y < ROWS; y++) for (int x = c0; x < c1_; x++) if (G_(x, y) && !G_(x, y - 1)) { if (EDGE(x, y)) { round_(c0, x, y, ZF, (x & 3) * 16, 0); tint(0); continue; } int a = x; while (a < c1_ && G_(a, y) && !G_(a, y - 1) && !EDGE(a, y)) a++; front(c0, x, a, y, y + 1, ZF, (x & 3) * 16, 0); x = a - 1; } keep(ch, 1);
-    cb(); c1(0x40, 1); tint(0); for (int y = 0; y < ROWS; y++) for (int x = c0; x < c1_; x++) if (G_(x, y) && !G_(x, y - 1)) { int a = x; while (a < c1_ && G_(a, y) && !G_(a, y - 1)) a++; level(c0, x, a, y, ZF, ZB, (x & 3) * 16, 0); x = a; } keep(ch, 2);
-    // bricks, one block deep
-    cb(); c1(0x40, 1); for (int x = c0; x < c1_; x++) for (int y = 0; y < ROWS; y++) { int q = Q_(x, y); if (!q) continue; if (q == 2) c1(0x20, RGB15(19, 20, 26)); else tint(0); int t = Q_(x, y - 1) == q ? 0 : 16; front(c0, x, x + 1, y, y + 1, ZF, 0, t); if (!Q_(x, y - 1) && !G_(x, y - 1)) level(c0, x, x + 1, y, ZF, -ZF, 0, 0); tint(1); if (!Q_(x - 1, y) && !G_(x - 1, y)) flank(c0, x, y, y + 1, ZF, -ZF, 0, t); if (!Q_(x + 1, y) && !G_(x + 1, y)) flank(c0, x + 1, y, y + 1, ZF, -ZF, 1, t); tint(2); if (!Q_(x, y + 1) && !G_(x, y + 1)) level(c0, x, x + 1, y + 1, ZF, -ZF, 0, 1); } keep(ch, 3);
-    // planks, thin
-    cb(); c1(0x40, 1); for (int y = 0; y < ROWS; y++) for (int x = c0; x < c1_; x++) if (map[x * ROWS + y] == B_PLANK) {
-        int a = x; while (a < c1_ && map[a * ROWS + y] == B_PLANK) a++; int X0 = CX(x), X1 = CX(a), Y1 = CY(y), Y0 = Y1 - 1400, w = (a - x) * 16; tint(0); 
-        vx_(X0, Y0, ZF, 0, 7); vx_(X1, Y0, ZF, w, 7); vx_(X1, Y1, ZF, w, 0); vx_(X0, Y1, ZF, 0, 0); vx_(X0, Y1, ZF, 0, 5); vx_(X1, Y1, ZF, w, 5); vx_(X1, Y1, -5000, w, 1); vx_(X0, Y1, -5000, 0, 1);
-        tint(2); vx_(X0, Y0, -5000, 0, 0); vx_(X1, Y0, -5000, w, 0); vx_(X1, Y0, ZF, w, 7); vx_(X0, Y0, ZF, 0, 7); tint(1); vx_(X0, Y0, -5000, 0, 7); vx_(X0, Y0, ZF, 16, 7); vx_(X0, Y1, ZF, 16, 1); vx_(X0, Y1, -5000, 0, 1); vx_(X1, Y0, ZF, 0, 7); vx_(X1, Y0, -5000, 16, 7); vx_(X1, Y1, -5000, 16, 1); vx_(X1, Y1, ZF, 0, 1); x = a; } keep(ch, 4);
+    int c0 = ch * 8, c1_ = MIN(c0 + 8, width); static u8 done[8][ROWS + 1]; const u32 white = 0x7fff;
+    // 0: earth, in pieces as large as possible
+    cb(); c1(0x40, 1); c1(0x20, white); memset(done, 0, sizeof done);
+    for (int y = 0; y < ROWS; y++) for (int x = c0; x < c1_; x++) if (G_(x, y) && G_(x, y - 1) && !done[x - c0][y]) { int a = x, b = y; while (a < c1_ && G_(a, y) && G_(a, y - 1) && !done[a - c0][y]) a++; for (;;) { b++; if (b >= ROWS) break; int i; for (i = x; i < a; i++) if (!G_(i, b) || !G_(i, b - 1) || done[i - c0][b]) break; if (i < a) break; } for (int i = x; i < a; i++) for (int j = y; j < b; j++) done[i - c0][j] = 1; front(c0, x, a, y, b, (x & 3) * 16, (y & 3) * 16); } keep(ch, 0);
+    // 1: what grows on top
+    cb(); c1(0x40, 1); c1(0x20, white); for (int y = 0; y < ROWS; y++) for (int x = c0; x < c1_; x++) if (G_(x, y) && !G_(x, y - 1)) { int a = x; while (a < c1_ && G_(a, y) && !G_(a, y - 1)) a++; front(c0, x, a, y, y + 1, (x & 3) * 16, 0); x = a - 1; } keep(ch, 1);
+    // 2: dark sides and undersides, and the round ends of the top layer
+    cb(); c1(0x40, 1); c1(0x20, white); for (int x = c0; x < c1_; x++) for (int y = 0; y < ROWS; y++) {
+        int gr = G_(x, y), q = Q_(x, y), pl = map[x * ROWS + y] == B_PLANK, X = (x - c0 - 4) * 16, Y = (8 - y) * 16; if (!gr && !q && !pl) continue;
+        #define SAME(i, j) (gr ? G_(i, j) : pl ? ((i) >= 0 && (i) < width && (j) >= 0 && map[(i) * ROWS + (j)] == B_PLANK) : Q_(i, j) == q)
+        int L = !SAME(x - 1, y), R = !SAME(x + 1, y), h = pl ? 8 : 16, top = gr && !G_(x, y - 1);
+        if (L) bit_(X, Y, 16, h, 0, 0); if (R) bit_(X, Y, 16, h, 16, 0); if (pl) continue;
+        if (!SAME(x, y + 1) && y < ROWS - 1) bit_(X, Y, 16, 16, 32, 0); if (q && !Q_(x, y - 1) && !G_(x, y - 1)) bit_(X, Y, 16, 16, 48, 0);
+        if (top && L && !Q_(x - 1, y)) bit_(X - 4, Y, 8, 16, (x & 3) * 8, 16); if (top && R && !Q_(x + 1, y)) bit_(X + 12, Y, 8, 16, 32 + (x & 3) * 8, 16);
+    } keep(ch, 2);
+    // 3: bricks, 4: planks
+    cb(); c1(0x40, 1); for (int x = c0; x < c1_; x++) for (int y = 0; y < ROWS; y++) { int q = Q_(x, y); if (!q) continue; c1(0x20, q == 2 ? RGB15(19, 20, 26) : white); front(c0, x, x + 1, y, y + 1, 0, Q_(x, y - 1) == q ? 0 : 16); } keep(ch, 3);
+    cb(); c1(0x40, 1); c1(0x20, white); for (int y = 0; y < ROWS; y++) for (int x = c0; x < c1_; x++) if (map[x * ROWS + y] == B_PLANK) { int a = x; while (a < c1_ && map[a * ROWS + y] == B_PLANK) a++; bit_((x - c0 - 4) * 16, (8 - y) * 16, (a - x) * 16, 8, 0, 0); x = a; } keep(ch, 4);
 }
 // ------------------------------------------------------------------ scenery on free ground, behind the way
-static struct { short x, y; u8 m; short yaw; } prop[80]; static int nprop;
+static struct { short x, y; u8 m, flip; } prop[80]; static int nprop;
 static void scenery(void) {
     u32 r = 991 + stage * 77; nprop = 0; static const u8 wide[6][6] = { { 4, 3, 1, 4, 2, 3 }, { 3, 2, 1, 2, 5, 1 }, { 2, 3, 2, 2, 4, 2 }, { 3, 4, 1, 5, 3, 1 }, { 4, 1, 2, 2, 3, 1 }, { 3, 2, 5, 4, 2, 1 } }, high[6][6] = { { 3, 5, 4, 3, 3, 4 }, { 5, 2, 3, 2, 5, 2 }, { 3, 5, 3, 2, 8, 3 }, { 7, 4, 2, 5, 3, 1 }, { 3, 2, 6, 6, 2, 2 }, { 4, 3, 5, 2, 2, 4 } };
     if (stage == BOSS) return;
-    for (int x = 1; x < width - 2 && nprop < 80; x++) { r = r * 1103515245u + 12345u; int k = (r >> 16) % 6, w = wide[theme][k], h = high[theme][k]; if ((r >> 24) % 10 > 6) continue; int y; for (y = 5; y < 15; y++) if (G_(x, y)) break; if (y > 14) continue; int ok = 1; for (int i = x - (w > 1); i <= x + w && ok; i++) { if (!G_(i, y) || G_(i, y - 1)) ok = 0; for (int j = y - h; j < y && ok; j++) if (j >= 0 && i >= 0 && i < width && (map[i * ROWS + j] == B_GROUND || map[i * ROWS + j] == B_BRICK || map[i * ROWS + j] == B_POST || map[i * ROWS + j] == B_CIN)) ok = 0; } if (!ok) continue; if (theme == 4 && k == 1) y -= 3; prop[nprop].x = x * 16 + w * 8; prop[nprop].y = y * 16; prop[nprop].m = k; prop[nprop].yaw = (int)(r >> 20 & 2047) - 1024; nprop++; x += w; }
+    for (int x = 1; x < width - 2 && nprop < 80; x++) { r = r * 1103515245u + 12345u; int k = (r >> 16) % 6, w = wide[theme][k], h = high[theme][k]; if ((r >> 24) % 10 > 6) continue; int y; for (y = 5; y < 15; y++) if (G_(x, y)) break; if (y > 14) continue; int ok = 1; for (int i = x - (w > 1); i <= x + w && ok; i++) { if (!G_(i, y) || G_(i, y - 1)) ok = 0; for (int j = y - h; j < y && ok; j++) if (j >= 0 && i >= 0 && i < width && (map[i * ROWS + j] == B_GROUND || map[i * ROWS + j] == B_BRICK || map[i * ROWS + j] == B_POST || map[i * ROWS + j] == B_CIN)) ok = 0; } if (!ok) continue; if (theme == 4 && k == 1) y -= 3; prop[nprop].x = x * 16 + w * 8; prop[nprop].y = y * 16; prop[nprop].m = k; prop[nprop].flip = r >> 23 & 1; nprop++; x += w; }
 }
-static void common(void) { e_texreset(mark0); titem = e_tex(T_items, 0); tbox = e_tex(T_small, 0); mark1 = e_texmark(); }
+static void common(void) { e_texreset(mark0); titem = e_tex(T_items, 0); mark1 = e_texmark(); }
 static void setscene(int t) { e_texreset(mark1); tscene = e_tex(T_scene[t], 0); }
-static void setground(int t) { tfill = e_tex(GT_fill[t], 3); tlip = e_tex(GT_lip[t], 1); ttop = e_tex(GT_top[t], 3); tbrick = e_tex(GT_brick[t], 1); tplank = e_tex(GT_plank[t], 1); if (stage == BOSS) tking = e_tex(T_king, 0); }
+static void setpieces(int t) { e_texreset(mark1); tscene = e_tex(T_piece[t], 0); tbox = e_tex(T_tiles, 0); }
+static void setground(int t) { tfill = e_tex(GT_fill[t], 3); tlip = e_tex(GT_lip[t], 1); ttop = e_tex(T_edge[t], 0); tbrick = e_tex(GT_brick[t], 1); tplank = e_tex(GT_plank[t], 1); if (stage == BOSS) tking = e_tex(T_king, 0); }
 static void setbg(int t) { bg_load(BG_far[t], BG_farm[t], BG_farp[t], BG_near[t], BG_nearm[t], 0, BG_sky[t]); }
 // ------------------------------------------------------------------ one picture of the game
 #define WX(x) ((int)(x) << 8)
@@ -75,11 +66,13 @@ static void setbg(int t) { bg_load(BG_far[t], BG_farm[t], BG_farp[t], BG_near[t]
 static Mtx tiltm; static int tilted;
 static void where(Mtx *m, int x, int y, int z, int yw, int s) { V3 p = v3(WX(x), WY(y), z); if (tilted) { V3 q = { p.x - 8 * ONE, p.y - ONE, p.z }, o; m_place(&tiltm, q, &o); Mtx a; m_euler(&a, v3(0, 0, 0), 0, yw, 0, s); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) m->m[i * 3 + j] = mulq(a.m[i * 3], tiltm.m[j]) + mulq(a.m[i * 3 + 1], tiltm.m[3 + j]) + mulq(a.m[i * 3 + 2], tiltm.m[6 + j]); m->m[9] = o.x; m->m[10] = o.y; m->m[11] = o.z; } else m_yaw(m, p, yw, s); }
 static void sprite(int k, int x, int y, int z, int w, u32 col, int al, int id, int rot) { e_bind(tfx); e_quad(v3(WX(x), WY(y), z), w, w, k % 4 * 16, k / 4 * 16, k % 4 * 16 + 16, k / 4 * 16 + 16, rot, col, al, id); }
-static int shid = 63;
-static void shadow(int x, int y, int w) {                                    // on the first floor below
-    int gy = y; for (int k = 0; k < 12; k++, gy += 16) { int kd = kind(x + 7, gy); if (kd & (SOLID | THIN)) break; } if (!(kind(x + 7, gy) & (SOLID | THIN))) return; gy &= ~15; int d = gy - y; w -= d * 20; if (w < 700) return;
-    e_shadow(v3(WX(x + 7), WY(gy), 0), w * 13 / 16, 400, 11, shid);
+// flat things lie on sheets behind the cat: the world made larger about the eye by k / 4096, so that they look the same as at depth 0
+enum { K_PROP = 4420, K_EARTH = 4240, K_EDGE = 4220, K_TILE = 4200, K_WATER = 4000 };
+static V3 sheet_(V3 p, int k) { V3 e = cam.eye; return v3(e.x + mulq(p.x - e.x, k), e.y + mulq(p.y - e.y, k), e.z + mulq(p.z - e.z, k)); }
+static void flat(int t, int u, int v, int w, int h, int X, int Y, int k, int sx, int sy, int id, int mir) {      // X: middle, Y: lower edge, in dots * 16
+    int W = w * sx >> 4, H = h * sy >> 4; e_bind(t); e_quad(sheet_(v3(X << 4, (256 << 8) - (Y << 4) + H / 2, 0), k), mulq(W, k), mulq(H, k), mir ? u + w : u, v, mir ? u : u + w, v + h, 0, 0xffffff, 31, id);
 }
+static int foot(int y, int z) { return cam.eye.y + (int)((s64)(WY(y) - cam.eye.y) * (20 * ONE - z) / (20 * ONE)); }      // solid things in front of or behind the sheet still stand on its line
 static const u16 DAY[32] = { [0 ... 10] = RGB15(17, 15, 23), [11 ... 18] = RGB15(24, 24, 29), [19 ... 31] = 0x7fff };
 static const u32 WATER[6] = { 0, 0x3098f8, 0, 0x2888f0, 0x58c060, 0x60b8ff };
 static void lights(void) { e_soft(0xffffff, 0x303848); }
@@ -110,13 +103,12 @@ static void drawcat(int t) {
     if (g.warpt) { int k = g.warpt < 34 ? g.warpt * 130 : 0; m.m[10] -= k > ONE + 1800 ? ONE + 1800 : k; if (g.warpt > 33) return; }
     if (g.won && stage != BOSS && g.won < 24) { Mtx r; m_euler(&r, v3(0, 0, 0), -8192, 0, 0, s); int c = 0; (void)c; m.m[9] += 0; }
     if (sy != ONE) m_scale(&m, sx, sy, sx);
-    shid = 20; if (!g.dead && !g.warpt && !tilted) shadow(g.X, g.Y + 14, g.mega ? 4600 : 2300);
     if (g.pounce && !g.spin) for (int i = 0; i < 4; i++) { static const s8 LX[4] = { -7, -2, 3, 8 }, LH[4] = { 20, 34, 28, 16 }; int h = LH[(i + frameno / 2) & 3]; e_bind(-1); e_quad(v3(WX(g.X + 8 + LX[i]), WY(g.Y - 6 - h / 2), -1200), 300, h << 8, 0, 0, 1, 1, 0, 0xffffff, 13, 49); }      // the wind of the drop
     if (g.power) e_soft(0xffd8ec, 0x604858);
     e_actor(a, tcat, &m, 20, 31, F_TOON); if (++blinkt > 190) blinkt = 0; int eye = an == 9 || an == 8 ? 5 : an == 14 ? 3 : an == 15 ? 4 : blinkt < 4 ? 2 : blinkt < 7 ? 3 : 1; e_part(a->m, eye); if (g.power) lights();
     if (g.power) { V3 o; a_bone(a, &m, 1, v3(0, 5200, -1200), &o); Mtx w; m_euler(&w, v3(o.x, o.y + (sinq(frameno * 700) >> 5), o.z + 600), frameno * 300, 0, 0, 2600); e_model(MODEL(M_yarn), titem, &w, 21, 31, F_TOON); }
 }
-static void cheap(const u32 *m, int x, int y, int z, int yw, int s, int id) { Mtx w; where(&w, x, y, z, yw, s); e_model(MODEL(m), m == M_boxs || m == M_useds || m == M_crates ? tbox : titem, &w, id, 31, F_TOON); }
+static void cheap(const u32 *m, int x, int y, int z, int yw, int s, int id) { Mtx w; where(&w, x, y, z, yw, s); e_model(MODEL(m), titem, &w, id, 31, F_TOON); }
 typedef struct { short t, an, yaw; int pos; } Pose; static Pose pose_[NE]; static int tspr[10];
 static void drawfoe(int i, int run) {                                       // pictures made beforehand from detailed models
     Ent *e = &g.ent[i]; int t = e->t, an = 0, sp = 128, yw = e->d > 0 ? 6900 : -6900, x = e->x + 8, y = e->y + 16;
@@ -131,7 +123,6 @@ static void drawfoe(int i, int run) {                                       // p
     int len = q->a[an].len << 8; if (p->pos >= len) p->pos = t == E_FROG && an ? len - 1 : p->pos % len; int f = q->a[an].at + (p->pos * q->a[an].n) / len, left = p->yaw < 0;
     if (q->n && !gone && ABS(p->yaw) < 5200) f = q->n - (ABS(p->yaw) < 2400 ? 1 : 2);                   // turning round: from the side, half, from the front
     if (t == E_SPID && !gone) { e_poly(31, 24 + i, F_FLAT | F_TWO); e_bind(-1); Mtx w; m_yaw(&w, v3(WX(x), WY(y - 12), 0), 0, ONE); e_world(&w); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int h = MIN((y - 128) << 8, 7 * ONE); e_vtx(-70, 0, 0); e_vtx(70, 0, 0); e_vtx(70, h, 0); e_vtx(-70, h, 0); }
-    shid = 24 + i; if (!gone && (t == E_MOUSE || t == E_ROBO || t == E_DOG || t == E_CRAB || t == E_FROG || t == E_BIRD) && !tilted) shadow(e->x, e->y + 14, 2100);
     int u = f % q->per * q->w, v = f / q->per * q->h, cy = gone ? y - q->h / 2 : y - q->foot + q->h / 2; e_bind(tspr[t]); e_quad(v3(WX(x), WY(cy), 0), q->w << 8, q->h << 8, left ? u + q->w : u, gone ? v + q->h : v, left ? u : u + q->w, gone ? v : v + q->h, 0, 0xffffff, 31, 24 + i);
 }
 static void drawworld(int run) {
@@ -142,42 +133,40 @@ static void drawworld(int run) {
     if (stage == BOSS) { tilted = 1; m_euler(&tiltm, v3(8 * ONE, ONE, 0), 0, 0, -(g.tilt / 2), ONE); }
     int c0 = MAX(0, g.cam / 16 - 1), c1 = MIN(width, g.cam / 16 + 19);
     // the ground
-    static const u8 fl[5] = { 1, 2, 3, 4, 5 }; const int tx_[5] = { tfill, tlip, ttop, tbrick, tplank }; (void)fl;
-    for (int k = 0; k < 5; k++) { e_poly(31, k == 3 ? 3 : k == 4 ? 4 : 1 + (k == 2), F_FLAT); e_bind(tx_[k]); for (int ch = c0 / 8; ch <= (c1 - 1) / 8 && ch < NCH; ch++) if (chl[ch][k]) { if (tilted && ch > 1) continue; Mtx m; if (tilted) { V3 q = { (ch * 8 - 4) * ONE, 7 * ONE, 0 }, o; m_place(&tiltm, q, &o); m = tiltm; m.m[9] = o.x; m.m[10] = o.y; m.m[11] = o.z; } else m_yaw(&m, v3((ch * 8 + 4) * ONE, 8 * ONE, 0), 0, ONE), m.m[0] += 5; e_world(&m); e_list(chl[ch][k], chn_[ch][k]); e_polys += chn_[ch][k] / 4; } }
+    const int tx_[5] = { tfill, tlip, ttop, tbrick, tplank }; static const short KS[5] = { K_EARTH, K_EARTH - 6, K_EDGE, K_EARTH, K_EARTH };
+    for (int k = 0; k < 5; k++) { e_poly(31, k == 2 ? 6 : 1, F_FLAT); e_bind(tx_[k]); for (int ch = c0 / 8; ch <= (c1 - 1) / 8 && ch < NCH; ch++) if (chl[ch][k]) { if (tilted && ch > 1) continue; Mtx m; if (tilted) { V3 q = { (ch * 8 - 4) * ONE, 7 * ONE, 0 }, o; m_place(&tiltm, q, &o); m = tiltm; m.m[9] = o.x; m.m[10] = o.y; m.m[11] = o.z; } else m_yaw(&m, v3((ch * 8 + 4) * ONE, 8 * ONE, 0), 0, ONE); for (int i = 0; i < 9; i++) m.m[i] = mulq(m.m[i], KS[k]); V3 o = sheet_(v3(m.m[9], m.m[10], m.m[11]), KS[k]); m.m[9] = o.x; m.m[10] = o.y; m.m[11] = o.z; e_world(&m); e_list(chl[ch][k], chn_[ch][k]); e_polys += chn_[ch][k] / 14; } }
     lights();
     // blocks and things
     a_tick(&fish_, run ? 64 : 0); int fyaw = 5200 + sinq(frameno * 220) / 2;
     for (int x = c0; x < c1; x++) for (int y = MAX(0, g.camy / 16 - 1); y < ROWS; y++) {
         int b = map[x * ROWS + y], X = x * 16 + 8, Y = y * 16 + 16; if (b < B_BOX) continue;
         switch (b) {
-            case B_BOX: case B_MILK: case B_LIFE: case B_YARN: case B_TUNA: cheap(M_boxs, X, Y, 0, 0, ONE, 6 + (x + y & 1)); if (run && !((frameno + x * 37 + y * 11) % 150)) spark(P_STAR, X - 10 + (rnd() & 11), Y - 18 + (rnd() & 7), 0, 0, 16); break;      // now and then one glints
-            case B_USED: { int k = 0; for (int j = 0; j < 4; j++) if (g.bump[j].t && g.bump[j].c == x && g.bump[j].r == y) k = g.bump[j].t; Mtx w; int u = k ? sinq((14 - k) * 1170) : 0; m_yaw(&w, v3(WX(X), WY(Y) + u * 5 / 8, u / 8), 0, ONE + u / 7); if (k) m_scale(&w, ONE - u / 12, ONE + u / 9, ONE); e_model(MODEL(k > 7 ? M_boxs : M_useds), tbox, &w, 6 + (x + y & 1), 31, 0); break; }
-            case B_CRATE: cheap(M_crates, X, Y, 0, 0, ONE, 6 + (x + y & 1)); break;
-            case B_CRUMB: { int j = 0; for (int k = 0; k < 6; k++) if (g.cr[k].t && g.cr[k].c == x && g.cr[k].r == y) j = g.cr[k].t & 2 ? 1 : -1; cheap(M_crumb, X + j, Y - 16, -400, 0, ONE, 6 + (x & 1)); break; }
+            case B_BOX: case B_MILK: case B_LIFE: case B_YARN: case B_TUNA: { int f = frameno / 5 % 26; flat(tbox, f < 4 ? f * 16 : 0, 0, 16, 16, X * 16, Y * 16, K_TILE, ONE, ONE, 7, 0); break; }      // now and then a light runs over them
+            case B_USED: { int k = 0; for (int j = 0; j < 4; j++) if (g.bump[j].t && g.bump[j].c == x && g.bump[j].r == y) k = g.bump[j].t; int u = k ? sinq((14 - k) * 1170) : 0; flat(tbox, 0, k > 7 ? 0 : 16, 16, 16, X * 16, Y * 16 - u / 26, k ? K_TILE - 60 : K_TILE, ONE + u / 8, ONE + u / 4, 7, 0); break; }
+            case B_CRATE: flat(tbox, 16, 16, 16, 16, X * 16, Y * 16, K_TILE, ONE, ONE, 7, 0); break;
+            case B_CRUMB: { int j = 0; for (int k = 0; k < 6; k++) if (g.cr[k].t && g.cr[k].c == x && g.cr[k].r == y) j = g.cr[k].t & 2 ? 1 : -1; flat(tbox, 0, 32, 16, 8, (X + j) * 16, (Y - 8) * 16, K_TILE, ONE, ONE, 7, 0); break; }
             case B_FISH: case B_GOLD: { Mtx w; m_yaw(&w, v3(WX(X), WY(Y - 8) + (sinq(frameno * 300 + x * 4000) >> 5), 0), b == B_GOLD ? frameno * 260 : fyaw, b == B_GOLD ? 8600 : 5600); fish_.m = MODEL(b == B_GOLD ? M_gold : M_fish); e_actor(&fish_, titem, &w, 10 + (x + y & 1), 31, F_TOON); if (b == B_GOLD && !(frameno & 15) && run) spark(P_STAR, X - 8 + (rnd() & 15), Y - 16 + (rnd() & 15), 0, 0, 16); break; }
-            case B_SPRING: { int on = 0; for (Bit *q = bit; q < bit + NB; q++) if (q->life && q->t == P_RING && q->x >> 4 == x && q->y >> 4 == y) on = 25 - q->life; Mtx w; m_yaw(&w, v3(WX(X), WY(Y), 0), 0, 4000); m_scale(&w, ONE, 8000, ONE); a_play(&spr_, on > 0, 0); if (on == 1) spr_.pos = 0; a_tick(&spr_, 128); e_actor(&spr_, titem, &w, 6, 31, F_TOON); break; }
-            case B_BELL: { Mtx w; m_yaw(&w, v3(WX(X + 8), WY(Y), -1800), 0, 5200); e_actor(&bell_, titem, &w, 7, 31, F_TOON); break; }
-            case B_POST: { Mtx w; m_yaw(&w, v3(WX(X), WY(Y), -300), 1200, 4000); a_tick(&post_, 90); e_actor(&post_, titem, &w, 7, 31, F_TOON); break; }
-            case B_SPIKES: { Mtx w; m_yaw(&w, v3(WX(X), WY(Y), 900), 0, ONE); e_model(MODEL(M_spikes), titem, &w, 7, 31, F_TOON); break; }
+            case B_SPRING: { int on = 0; for (Bit *q = bit; q < bit + NB; q++) if (q->life && q->t == P_RING && q->x >> 4 == x && q->y >> 4 == y) on = 25 - q->life; int u = on ? sinq(on * 2600) * (25 - on) / 25 : 0; flat(tbox, 48, 16, 16, 16, X * 16, Y * 16, K_TILE, ONE - u / 6, ONE + u / 2, 7, 0); break; }
+            case B_BELL: { Mtx w; m_yaw(&w, v3(WX(X + 8), foot(Y, -1000), -1000), 0, 5000); e_actor(&bell_, titem, &w, 7, 31, F_TOON); break; }
+            case B_POST: { Mtx w; m_yaw(&w, v3(WX(X), foot(Y, -300), -300), 1200, 4000); a_tick(&post_, 90); e_actor(&post_, titem, &w, 7, 31, F_TOON); break; }
+            case B_SPIKES: flat(tbox, 32, 16, 16, 16, X * 16, Y * 16, K_TILE, ONE, ONE, 7, 0); break;
             case B_CIN: case B_COUT: case B_CEND: { Mtx w; m_yaw(&w, v3(WX(X), WY(Y), 0), 0, 3700); int k = g.warpt && ABS(g.X + 8 - X) < 14 ? sinq(g.warpt * 2200) / 6 : 0; if (k) m_scale(&w, ONE + k, ONE - k, ONE); e_model(MODEL(M_carton), titem, &w, 7, 31, F_TOON | F_TWO); break; }
         }
     }
-    for (Mover *q = g.mov; q < g.mov + 2; q++) if (q->t) cheap(M_board, q->x + 16, q->y, -400, 0, ONE, 5);
+    for (Mover *q = g.mov; q < g.mov + 2; q++) if (q->t) flat(tbox, 16, 32, 32, 8, (q->x + 16) * 16, (q->y + 8) * 16, K_TILE - 20, ONE, ONE, 5, 0);
     if (stage == BOSS && (g.khp || g.kt)) {
         Actor *a = &king_; int an = !g.khp ? 6 : g.kinv > 50 ? 5 : g.kthrow ? 3 : g.squash ? 4 : g.kjump || g.tick < 70 ? 2 : 0; a_play(a, an, 4); if (run) a_tick(a, 128); static int ky; ky += ((g.kd > 0 ? 6000 : -6000) - ky) / 6; if (!(g.kinv & 2) || g.kinv > 50) { Mtx w; where(&w, g.kx + 32, (g.ky >> 4) + 64, -900, g.khp ? ky : frameno * 200, 5000); if (!g.khp && g.kt < 60) m_scale(&w, g.kt * 68, g.kt * 68, g.kt * 68); e_actor(a, tking, &w, 22, 31, F_TOON); }
     }
     for (int i = 0; i < NE; i++) if (g.ent[i].t) drawfoe(i, run);
     static int dt; dt = g.dead ? dt + 1 : 0; drawcat(dt);
-    // scenery, a little paler than what matters; nearest the middle first, as far as the picture memory goes
-    e_light(0, 1700, -3000, -2300, 0xffffff); e_light(1, -1500, 2600, -2000, 0x505058); e_amb(0x909090, 0x808088);
-    static u8 ord[80]; int no = 0; for (int i = 0; i < nprop; i++) if (ABS(prop[i].x - cx) < 190) { int j = no++; while (j && ABS(prop[ord[j - 1]].x - cx) > ABS(prop[i].x - cx)) ord[j] = ord[j - 1], j--; ord[j] = i; }
-    for (int o = 0; o < no; o++) { int i = ord[o]; if (e_polys + MODEL(PROPS[theme][prop[i].m])->polys > e_lim) break; int big = (theme == 1 && prop[i].m == 4) || (theme == 3 && prop[i].m == 3) || (theme == 5 && prop[i].m == 2) || (theme == 2 && prop[i].m == 4); Mtx w; m_yaw(&w, v3(WX(prop[i].x), WY(prop[i].y), big ? -6800 : -6100), prop[i].yaw, big ? 3000 : 3700); e_model(MODEL(PROPS[theme][prop[i].m]), tscene, &w, 8 + i % 4, 31, F_TOON); }
+    // scenery, behind everything
+    for (int i = 0; i < nprop; i++) if (ABS(prop[i].x - cx) < 190) { const Piece2 *q = &PIECE[theme][prop[i].m]; int f = prop[i].flip, X = f ? prop[i].x - (q->w - q->fx) + q->w / 2 : prop[i].x - q->fx + q->w / 2; if (ABS(X - cx) > 128 + q->w / 2) continue; flat(tscene, q->u, q->v, q->w, q->h, X * 16 + (q->w & 1) * 8, (prop[i].y + q->h - q->fy + 1) * 16, K_PROP + (i & 1) * 12, ONE, ONE, 8 + i % 4, f); }
     lights();
     // water
     if (WATER[theme]) {
-        tilted = 0; int y = 3700 + (sinq(frameno * 200) >> 5), x0 = WX(g.cam) - 2 * ONE, off = (frameno / 2 + g.cam) & 15; Mtx m; m_yaw(&m, v3(x0 + 10 * ONE, y, 0), 0, ONE); e_bind(-1); e_poly(17, 41, F_FLAT); e_world(&m); GFX_COLOR = COL5(WATER[theme]); GFX_BEGIN = GL_QUADS; int W = 5 * ONE; for (int i = -2; i < 2; i++) { int a = i * W, b = a + W; e_vtx(a, 0, 1700); e_vtx(b, 0, 1700); e_vtx(b, 0, ZB); e_vtx(a, 0, ZB); }
-        e_poly(23, 42, F_FLAT); GFX_COLOR = COL5(WATER[theme]); GFX_BEGIN = GL_QUADS; for (int i = -2; i < 2; i++) { int a = i * W, b = a + W; e_vtx(a, -5 * ONE, 1700); e_vtx(b, -5 * ONE, 1700); e_vtx(b, 0, 1700); e_vtx(a, 0, 1700); } 
-        e_poly(31, 42, F_FLAT); e_bind(tfx); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; for (int i = 0; i < 21; i++) { int a = (i * 16 - off) * 256 - 10 * ONE, b = a + ONE; GFX_TEX_COORD = TEXTURE_PACK(16 << 4, 36 << 4); e_vtx(a, -900, 1750); GFX_TEX_COORD = TEXTURE_PACK(32 << 4, 36 << 4); e_vtx(b, -900, 1750); GFX_TEX_COORD = TEXTURE_PACK(32 << 4, 32 << 4); e_vtx(b, 124, 1750); GFX_TEX_COORD = TEXTURE_PACK(16 << 4, 32 << 4); e_vtx(a, 124, 1750); }
+        tilted = 0; int y = 225 + (sinq(frameno * 200) >> 11), off = (frameno / 4) & 15, kw = stage == BOSS ? 4320 : K_WATER;       // only where there is no ground: columns of 16 dots
+        for (int x = c0; x < c1; x++) if (!G_(x, ROWS - 1)) { int X = x * 16 + 8; V3 p = sheet_(v3(WX(X), WY(y + 24), 0), kw); e_bind(-1); e_quad(p, kw, 3 * kw, 0, 0, 1, 1, 0, WATER[theme], 20, 42);
+            e_bind(tfx); int l = 16 - off; e_quad(sheet_(v3(WX(X - 8) + l * 128, WY(y + 2), 0), kw - 8), l * kw >> 4, kw >> 2, 16 + off, 32, 32, 36, 0, 0xffffff, 31, 43); if (off) e_quad(sheet_(v3(WX(X + 8) - off * 128, WY(y + 2), 0), kw - 8), off * kw >> 4, kw >> 2, 16, 32, 16 + off, 36, 0, 0xffffff, 31, 43); }
         tilted = stage == BOSS;
     }
     // sparks
@@ -212,7 +201,7 @@ static int pausemenu(void) {
 static void freechunks(void) { for (int i = 0; i < NCH; i++) for (int k = 0; k < 5; k++) { free(chl[i][k]); chl[i][k] = 0; chn_[i][k] = 0; } }
 static void foes(int n) { for (int i = 0; i < 10; i++) tspr[i] = -1; for (const unsigned char *q = STAGES[n].foes; q[2] != 255; q += 4) if (q[2] < 10 && tspr[q[2]] < 0) tspr[q[2]] = e_tex(T_spr[q[2]], 0); }      // only those who live here
 static int play(int n) {                                                   // 1 won, 0 back to the map, -1 no lives left
-    gold = sv.gold[n]; g.check = 0; load_stage(n); setscene(theme == 4 && n == BOSS ? 4 : theme); setground(theme); setbg(theme); foes(n); scenery(); panel0(); restart(); music(n == BOSS ? M_BOSS : theme + 1); g.item = 0;
+    gold = sv.gold[n]; g.check = 0; load_stage(n); setpieces(theme); setground(theme); setbg(theme); foes(n); scenery(); panel0(); restart(); music(n == BOSS ? M_BOSS : theme + 1); g.item = 0;
     int fd = -16, dt = 0, res = 9, late = 0; chn = 0;
     while (res == 9) {
         e_input(); keys = held; down &= 0xffff; if (tdown && tx > 136 && ty > 58) drop_item();
@@ -264,7 +253,7 @@ static int worldmap(void) {
 }
 // ------------------------------------------------------------------ title, cards, the end
 static void title(void) {
-    stage = 2; gold = 0; load_stage(2); setscene(1); setground(1); setbg(1); scenery(); restart(); int tlogo = e_tex(T_logo, 0); ui_panel(S_title); music(M_TITLE); int fd = -16, x = 0, out = 0, sel = sv.open || golds(), dr = -1, wipe = 0;
+    stage = 2; gold = 0; load_stage(2); setpieces(1); setground(1); setbg(1); scenery(); restart(); int tlogo = e_tex(T_logo, 0); ui_panel(S_title); music(M_TITLE); int fd = -16, x = 0, out = 0, sel = sv.open || golds(), dr = -1, wipe = 0;
     for (;;) {
         e_input(); g.cam = x++ / 2 % (STAGES[2].w * 16 - 256); g.camy = 64; g.X = g.cam + 120; g.tick++; g.ground = 1; g.vx = 20; g.still = 0; g.hearts = 3; for (int i = 0; i < NE; i++) g.ent[i].t = 0;
         { int y = 13; while (y > 2 && kind(g.X + 8, y * 16 + 8) & (SOLID | THIN)) y--; static int cy = 208; int w = y * 16; g.Y = cy += (w - cy) / 4; } g.face = 0;

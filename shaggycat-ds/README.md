@@ -3,7 +3,7 @@
 Two games with the same tuxedo cat, new pictures and new music. They keep the worlds of the Game Boy games and take the bright, rounded look of DS platform games. All characters, pictures and tunes are original.
 
 ## New Shaggy Cat (`new/newshaggycat.nds`): 2.5D
-Models in 3D on a side view; the enemies are sprites made from detailed 3D models (`tools/sprites.py`). 6 worlds, 12 stages and the Rat King, 36 golden fish, an island map in 3D, and a spare item to drop from the lower screen.
+Models in 3D on a side view; the ground and blocks are flat painted tiles (`tools/tiles.py`), enemies and scenery are sprites made from detailed 3D models (`tools/sprites.py`). 6 worlds, 12 stages and the Rat King, 36 golden fish, an island map in 3D, and a spare item to drop from the lower screen.
 
 | Button | |
 |---|---|
