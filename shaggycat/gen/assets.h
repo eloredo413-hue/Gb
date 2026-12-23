@@ -42,58 +42,58 @@ extern const uint8_t FONTT[800];
 #define C_BLACK 49
 #define FONTSTR "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.-':,"
 #define NFONT 50
-extern const uint8_t TILES0[1200];
-#define TILES0_N 1200
-extern const uint8_t META0[96];
-#define META0_N 96
-extern const uint8_t TILES1[992];
-#define TILES1_N 992
-extern const uint8_t META1[88];
-#define META1_N 88
-extern const uint8_t TILES2[1136];
-#define TILES2_N 1136
-extern const uint8_t META2[104];
-#define META2_N 104
-extern const uint8_t TILES3[944];
-#define TILES3_N 944
-extern const uint8_t META3[84];
-#define META3_N 84
-extern const uint8_t KINDS[17];
-#define KINDS_N 17
-extern const uint8_t LV0[579];
-#define LV0_N 579
+extern const uint8_t TILES0[1440];
+#define TILES0_N 1440
+extern const uint8_t META0[144];
+#define META0_N 144
+extern const uint8_t TILES1[1248];
+#define TILES1_N 1248
+extern const uint8_t META1[132];
+#define META1_N 132
+extern const uint8_t TILES2[1328];
+#define TILES2_N 1328
+extern const uint8_t META2[148];
+#define META2_N 148
+extern const uint8_t TILES3[1168];
+#define TILES3_N 1168
+extern const uint8_t META3[132];
+#define META3_N 132
+extern const uint8_t KINDS[29];
+#define KINDS_N 29
+extern const uint8_t LV0[523];
+#define LV0_N 523
 extern const uint8_t EN0[28];
 #define EN0_N 28
-extern const uint8_t LV1[557];
-#define LV1_N 557
+extern const uint8_t LV1[617];
+#define LV1_N 617
 extern const uint8_t EN1[25];
 #define EN1_N 25
-extern const uint8_t LV2[437];
-#define LV2_N 437
+extern const uint8_t LV2[491];
+#define LV2_N 491
 extern const uint8_t EN2[25];
 #define EN2_N 25
-extern const uint8_t LV3[449];
-#define LV3_N 449
+extern const uint8_t LV3[461];
+#define LV3_N 461
 extern const uint8_t EN3[34];
 #define EN3_N 34
-extern const uint8_t LV4[497];
-#define LV4_N 497
+extern const uint8_t LV4[625];
+#define LV4_N 625
 extern const uint8_t EN4[16];
 #define EN4_N 16
-extern const uint8_t LV5[611];
-#define LV5_N 611
+extern const uint8_t LV5[661];
+#define LV5_N 661
 extern const uint8_t EN5[25];
 #define EN5_N 25
-extern const uint8_t LV6[551];
-#define LV6_N 551
+extern const uint8_t LV6[763];
+#define LV6_N 763
 extern const uint8_t EN6[40];
 #define EN6_N 40
-extern const uint8_t LV7[603];
-#define LV7_N 603
+extern const uint8_t LV7[883];
+#define LV7_N 883
 extern const uint8_t EN7[31];
 #define EN7_N 31
-extern const uint8_t LV8[61];
-#define LV8_N 61
+extern const uint8_t LV8[81];
+#define LV8_N 81
 extern const uint8_t EN8[1];
 #define EN8_N 1
 #define NSTAGE 9

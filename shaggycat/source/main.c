@@ -115,7 +115,7 @@ static void strike(u16 x, s16 y) {                               // a paw or a h
     else if (KD[b] & BOX) {
         put(c, r, B_USED);
         if (b == B_BOX) { e = spawn(E_POP, (u16)c << 4, (r << 4) - 16); getfish(); }
-        else { spawn(b == B_MILK ? E_MILK : E_LIFE, (u16)c << 4, r ? (r << 4) - 16 : 0); sfx(S_POWER); }
+        else { e = spawn(b == B_MILK ? E_MILK : E_LIFE, (u16)c << 4, r << 4); if (e) e->d = X < e->x ? -1 : 1; sfx(S_POWER); }
     }
 }
 
@@ -263,7 +263,13 @@ static void entities(void) {
                 if (!e->st) { f = 0; e->d = dx > 0 ? -1 : 1; if (dx < 72 && dx > -72 && (u8)(e->y - (u8)Y + 24) < 48) { e->st = 1; e->tm = 0; } }
                 else if (e->tm > 14) { if (e->tm < 90) { if (solidfor(e)) { e->st = 0; } else { e->x += e->d; if (!(e->tm & 3)) e->x += e->d; } } else e->st = 0; }
                 break;
-            case E_MILK: case E_LIFE: f = 0; if (e->tm > 250) e->tm = 20; break;
+            case E_MILK: case E_LIFE:                                  // up out of the box, over its edge, down to the cat
+                f = 0;
+                if (e->tm > 250) e->tm = 20;
+                if (e->tm <= 16) { if (e->y) e->y--; break; }
+                if ((e->y & 15) || !(kind(e->x + 7, (s16)e->y + 16) & (SOLID | THIN))) { e->y += 2; e->st = 1; if (e->x & 15) e->x += e->d; if (e->y > 120) { e->t = 0; continue; } }
+                else if (!e->st) { if (kind(e->d < 0 ? e->x : e->x + 15, e->y + 8) & SOLID) e->d = -e->d; e->x += e->d; }
+                break;
             case E_PUFF: if (e->tm > 14) { e->t = 0; continue; } break;
             case E_POP: f = 0; e->y--; if (e->tm > 16) { e->t = 0; continue; } break;
             case E_CHEESE: f = 0; e->x += e->d; e->x += e->d; if (e->st < 40) e->st += 2; if (e->tm < 14) e->y -= 2; else e->y += 2; if (e->y > 82) { e->t = E_PUFF; e->tm = 0; continue; } break;
@@ -333,7 +339,9 @@ static void load(void) {
     const u8 *p; u8 n, v, r, w; u16 c, o;
     theme = stage >> 1; if (theme > 3) theme = 3;
     clean();
-    vcopy(2, (void *)(0x9000 + (u16)NFONT * 16), TIL[theme], TILN[theme]);
+    o = (128 - NFONT) * 16; c = TILN[theme]; if (c < o) o = c;     // background tiles 0-127 live at 9000, the rest at 8800
+    vcopy(2, (void *)(0x9000 + (u16)NFONT * 16), TIL[theme], o);
+    if (c > o) vcopy(2, (void *)0x8800, TIL[theme] + o, c - o);
     vcopy(2, (void *)0x8000, CATS, CATS_N); vcopy(2, (void *)(0x8000 + CATS_N), FOES, FOES_N);
     if (stage == 8) vcopy(2, (void *)(0x8000 + CATS_N + FOES_N), KING, KING_N);
     SWITCH_ROM(2); memcpy(META, MET[theme], METN[theme]); memset(KD, 0, sizeof KD); memcpy(KD, KINDS, KINDS_N);
