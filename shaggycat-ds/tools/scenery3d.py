@@ -67,7 +67,7 @@ def _door(at,out):
         for y0,y1 in((.07,.34),(.40,.60)):
             for s in(-1,1): X=(A-.5-s*.20); q=(np.abs(X)<.145)&(y>y0)&(y<y1); c=over(c,q,lo); c=over(c,q&(X<.115)&(y>y0+.022),hi); c=over(c,(np.abs(X)<.115)&(y>y0+.022)&(y<y1-.022),a)
         q=(x<.34)&(y>.67)&(y<.93); c=over(c,q,rgb('fff6e8')); c=over(c,(x<.29)&(x>.03)&(y>.69)&(y<.91),rgb('b8e8ff')); c=over(c,(x<.29)&(x>.03)&(y>.69)&(y<.91)&(((A+B*1.4)*5%1)<.3),rgb('e8faff')); c=over(c,(x>.46)|(B<.02)|(B>.98),lo); return over(c,np.hypot(A-.87,(B-.47)*2.6)<.055,rgb('ffd040'))
-    M=rot(0,-128,0); q=lambda x,y,z:M@V(x,y,z)+V(1.20,0,.50); L=1.95; t=.06                                       # hinged on the front of the right post, wide open
+    M=rot(0,128,0); q=lambda x,y,z:M@V(x,y,z)+V(1.20,0,.50); L=1.95; t=.06                                       # hinged on the front of the right post, wide open
     A_=[q(-L,.10,t),q(0,.10,t),q(0,2.96,t),q(-L,2.96,t)]; B_=[q(0,.10,-t),q(-L,.10,-t),q(-L,2.96,-t),q(0,2.96,-t)]; s=m.face(A_,lambda P,N,A,B:leaf(P,N,1-A,B),(36,64)); m.surf(lambda u,v:(np.asarray(B_[0])+(np.asarray(B_[1])-B_[0])*np.asarray(u,float)[...,None])*(1-np.asarray(v,float))[...,None]+(np.asarray(B_[3])+(np.asarray(B_[2])-B_[3])*np.asarray(u,float)[...,None])*np.asarray(v,float)[...,None],1,1,None,sym=False,hard=True,share=s)
     e=flat('2c68b0'); m.face([q(-L,.10,-t),q(-L,.10,t),q(-L,2.96,t),q(-L,2.96,-t)],e,(4,4)); m.face([q(0,.10,t),q(0,.10,-t),q(0,2.96,-t),q(0,2.96,t)],e,(4,4)); m.face([q(-L,2.96,t),q(0,2.96,t),q(0,2.96,-t),q(-L,2.96,-t)],e,(4,4)); return m
 def spotted(at):

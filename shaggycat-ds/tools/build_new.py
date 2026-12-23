@@ -63,6 +63,8 @@ if __name__=='__main__':
     lf=(np.hypot(X-3,Y+3)<8)&(np.hypot(X+3,Y-3)<8); put(10,lf,1); lf=(np.hypot(X-3.5,Y+3.5)<7.3)&(np.hypot(X+3.5,Y-3.5)<7.3); put(10,lf,3); put(10,lf&(np.abs(X+Y)<.8),2)
     k=(a/(2*pi)*9)%1; put(11,r<(4.6+3.4*np.abs(k*2-1)*(1+.18*np.sin(a*3+1))),3)                                         # a burst of fire, spikes all round
     cl=lambda s:np.min([np.hypot(X-x,Y-y)-q*s for x,y,q in((-3.4,1.6,3.6),(3.2,2.2,3.7),(-1.6,-2.8,3.9),(2.6,-2.2,3.6),(0,3.4,3.4),(0,0,4))],0)<0; put(12,cl(1),2); put(12,np.min([np.hypot(X-x,Y-y)-q for x,y,q in((-3.8,.8,2.4),(2.8,1.4,2.4),(-2.0,-3.6,2.7),(2.2,-3.0,2.4),(-.6,-.6,2.6))],0)<0,3)      # a lump of smoke
+    for i,(lx,h,q) in enumerate(((-1.6,7.6,.2),(1.4,7.9,-.6),(.2,6.8,1.1))):                                        # tongues of flame, three shapes that take turns
+        v=(8-Y)/16; w=5.6*np.sin(np.clip(v*1.05+.12,0,1)**.62*pi)**.9*(1-v*.35); cx=lx*v**1.6*2.2+q*np.sin(v*6); fl=(np.abs(X-cx)<w)&(v>0)&(v<h/8.2); put(13+i,fl,3)
     O.bin('T_fx',tex(F,[(255,0,255),(96,80,96),(200,200,216),(255,255,255),(24,20,48),(255,255,255)]))
     # -------------------------------------------------------------- the map: 8 pieces of 128 x 128 with 15 colours each, and what stands on it
     import island as IL

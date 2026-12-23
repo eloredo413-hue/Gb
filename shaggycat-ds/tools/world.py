@@ -142,7 +142,7 @@ class World:
         if r: s.cyl.append((x,z,r,y,y+h,1 if climb else 0))
         else: s.hard(m,x,z,y,yaw,size)
         q=s.HARD.get(s.theme,{}).get(m)                                        # only round things (trees, plants, posts) have a shadow: none under boxes, furniture and fences
-        if not (isinstance(q,tuple) and q[0]>0): s.shade(x,z,y+.03,max(r*1.6,.9*size))
+        if not (isinstance(q,tuple) and q[0]>0): s.shade(x,z,y+.03,-1.25*q[0]*size if isinstance(q,tuple) and q[0]<0 else max(r*1.6,.9*size))      # round things: just a rim of shadow, or they seem to float
     HARD={0:{0:(1.9,1.0,.85),1:(1.35,4.2,.45),2:.3,3:(1.7,1.65,.95),4:.45,5:(1.2,2.4,.55),6:(1.0,3.5,.75),7:(.65,4.,.4),8:(1.05,2.45,.5)},1:{2:.2,3:(1.05,1.1,.14),4:(2.,4.5,1.5,40),5:(-.5,1.05),6:(1.1,.45,.4),7:.2,8:(1.15,.84,.42)},2:{0:(.55,2.,.5),1:(-1.2,3.4),2:.15,3:(.7,1.1,.45),5:.45,6:0,7:(-.5,1.3),8:(1.1,.8,.7)},
           3:{0:1.1,1:(1.5,.8,.5),2:(-.45,1.05),4:.12,5:(-.34,.9),6:(.9,1.,.2),7:(1.1,.9,.55),8:.24},4:{0:(1.5,2.2,.5),2:(.5,5.,.5),4:(1.0,1.0,.35),5:(-.45,1.05),6:(.9,1.3,.55),7:(-.8,1.3),8:(1.2,3.,.5)},5:{1:(-.6,2.3),2:(2.,4.5,1.5,40),3:(-1.4,1.4),4:(-.75,.9),5:.2,6:(1.2,.62,.5),7:(1.,1.,.55),8:(-.7,1.2)}}
     def hard(s,m,x,z,y,yaw,k):
@@ -158,6 +158,11 @@ class World:
         """solid, not drawn, nothing to hold on to: for a model that stands there"""
         for a,b in(((x0,z1),(x1,z1)),((x1,z1),(x1,z0)),((x1,z0),(x0,z0)),((x0,z0),(x0,z1))): s.wall(a,b,y0,y1,s.mats[0],40,vis=False)
         s.quad([(x0,y1,z1),(x1,y1,z1),(x1,y1,z0),(x0,y1,z0)],s.mats[0],40,vis=False)
+    def prism(s,P,y0,y1):
+        """solid, not drawn: a many-sided block, corners in the order of a walk round it seen from above"""
+        c=np.mean(P,0); P=sorted(P,key=lambda p:np.arctan2(p[0]-c[0],p[1]-c[1]))
+        for a,b in zip(P,P[1:]+P[:1]): s.wall(a,b,y0,y1,s.mats[0],40,vis=False)
+        for i in range(1,len(P)-1): s.quad([(q[0],y1,q[1]) for q in(P[0],P[i],P[i+1])],s.mats[0],40,vis=False)
     def shade(s,x,z,y,r): s.dark.append((x,y,z,r,r,0,1))
     def drape(s,x,y,z,rx,rz,yaw):
         """the ground inside a turned rectangle, cut to its edges"""

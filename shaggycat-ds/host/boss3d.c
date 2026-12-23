@@ -5,7 +5,7 @@
 static int snd[99]; void sfx(int n) { snd[n]++; } void music(int n) { (void)n; }
 static uint32_t was; static void press(uint32_t k, int h) { g.cy = (h + 16384) & 32767; keys = k; KD_ = k & ~was; was = k; step(); }
 int main(int c, char **a) {
-    static char d[400000]; FILE *f = fopen(a[1], "rb"); if (!fread(d, 1, sizeof d, f)) return 1; int n = atoi(a[2]), wins = 0, hits = 0, tt = 0, falls = 0;
+    static char d[900000]; FILE *f = fopen(a[1], "rb"); if (!fread(d, 1, sizeof d, f)) return 1; int n = atoi(a[2]), wins = 0, hits = 0, tt = 0, falls = 0;
     for (int run = 0; run < 20; run++) {
         course(d, n); g.seed = run * 7919 + 1; golds_ = 99; int b = -1; for (int i = 0; i < nob; i++) if (ob[i].t == O_BIG || ob[i].t == O_KING) b = i; if (b < 0) return 0; Obj *o = ob + b; int king = o->t == O_KING, x = o->x, z = o->z + (king ? U(8) : 4096 * o->d * 3 / 4); place(x, floor_at(x, o->y + U(1.5), z, 0), z, 16384); was = 0; const Cyl *C = (const void *)((const char *)(W + 1) + W->off[6]); int t, hp = 5;
         for (t = 0; t < 30 * 150 && o->t != O_NONE; t++) { int dx = o->x - g.x, dz = o->z - g.z, D = hyp(dx, dz), h = at2(dx, dz); uint32_t k = 0; if (g.hp < hp) hits++; hp = g.hp; if (!g.hp) break; if (!king && g.ground && g.y < o->hy - U(2)) { int q = g.hp, v = g.nblue; (void)v; place(x, o->hy, z, 16384); g.hp = q; falls++; }

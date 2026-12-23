@@ -6,7 +6,7 @@ from lib2d import *
 import props,soft,softui,mats,courses
 import build_new as BN,scenery3d as S3
 O=Out(os.path.join(H,'../3d/gen')); NG=os.path.join(H,'../new/gen')
-TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22)
+TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22,gate=23)
 MEAN={}
 class R_: pass
 def one(i): w=courses.ALL[i](); b=w.pack(TY); r=R_(); r.mats=list(w.mats); r.name=w.name; r.gold=[(g[0],) for g in w.gold]; r.count=w.count; r.pic=w.map(MEAN,216,112); return r,b
@@ -17,6 +17,9 @@ def levels(c,m):
     c=np.asarray(c,float); s=np.stack([G(c[...,i],7,mode='wrap') for i in range(3)],-1); d=c-s; k=.85 if m in('win','winv','wins','door','books','toy','metal') else .34 if m in FLOORS else .62; c=np.clip(s+np.where(d<0,d*k,d*.85),0,255); o=[c]
     for _ in range(3 if m in FLOORS else 2): h,w=c.shape[:2]; a,b=2 if h>8 else 1,2 if w>8 else 1; c=c.reshape(h//a,a,w//b,b,3).mean((1,3)); f=c.mean((0,1)); o.append(f+(c-f)*((.9,.62,.4) if m in FLOORS else (.95,.85))[_])
     return o
+def mist(c,h):
+    c5=[min(31,int(v/8)) for v in c]; a=np.clip(np.round(31*(np.linspace(0,1,h)**1.25)),0,31).astype(np.uint8); import lz
+    return lz.pack(struct.pack('<HHHHI',8,h,6,8,0)+struct.pack('<8H',*[c5[0]|c5[1]<<5|c5[2]<<10]*8)+np.repeat(a<<3,8).tobytes())
 if __name__=='__main__':
     from multiprocessing import Pool
     R=pickle.load(open(BN.CK+'/models.pkl','rb')); seen=set()
@@ -38,12 +41,13 @@ if __name__=='__main__':
     FAR,NEAR,GRD=pickle.load(open(BN.CK+'/paint.pkl','rb')); M=BN.cached('mats',mats.make,'mats.py','soft.py'); T=dict(M)
     for t in range(6):
         for n,c in zip('fill lip top brick plank'.split(),GRD[t]): T[n+str(t)]=c
-    MEAN.update({m:np.asarray(v,float).reshape(-1,3).mean(0) for m,v in T.items()})
-    with Pool(4) as p: A=p.map(one,range(len(courses.ALL)),1)
-    used=sorted({m for w,_ in A for m in w.mats}|{'water'}); [O.bin(f'{k}_{m}',rgbtex(c,None,16)) for m in used for k,c in zip('XYZV',levels(T[m],m))]; [O.raw(f'static const u8 *const {k}_[]={{'+','.join(f'{k}_{m}' for m in used)+'};') for k in 'XYZ']; O.raw('static const u8 *const V_[]={'+','.join(f'V_{m}' if m in FLOORS else '0' for m in used)+'};'); O.raw('static const u16 MSIZE[]={'+','.join(str(np.asarray(T[m]).shape[1]|np.asarray(T[m]).shape[0]<<8) for m in used)+'};')
-    # pictures behind: only outdoors
     def small(c,a):
         c=np.asarray(c,float); im=Image.fromarray(np.uint8(np.clip(c,0,255))).resize((128,128),1); al=np.asarray(Image.fromarray(np.uint8(np.asarray(a,bool)*255)).resize((128,128),1))>127; q=np.zeros((256,256,3)); m=np.zeros((256,256),bool); im=np.asarray(im,float); q[:128,:128]=q[:128,128:]=im; m[:128,:128]=m[:128,128:]=al; q[128:]=im[-1].mean(0); m[128:]=True; return q,m
+    T['mist']=np.zeros((64,8,3))+np.asarray(small(*FAR[2])[0],float)[200,0]      # clear above, thick below
+    MEAN.update({m:np.asarray(v,float).reshape(-1,3).mean(0) for m,v in T.items()})
+    with Pool(4) as p: A=p.map(one,range(len(courses.ALL)),1)
+    used=sorted({m for w,_ in A for m in w.mats}|{'water'}); [O.bin(f'{k}_{m}',rgbtex(c,None,16)) for m in used if m!='mist' for k,c in zip('XYZV',levels(T[m],m))]; [O.bin(f'{k}_mist',mist(T['mist'][0,0],h)) for k,h in(('X',64),('Y',32),('Z',16))]; O.raw(f'#define MISTMAT {used.index("mist")}'); [O.raw(f'static const u8 *const {k}_[]={{'+','.join(f'{k}_{m}' for m in used)+'};') for k in 'XYZ']; O.raw('static const u8 *const V_[]={'+','.join(f'V_{m}' if m in FLOORS else '0' for m in used)+'};'); O.raw('static const u16 MSIZE[]={'+','.join(str(np.asarray(T[m]).shape[1]|np.asarray(T[m]).shape[0]<<8) for m in used)+'};')
+    # pictures behind: only outdoors
     for t in(1,2,3,5): f_=small(*FAR[t]); O.raw(f'#define HAZE{t} 0x'+''.join('%02x'%int(v) for v in f_[0][200,0])); O.bg(t,f_,(NEAR[t][0],np.zeros((256,256),bool)),soft.run(soft.SKY[t],192))
     for n in('far','farm','near','nearm','farp','sky'): O.raw(f'static const {"u16" if n in("farp","sky") else "u8"} *const BG_{n}[6]={{0,B_{n}1,B_{n}2,B_{n}3,0,B_{n}5}};')
     HD='static const struct { const u32 *d; const u8 *map; int ox, oz, k; u8 nmat, ngold; const u8 *mat; const char *name, *gold[6]; } COURSE[9]={'

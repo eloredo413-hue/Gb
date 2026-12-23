@@ -17,7 +17,7 @@ typedef struct { int x, y, z; int16_t m, yaw; int s, big; } Prop;
 typedef struct { int x, y, z; int16_t t, yaw, a, b, c, d; } Thing;
 typedef struct { int x0, z0, water, low; uint16_t gw, gh, npiece, ncyl, nprop, nthing, theme, npoly; int sx, sy, sz, pad; uint32_t off[10]; int lim[4]; } Course;   // lim: x0 z0 x1 z1, nobody gets past
 enum { SLIDE = 1, HURT = 2, CLIMB = 4, NOGRAB = 8 };
-enum { O_NONE, O_FISH, O_BLUE, O_GOLD, O_BOX, O_CRATE, O_SPRING, O_LIFT, O_BELL, O_SIGN, O_PORTAL, O_MILK, O_TUNA, O_BIG, O_KING, O_CRUMB, O_SPIKES, O_USED, O_CHEESE, O_POP, O_DOOR, O_BED, O_TROPHY, O_MOUSE = 24, O_CROW, O_ROBO, O_SPIDER, O_DOG, O_CRAB, O_PUFFER, O_FROG, O_BAT };
+enum { O_NONE, O_FISH, O_BLUE, O_GOLD, O_BOX, O_CRATE, O_SPRING, O_LIFT, O_BELL, O_SIGN, O_PORTAL, O_MILK, O_TUNA, O_BIG, O_KING, O_CRUMB, O_SPIKES, O_USED, O_CHEESE, O_POP, O_DOOR, O_BED, O_TROPHY, O_GATE, O_MOUSE = 24, O_CROW, O_ROBO, O_SPIDER, O_DOG, O_CRAB, O_PUFFER, O_FROG, O_BAT };
 enum { A_STAND, A_AIR, A_POUND0, A_POUND, A_POUNDL, A_CROUCH, A_DIVE, A_BELLY, A_WALL, A_POLE, A_CLIMB, A_HANG, A_PULL, A_SWIM, A_HURT, A_DEAD, A_WIN, A_ENTER, A_TALK };
 enum { J_FALL, J_1, J_2, J_3, J_BACK, J_LONG, J_SIDE, J_KICK, J_SPRING, J_ROLL };
 enum { K_A = 1, K_B = 2, K_SEL = 4, K_START = 8, K_RIGHT = 16, K_LEFT = 32, K_UP = 64, K_DOWN = 128, K_R = 256, K_L = 512, K_X = 1024, K_Y = 2048 };
@@ -35,7 +35,7 @@ typedef struct {
     int fish, blue, nblue, timer, timed, won, wong, msg, msgt, enter, shake, tick, shown, under;
     int cv, want, idle, hopx, hopy, hopz;                                  // speed of the turning camera, its leash; hanging about on a wall; the box he hops into
     int khp, kst, ktm, kobj, dizzy;                                       // the Rat King
-    unsigned seed;
+    int lean; unsigned seed;
 } Game;
 extern Game g; extern Obj ob[NO]; extern Bit bit[NB]; extern Bx bx[32]; extern int nob, nbx; extern const Course *W; extern uint32_t keys, KD_; extern int lives, need[8], golds_, crs; extern uint8_t goldbits[8];
 extern const int16_t SIN[1024];

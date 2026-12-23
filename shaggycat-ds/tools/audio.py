@@ -66,19 +66,63 @@ def fx(d):
     t=q(.42); E['flip']=(sw(420+900*t)+.4*sw(840+1800*t))*(.6+.4*np.sin(2*np.pi*16*t))*np.exp(-t*4.5)*fd(t); t=q(.16); E['throw']=sw(900-3200*t)*np.exp(-t*14)*fd(t); t=q(.5); E['warp']=(sw(700*np.exp(-t*3.2)+90)+.5*sw(1400*np.exp(-t*3.2)+180))*(.55+.45*np.sign(np.sin(2*np.pi*13*t)))*np.exp(-t*2)*fd(t)
     t=q(.5); st=np.floor(t/.06); E['item']=sw(440*2**((st%4*4+st//4*5)/12))*np.exp(-(t%.06)*18)*np.exp(-t*2)*fd(t); t=q(.8); E['grow']=(sw(120+500*t+60*np.sign(np.sin(2*np.pi*11*t)))+.5*sw(240+1000*t))*fd(t); t=q(.5); E['down']=sw(620*np.exp(-t*3.5)+100+70*np.sign(np.sin(2*np.pi*12*t)))*np.exp(-t*2.5)*fd(t)
     for k,a in E.items(): a=np.clip(a/np.abs(a).max()*.9,-1,1); w=wave.open(d+k+'.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((a*32700).astype('<i2').tobytes()); w.close()
+PLAIN=('clear','over','end','title')
+def rich(n,g,s):
+    """more of an arrangement: phrases that swell and breathe, long notes that sing, drum fills into every new line, then a quiet middle part with a slow build, and the tune once more a step higher with the whole band"""
+    CH=len(g[0]); DR=G['DR']; tim=lambda v,k=0:(40+k,DR['t'],v); f=s.get('form',1); L=len(g)//f; drums=(7,8,9); g=[list(r) for r in g]
+    if n not in PLAIN and L%64==0 and L>=128:
+        q=min(L,128 if L%128==0 else L); a=(f-1)*L; mid=[list(r) for r in g[a:a+q]]; soft={'brass':'flute','strings':'celesta','clari':'flute','accord':'clari','organ':'flute','banjo':'pluck','vibes':'harp','horn':'clari','celesta':'harp'}
+        for y,r in enumerate(mid):
+            for c in range(CH):
+                x=r[c]
+                if not x or x=='off': continue
+                if c in drums: r[c]=None
+                elif c==6 and y%16: r[c]='off' if y%16==12 else None
+                elif c in(3,4,5) and y%8 in(2,6): r[c]=None
+                else: r[c]=(x[0],soft.get(x[1],x[1]) if c<3 else x[1],int(x[2]*(.72 if c>2 else .84)))
+            if y>=q-32 and y%2==0: r[8]=(60,DR['h'],8+(y-q+32)//3)
+            if y>=q-16: r[7]=tim(14+(y-q+16)*3,0 if y<q-8 else 2)
+        top=[list(r) for r in g[:L]]
+        for y,r in enumerate(top):
+            for c in range(CH):
+                x=r[c]
+                if x and x!='off' and c not in drums: r[c]=(x[0]+2,x[1],min(64,int(x[2]*1.1)))
+            x=r[0]
+            if x and x!='off' and x[0]<84 and (not r[13] or r[13]=='off'): r[13]=(x[0]+12,'glock',24)
+            elif x=='off' and not r[13]: r[13]='off'
+        g+=mid+top; f=3
+    for y,r in enumerate(g):                                                 # dynamics
+        k=(y%64)/64; m=.86+.16*np.sin(np.pi*min(1,k*1.15))+(.05 if y%16==0 else 0)
+        for c in range(CH):
+            x=r[c]
+            if x and x!='off': r[c]=(x[0],x[1],max(1,min(64,int(x[2]*(m if c not in drums else 1.)+((y*7+c*5)%5-2)*(.8 if c not in(0,) else .3)))))
+    if n not in PLAIN and any(r[7] and r[7]!='off' for r in g):
+        for y in range(0,len(g),64):
+            if y+64<len(g) and any(r[7] for r in g[y+32:y+48]):             # a small fill at the end of each line, a crash on the next
+                for k,v in((58,30),(60,36),(61,30),(62,44),(63,50)): g[y+k][7]=(60,DR['s'],v)
+                g[y+64][9]=(60,DR['C'],26) if CH>9 else g[y+64][9]
+    s=dict(s); sing={}                                                       # vibrato on the held notes of the tune
+    for c in(0,10):
+        st=None
+        for y,r in enumerate(g):
+            x=r[c]
+            if x=='off': st=None
+            elif x: st=y
+            elif st is not None and 4<=y-st<16: sing[y,c]=(4,0x52 if c==0 else 0x42)
+    s['sing']=sing; return g,s
 def write(d,L):
     """every tune in one file, so that they share their instruments: music.xm, tune n starts at order STARTS[n]"""
     import struct
     os.makedirs(d,exist_ok=True); [os.remove(d+f) for f in os.listdir(d) if f.endswith(('.xm','.wav'))]; fx(d); CHN,PAN,IN,INS=G['CHN'],G['PAN'],G['IN'],G['INS']
     for f in FX:                                                             # effects in 8 bits
         w=wave.open(d+f+'.wav'); r=w.getframerate(); x=np.frombuffer(w.readframes(w.getnframes()),'<i2').astype(float); w.close(); w=wave.open(d+f+'.wav','wb'); w.setnchannels(1); w.setsampwidth(1); w.setframerate(r); w.writeframes((np.round(x/257)+128).clip(0,255).astype(np.uint8).tobytes()); w.close()
-    SG=[G['build'](n) for n in L]; used=sorted({c[1] for g,_ in SG for r in g for c in r if c and c!='off'},key=IN.index); body=b''; st=[]; k=0; H=''; quiet=sum(-(-len(g)//64) for g,_ in SG)
+    SG=[rich(n,*G['build'](n)) for n in L]; used=sorted({c[1] for g,_ in SG for r in g for c in r if c and c!='off'},key=IN.index); body=b''; st=[]; k=0; H=''; quiet=sum(-(-len(g)//64) for g,_ in SG)
     for n,(g,s) in zip(L,SG):
         st.append(k); np_=-(-len(g)//64); end=quiet if n in('clear','over') else k
         for p in range(np_):
             d_=b''; R=g[p*64:p*64+64]
             for y,r in enumerate(R):
-                E={}; free=[c for c in range(CHN) if not r[c]] or [CHN-1]
+                E={c:v for (y_,c),v in s['sing'].items() if y_==p*64+y}; free=[c for c in range(CHN) if not r[c]] or [CHN-1]
                 if p==0 and y==0: E[free[-1]]=(15,s['bpm'])
                 if p==np_-1 and y==len(R)-1: E[free[0]]=(11,end)
                 for c,x in enumerate(r):

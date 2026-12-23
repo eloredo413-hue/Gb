@@ -29,13 +29,17 @@ def limb(P,R,ref=(0,0,1),k=None,pw=2.):
     """a tube through points P with half sizes R (one number, or side and front); ref is the direction of u=0"""
     P=np.array(P,float); R=np.array([(r,r) if np.isscalar(r) else r for r in R],float); n=len(P); t=np.arange(n)/(n-1) if k is None else np.array(k,float)
     from scipy.interpolate import CubicSpline
-    C=CubicSpline(t,P) if n>2 else (lambda v:P[0]+(P[1]-P[0])*np.asarray(v)[...,None]); r=PchipInterpolator(t,R)
+    if n>2:                                                # a curve that swings back behind its own end would turn the skin there inside out: then a tamer one
+        c_=CubicSpline(t,P); bad=lambda a,b,d:(np.diff(c_(np.linspace(a,b,9)),axis=0)@d).min()<-1e-6
+        if bad(t[0],t[1],P[1]-P[0]) or bad(t[-2],t[-1],P[-1]-P[-2]): c_=PchipInterpolator(t,P); limb.tamed+=1
+    C=c_ if n>2 else (lambda v:P[0]+(P[1]-P[0])*np.asarray(v)[...,None]); r=PchipInterpolator(t,R)
     def f(u,v):
         u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); c=C(v); e=1e-3; T=norm(C(np.minimum(v+e,1))-C(np.maximum(v-e,0))); F=np.broadcast_to(np.array(ref,float),T.shape); F=norm(F-(F*T).sum(-1,keepdims=True)*T); S=np.cross(T,F); q=r(v); a=2*pi*u
         x,y=np.sin(a),np.cos(a)
         if pw!=2: m=(np.abs(x)**pw+np.abs(y)**pw)**(1/pw); x,y=x/m,y/m
         return c+S*(q[...,0]*x)[...,None]+F*(q[...,1]*y)[...,None]
     return f
+limb.tamed=0
 def ball(c,r,ref=(0,0,1),axis=(0,1,0)):
     """poles along the axis"""
     c=np.array(c,float); r=np.array((r,r,r) if np.isscalar(r) else r,float); A=norm(axis); F=np.array(ref,float); F=norm(F-(F@A)*A); S=np.cross(F,A)*-1

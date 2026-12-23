@@ -20,13 +20,18 @@ static void kaboom(int x, int y, int z, int r) { memset(bit, 0, sizeof bit); bla
 static void bits(void) { for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; b->x += b->vx; b->y += b->vy; b->z += b->vz; if (b->t == P_SHARD || b->t == P_DROP || b->t == P_STAR) b->vy -= 40; } }
 // ------------------------------------------------------------------ the ground
 static int cell(int x, int z) { int i = (x - W->x0) >> 14, j = (z - W->z0) >> 14; return i < 0 || j < 0 || i >= W->gw || j >= W->gh ? -1 : j * W->gw + i; }
-static int inside(const Poly *p, int u, int v, int iu, int iv) {          // orientation does not matter
+#ifdef ITCM_CODE
+#define FAST ITCM_CODE
+#else
+#define FAST
+#endif
+FAST static int inside(const Poly *p, int u, int v, int iu, int iv) {          // orientation does not matter
     int pos = 0, neg = 0; const int16_t *a = V + p->v[p->nv - 1] * 3;
     for (int i = 0; i < p->nv; i++) { const int16_t *b = V + p->v[i] * 3; int c = (b[iu] - a[iu]) * (v - a[iv]) - (b[iv] - a[iv]) * (u - a[iu]); if (c > 512) pos = 1; if (c < -512) neg = 1; if (pos & neg) return 0; a = b; }
     return 1;
 }
 #define NOFLOOR (-(1 << 26))
-int floor_at(int x, int y, int z, const Poly **fp) {
+FAST int floor_at(int x, int y, int z, const Poly **fp) {
     int c = cell(x, z), best = NOFLOOR; if (fp) *fp = 0; if (c < 0) return best;
     for (int i = GI[c]; i < GI[c + 1]; i++) { const Poly *p = P + GL[i]; if (p->kind) break; if ((p->y0 << 5) > y || (p->y1 << 5) < best) continue; int h = p->c + mq(p->a, x) + mq(p->b, z); if (h > y || h <= best || !inside(p, x >> 4, z >> 4, 0, 2)) continue; best = h; if (fp) *fp = p; }
     return best;
@@ -56,7 +61,7 @@ void drape(int x, int y, int z, int r, void (*f)(int (*)[3], int)) {
     for (Bx *b = bx; b < bx + nbx; b++) if (b->o >= 0 && ABS_(b->y1 - y) < U(.6)) { int q[4][3] = { { b->x0 - x, b->y1 - y, b->z1 - z }, { b->x1 - x, b->y1 - y, b->z1 - z }, { b->x1 - x, b->y1 - y, b->z0 - z }, { b->x0 - x, b->y1 - y, b->z0 - z } }; memcpy(a, q, sizeof q); square(a, 4, r, r, r, f); }
 }
 static const Poly *hitw; static int hitn[3], hitpole;
-static int walls(int *x, int y, int *z, int r) {
+FAST static int walls(int *x, int y, int *z, int r) {
     int c = cell(*x, *z), n = 0; if (c < 0) return 0;
     for (int i = GI[c]; i < GI[c + 1]; i++) {
         const Poly *p = P + GL[i]; if (!p->kind) continue; if (p->kind > 1) break; if (y < p->y0 << 5 || y > p->y1 << 5) continue;
@@ -83,7 +88,7 @@ static int allwalls(int *x, int y, int *z, int r, int tall) {
     if (*x < W->lim[0]) *x = W->lim[0]; if (*z < W->lim[1]) *z = W->lim[1]; if (*x > W->lim[2]) *x = W->lim[2]; if (*z > W->lim[3]) *z = W->lim[3]; return n;
 }
 // ------------------------------------------------------------------ the camera: on a leash behind the cat, never inside a wall
-static int blocked(int x, int y, int z, int X, int Y, int Z) {             // how much of the way from the cat to the lens is free, Q12
+FAST static int blocked(int x, int y, int z, int X, int Y, int Z) {             // how much of the way from the cat to the lens is free, Q12
     int best = 4096;
     for (int s = 0; s <= 4; s++) {
         int c = cell(x + (X - x) * s / 4, z + (Z - z) * s / 4); if (c < 0) continue; if (s) { int c0 = cell(x + (X - x) * (s - 1) / 4, z + (Z - z) * (s - 1) / 4); if (c0 == c) continue; }
@@ -108,9 +113,9 @@ void camera(int snap) {
     if (g.cman) g.cman--; else if (g.cbehind) {}
     else if (hang) g.cy = wrap(g.cy + back / 9);
     else if (!snap && (g.spd > 300 || g.act == A_AIR || g.act == A_BELLY)) {                                     // swings round behind, faster when the cat runs across the view
-        int v = hyp(g.vx, g.vz), h = v > 200 ? at2(g.vx, g.vz) : g.face, d = wrap(h + 16384 - g.cy), q = ABS_(d); if (q < 13000) g.cy = wrap(g.cy + d * MIN_(v, 1400) / 1000 / (g.act == A_BELLY ? 10 : 34));
+        int v = hyp(g.vx, g.vz), h = v > 200 ? at2(g.vx, g.vz) : g.face, d = wrap(h + 16384 - g.cy), q = ABS_(d); if (q < 13000) g.cy = wrap(g.cy + d * MIN_(v, 1400) / 1000 / (g.act == A_BELLY ? 6 : 34));
     }
-    int far_ = hang ? U(3.3) : g.act == A_WIN ? U(4.2) : g.act == A_BELLY ? U(8) : g.mega ? U(10) : W->low == U(-13) ? U(6) : U(7.2), pw = hang ? 500 : g.act == A_WIN ? 900 : g.act == A_SWIM ? (g.y < W->water - U(1.4) ? 700 : 1300) : 1500 + CL((g.y - g.floory) / 24, 0, 1500);
+    int far_ = hang ? U(3.3) : g.act == A_WIN ? U(4.2) : g.act == A_BELLY ? U(5.6) + MIN_(g.spd, 2750) : g.mega ? U(10) : W->low == U(-13) ? U(6) : U(7.2), pw = hang ? 500 : g.act == A_BELLY ? 2300 : g.act == A_WIN ? 900 : g.act == A_SWIM ? (g.y < W->water - U(1.4) ? 700 : 1300) : 1500 + CL((g.y - g.floory) / 24, 0, 1500);
     if (g.act == A_WIN) g.cy = wrap(g.cy + wrap(g.face - g.cy) / 8);
     if (snap) g.want = far_; g.want += (far_ - g.want) / 8; int want = g.want; g.cp += (pw - g.cp) / 10; int cp = cs(g.cp), X = g.tx + mq(mq(sn(g.cy), cp), want), Y = g.ty + mq(sn(g.cp), want), Z = g.tz + mq(mq(cs(g.cy), cp), want);
     int k = blocked(g.tx, g.ty, g.tz, X, Y, Z), d = MAX_(U(1.5), mq(want, k)); if (d < g.dist || snap) g.dist = d; else g.dist += (d - g.dist) / 12 + 1;
@@ -164,8 +169,12 @@ static void onground(void) {
     if (g.fl && (g.fl->fl & SLIDE || g.fl->n[1] < 2500) && g.act != A_BELLY) { act(A_BELLY); g.vx = mq(sn(g.face), g.spd); g.vz = mq(cs(g.face), g.spd); }
     if (g.act == A_BELLY) {
         int nx = 0, nz = 0, sl = g.fl && (g.fl->fl & SLIDE || g.fl->n[1] < 2500); if (g.fl) nx = g.fl->n[0], nz = g.fl->n[2];
-        g.vx += nx * G_ / 4096 * (sl ? 1 : 0); g.vz += nz * G_ / 4096 * (sl ? 1 : 0); if (s) g.vx += mq(sn(h), sl ? 26 : 12), g.vz += mq(cs(h), sl ? 26 : 12);
-        int f = sl ? 4010 : 3820; g.vx = mq(g.vx, f); g.vz = mq(g.vz, f); int v = hyp(g.vx, g.vz); if (v > 2100) g.vx = g.vx * 2050 / v, g.vz = g.vz * 2050 / v; if (v > 120) g.face = turn(g.face, at2(g.vx, g.vz), 1500); g.spd = v; if (!(g.tick & 3) && v > 300) spark(P_DUST, g.x, g.y, g.z, 1, 0);
+        if (sl) {      // the slope pulls; left and right bend the way he goes, up lies flat and fast, down digs the claws in
+            int v = hyp(g.vx, g.vz), a = v > 60 ? at2(g.vx, g.vz) : g.face, d = s ? wrap(h - a) : 0, side = s ? mq(sn(d), 4096) : 0, fwd = s ? cs(d) : 0; if (nx || nz) { int dn = at2(nx, nz); if (v < 60) a = dn; a = turn(a, dn, 90); }
+            a = wrap(a + side * 330 / 4096); v += (nx * sn(a) / 4096 + nz * cs(a) / 4096) * G_ / 4096; v = mq(v, 4058 + (fwd > 2000 ? 14 : fwd < -2000 ? -90 : 0)); v = CL(v, 0, 2750); g.vx = mq(sn(a), v); g.vz = mq(cs(a), v); g.lean += (side / 5 - g.lean) / 4;
+            if (v > 700) { int q = g.tick & 1 ? 8192 : -8192; spark(P_DUST, g.x + sn(g.face + q) / 3 - sn(g.face) / 2, g.y + U(.05), g.z + cs(g.face + q) / 3 - cs(g.face) / 2, 1, 0); if (ABS_(side) > 1500 && g.tick & 1) spark(P_DROP, g.x - mq(cs(a), side) / 3, g.y + U(.1), g.z + mq(sn(a), side) / 3, 1, 0); } if (v > 1700 && !(g.tick % 5)) spark(P_STAR, g.x - sn(a) / 2, g.y + U(.2), g.z - cs(a) / 2, 1, 1); if (!(g.tick % 9) && v > 500) sfx(S_WALL);
+        } else { if (s) g.vx += mq(sn(h), 12), g.vz += mq(cs(h), 12); g.vx = mq(g.vx, 3820); g.vz = mq(g.vz, 3820); g.lean = g.lean * 3 / 4; }
+        int v = hyp(g.vx, g.vz); if (v > 120) g.face = turn(g.face, at2(g.vx, g.vz), 1500); g.spd = v; if (!sl && !(g.tick & 3) && v > 300) spark(P_DUST, g.x, g.y, g.z, 1, 0);
         if (!sl && (jb || KD_ & K_A)) { g.spd = CL(v, 300, RUN); if (s) g.face = h; jump(J_ROLL); return; }      // out of the dive, over the shoulder and up
         if (!sl && v < 140) { act(A_STAND); g.spd = 0; }
         else if (sl && jb) { g.spd = v; int a = g.vx, b = g.vz; jump(J_1); g.vx = a; g.vz = b; g.vy = 1100; return; }
@@ -293,7 +302,15 @@ static Obj *newobj(int t, int x, int y, int z) { for (Obj *o = ob; o < ob + NO; 
 static void fishy(int n) { int was = g.fish; g.fish += n; if (was < 50 && g.fish >= 50) for (Obj *o = ob; o < ob + nob; o++) if (o->t == O_GOLD && o->b == 5 && !o->on) { o->on = 1; o->x = g.x + sn(g.face) * 3; o->z = g.z + cs(g.face) * 3; o->y = g.y + U(1.6); sfx(S_POWER); spark(P_STAR, o->x, o->y, o->z, 8, 0); } }
 static void appear(int kind, int x, int y, int z) { for (Obj *o = ob; o < ob + nob; o++) if (o->t == O_GOLD && o->b == kind && !o->on) { o->on = 1; if (x != NOFLOOR) o->x = x, o->y = y, o->z = z; o->tm = 0; sfx(S_POWER); spark(P_STAR, o->x, o->y, o->z, 10, 0); return; } }
 static void pop(Obj *o) { for (int i = 0; i < MAX_(1, o->a); i++) { Obj *f = newobj(O_POP, o->x, o->y + U(.6), o->z); if (f) { int a = i * 32768 / MAX_(1, o->a); f->vy = 1100; f->a = sn(a) / 14 * (o->a > 1); f->b = cs(a) / 14 * (o->a > 1); } } }
-static void breakit(Obj *o) { sfx(S_CRACK); spark(P_SHARD, o->x, o->y + U(.5), o->z, 8, 0); g.shake = 4; if (o->b == 1) appear(1, o->x, o->y + U(1.2), o->z); else if (o->b == 2) newobj(O_MILK, o->x, o->y, o->z); else if (o->b == 3) newobj(O_TUNA, o->x, o->y, o->z); else pop(o); o->t = O_NONE; }
+static void treat(int t, int x, int y, int z) { Obj *o = newobj(t, x, y, z); if (!o) return; o->on = 1; o->vy = 1150; o->yaw = at2(g.x - x, g.z - z) + 6000; o->a = 0; }
+static void roll(Obj *o) {
+    o->tm++; int v = o->on == 1 ? (o->tm > 5 ? 330 : 0) : 270, x = o->x + mq(sn(o->yaw), v), z = o->z + mq(cs(o->yaw), v), f;
+    if (o->on == 2) o->yaw = wrap(o->yaw + 420); int X = x, Z = z; walls(&x, o->y + U(.4), &z, U(.35)); if (x != X || z != Z) o->yaw = wrap(o->yaw + 5000);
+    f = floor_at(x, o->y + U(.5), z, 0); int b, q = boxfloor(x, o->y + U(.5), z, &b); f = MAX_(f, q); if (o->on == 2 && f < o->y - U(.6)) { o->yaw = wrap(o->yaw + 9000); return; }      // turns round at an edge
+    o->x = x; o->z = z; if (o->on == 1) { o->vy -= G_; o->y += o->vy; if (o->vy < 0 && o->y <= f) { o->y = f; if (o->vy < -700) o->vy = -o->vy / 3; else o->vy = 0, o->on = 2; } if (o->y < W->low) o->t = O_NONE; } else o->y = f;
+    if (o->on == 2 && !(o->tm % 12)) spark(P_STAR, o->x, o->y + U(.5), o->z, 1, 0);
+}
+static void breakit(Obj *o) { sfx(S_CRACK); spark(P_SHARD, o->x, o->y + U(.5), o->z, 8, 0); g.shake = 4; if (o->b == 1) appear(1, o->x, o->y + U(1.2), o->z); else if (o->b == 2) treat(O_MILK, o->x, o->y, o->z); else if (o->b == 3) treat(O_TUNA, o->x, o->y, o->z); else pop(o); o->t = O_NONE; }
 static void beat(Obj *o, int how) {
     if (o->t == O_BIG) { if (o->st > 7) return; o->hp--; o->st = 9; o->tm = 0; sfx(S_ROAR); g.shake = 8; spark(P_STAR, o->x, o->y + U(2), o->z, 8, 0); if (!o->hp) { o->st = 8; music(M_NONE); } return; }
     o->was = o->t; o->t = O_USED + 100; o->tm = 0; o->vy = how ? 1300 : 300; o->st = how; sfx(S_HIT); spark(P_STAR, o->x, o->y + U(.6), o->z, 4, 0); o->a = 1; pop(o);
@@ -337,7 +354,7 @@ static void things(void) {
             addbx(o->x, o->y, o->z, U(.55), U(1.1), U(.55), i);
             if (t == O_CRATE && ((g.swipe > 3 && d < U(2) && ABS_(dy) < U(1.4)) || o->on == 3 || o->on == 2 || (g.act == A_DIVE && d < U(1.3) && ABS_(dy) < U(1.1)) || (g.mega && d < U(2.4) && ABS_(dy) < U(2)))) breakit(o), nbx--;
             if (t == O_USED && o->tm) o->tm--;
-            if (t == O_BOX && o->on >= 2) { o->t = O_USED; o->tm = 8; o->on = 0; spark(P_STAR, o->x, o->y + U(.6), o->z, 5, 0); sfx(S_ITEM); if (o->b == 2) newobj(O_MILK, o->x, o->y + U(1.1), o->z); else if (o->b == 3) newobj(O_TUNA, o->x, o->y + U(1.1), o->z); else if (o->b == 1) appear(1, o->x, o->y + U(2.3), o->z); else pop(o); } continue;
+            if (t == O_BOX && o->on >= 2) { o->t = O_USED; o->tm = 8; o->on = 0; spark(P_STAR, o->x, o->y + U(.6), o->z, 5, 0); sfx(S_ITEM); if (o->b == 2) treat(O_MILK, o->x, o->y + U(1.1), o->z); else if (o->b == 3) treat(O_TUNA, o->x, o->y + U(1.1), o->z); else if (o->b == 1) appear(1, o->x, o->y + U(2.3), o->z); else pop(o); } continue;
         }
         if (t == O_POP) { o->tm++; o->vy -= G_; o->x += o->a; o->z += o->b; int f = floor_at(o->x, o->y + U(.6), o->z, 0); o->y += o->vy; if (o->y < f + U(.4) && o->vy < 0) o->y = f + U(.4), o->vy = -o->vy / 2, o->a /= 2, o->b /= 2; if ((o->tm > 12 && d < U(1.3) && ABS_(dy) < U(1.7)) || o->tm > 240) { if (o->tm <= 240) { fishy(1); if (g.hp < 5 && !(g.fish % 5)) g.hp++; sfx(S_FISH); spark(P_STAR, o->x, o->y, o->z, 2, 0); } o->t = O_NONE; } continue; }
         int touch = d < U(.95) + (g.mega ? U(.8) : 0) && dy < U(1.5) + (g.mega ? U(1.2) : 0) && dy > -U(.9);
@@ -345,7 +362,7 @@ static void things(void) {
             case O_FISH: if (touch && !busy) { o->t = O_NONE; fishy(1); if (g.hp < 5 && !(g.fish % 5)) g.hp++; sfx(S_FISH); spark(P_STAR, o->x, o->y, o->z, 2, 0); } continue;
             case O_BLUE: if (touch && !busy) { o->t = O_NONE; g.blue++; fishy(2); sfx(S_LIFE); spark(P_STAR, o->x, o->y, o->z, 5, 1); if (g.blue == g.nblue) appear(3, NOFLOOR, 0, 0); } continue;
             case O_GOLD: o->tm++; if (o->b == 4) o->on = g.timer > 0; if (!o->on && o->b) continue; if (touch && !busy && o->tm > 8 && g.act != A_POUND0) win(o); continue;
-            case O_MILK: case O_TUNA: if (touch && !busy) { o->t = O_NONE; if (t == O_MILK) g.hp = 5, sfx(S_POWER); else g.mega = 30 * 12, sfx(S_GROW), music(M_MEGA); spark(P_STAR, o->x, o->y, o->z, 6, 0); } continue;
+            case O_MILK: case O_TUNA: if (o->on) roll(o); if (touch && !busy && (!o->on || o->tm > 10)) { o->t = O_NONE; if (t == O_MILK) g.hp = 5, sfx(S_POWER); else g.mega = 30 * 12, sfx(S_GROW), music(M_MEGA); spark(P_STAR, o->x, o->y, o->z, 6, 0); } continue;
             case O_SPRING: if (o->tm) o->tm--; if (d < U(.95) && dy > -U(.9) && dy < U(.5) && g.vy <= 0 && !busy) { g.y = o->y + U(.7); g.spd = hyp(g.vx, g.vz) * (g.vx || g.vz ? 1 : 0); jump(J_SPRING); g.vy = o->a ? o->a * 100 : 2700; o->tm = 14; sfx(S_SPRING); } continue;
             case O_SPIKES: if (d < U(.8) && dy > -U(.5) && dy < U(.5)) hurt(o->x, o->z, 1); continue;
             case O_BELL: if (o->tm) o->tm--; if (d < U(1.6) && ABS_(dy) < U(1.6) && !o->tm && (g.swipe > 3 || g.act == A_DIVE || g.act == A_AIR || g.act == A_POUNDL)) { o->tm = 40; g.timer = o->a * 30; sfx(S_BELL); spark(P_STAR, o->x, o->y + U(1), o->z, 6, 0); talk(100); } continue;
@@ -355,6 +372,7 @@ static void things(void) {
                 if (!busy) addbx(o->x, o->y, o->z, U(1.36), U(1.62), U(1), i);
                 if (!busy && ax < U(1.75) && az < U(1.4) && dy < -U(.75) && dy > -U(3) && g.vy < 500 && (open || g.rideo == i)) { if (open) hop(o->x, o->y, o->z, o->a); else { jump(J_SPRING); g.vy = 1500; sfx(S_BUMP); } } continue; }
             case O_DOOR: if (d < U(3) && ABS_(dy) < U(2)) talk(o->a ? 102 : 103); if (!busy && g.ground && ABS_(dx) < U(1) && ABS_(dz) < U(.95) && ABS_(dy) < U(1)) { g.hopy = -1; g.spd = g.vx = g.vz = g.vy = 0; act(A_ENTER); g.face = o->a ? 16384 : 0; g.enter = o->a + 1; sfx(S_WARP); } continue;
+            case O_GATE: if (!o->a || busy || !g.ground || ABS_(dx) > U(1) || ABS_(dz) > U(.95) || ABS_(dy) > U(1)) continue; g.hopy = -1; g.spd = g.vx = g.vz = g.vy = 0; act(A_ENTER); g.face = o->yaw ? 0 : 16384; g.enter = 64 + o->b; sfx(S_WARP); continue;
             case O_BED: if (d < U(3)) { if (d < U(1.2) && g.ground) { if (g.hp < 5 && !(++o->tm % 20)) g.hp++, sfx(S_POWER), spark(P_STAR, g.x, g.y + U(.8), g.z, 3, 0); talk(104); } } continue;
             case O_TROPHY: continue;
             case O_CHEESE: o->tm++; o->vy -= 70; o->x += o->a; o->z += o->b; o->y += o->vy; if (d < U(.9) && dy > -U(.6) && dy < U(1.2)) hurt(o->x, o->z, 1), o->tm = 99; if (o->tm > 90 || o->y < floor_at(o->x, o->y + U(1), o->z, 0)) { spark(P_SHARD, o->x, o->y, o->z, 3, 1); o->t = O_NONE; } continue;
@@ -413,9 +431,10 @@ void step(void) {
     if (g.timer && g.act != A_WIN && !--g.timer) sfx(S_DOWN); if (g.timer && g.timer < 300 && !(g.timer % 30)) sfx(S_TYPE);
     things();
     switch (g.act) {
-        case A_WIN: { const Poly *p; if (g.tm > 2) { int f = floor_at(g.x, g.y + U(.5), g.z, &p); if (f > NOFLOOR && g.y > f) g.y = MAX_(f, g.y - 300); g.floory = f; } if (g.tm > 118) { g.won = 0; g.ground = 0; g.vy = 0; g.kind = J_FALL; act(A_AIR); g.shown = -1; } break; }
+        case A_WIN: { const Poly *p; if (g.tm > 2) { int o, f = MAX_(floor_at(g.x, g.y + U(.7), g.z, &p), boxfloor(g.x, g.y + U(.7), g.z, &o)); if (g.tm == 3) for (int i = 0; i < 8; i++) { int x = g.x + mq(sn(i * 4096), U(.7)), z = g.z + mq(cs(i * 4096), U(.7)), q = floor_at(x, g.y + U(1.2), z, 0); if (q > f + U(.5) && q > g.y - U(1.2)) { g.x = x; g.z = z; g.y = MAX_(g.y, q); f = q; break; } }      // caught it over an edge: up onto it, not through it
+            for (int i = 0; i < 8; i++) { int q = floor_at(g.x + sn(i * 4096) / 3, g.y + U(.7), g.z + cs(i * 4096) / 3, 0); if (q > f && q < f + U(.5)) f = q; } if (W->water > f + U(.6) && g.y > W->water - U(1)) f = W->water - U(.72); if (f > NOFLOOR) g.y = MAX_(f, g.y - 300); g.floory = f; } if (g.tm > 118) { g.won = 0; g.ground = 0; g.vy = 0; g.kind = J_FALL; act(A_AIR); g.shown = -1; } break; }
         case A_DEAD: if (!g.ground) inair(); break;
-        case A_ENTER: if (g.hopy == -1) { g.z += g.face ? -120 : 120; break; } g.x += (g.hopx - g.x) / 3; g.z += (g.hopz - g.z) / 3; if (g.tm < 4) g.y = MAX_(g.y, g.hopy + U(1.7)); g.vy -= 170; g.y = MAX_(g.y + g.vy, g.hopy + U(.1)); break;      // up over the rim and in
+        case A_ENTER: if (g.enter >= 64 && g.tm > 17) { for (Obj *o = ob; o < ob + nob; o++) if (o->t == O_GATE && o->a == g.enter - 64) { int d = o->yaw ? -U(3.1) : U(3.1); g.enter = 0; place(o->x, o->y, o->z + d, wrap(o->c * 91)); g.want = g.dist = U(5); camera(0); break; } break; } if (g.hopy == -1) { g.z += g.face ? -120 : 120; break; } g.x += (g.hopx - g.x) / 3; g.z += (g.hopz - g.z) / 3; if (g.tm < 4) g.y = MAX_(g.y, g.hopy + U(1.7)); g.vy -= 170; g.y = MAX_(g.y + g.vy, g.hopy + U(.1)); break;      // up over the rim and in
         case A_SWIM: swim(); break;
         case A_POLE: case A_CLIMB: case A_HANG: case A_PULL: holding(); break;
         default: if (g.ground) onground(); else inair();
