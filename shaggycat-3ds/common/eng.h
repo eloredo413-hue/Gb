@@ -71,6 +71,7 @@ void a_play(Actor *a, int anim, int blend); void a_tick(Actor *a, int speed); in
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o);
 typedef struct { float x, y, z, s, t, ls, lt; u32 col; } Wv;                                  // a corner of the ground: place in its piece, picture, baked light (second picture), colour
 void e_ground(const Wv *v, const u16 *ix, int n, int tex, int light, const Mtx *w, int flags);      // both in linear memory
+void e_scroll(float s, float t, float ls, float lt);           // moves both pictures of the ground drawn next
 void e_world(const Mtx *w);
 extern int e_half; void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id);
 int e_seen(V3 p, int r); void e_end(void);

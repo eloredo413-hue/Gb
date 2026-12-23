@@ -43,7 +43,7 @@ def sprigs(m,kind,C,n,size,seed,key='spr',low=-.35,share=None):
         k+=1
     return share
 def tree(at):
-    m=Model(at); b=tiled('bark',2,2); m.surf(lathe([(.62,0),(.44,.10),(.32,.42),(.265,1.1),(.25,1.9),(.30,2.6),(.2,3.0)]),9,8,b,(32,48),sym=False)
+    m=Model(at); b=tiled('bark',2,2); m.surf(lathe([(.46,0),(.36,.10),(.30,.40),(.265,1.1),(.25,1.9),(.30,2.6),(.2,3.0)]),9,8,b,(32,48),sym=False)
     for q,R in(([(0,1.75,0),(.42,2.3,.10),(.80,2.75,.16)],[.13,.11,.07]),([(0,1.9,0),(-.42,2.4,.14),(-.78,2.75,.2)],[.12,.10,.07])): m.surf(limb(q,R),6,3,tiled('bark',1,1),(8,12),sym=False)
     C=[((0,3.55,0),(1.30,1.08,1.25)),((-.92,2.95,.22),(.86,.70,.80)),((.92,3.02,-.10),(.88,.74,.82)),((.12,2.92,.78),(.80,.62,.62)),((-.05,2.95,-.80),(.82,.64,.62))]; L=tiled('apple',2,1.2,lo=.62,hi=1.12); s=None
     for i,(c,r) in enumerate(C): s=m.surf(lumpy(c,r,i+2),10 if i==0 else 8,6 if i==0 else 5,L,(64,48),sym=False,share=s)
@@ -103,7 +103,7 @@ def boulder(seed,w=.85,h=.62,d=.72):
     return f
 def rock(at,snow=False):
     m=Model(at); s=tiled('stone',2,1); g=lambda P,N,A,B:over(s(P,N,A,B),N[...,1]>.62+.16*np.sin(P[...,0]*9)*np.sin(P[...,2]*8),rgb('f8fcff')) if snow else over(s(P,N,A,B),(N[...,1]>.80)&(noise(P,5,2)>.35),rgb('78b858'))
-    q=m.surf(boulder(3),16,11,g,(64,48),sym=False,fine=1); m.surf(moved(boulder(5,.42,.34,.40),t=(.92,0,.26)),11,7,g,(32,24),sym=False,fine=1); m.surf(moved(boulder(8,.30,.24,.28),t=(-.86,0,.42)),10,6,g,(24,16),sym=False,fine=1); return m
+    q=m.surf(boulder(3),16,11,g,(64,48),sym=False,fine=1); m.surf(moved(boulder(5,.42,.34,.40),t=(.56,0,.46)),11,7,g,(32,24),sym=False,fine=1); m.surf(moved(boulder(8,.30,.24,.28),t=(-.52,0,.56)),10,6,g,(24,16),sym=False,fine=1); return m
 def rocks(at): return rock(at,True)
 def palm(at):
     m=Model(at); P=[(0,0,0),(0,1.1,0),(0,2.2,0),(0,3.2,0)]; m.surf(limb(P,[.26,.19,.16,.15]),9,12,lambda Q,N,A,B:mix('8c5c34','c08c54',np.abs(((B*13)%1)-.5)*2)*(1-.25*(((B*13)%1)<.16))[...,None],(24,48),sym=False); t=V(0,3.22,0); s=None

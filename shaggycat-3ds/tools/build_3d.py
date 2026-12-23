@@ -1,0 +1,154 @@
+"""Everything Shaggy Cat 3D for the 3DS shows -> 3d/romfs, 3d/gen: python3 tools/build_3d.py [course numbers]"""
+import hd,struct,re,sys,os,math,hashlib,pickle,time
+import world3,courses,scene3,cast3,props,scenery3d as S3,assets,hud,panel3,mats3,sky3
+import numpy as np
+from kit import rot
+from PIL import Image
+from multiprocessing import Pool
+T0=time.time(); H=os.path.dirname(os.path.abspath(__file__)); O=H+'/../3d'; R=O+'/romfs/'; CK=assets.CK
+TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22,gate=23)
+ITEMS='fish gold milk tuna bell basket crate boxq used spring cheese spikes sign3 doorout doorin carton3 cartonc'.split(); CAST='cat king mouse crow robo spider dog crab puffer frog bat'.split()
+WORLD=[list(w) for w in S3.WORLD]; WORLD[5][4]='rocks'; WORLD[3][5]='bollard'; EXTRA=['tuft','palm']; SC=sorted({n for w in WORLD for n in w}|set(EXTRA)); NOSHADOW=('fence','tuft')
+def fn(n): return next(getattr(m,n) for m in(scene3,cast3 if n in CAST else scene3,S3,props) if hasattr(m,n)) if n not in('pillar','pipes') else getattr(S3,n+'_3d') if not hasattr(scene3,n) else getattr(scene3,n)
+def stamp(*f): h=hashlib.sha1(); [h.update(open(p,'rb').read()) for p in f]; return h.hexdigest()
+TOOLS=[H+'/'+f for f in('hd.py','trace.c','cast3.py','moves.py','scene3.py','assets.py','mats3.py')]+[hd.DS+'/'+f for f in('kit.py','props.py','scenery3d.py','foes.py','shaggy.py')]
+def cached(name,key,f,*a):
+    p=f'{CK}/{name}.pkl'
+    if os.path.exists(p): k,v=pickle.load(open(p,'rb')); 
+    else: k=None
+    if k!=key: v=f(*a); pickle.dump((key,v),open(p+str(os.getpid()),'wb')); os.replace(p+str(os.getpid()),p)
+    return v
+def model_(n):
+    f=fn(n)
+    for s in([(256,256)] if n in('cat','king') else [(64,64),(128,64),(128,128),(128,256),(256,256)]):
+        try: at,ms=hd.build([f],*s); break
+        except ValueError: continue
+    m=ms[0]; b=m.pack(); p=hd.picture(at); W,Hh=at.w,at.h; T=[];U=[]
+    if n in SC:                                                          # its shape, coarse, for shadows and for the view from above
+        for nm,L in m.lists.items():
+            for q in L:
+                k=q.get('k',1); g=(slice(None,None,k),slice(None,None,k)); P=q['P'][g]; t=np.stack([q['TX'][g],q['TY'][g]],-1); f_=lambda A:np.concatenate([np.stack([A[:-1,:-1],A[:-1,1:],A[1:,1:]],2).reshape(-1,3,A.shape[-1]),np.stack([A[:-1,:-1],A[1:,1:],A[1:,:-1]],2).reshape(-1,3,A.shape[-1])]); T.append(f_(P)); U.append(f_(t))
+        T,U=np.concatenate(T),np.concatenate(U); k=np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)>1e-6; T,U=T[k],U[k]; c=U.mean(1).astype(int); c=p[np.clip(c[:,1],0,Hh-1),np.clip(c[:,0],0,W-1)]; k=np.ones(len(T),bool)
+        col=c[:,:3]/255; T=T.astype(np.float32)
+    else: col=None; T=None
+    return b,np.uint8(np.clip(p,0,255)),s,m.polys,(T,col)
+def model(n):
+    b,p,s,polys,sh=cached('m_'+n,stamp(*TOOLS),model_,n); assets.write(R+n+'.mdl',b); a=(p[...,3]<255).any(); mip=3 if n in CAST else 4; z=assets.tex(R+n+'.tx',p if a else p[...,:3],*s,most=mip)
+    if n=='fish': q=p.copy(); q[...,:3]=q[...,[2,1,0]]; assets.tex(R+'fishb.tx',q if a else q[...,:3],*s,most=mip)
+    return n,polys,len(b),z,s,sh,a
+def mist(): c=panel3.C('efb4b2'); a=np.linspace(0,1,256)**1.25; return np.concatenate([np.ones((256,64,3))*c,np.repeat((a*255)[:,None,None],64,1)],-1)
+def place(P,x,y,z,yaw,s): return P*s@rot(0,yaw,0).T+[x,y,z]
+def course(i):
+    t0=time.time(); w=courses.ALL[i](); w.clean(); T=[];C=[]
+    size=lambda m:SIZE.get(m,(64,64)); G=[(m,Q,n) for m,Q,n in w.F if w.mats[m]!='mist']; gt=[];gm=[];gu=[]
+    for m,Q,n in G:
+        for a,b,c in world3.tri(Q): gt.append(Q[[a,b,c],:3]); gm.append(m); gu.append(Q[[a,b,c],3:5])
+    gt=np.array(gt); gm=np.array(gm); gu=np.array(gu); occ=[gt]
+    for m,x,y,z,yaw,s,big in w.props:
+        n=WORLD[w.theme][m]; P,c=SHAPE[n]
+        q=place(P,x,y,z,yaw,s); T.append(q); C.append(c)
+        if n not in NOSHADOW: occ.append(q)
+    occ=np.concatenate(occ); lamps=[(x,y,z,*(np.array(q)*2.6),r*1.5,.5) for x,y,z,r,q in w.glow]
+    key=hashlib.sha1(pickle.dumps([[(m,Q.round(5).tobytes()) for m,Q,n in w.F],occ.round(4).tobytes(),lamps])+stamp(H+'/world3.py',H+'/trace.c').encode()).hexdigest(); cp=f'{CK}/light{i}.pkl'; old=pickle.load(open(cp,'rb')) if os.path.exists(cp) else (None,)
+    if old[0]==key: _,I,w.luv,w.page,w.density=old
+    else: I=w.bake(occ,lamps=lamps); pickle.dump((key,I,w.luv,w.page,w.density),open(cp,'wb'))
+    # how bright it is where the cat goes and where things stand: one number for every block, at most three floors above each other
+    r=world3.rules(w,TY); lo,hi=w.bounds; x0,z0=int(np.floor(lo[0])),int(np.floor(lo[2])); nx,nz=int(np.ceil(hi[0]))-x0,int(np.ceil(hi[2]))-z0; up=[(np.array(t),n) for t,n,fl,m in w.S if n[1]>.3]; F=[[] for _ in range(nx*nz)]
+    for t,n in up:
+        a,b=np.floor(t.min(0)-[x0,0,z0]-.5).astype(int),np.ceil(t.max(0)-[x0,0,z0]-.5).astype(int); gx,gz=np.meshgrid(np.arange(max(0,a[0]),min(nx-1,b[0])+1),np.arange(max(0,a[2]),min(nz-1,b[2])+1)); X,Z=gx+x0+.5,gz+z0+.5; ok=np.ones(X.shape,bool)
+        for k in range(len(t)): p,q=t[k],t[(k+1)%len(t)]; ok&=(q[0]-p[0])*(Z-p[2])-(q[2]-p[2])*(X-p[0])<=1e-6
+        y=t[0][1]-(n[0]*(X-t[0][0])+n[2]*(Z-t[0][2]))/n[1]; [F[a_*nx+b_].append(float(c)) for a_,b_,c in zip(gz[ok],gx[ok],y[ok])]
+    P=[];J=[]
+    for j,L in enumerate(F):
+        L=sorted(L); L=[y for k,y in enumerate(L) if k==len(L)-1 or L[k+1]-y>1.2][-3:]; P+=[(j%nx+x0+.5,y+.75,j//nx+z0+.5) for y in L]; J+=[(j,k) for k in range(len(L))]
+    P=np.array(P); N=np.tile([[0,1.,0]],(len(P),1)); b=w.shine(P,N,np.ones(len(P)),occ,24,lamps).mean(1); ref=.70*(world3.rgb(world3.SKY[w.theme][1]).mean())+.88*.8*world3.rgb(world3.SKY[w.theme][0]).mean() if not(w.inside or w.theme==4) else .60 if w.theme==0 else .42; gr=np.zeros((nx*nz,3,2),np.int16)-[[[32000,0]]]*1; gr=gr.astype(np.int16)
+    for (j,k),p,v in zip(J,P,b): gr[j,k]=(round((p[1]-.75)*128),round(256*np.clip(v/ref,.35,1.25)))
+    pp=np.array([(x,y+.9*s,z) for m,x,y,z,yaw,s,big in w.props] or [(0,0,0)]); d=np.array([.42,.45,.43]); pv=[]
+    for (m,x,y,z,yaw,s,big) in w.props: j=int(np.clip(z-z0,0,nz-1))*nx+int(np.clip(x-x0,0,nx-1)); c=[a for a in gr[j] if a[1]>0]; pv.append(int(min(c,key=lambda a:abs(a[0]-y*128))[1]) if c else 256)
+    # props stand in their own shade: ask a ring round them instead
+    q=[];
+    for (m,x,y,z,yaw,s,big) in w.props: P_,_=SHAPE[WORLD[w.theme][m]]; r_=max(.6,np.abs(P_[...,[0,2]]).max()*s)+.4; hh=P_[...,1].max()*s*.6; q+=[(x+np.sin(a)*r_,y+hh,z+np.cos(a)*r_) for a in np.arange(8)*np.pi/4]
+    if q: b=w.shine(np.array(q),np.tile([[0,1.,0]],(len(q),1)),np.ones(len(q)),occ,16,lamps).mean(1).reshape(-1,8); pv=[int(256*np.clip(np.sort(v)[4:].mean()/ref,.45,1.2)) for v in b]
+    # rules with the light of each prop packed beside its size
+    off=np.frombuffer(r[56-16+8:56-16+8+40],'<u4') if 0 else None; w.props=[(m,x,y,z,yaw,s,int(big)|v<<8) for (m,x,y,z,yaw,s,big),v in zip(w.props,pv)]; r=world3.rules(w,TY)
+    g=world3.ground(w,size); assets.write(f'{R}c{i}.bin',r); assets.write(f'{R}g{i}.bin',g); assets.write(f'{R}h{i}.bin',struct.pack('<4i',x0,z0,nx,nz)+gr.astype('<i2').tobytes())
+    D=(np.random.RandomState(1).rand(1024,1024,1)-.5); top=0
+    for k in range(len(I)): assets.tex(f'{R}l{i}_{k}.tx',np.clip(I[k]*127.5+D*5,0,255),1024,1024,'rgb565',mip=False)
+    if w.water is not None: assets.write(f'{R}w{i}.bin',water(w,gt,x0,z0,nx,nz))
+    # the place from above
+    W,Hh=270,140; vw=getattr(w,'view',None) or (lo[0],lo[2],hi[0],hi[2]); k=min(W/(vw[2]-vw[0]),Hh/(vw[3]-vw[1])); ox,oz=(vw[0]+vw[2])/2-W/2/k,(vw[1]+vw[3])/2-Hh/2/k; SS=3; X,Z=np.meshgrid((np.arange(W*SS)+.5)/SS/k+ox,(np.arange(Hh*SS)+.5)/SS/k+oz); mt=getattr(w,'maptop',1e9); keep=(gt[:,:,1].min(1)<mt)&(np.cross(gt[:,1]-gt[:,0],gt[:,2]-gt[:,0])[:,1]>1e-9); lv=np.array([l is not None for l in w.luv]); GL=[];GP=[]
+    for (m,Q,n),l,pg in zip(w.F,w.luv,w.page):
+        if w.mats[m]=='mist': continue
+        for a,b,c in world3.tri(Q): GL.append(l[[a,b,c]] if l is not None else np.zeros((3,2))); GP.append(pg if l is not None else 9)
+    GL=np.array(GL)[keep]; GP=np.array(GP)[keep]; mt_=gm[keep]; mu=gu[keep]; PT=[t for t,(m,*_) in zip(T,w.props)]; PC=C; pt=np.concatenate(PT) if PT else np.zeros((0,3,3)); pc=np.concatenate(PC) if PC else np.zeros((0,3)); kp=pt[:,:,1].max(1)<mt+2; pt,pc=pt[kp],pc[kp]; A=np.concatenate([gt[keep],pt]); o=np.stack([X,np.full_like(X,90.),Z],-1).reshape(-1,3).astype(np.float32); L=hd.clib(); import ctypes as ct
+    if SKIPMAP: return i,w.name,w.count,round(w.density,2),len(I),[len(r)//1024,len(g)//1024],[g_[0] for g_ in w.gold],w.mats,None,w.theme,time.time()-t0
+    L.cast.argtypes=[ct.c_void_p]*3+[ct.c_int]+[ct.c_void_p]*2; B=np.ascontiguousarray(A,np.float32); t=L.tree(B.ctypes.data,len(B)); I_=np.zeros(len(o),np.int32); bc=np.zeros((len(o),2),np.float32); d=np.tile(np.float32([[1e-5,-1,1e-5]]),(len(o),1)); L.cast(t,o.ctypes.data,d.ctypes.data,len(o),I_.ctypes.data,bc.ctypes.data); L.untree(t); wt=np.stack([1-bc.sum(1),bc[:,0],bc[:,1]],1); col=np.zeros((len(o),3)); hit=I_>=0; ng=keep.sum(); nr=np.cross(A[:,1]-A[:,0],A[:,2]-A[:,0]); nr/=np.linalg.norm(nr,axis=1,keepdims=True)+1e-9
+    for m in np.unique(mt_): s=hit&(I_<ng); s[s]=mt_[I_[s]]==m; uv=(mu[I_[s]]*wt[s][...,None]).sum(1); tx=TINY[w.mats[m]]; hh,ww=tx.shape[:2]; sz=size(w.mats[m]); col[s]=tx[np.clip(((uv[:,1]/sz[1])%1*hh).astype(int),0,hh-1),np.clip(((uv[:,0]/sz[0])%1*ww).astype(int),0,ww-1)]
+    s=hit&(I_<ng); uv=(GL[I_[s]]*wt[s][...,None]).sum(1); pg=np.minimum(GP[I_[s]],len(I)-1); li=I[pg,np.clip(((1-uv[:,1])*1024).astype(int),0,1023),np.clip((uv[:,0]*1024).astype(int),0,1023)]; li=np.where(GP[I_[s]][:,None]==9,1,li); col[s]*=np.clip(li*1.05,.35,1.5); s=hit&(I_>=ng); col[s]=pc[I_[s]-ng]*255*(.62+.5*np.abs(nr[I_[s]])@np.array([[.2],[.7],[.2]]))
+    yy=(A[np.maximum(I_,0),:,1]*wt).sum(1)
+    if w.water is not None: s=hit&(yy<w.water); col[s]=col[s]*.35+panel3.C('58b4f0')*.65
+    col=col.reshape(Hh,SS,W,SS,3); h_=hit.reshape(Hh,SS,W,SS).astype(float); a=h_.mean((1,3)); im=(col*h_[...,None]).sum((1,3))/np.maximum(h_.sum((1,3)),1)[...,None]
+    c=panel3.course(COL[i],np.clip(im*1.08+6,0,255),a); panel3.save(f'{R}s{i}.tx',c); return i,w.name,w.count,round(w.density,2),len(I),[len(r)//1024,len(g)//1024],[g_[0] for g_ in w.gold],w.mats,(int((ox-25/k)*4096),int((oz-50/k)*4096),int(k/1.25*4096)),w.theme,time.time()-t0
+def water(w,gt,x0,z0,nx,nz):
+    """the surface of the water, one block to a square: clear and pale where it is shallow, a line of foam along the shore"""
+    import ctypes as ct
+    st=1.; w.lim=getattr(w,'lim',(-200,-200,200,200)); ax,az=max(x0,w.lim[0]-4),max(z0,w.lim[1]-4); bx,bz=min(x0+nx,w.lim[2]+4),min(z0+nz,w.lim[3]+4); far=w.theme==3; X=np.arange(np.floor(ax),np.ceil(bx)+.1,st); Z=np.arange(np.floor(az),np.ceil(bz)+.1,st); GX,GZ=np.meshgrid(X,Z); o=np.stack([GX+.003,np.full_like(GX,w.water),GZ+.002],-1).reshape(-1,3).astype(np.float32); L=hd.clib(); L.cast.argtypes=[ct.c_void_p]*3+[ct.c_int]+[ct.c_void_p]*2; B=np.ascontiguousarray(gt,np.float32); t=L.tree(B.ctypes.data,len(B))
+    def shot(o,dy): I=np.zeros(len(o),np.int32); bc=np.zeros((len(o),2),np.float32); d=np.tile(np.float32([[1e-5,dy,1e-5]]),(len(o),1)); o=np.ascontiguousarray(o,np.float32); L.cast(t,o.ctypes.data,d.ctypes.data,len(o),I.ctypes.data,bc.ctypes.data); wt=np.stack([1-bc.sum(1),bc[:,0],bc[:,1]],1); y=(gt[np.maximum(I,0),:,1]*wt).sum(1); n=np.cross(gt[:,1]-gt[:,0],gt[:,2]-gt[:,0])[np.maximum(I,0),1]; return np.where(I>=0,abs(y-w.water),99.),n,I>=0
+    dn,_,hd_=shot(o,-1); up,nu,hu=shot(o,1); dep=np.where(hu&(nu>0),-up,np.where(hd_,dn,8. if far else 30)).reshape(GX.shape); L.untree(t)      # a floor right above: land
+    deep,shal=((np.array([24,112,196.]),np.array([84,206,222.])) if w.theme!=4 else (np.array([28,104,92.]),np.array([90,170,140.]))); k=np.clip(dep/3.2,0,1)[...,None]; c=(shal*(1-k)+deep*k)/255*(1. if w.theme!=4 else .8); fo=np.clip(1-np.clip(dep,0,9)/.42,0,1)*(dep>-.6); c=c*(1-fo[...,None]*.75)+fo[...,None]*.75; a=np.clip(.50+.36*k[...,0]+.25*fo,0,.92); V=[];pc=[];ls=[];ix=[]
+    def vert(x,z,c,a): V.append((x,0,z,x/4,-z/4,x/5.7+.3,z/5.7+.1,int(c[0]*255)|int(c[1]*255)<<8|int(c[2]*255)<<16|int(a*255)<<24)); return len(V)-1
+    ok=~((dep[:-1,:-1]<0)&(dep[:-1,1:]<0)&(dep[1:,1:]<0)&(dep[1:,:-1]<0)); id_={}
+    def at(j,i):
+        if (j,i) not in id_: id_[j,i]=vert(X[i],Z[j],c[j,i],a[j,i])
+        return id_[j,i]
+    for J in range(0,ok.shape[0],16):
+        for I in range(0,ok.shape[1],16):
+            f=len(ix)
+            for j in range(J,min(J+16,ok.shape[0])):
+                for i in range(I,min(I+16,ok.shape[1])):
+                    if ok[j,i]: p,q,r_,s_=at(j+1,i),at(j+1,i+1),at(j,i+1),at(j,i); ix+=[p,q,r_,p,r_,s_]
+            if len(ix)>f: pc.append((X[I]+8,w.water,Z[J]+8,12.,len(ls),1)); ls.append((0,0,f,len(ix)-f))
+    if far:                                                              # the open sea all round, out to where the painted one begins
+        xs=[X[0]-170,X[0]-80,X[0]-30,X[0],X[-1],X[-1]+30,X[-1]+80,X[-1]+170]; zs=[Z[0]-170,Z[0]-80,Z[0]-30,Z[0],Z[-1],Z[-1]+30,Z[-1]+80,Z[-1]+170]; f=len(ix); g=np.array([[vert(x,z,deep/255,.90) for x in xs] for z in zs])
+        for j in range(7):
+            for i in range(7):
+                if i==3 and j==3: continue
+                ix+=[g[j+1,i],g[j+1,i+1],g[j,i+1],g[j+1,i],g[j,i+1],g[j,i]]
+        pc.append((0,w.water,0,300.,len(ls),1)); ls.append((0,0,f,len(ix)-f))
+    v=np.zeros(len(V),[('p','<f4',7),('c','<u4')]); v['p']=[q[:7] for q in V]; v['c']=[q[7] for q in V]; assert len(V)<65536
+    return struct.pack('<8i',len(pc),len(ls),len(ix),len(V),0,0,0,0)+b''.join(struct.pack('<4i2hI',*[int(q*4096) for q in p[:4]],p[4],p[5],0) for p in pc)+b''.join(struct.pack('<2H2I',*l) for l in ls)+np.array(ix,'<u2').tobytes()+b'\0'*(len(ix)%2*2)+v.tobytes()
+COL=[('58c0a0','2c8c80','f09820'),('78d050','309c40','2878e0'),('f8a050','d06030','d83840'),('50b4f8','1c70d0','e89830'),('a868d0','6c3ca4','e87830'),('88c0fc','4484dc','7050d0'),('7870c0','443c8c','389c68'),('b05870','702848','e0a020'),('58c0a0','2c8c80','f09820')]; SKIPMAP=0
+def screens(i):
+    if i==0: hud.font(R+'font.tx',O+'/gen/ui_gen.h')
+    if i==1: hud.icons(R+'icons.tx')
+    if i==2: assets.tex(R+'fx.tx',panel3.sparks(),64,64,'rgba4',mip=False)
+    if i==3: l=panel3.logo(('SHAGGY','CAT 3D')); assets.tex(R+'logo.tx',l.reshape(256,2,512,2,4).mean((1,3)),256,128,'rgba8',mip=False)
+    if i==4: panel3.save(R+'title.tx',panel3.title())
+    print('screen',i,round(time.time()-T0),'s',flush=True)
+def matjob(a): m,c=a; h,w=c.shape[:2]; return assets.tex(f'{R}m_{m}.tx',c,w//4,h//4,most=5)
+if __name__=='__main__':
+    only=[int(a) for a in sys.argv[1:] if a.isdigit()]; t0=time.time(); os.makedirs(R,exist_ok=True); os.makedirs(O+'/gen',exist_ok=True)
+    MT=cached('mats3',stamp(H+'/mats3.py'),mats3.make); MT['mist']=mist(); SIZE={m:(c.shape[1]//4,c.shape[0]//4) for m,c in MT.items()}
+    TINY={}
+    for m,c in MT.items(): h,w=c.shape[:2]; f=min(8,h//8,w//8); TINY[m]=c[...,:3].reshape(h//f,f,w//f,f,3).mean((1,3))
+    names=ITEMS+CAST+SC
+    with Pool(4) as p: ML=p.map(model,sorted(names,key=lambda n:n not in('cat','king','tree')),1)
+    SHAPE={m[0]:m[5] for m in ML if m[0] in SC}; print('models',round(time.time()-t0),'s; faces:',' '.join(f'{m[0]}:{m[1]}' for m in ML))
+    with Pool(4) as p: A=p.map(course,only or [2,1,3,4,5,6,7,0,8],1); used=sorted({m for a in A for m in a[7]}|{'water','wood'})
+    for a in sorted(A): print(*a[:6],round(a[10]),'s')
+    with Pool(4) as p:
+        q=p.map_async(matjob,[(m,MT[m]) for m in used],1); sk=p.map_async(sky3.make,[1,2,3,5],1) if not os.path.exists(R+'sky1.tx') or os.path.getmtime(R+'sky1.tx')<os.path.getmtime(H+'/sky3.py') else None; q.get()
+        if sk: [assets.tex(f'{R}sky{t}.tx',sky3.half(c),1024,512) and os.utime(f'{R}sky{t}.tx') for t,c in zip((1,2,3,5),sk.get())]
+    k=stamp(H+'/hud.py',H+'/panel3.py',*TOOLS); kf=CK+'/screens3d'
+    if not os.path.exists(kf) or open(kf).read()!=k or not os.path.exists(R+'logo.tx'):
+        with Pool(4) as p: p.map(screens,range(5),1)
+        open(kf,'w').write(k)
+    ph=Image.open(next(p for p in(hd.DS+'/cat.jpg',H+'/../../shaggycat/tools/cat.jpg',H+'/../../shaggycat-color/tools/cat.jpg') if os.path.exists(p))).convert('RGB'); w,h=ph.size; q=min(w/320,h/240); ph=ph.crop((int(w/2-160*q),int(h/2-120*q),int(w/2+160*q),int(h/2+120*q))).resize((320,240),Image.LANCZOS); panel3.save(R+'photo.tx',np.asarray(ph,float))
+    if not only:
+        t=['// made by tools/build_3d.py']; t.append('static const char *const MATS[]={'+','.join(f'"m_{m}.tx"' for m in used)+f'}};\n#define NMATS {len(used)}\n#define MIST {used.index("mist") if "mist" in used else 255}\n#define WATER {used.index("water")}\n#define WOOD {used.index("wood")}'); N=ITEMS+CAST[1:]+SC
+        t.append('enum { '+', '.join('X_'+n for n in N)+' }; static const char *const MDL[]={'+','.join(f'"{n}"' for n in N)+'};'); t.append('static const short SCN[6][9]={'+','.join('{'+','.join('X_'+n for n in w+[w[-1]]*(9-len(w)))+'}' for w in WORLD)+'};')
+        o='static const struct { int ox, oz, k; unsigned char nmat, ngold, npage; const unsigned char mat[24]; const char *name, *gold[8]; } COURSE[9]={'
+        for a in sorted(A): o+='{%d,%d,%d,%d,%d,%d,{%s},"%s",{%s}},\n'%(*a[8],len(a[7]),len(a[6]),a[4],','.join(str(used.index(m)) for m in a[7]),a[1],','.join(f'"{g}"' for g in a[6]))
+        t.append(o+'};'); t.append('static const int NEED[8]={'+','.join(map(str,courses.NEED))+'};'); t.append('static const char *const SIGNS[]={'+','.join('"'+s.replace('|','\\n')+'"' for s in courses.SIGNS)+'};'); assets.write(O+'/gen/data.h','\n'.join(t).encode()+b'\n')
+        assets.write(O+'/gen/sin.c',('#include <stdint.h>\nextern const int16_t SIN[1024]; const int16_t SIN[1024]={'+','.join(str(round(4096*math.sin(i*2*math.pi/1024))) for i in range(1024))+'};\n').encode())
+    print(round(time.time()-t0),'s,',sum(os.path.getsize(R+f) for f in os.listdir(R))>>20,'MB')

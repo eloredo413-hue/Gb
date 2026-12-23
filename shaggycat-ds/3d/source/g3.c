@@ -108,6 +108,9 @@ void camera(int snap) {
     if (snap) { g.tx = fx; g.ty = fy; g.tz = fz; g.cy = wrap(g.face + 16384); g.dist = U(7); g.cp = 1500; } else { g.tx += (fx - g.tx) / 3; g.ty += (fy - g.ty) / 7; if (ABS_(fy - g.ty) > U(3)) g.ty = fy + (fy > g.ty ? -U(3) : U(3)); g.tz += (fz - g.tz) / 3; }
     int hang = g.act == A_POLE || g.act == A_CLIMB || g.act == A_HANG || g.act == A_PULL || g.act == A_WALL, back = wrap(g.face + 16384 - g.cy), cv = 0;
     if (keys & K_X && !(keys & K_R)) cv = 480, g.cman = 40, g.cbehind = 0; if (keys & K_Y && !(keys & K_R)) cv = -480, g.cman = 40, g.cbehind = 0;
+#ifdef PAD
+    if (camx) cv = camx * 620 / 4096, g.cman = 40, g.cbehind = 0;
+#endif
     if (keys & K_L) g.cbehind = 30, g.cman = 0; if (g.cbehind) { g.cbehind--; cv = CL(back / 5, -1300, 1300); }
     if (snap) g.cv = 0; g.cv += CL(cv - g.cv, -130, 130) / (ABS_(cv) < ABS_(g.cv) ? 1 : 1); if (!cv && ABS_(g.cv) < 130) g.cv = 0; g.cy = wrap(g.cy + g.cv);      // gathers speed and slows down again
     if (g.cman) g.cman--; else if (g.cbehind) {}
@@ -116,6 +119,9 @@ void camera(int snap) {
         int v = hyp(g.vx, g.vz), h = v > 200 ? at2(g.vx, g.vz) : g.face, d = wrap(h + 16384 - g.cy), q = ABS_(d); if (q < 13000) g.cy = wrap(g.cy + d * MIN_(v, 1400) / 1000 / (g.act == A_BELLY ? 6 : 34));
     }
     int far_ = hang ? U(3.3) : g.act == A_WIN ? U(4.2) : g.act == A_BELLY ? U(5.6) + MIN_(g.spd, 2750) : g.mega ? U(10) : W->low == U(-13) ? U(6) : U(7.2), pw = hang ? 500 : g.act == A_BELLY ? 2300 : g.act == A_WIN ? 900 : g.act == A_SWIM ? (g.y < W->water - U(1.4) ? 700 : 1300) : 1500 + CL((g.y - g.floory) / 24, 0, 1500);
+#ifdef PAD
+    { static int tilt; tilt += (camy ? camy / 2 - tilt : -tilt) / (camy ? 8 : 20); pw = CL(pw + tilt, 100, 4600); }
+#endif
     if (g.act == A_WIN) g.cy = wrap(g.cy + wrap(g.face - g.cy) / 8);
     if (snap) g.want = far_; g.want += (far_ - g.want) / 8; int want = g.want; g.cp += (pw - g.cp) / 10; int cp = cs(g.cp), X = g.tx + mq(mq(sn(g.cy), cp), want), Y = g.ty + mq(sn(g.cp), want), Z = g.tz + mq(mq(cs(g.cy), cp), want);
     int k = blocked(g.tx, g.ty, g.tz, X, Y, Z), d = MAX_(U(1.5), mq(want, k)); if (d < g.dist || snap) g.dist = d; else g.dist += (d - g.dist) / 12 + 1;
@@ -137,7 +143,11 @@ static void hurt(int fx, int fz, int n) {
 static void lost(void) {                                                   // fell out of the world: back to firm ground, a little sorer
     g.hp -= 1; sfx(S_HURT); int h = g.hp, i; if (h <= 0) { g.hp = 0; act(A_DEAD); g.vy = 0; g.tm = 20; music(M_NONE); sfx(S_MEOW); return; } i = g.face; place(g.lastx, g.lasty + U(.1), g.lastz, i); g.hp = h; g.inv = 90; g.enter = -12;
 }
-static int stick(int *h) {                                                 // where the pad points in the world
+static int stickm = 4096; static int stick(int *h) {                       // where the pad points in the world
+#ifdef PAD
+    if (padx | pady) { *h = wrap(g.cy + 16384 - at2(padx, pady)); stickm = CL(hyp(padx, pady), 1100, 4096); return 1; }      // a stick: any direction, any speed
+    stickm = 4096;
+#endif
     int x = !!(keys & K_RIGHT) - !!(keys & K_LEFT), z = !!(keys & K_UP) - !!(keys & K_DOWN); if (!x && !z) return 0;
     *h = wrap(g.cy + 16384 - at2(x, z)); return 1;
 }
@@ -163,7 +173,7 @@ static int movesub(int dx, int dz) {                                       // on
     g.y = f; g.fl = p; g.rideo = o; g.floory = f; return 1;
 }
 static void onground(void) {
-    int jb = KD_ & K_B || g.jumpb, h, s = stick(&h), max = keys & K_R ? 225 : RUN + (g.mega ? 200 : 0); g.landt++; 
+    int jb = KD_ & K_B || g.jumpb, h, s = stick(&h), max = mq(keys & K_R ? 225 : RUN + (g.mega ? 200 : 0), stickm); g.landt++; 
     if (g.rideo >= 0) for (Bx *b = bx; b < bx + nbx; b++) if (b->o == g.rideo) { g.x += b->dx; g.z += b->dz; g.y = b->y1; }
     g.crouch = !!(keys & K_R);
     if (g.fl && (g.fl->fl & SLIDE || g.fl->n[1] < 2500) && g.act != A_BELLY) { act(A_BELLY); g.vx = mq(sn(g.face), g.spd); g.vz = mq(cs(g.face), g.spd); }

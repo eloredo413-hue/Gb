@@ -1,5 +1,5 @@
 ; The ground with its baked light, and all flat shapes
-.fvec projection[4], tint, ofs, scl
+.fvec projection[4], tint, ofs, scl, uvo
 .constf k(0.0, 1.0, 0.5, 0.00392157)
 .out outpos position
 .out outclr color
@@ -22,10 +22,10 @@
 	mul r2, k.wwww, incol
 	mul outclr, tint, r2
 	mov r4, k.xxyy
-	mov r4.xy, intex.xy
+	add r4.xy, uvo.xy, intex.xy
 	mov outt0, r4
 	mov r5, k.xxyy
-	mov r5.xy, inlit.xy
+	add r5.xy, uvo.zw, inlit.xy
 	mov outt1, r5
 	end
 .end

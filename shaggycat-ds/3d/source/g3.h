@@ -39,6 +39,9 @@ typedef struct {
 } Game;
 extern Game g; extern Obj ob[NO]; extern Bit bit[NB]; extern Bx bx[32]; extern int nob, nbx; extern const Course *W; extern uint32_t keys, KD_; extern int lives, need[8], golds_, crs; extern uint8_t goldbits[8];
 extern const int16_t SIN[1024];
+#ifdef PAD
+extern int padx, pady, camx, camy;                                       // -4096..4096: the circle pad and the C stick of a 3DS
+#endif
 static inline int sn(int a) { return SIN[(a >> 5) & 1023]; }
 static inline int cs(int a) { return SIN[((a >> 5) + 256) & 1023]; }
 int at2(int x, int z);                                                   // heading of a direction
