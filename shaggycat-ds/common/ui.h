@@ -4,6 +4,7 @@
 extern u16 *sub;                                                      // the lower screen, 256 x 192
 void ui_init(const u16 *icop, const void *icot, int nico, const char *font, const u8 *bits);
 void ui_panel(const void *lz);                                        // palette + dots; becomes the background that ui_clear brings back
+void ui_hold(int y, int h); void ui_show(void);
 void ui_photo(const void *lz);
 void ui_clear(int x, int y, int w, int h);
 int ui_text(int x, int y, const char *s, int size, u32 col);          // size 1 or 2; col 0: white. returns the end

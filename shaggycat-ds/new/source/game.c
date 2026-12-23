@@ -1,5 +1,5 @@
 #include "game.h"
-Game g; Bit bit[NB]; unsigned char map[336 * ROWS]; int stage, theme, width, lives, fishes, gold, score; uint32_t keys; int chx[16], chy[16], chn;
+Game g; Bit bit[NB]; unsigned char map[336 * ROWS]; int stage, theme, width, lives, fishes, gold, score; uint32_t keys; int chx[64], chy[64], chn;
 #ifndef __arm__
 uint32_t down;
 #endif
@@ -10,7 +10,7 @@ static unsigned char *cellp(int x, int y) { return &map[(x >> 4) * ROWS + (y >> 
 static int in(int x, int y) { return y >= 0 && y < ROWS * 16 && x >= 0 && x >> 4 < width; }
 int kind(int x, int y) { return in(x, y) ? KINDS[*cellp(x, y)] : 0; }
 int goldbit(int c) { return c == goldx[0] ? 1 : c == goldx[1] ? 2 : 4; }
-static void put(int c, int r, int v) { map[c * ROWS + r] = v; if (chn < 16) chx[chn] = c, chy[chn++] = r; }
+static void put(int c, int r, int v) { map[c * ROWS + r] = v; if (chn < 64) chx[chn] = c, chy[chn++] = r; }
 void spark(int t, int x, int y, int ax, int ay, int life) { for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, ax, ay, t, life, life }; return; } }
 static void burst(int t, int x, int y) { for (int i = 0; i < 6; i++) spark(t, x + (i & 1) * 6, y + (i & 2) * 3, (i & 1 ? 1 : -1) * (8 + (int)(rnd() & 15)), -20 - (int)(rnd() & 31), 34); }
 static void ring(int x, int y) { for (int i = 0; i < 6; i++) { static const signed char c[6][2] = { { 20, 0 }, { 10, 17 }, { -10, 17 }, { -20, 0 }, { -10, -17 }, { 10, -17 } }; spark(P_STAR, x, y, c[i][0], c[i][1], 18); } }
@@ -18,6 +18,7 @@ static Ent *spawn(int t, int x, int y) { for (Ent *e = g.ent; e < g.ent + NE; e+
 static void earn(int n, int x, int y) { score += n; if (n >= 5) for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, n, -10, P_NUM, 44, 44 }; return; } }
 static void oneup(void) { if (lives < 99) lives++; sfx(S_LIFE); }
 static void getfish(void) { fishes++; score++; sfx(S_FISH); if (fishes >= 50) { fishes -= 50; oneup(); } }
+static void grab(int c, int r) { int e = map[c * ROWS + r]; put(c, r, B_EMPTY); ring(c * 16 + 4, r * 16 + 4); if (e == B_GOLD) { gold |= goldbit(c); earn(50, c * 16, r * 16 - 8); sfx(S_GOLD); burst(P_STAR, c * 16 + 4, r * 16 + 4); } else getfish(); }
 static void beaten(Ent *e, int by);
 static int strike(int x, int y, int giant) {                            // a paw, a head or a pounce meets a block
     if (!in(x, y)) return 0;
@@ -140,12 +141,13 @@ static void cat(void) {
     }
     g.wasair = !g.ground; g.Y = Y;
     if (Y > ROWS * 16 + 2) { g.dead = 2; if (theme != 0 && theme != 2) { sfx(S_SPLASH); for (k = 0; k < 8; k++) spark(P_DROP, X + k * 2, DEEP + 2, k * 8 - 28, -50 - (int)(rnd() & 15), 40); } return; }
-    // what the cat is touching
+    // what the cat is touching. A giant reaches a lot further
+    if (g.mega) for (int c = (X - 12) >> 4; c <= (X + 27) >> 4; c++) for (int r = MAX_((Y - 38) >> 4, 0); r <= (Y + 13) >> 4; r++) if (c >= 0 && c < width && r < ROWS && KINDS[map[c * ROWS + r]] & FISHY) grab(c, r);
     if (in(X + 7, 208) && *cellp(X + 7, 208) == B_BELL && Y > 120) { put((X + 7) >> 4, 13, B_EMPTY); g.check = X >> 4; sfx(S_BELL); earn(5, X, Y - 16); burst(P_STAR, X, Y); }
     for (k = -3; k < 16; k += 8) {
         e = kind(X + 7, Y + k); if (!(e & (FISHY | HURTS))) continue;
         if (e & HURTS) { if (k > 8 && ((Y + 13) & 15) > 5) hurt(); }
-        else { int c = (X + 7) >> 4, r = (Y + k) >> 4; e = map[c * ROWS + r]; put(c, r, B_EMPTY); ring(c * 16 + 4, r * 16 + 4); if (e == B_GOLD) { gold |= goldbit(c); earn(50, c * 16, r * 16 - 8); sfx(S_GOLD); burst(P_STAR, c * 16 + 4, r * 16 + 4); } else getfish(); }
+        else grab((X + 7) >> 4, (Y + k) >> 4);
     }
     if (in(X + 7, 208) && *cellp(X + 7, 208) == B_POST && Y > 88) {        // the scratching post: the higher, the better
         g.won = 1; g.posth = CLAMP_((208 - Y) / 16, 0, 7); g.vx = g.vy = 0; g.mega = g.pounce = g.flip = g.wall = 0; g.px = (((X + 7) & ~15) - 6) << 4; g.X = g.px >> 4; g.face = 0;
@@ -222,7 +224,8 @@ static void entities(void) {
         dx = e->x - X; dy = e->y - Y; if (g.dead || g.won) continue;
         if (t <= E_CHEESE && g.mega && dx < 30 && dx > -30 && dy < 18 && dy > -44) { beaten(e, 1); g.shake = 4; continue; }
         if (t <= E_CHEESE && g.swipe > 5 && dy > -16 && dy < 16 && (g.face ? dx < 3 && dx > -30 : dx > -3 && dx < 30)) { g.swipe = 5; if (t == E_CHEESE || !--e->hp) beaten(e, 1); else { e->x += g.face ? -14 : 14; e->st = 0; sfx(S_HIT); spark(P_STAR, e->x + 4, e->y, 0, 0, 12); } continue; }
-        if (dx > 13 || dx < -13 || dy < -13 || dy > 17) continue;
+        int big = g.mega && t >= E_MILK && t <= E_TUNA && dx < 30 && dx > -30 && dy < 18 && dy > -48;
+        if (!big && (dx > 13 || dx < -13 || dy < -13 || dy > 17)) continue;
         if (t >= E_MILK && t <= E_TUNA) { if (e->age < 16 && !e->st) continue; e->t = 0; take(t); continue; }
         if (t != E_CHEESE && ((g.vy > 0 && dy > 4) || g.pounce)) {
             int hard = g.pounce; g.vy = keys & K_A ? -60 : -40; g.sprung = 0; g.ground = 0; g.pounce = g.spin = 0;

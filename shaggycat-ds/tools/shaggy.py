@@ -108,3 +108,10 @@ def anims(m):
         return {'root':((-10*g+4*d,0,0),(0,.16*g+.02*d,0)),'hip':(-34*g-6*d,0,0),'chest':(34*g+6*d,0,0),'head':(16*g-16*d,0,0),'fuL':(-76*g-14*d,0,16*d),'fuR':(-76*g-14*d,0,-16*d),'fdL':(96*g+4*d,0,0),'fdR':(96*g+4*d,0,0),'huL':(-46*g+10*d,0,16*d),'huR':(-46*g+10*d,0,-16*d),'hdL':(78*g-6*d,0,0),'hdR':(78*g-6*d,0,0),'earL':(-26*g+14*d,0,14*d),'earR':(-26*g+14*d,0,-14*d),**tail(30*g+16*d,24*g-10*d)}
     def dive(t): return {'':((6,0,0),(0,0,0)),'head':(-10,0,0),'fuL':(-86,0,10),'fuR':(-86,0,-10),'huL':(82,0,8),'huR':(82,0,-8),'hdL':(8,0,0),'hdR':(8,0,0),'earL':(-34,0,0),'earR':(-34,0,0),**tail(-46,-16,8*S(t))}
     m.anim('dive',6,dive); m.anim('slam',12,slam,False)
+    def grip(t):                                                               # flat against a trunk or a wall: one front paw and the hind paw across from it reach at a time
+        g=S(t); k=C(t); return {'':((-88,0,4*g),(0,0,0)),'hip':(-6,0,-7*g),'chest':(4,0,7*g),'head':(38,0,-4*g),'fuL':(-34-34*g,0,14),'fuR':(-34+34*g,0,-14),'fdL':(16+20*max(0,k),0,0),'fdR':(16+20*max(0,-k),0,0),'huL':(8+32*g,0,16),'huR':(8-32*g,0,-16),'hdL':(20+34*max(0,-k),0,0),'hdR':(20+34*max(0,k),0,0),'earL':(-14,0,0),'earR':(-14,0,0),**tail(46,10,16*g)}
+    m.anim('grip',16,grip)
+    def claw(t):                                                               # rears up, right paw across, then the left one
+        up=smooth(0,.16,t)*(1-smooth(.78,1,t)); a=smooth(.12,.34,t); b=smooth(.44,.66,t); tw=(-1+2*a-1.9*b)*up; r=smooth(0,.12,t)*(1-smooth(.40,.52,t)); l=smooth(.36,.48,t)*(1-smooth(.74,.95,t))
+        return {'':((-30*up,-30*tw,0),(0,.05*up,.16*up*max(a,b))),'chest':(-8*up,-16*tw,0),'head':(26*up,22*tw,0),'fuR':(-108*r+10*l,52*(1-2*a)*r*-1,-26*(1-a)*r),'fdR':(-22*r*a,0,0),'fuL':(-108*l+10*r,52*(1-2*b)*l,26*(1-b)*l),'fdL':(-22*l*b,0,0),'huL':(26*up,0,8*up),'huR':(26*up,0,-8*up),'hdL':(10*up,0,0),'hdR':(10*up,0,0),'earL':(-28*up,0,0),'earR':(-28*up,0,0),**tail(-6*up,8*up,-30*tw)}
+    m.anim('claw',14,claw,False)

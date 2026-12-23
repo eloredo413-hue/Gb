@@ -30,8 +30,12 @@ void ui_init(const u16 *icop, const void *icot, int nico, const char *font, cons
     oamInit(&oamMain, SpriteMapping_1D_32, false); oamInit(&oamSub, SpriteMapping_1D_32, false); hud_begin(); hud_end(); e_hook = vb;
 }
 // ------------------------------------------------------------------ the lower screen
-static void show(int x, int y, int w, int h) { gx_wait(); DC_FlushRange(base, 256 * 384); for (int i = y; i < y + h; i++) dmaCopyHalfWords(3, base + i * 256 + x, sub + i * 256 + x, w * 2); }
+static u16 *front, *back; static int hy, hh_;
+static void show(int x, int y, int w, int h) { if (sub == back) { for (int i = y; i < y + h; i++) memcpy(sub + i * 256 + x, base + i * 256 + x, w * 2); return; } gx_wait(); DC_FlushRange(base, 256 * 384); for (int i = y; i < y + h; i++) dmaCopyHalfWords(3, base + i * 256 + x, sub + i * 256 + x, w * 2); }
 void ui_panel(const void *lz) { u8 *b = malloc(lzsize(lz) + 4); unlz(lz, b); u16 *p = (u16 *)b; for (int i = 0; i < 256 * 192; i++) base[i] = p[b[512 + i]] | BIT(15); free(b); show(0, 0, 256, 192); }
+// between these two, rows y .. y + h are drawn out of sight and then shown at once: no flicker
+void ui_hold(int y, int h) { if (!back) back = malloc(256 * 192 * 2); if (!back || sub == back) return; front = sub; hy = y; hh_ = h; memcpy(back + y * 256, front + y * 256, h * 512); sub = back; }
+void ui_show(void) { if (!back || sub != back) return; sub = front; gx_wait(); DC_FlushRange(back + hy * 256, hh_ * 512); dmaCopyWords(3, back + hy * 256, sub + hy * 256, hh_ * 512); }
 void ui_photo(const void *lz) { unlz(lz, base); show(0, 0, 256, 192); }
 void ui_clear(int x, int y, int w, int h) { show(x, y, w, h); }
 void ui_rect(int x, int y, int w, int h, u32 c) { u16 v = COL5(c) | BIT(15); for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) sub[j * 256 + i] = v; }

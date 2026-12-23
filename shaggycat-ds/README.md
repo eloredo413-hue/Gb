@@ -3,7 +3,7 @@
 Two games with the same tuxedo cat, new pictures and new music. They keep the worlds of the Game Boy games and take the bright, rounded look of DS platform games. All characters, pictures and tunes are original.
 
 ## New Shaggy Cat (`new/newshaggycat.nds`): 2.5D
-Models in 3D on a side view; the ground and blocks are flat painted tiles (`tools/tiles.py`), enemies and scenery are sprites made from detailed 3D models (`tools/sprites.py`). 6 worlds, 12 stages and the Rat King, 36 golden fish, an island map in 3D, and a spare item to drop from the lower screen.
+Models in 3D on a side view; the ground and blocks are flat painted tiles (`tools/tiles.py`), enemies are sprites made from detailed 3D models (`tools/sprites.py`), scenery is in 3D (`tools/props.py`). 6 worlds, 12 stages and the Rat King, 36 golden fish, an island map in 3D, and a spare item to drop from the lower screen.
 
 | Button | |
 |---|---|
@@ -19,17 +19,18 @@ The worlds again as open places. Cardboard boxes in the yard lead to a garden hi
 | Button | |
 |---|---|
 | D-pad | run |
-| B | jump; three in a row go higher and higher |
-| A | swipe; while running or in the air: dive |
+| B | jump; again right on landing: a higher one, and a somersault as the third |
+| A | swipe, he turns to whatever is near; while running or in the air: dive |
+| A, then B | up again out of a dive |
 | R | crouch; in the air: land with a bang |
 | R, then B | backflip; while running: long jump |
 | B at a wall | wall jump |
 | L | camera behind the cat |
 | X, Y | turn the camera |
-| Select | map or list of golden fish |
+| Select | map, list of golden fish, list of moves |
 | Start | pause |
 
-Poles, tree trunks, ivy and curtains can be climbed, ledges can be held. In water B swims up and R dives.
+Poles, tree trunks, ivy and curtains can be climbed, ledges can be held; whoever hangs about too long slides down. In water A dives, B swims up and leaps out. The front door of the house in the yard is open: inside are a basket that heals and a shelf for the golden fish.
 
 Both save by themselves: to a file on a flashcard with an SD card, otherwise to the cartridge's own memory.
 

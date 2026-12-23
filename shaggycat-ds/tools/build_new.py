@@ -10,7 +10,7 @@ def cached(n,f,*src):
     if not os.path.exists(p) or os.path.getmtime(p)<t: pickle.dump(f(),open(p,'wb'))
     return pickle.load(open(p,'rb'))
 # ------------------------------------------------------------------ models
-GR=[('cat',['cat'],128,256),('foes','mouse crow robo spider dog crab puffer frog bat'.split(),256,256),('king',['king'],256,128),('items',props.ITEMS,128,256),('small',props.SMALL,64,64)]+[(f'scene{i}',list(s),256,128) for i,s in enumerate(props.SCENE)]
+GR=[('cat',['cat'],128,256),('foes','mouse crow robo spider dog crab puffer frog bat'.split(),256,256),('king',['king'],256,128),('items',props.ITEMS,128,256)]+[(f'scene{i}',list(s),256,128) for i,s in enumerate(props.SCENE)]+[(f'more{i}',list(s),128,128) for i,s in enumerate(props.MORE)]
 def models(g):
     k,L,w,h=g; at,ms=build([shaggy.cat if n=='cat' else getattr(foes,n) if hasattr(foes,n) and k in('foes','king') else getattr(props,n) for n in L],w,h); return [(n,m.pack()) for n,m in zip(L,ms)],texture(at)
 def allmodels():
@@ -22,10 +22,10 @@ def softland(C,T):
 if __name__=='__main__':
     R=cached('models',allmodels,'kit.py','props.py','foes.py','shaggy.py'); seen=set()
     for (k,L,_,_),(ms,t) in zip(GR,R):
-        if k in('foes','small'): continue                                            # these are drawn as sprites
+        if k=='foes': continue                                            # these are drawn as sprites
         O.lz('T_'+k,t)
         for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
-    O.raw('#define NPROP 6\nstatic const u32 *const PROPS[6][6]={'+','.join('{'+','.join('M_'+(n if f'scene{i}'==[g[0] for g in GR if n in g[1]][0] else n+f'_scene{i}') for n in s)+'}' for i,s in enumerate(props.SCENE))+'};\nstatic const u8 *const T_scene[6]={'+','.join(f'T_scene{i}' for i in range(6))+'};')
+    O.raw('static const u32 *const MORE[6][3]={'+','.join('{'+','.join('M_'+n for n in s)+'}' for s in props.MORE)+'};\nstatic const u8 *const T_more[6]={'+','.join(f'T_more{i}' for i in range(6))+'};\nstatic const u32 *const PROPS[6][6]={'+','.join('{'+','.join('M_'+(n if f'scene{i}'==[g[0] for g in GR if n in g[1]][0] else n+f'_scene{i}') for n in s)+'}' for i,s in enumerate(props.SCENE))+'};\nstatic const u8 *const T_scene[6]={'+','.join(f'T_scene{i}' for i in range(6))+'};')
     SP=cached('sprites',sprites.allofthem,'sprites.py','raster.c','foes.py','kit.py','shaggy.py'); rows=[]
     for r in SP: t,(w,h,per,foot,acts,N),_=sprites.sheet(r); O.bin('SP_'+r[0],t); acts=(acts*2)[:2]; rows.append(f'{{{w},{h},{per},{foot},{N if r[0] not in("spider","crab") else 0},{{'+','.join('{%d,%d,%d}'%a for a in acts)+'}}')
     O.raw('typedef struct { u8 w, h, per, foot, n; struct { u8 at, n, len; } a[2]; } Sheet;      // n: pictures in all, the last two are for turning round; 0: he always looks at us\nstatic const Sheet SHEET[10]={{0},'+','.join(rows)+'};\nstatic const u8 *const T_spr[10]={0,'+','.join('SP_'+r[0] for r in SP)+'};')
@@ -35,10 +35,11 @@ if __name__=='__main__':
         from multiprocessing import Pool
         with Pool(4) as p: return p.map(soft.far,range(6),1),p.map(soft.near,range(6),1),p.map(soft.ground,range(6),1)
     FAR,NEAR,GRD=cached('paint',paint,'soft.py')
-    SC=cached('scenes',sprites.scenes,'sprites.py','raster.c','props.py','kit.py'); O.raw('typedef struct { u8 u, v, w, h; s16 fx, fy; } Piece2;      // scenery: place on the picture, size, the point it stands on\nstatic const Piece2 PIECE[6][6]={'+','.join('{'+','.join('{%d,%d,%d,%d,%d,%d}'%tuple(int(v) for v in q) for q in r[1])+'}' for r in SC)+'};')
     O.bin('T_tiles',tiles.a3i5(tiles.sheet()))
-    for t in range(6): O.bin(f'T_piece{t}',SC[t][0]); O.bin(f'T_edge{t}',tiles.a3i5(tiles.edges(t,GRD[t])))
-    for n in('piece','edge'): O.raw(f'static const u8 *const T_{n}[6]={{'+','.join(f'T_{n}{i}' for i in range(6))+'};')
+    for t in range(6): O.bin(f'T_edge{t}',tiles.a3i5(tiles.edges(t))); O.bin(f'T_ends{t}',rgbtex(*tiles.ends(t,GRD[t]),256))
+    for t in tiles.WAVE: O.bin(f'T_water{t}',tiles.a3i5(tiles.water(t)))
+    O.raw('static const u8 *const T_water[6]={0,T_water1,0,T_water3,T_water4,T_water5};')
+    for n in('ends','edge'): O.raw(f'static const u8 *const T_{n}[6]={{'+','.join(f'T_{n}{i}' for i in range(6))+'};')
     for t in range(6):
         for n,c in zip('fill lip top brick plank'.split(),GRD[t]): n!='top' and O.bin(f'G_{n}{t}',rgbtex(c,None,64))
     for n in 'fill lip brick plank'.split(): O.raw(f'static const u8 *const GT_{n}[6]={{'+','.join(f'G_{n}{i}' for i in range(6))+'};')

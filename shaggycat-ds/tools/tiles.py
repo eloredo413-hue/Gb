@@ -54,28 +54,34 @@ def spring():
 def sheet():
     S=np.zeros((64,64,4)); P=lambda x,y,q:S.__setitem__((slice(y,y+q.shape[0]),slice(x,x+q.shape[1])),q)
     P(0,0,box()); [P(16*(i+1),0,box(i)) for i in range(3)]; P(0,16,box(used=True)); P(16,16,crate()); P(32,16,spikes()); P(48,16,spring()); P(0,32,plank(16,True)); P(16,32,plank(32)); return S
-LIPH=[13,11,14,10,11,12]
-def edges(t,G):
-    """what finishes the ground of a world. 64 x 32: shade at the left, right, lower and upper side; below it the round ends of the top layer for each of four places"""
-    S=np.zeros((32,64,4)); b=soft.C(soft.FILL[t][1]); ink=soft.deep(b)/255*.5; al=[1,.50,.34,.20,.09]
+def edges(t):
+    """shade along the left, right, lower and upper side of the ground, 64 x 16"""
+    S=np.zeros((16,64,4)); ink=soft.deep(soft.C(soft.FILL[t][1]))/255*.5; al=[1,.50,.34,.20,.09]
     for k in range(4):
-        for d,a in enumerate(al):
-            s=(slice(0,16),k*16+(d if k==0 else 15-d)) if k<2 else ((15-d if k==2 else d),slice(k*16,k*16+16))
-            if k==3 and d: a=0
-            S[s]=np.append(ink,a)
-    lip=np.asarray(G[1],float)/255; h=LIPH[t]; n=4                            # n dots stand out over the side
-    for u in range(4):
-        for y in range(h):
-            for x in range(8):
-                r=3.6; cx,cy=max(0,r-x-.5),max(0,r-y-.5,y+.5-(h-r)); d=np.hypot(cx,cy)-r
-                if d>.2: continue
-                c=lip[y,(u*16+x-n)%64]; e=x==0 or (d>-.9 and (x<2 or y>h-2)); S[16+y,u*8+x]=np.append(c*.42+ink*.25 if e else c,1)
-        S[16:32,32+u*8:40+u*8]=0
-        for y in range(h):
-            for x in range(8):
-                if S[16+y,u*8+x,3]>0: c=lip[y,(u*16+16+n-1-x)%64]; e=x==0 or (np.hypot(max(0,3.6-x-.5),max(0,3.6-y-.5,y+.5-(h-3.6)))-3.6>-.9 and (x<2 or y>h-2)); S[16+y,32+u*8+7-x]=np.append(c*.42+ink*.25 if e else c,1)
+        for d,a in enumerate(al): S[(slice(0,16),k*16+(d if k==0 else 15-d)) if k<2 else ((15-d if k==2 else d),slice(k*16,k*16+16))]=np.append(ink,a if k<3 or not d else 0)
     return S
+def ends(t,G):
+    """the last piece of the top layer, its corner round: at the left, at the right, on both sides; for each of four places. 64 x 48 -> colours, solid"""
+    lip=np.asarray(G[1],float); ink=soft.deep(soft.C(soft.FILL[t][1]))*.5; C=np.zeros((64,64,3)); M=np.zeros((64,64),bool); r=5.
+    for k in range(3):
+        for y in range(16):
+            for x in range(64):
+                q=x%16; d=[q+.5 if k!=1 else 99,15.5-q if k!=0 else 99]; e=99; out=False
+                for v in d:
+                    w=v
+                    if v<r and y+.5<r: w=r-np.hypot(r-v,r-y-.5); out|=w<0
+                    e=min(e,w)
+                c=lip[y,x]; a=1 if e<1.05 else .42 if e<2 else .24 if e<3 else .10 if e<4 else 0; C[k*16+y,x]=c*(1-a)+ink*a; M[k*16+y,x]=not out
+    return C,M
+WAVE={1:('d8f6ff','68c8ff','2088e8','1458b8'),3:('d8f6ff','58c0f8','1880e0','1050b0'),4:('ecffc8','90dc70','3c9850','1c5c40'),5:('ffffff','a8e4ff','58acec','3078c0')}
+def water(t):
+    """64 x 64, goes on at both sides: foam, a pale edge, then deeper and deeper with bands of light"""
+    foam,pale,mid,deep_=[np.array(H(c))/255. for c in WAVE[t]]; n=4; y,x=(np.mgrid[0:64*n,0:64*n]+.5)/n; w=2*np.pi/64
+    s=5+1.7*np.sin(x*w*2)+.9*np.sin(x*w*3+1.); d=y-s; g=np.clip(d/34,0,1)[...,None]; c=np.where(g<.4,pale+(mid-pale)*(g/.4),mid+(deep_-mid)*(g-.4)/.6); a=.74+.16*g[...,0]
+    for k,(v,m,ph,th) in enumerate(((13,2,0,1.0),(22,3,2,.9),(33,2,4,.8))): b=np.abs(y-s*.3-v-1.6*np.sin(x*w*m+ph))<th*np.clip(np.sin(x*w*(k+1)+ph)*1.4,0,1); c=np.where(b[...,None],c+(foam-c)*.42,c)
+    c=np.where((d<3.2)[...,None],pale+(foam-pale)*.35,c); a=np.where(d<3.2,.86,a); c=np.where((d<1.5)[...,None],foam,c); a=np.where(d<1.5,1,a); a=np.where(d<-.4,0,a)
+    A=a.reshape(64,n,64,n).mean((1,3)); C=(c*a[...,None]).reshape(64,n,64,n,3).mean((1,3))/np.maximum(A,1e-3)[...,None]; return np.concatenate([C,A[...,None]],-1)
 if __name__=='__main__':
-    import pickle; G=pickle.load(open('../build/paint.pkl','rb'))[2]; W=Image.new('RGB',(64*3+8,64*2+8),(120,200,250)); A=[sheet()]+[edges(t,G[t]) for t in range(6)]; 
+    import pickle; G=pickle.load(open('../build/paint.pkl','rb'))[2]; W=Image.new('RGB',(64*3+8,64*2+8),(120,200,250)); A=[sheet()]+[np.concatenate([ends(t,G[t])[0]/255,ends(t,G[t])[1][...,None]],-1) for t in range(6)]; 
     for i,s in enumerate(A): m=Image.fromarray(np.uint8(np.clip(s,0,1)*255)); W.paste(m,((0,0) if i==0 else (68+(i-1)%2*66,(i-1)//2*34)),m)
     W.resize((W.width*6,W.height*6),0).save('/tmp/claude-0/s/341932493820/scratchpad/x.png')

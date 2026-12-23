@@ -2,7 +2,7 @@
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 Cam cam; Mtx camrot; int e_texused, e_palused, e_polys; volatile int vbl; u32 held, down; int tx, ty, tdown, theld;
 static volatile u32 tapped;
-static struct { u32 fmt, pal; } tex[64]; static int ntex, bound; static struct { int n, at, pat; } marks[8]; static int nmark;
+static struct { u32 fmt, pal; u8 su, sv; } tex[128]; static int texm; static int ntex, bound; static struct { int n, at, pat; } marks[8]; static int nmark;
 static V3 eye; static int tanh_;
 void gx_wait(void) { while (DMA_CR(0) & DMA_BUSY); }
 #ifdef COUNT                                              // tests: how much of the picture memory one picture asks for
@@ -52,9 +52,12 @@ int e_tex(const void *lz, int rep) {
     vramSetBankA(VRAM_A_TEXTURE_SLOT0); vramSetBankB(VRAM_B_TEXTURE_SLOT1); vramSetBankE(VRAM_E_TEX_PALETTE);
     tex[ntex].fmt = e_texused >> 3 | (rep & 3) << 16 | l2(w) << 20 | l2(hh) << 23 | fmt << 26 | key << 29; tex[ntex].pal = e_palused >> 4;
     e_texused = (e_texused + len + 7) & ~7; e_palused = (e_palused + nc * 2 + 15) & ~15; free(b); bound = -2;
-    return ntex++;
+    tex[ntex].su = tex[ntex].sv = 0; return ntex++;
 }
-void e_bind(int t) { if (t == bound) return; gx_wait(); GFX_TEX_FORMAT = t < 0 ? 0 : tex[t].fmt; if (t >= 0) GFX_PAL_FORMAT = tex[t].pal; bound = t; }
+int e_small(const void *lz, int su, int sv) { int t = e_tex(lz, 3); if (t >= 0) tex[t].su = su, tex[t].sv = sv, tex[t].fmt |= 1u << 30; return t; }      // a smaller version of a surface: the same numbers in the lists, halved su and sv times
+void e_bind(int t) { if (t == bound) return; gx_wait(); GFX_TEX_FORMAT = t < 0 ? 0 : tex[t].fmt; if (t >= 0) GFX_PAL_FORMAT = tex[t].pal; bound = t;
+    if (t >= 0 && tex[t].fmt >> 30 && texm != (tex[t].su | tex[t].sv << 4)) { texm = tex[t].su | tex[t].sv << 4; MATRIX_CONTROL = GL_TEXTURE; for (int i = 0; i < 16; i++) MATRIX_LOAD4x4 = i == 0 ? ONE >> tex[t].su : i == 5 ? ONE >> tex[t].sv : i == 10 || i == 15 ? ONE : 0; MATRIX_CONTROL = GL_MODELVIEW; }
+}
 // ------------------------------------------------------------------ matrices
 void m_euler(Mtx *o, V3 p, int rx, int ry, int rz, int s) {  // z first, then x, then y
     int cx = cosq(rx), sx = sinq(rx), cy = cosq(ry), sy = sinq(ry), cz = cosq(rz), sz = sinq(rz); int *m = o->m;
@@ -103,7 +106,7 @@ void e_begin(void) {
     MATRIX_CONTROL = GL_MODELVIEW; load43(camrot.m); MATRIX_STORE = 0;
 }
 int e_lim = 3600, e_usep, e_usev;                                         // how much may be asked for: follows what the DS could really keep (2048 faces, 6144 corners)
-void e_end(void) { gx_wait(); while (GFX_STATUS & BIT(27)); int p = GFX_POLYGON_RAM_USAGE, v = GFX_VERTEX_RAM_USAGE; if (p > 1880 || v > 5600) e_lim = MAX(1200, MIN(e_lim, e_polys) * 15 / 16); else if (p < 1700 && v < 5100 && e_lim < e_polys + 400) e_lim += 20; e_usep = p; e_usev = v; GFX_FLUSH = GL_WBUFFERING | GL_TRANS_MANUALSORT; }
+void e_end(void) { gx_wait(); while (GFX_STATUS & BIT(27)); int p = GFX_POLYGON_RAM_USAGE, v = GFX_VERTEX_RAM_USAGE; if (p > 1960 || v > 5850) e_lim = MAX(1000, MIN(e_lim, e_polys) * 13 / 16); else if (p > 1820 || v > 5400) e_lim = MAX(1200, MIN(e_lim, e_polys) * 15 / 16); else if (p < 1600 && v < 4700 && e_lim < e_polys + 300) e_lim += 8; e_usep = p; e_usev = v; GFX_FLUSH = GL_WBUFFERING | GL_TRANS_MANUALSORT; }
 void e_poly(int alpha, int id, int fl) {
     gx_wait(); GFX_POLY_FORMAT = (fl & F_FLAT ? 0 : POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1) | (fl & F_TWO ? POLY_CULL_NONE : fl & F_MIRROR ? POLY_CULL_FRONT : POLY_CULL_BACK) | (fl & F_FOG && fogon ? POLY_FOG : 0) | POLY_ALPHA(alpha) | POLY_ID(id) | (alpha < 31 ? 0 : 1 << 11);
 }
@@ -155,24 +158,16 @@ int e_seen(V3 p, int r) {
     if (ABS(q.x) > hx || ABS(q.y) > hy) return 0;
     return MAX(z, 1);
 }
+int e_half;                                                               // pictures shown dot for dot are read in the middle of their dots, or a neighbour shows at the rim
 void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id) {
     if (alpha < 1) return;
     V3 q; toview(p, &q); if (q.z > -cam.near) return;
     int c = cosq(rot), s = sinq(rot); e_poly(alpha, id, F_FLAT | F_TWO);
     int m[12] = { mulq(w, c), mulq(w, s), 0, -mulq(h, s), mulq(h, c), 0, 0, 0, ONE, q.x, q.y, q.z }; load43(m);
     GFX_COLOR = COL5(col); GFX_BEGIN = GL_QUADS;
-    GFX_TEX_COORD = TEXTURE_PACK(u0 << 4, v1 << 4); e_vtx(-2048, -2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u1 << 4, v1 << 4); e_vtx(2048, -2048, 0);
-    GFX_TEX_COORD = TEXTURE_PACK(u1 << 4, v0 << 4); e_vtx(2048, 2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u0 << 4, v0 << 4); e_vtx(-2048, 2048, 0);
-}
-// ------------------------------------------------------------------ shadows: a drum round the floor; the DS darkens what lies inside it, so ledges, slopes and steps all come out right
-static void drum(void) {
-    static const s16 C[9][2] = { { 4096, 0 }, { 2896, 2896 }, { 0, 4096 }, { -2896, 2896 }, { -4096, 0 }, { -2896, -2896 }, { 0, -4096 }, { 2896, -2896 }, { 4096, 0 } };
-    GFX_COLOR = 0; GFX_BEGIN = GL_QUAD_STRIP; for (int i = 0; i < 9; i++) { e_vtx(C[i][0], -4096, C[i][1]); e_vtx(C[i][0], 4096, C[i][1]); }
-    GFX_BEGIN = GL_QUADS; for (int i = 1; i < 7; i += 2) { const s16 *a = C[0], *b = C[i], *c = C[i + 1], *d = C[i + 2]; if (i == 7) d = C[0]; e_vtx(a[0], 4096, a[1]); e_vtx(d[0], 4096, d[1]); e_vtx(c[0], 4096, c[1]); e_vtx(b[0], 4096, b[1]); e_vtx(b[0], -4096, b[1]); e_vtx(c[0], -4096, c[1]); e_vtx(d[0], -4096, d[1]); e_vtx(a[0], -4096, a[1]); }
-}
-void e_shadow(V3 p, int r, int h, int alpha, int id) {    // r: how wide, h: how far above and below p; id: of the one who casts it, he stays bright
-    Mtx m = { { r, 0, 0, 0, h, 0, 0, 0, r, p.x, p.y, p.z } }; e_bind(-1); e_world(&m); 
-    GFX_POLY_FORMAT = 3 << 4 | POLY_CULL_FRONT | POLY_ALPHA(alpha) | POLY_ID(0); drum(); GFX_POLY_FORMAT = 3 << 4 | POLY_CULL_BACK | POLY_ALPHA(alpha) | POLY_ID(id); drum(); e_polys += 14;
+    int ku = u1 > u0 ? e_half : -e_half, kv = v1 > v0 ? e_half : -e_half; u0 = (u0 << 4) + ku; u1 = (u1 << 4) + ku; v0 = (v0 << 4) + kv; v1 = (v1 << 4) + kv;
+    GFX_TEX_COORD = TEXTURE_PACK(u0, v1); e_vtx(-2048, -2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u1, v1); e_vtx(2048, -2048, 0);
+    GFX_TEX_COORD = TEXTURE_PACK(u1, v0); e_vtx(2048, 2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u0, v0); e_vtx(-2048, 2048, 0);
 }
 // ------------------------------------------------------------------ the machine
 void (*e_hook)(void);

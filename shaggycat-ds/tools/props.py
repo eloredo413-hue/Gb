@@ -61,7 +61,6 @@ def face(at):
     import shaggy; m=Model(at); g=lambda f,s=.62:(lambda u,v:(f(u,v)-shaggy.HC)*s)
     m.surf(g(shaggy.headf),12,8,lambda P,N,A,B:shaggy.headpaint(P/.62+shaggy.HC,N,A,B),(32,32)); m.surf(g(limb([(.215,1.20,.42),(.245,1.36,.42),(.285,1.53,.40)],[(.145,.075),(.095,.05),(.008,.008)],ref=(-.15,0,1))),5,2,plain('3b3868'),(8,8),twin=True)
     m.surf(g(lambda u,v:shaggy.HC+(shaggy.headf(u,v)-shaggy.HC)*1.012),2,3,lambda P,N,A,B:shaggy.eyepaint('open')(P/.62+shaggy.HC,N,A,B),(24,24),sym=False,twin=True,cols=np.linspace(.018,.158,3),rows=np.linspace(.36,.70,4)); return m
-def crates(at): return crate(at,1)
 def crate(at,small=0):
     """boards in a nailed frame with a brace across"""
     a,b,ln,hi,fr=[rgb(x) for x in('d08840','a86428','4c2410','f0b468','e8a450')]
@@ -116,13 +115,15 @@ def boxq(at,used=0,small=0):
             for z in(1,-1): P=[np.array(p,float) for p in((x*i,y*i,z*.5),(x*.5,y*i,z*i),(x*i,y*.5,z*i))]; P=P if np.cross(P[1]-P[0],P[2]-P[0])@sum(P)>0 else P[::-1]; m.face([P[0]+C_,P[1]+C_,P[2]+C_,P[2]+C_],None,(4,4),share=sh['LT' if y>0 else 'DK'])
     return m
 def used(at): return boxq(at,1)
-def boxs(at): return boxq(at,0,1)
-def useds(at): return boxq(at,1,1)
 def carton(at):
-    m=Model(at); p=when(coat('c89058','dca870','946038',10,3,.9),lambda P,N,A,B:np.abs(A-.5)<.07,'e8c890'); m.box((0,.42,0),(1.36,.84,1.0),p,(32,24),skip='td'); m.surf(lambda u,v:np.stack(np.broadcast_arrays((np.asarray(u)-.5)*1.36,.84-.42*np.asarray(v),.5-1.0*np.asarray(v)),-1),1,1,flat('4a2c20'),(8,8),sym=False,hard=True)
-    q=coat('dca870','ecc088','a87040',8,3,.9); sh=None
-    for s in(1,-1): M=rot(0,0,-s*34); sh=m.box((s*.86,.98,0),(.44,.03,1.0),q,(16,16),M=M,share=sh)
-    m.box((0,1.0,-.60),(1.3,.36,.03),q,(16,16),M=rot(-24),share=sh); return m
+    """an open cardboard box: walls with an inside, four flaps folded out from the rim"""
+    m=Model(at); card=coat('cc9860','dcac74','b8844c',8,3,.92); tape='ecd4a4'; X,Y,Z=.68,.84,.50
+    paw=lambda P,N,A,B:(np.hypot((A-.5)*1.5,B-.36)<.13)|np.any([np.hypot((A-.5-x)*1.5,B-y)<.055 for x,y in((-.15,.52),(-.055,.61),(.055,.61),(.15,.52))],0)
+    front=when(when(card,lambda P,N,A,B:(np.abs(A-.5)<.05)&(B>.78),tape),paw,'8c5c30'); m.box((0,Y/2,0),(2*X,Y,2*Z),front,(24,16),skip='td',paints={'l':when(card,lambda P,N,A,B:(np.abs(A-.5)<.07)&(B>.7),tape),'r':when(card,lambda P,N,A,B:(np.abs(A-.5)<.07)&(B>.7),tape)})
+    ins=lambda P,N,A,B:rgb('a87444')*(.45+.55*np.asarray(B)[...,None]); x,z=X-.02,Z-.02; q=m.face([(x,.03,z),(-x,.03,z),(-x,Y,z),(x,Y,z)],ins,(8,8)); [m.face(F,ins,(8,8),share=q) for F in([(-x,.03,-z),(x,.03,-z),(x,Y,-z),(-x,Y,-z)],[(-x,.03,z),(-x,.03,-z),(-x,Y,-z),(-x,Y,z)],[(x,.03,-z),(x,.03,z),(x,Y,z),(x,Y,-z)])]
+    m.face([(-x,.03,z),(x,.03,z),(x,.03,-z),(-x,.03,-z)],flat('5c3c24'),(4,4)); fl=when(card,lambda P,N,A,B:B>.93,'b07c48'); sh=None
+    for s,dn in((1,.10),(-1,.02)): F=[(s*X,Y,s*Z),(s*X,Y,-s*Z),(s*(X+.36),Y+dn,-s*Z),(s*(X+.36),Y+dn,s*Z)]; sh=m.face(F,fl,(16,8),double=True) if sh is None else m.face(F,fl,(24,14),share=sh,double=True)
+    m.face([(X,Y,-Z),(-X,Y,-Z),(-X,Y+.30,-Z-.24),(X,Y+.30,-Z-.24)],fl,(16,8),share=sh,double=True); m.face([(-X,Y,Z),(X,Y,Z),(X,Y-.26,Z+.24),(-X,Y-.26,Z+.24)],fl,(24,14),share=sh,double=True); return m
 def post(at):
     """the end of a stage: a scratching post"""
     m=Model(at,dict(base=(None,(0,0,0)),flag=(None,(0,6.6,0)))); rope=lambda P,N,A,B:np.where((((B*24+A*2)%1)<.26)[...,None],rgb('b07838'),rgb('e8c080')); car=coat('4878d8','78a8f8','2c4898',12,4,.8)
@@ -143,7 +144,7 @@ def board(at): m=Model(at); m.box((0,-.13,0),(2,.26,1.5),planks('e0a058','b06c30
 def crumb(at): m=Model(at); m.box((0,-.11,0),(1,.22,1.5),planks('c08858','885030',1),(16,8),paints={'t':when(planks('d8a470','a06c40',3),lambda P,N,A,B:(np.abs(A-.5-.18*sin(B*9))<.05),'4a2818')}); return m
 def cloudp(at): m=Model(at); [m.surf(ball(c,r),8,5,plain('ffffff','c8dcf8'),(8,8)) for c,r in(((0,0,0),(.6,.34,.4)),((-.55,-.08,0),(.4,.24,.32)),((.55,-.08,0),(.42,.26,.32)))]; return m
 def key(at): return fish(at)
-ITEMS='fish gold milk yarn tuna bell basket face crate boxq used carton post spring cheese spikes board crumb'.split(); SMALL='boxs useds crates'.split()
+ITEMS='fish gold milk yarn tuna bell basket face crate boxq used carton post spring cheese spikes board crumb'.split()
 # ------------------------------------------------------------------ scenery. World 0: the house
 def sofa(at):
     m=Model(at); p=coat('4878c8','78a8f0','2c4888',24,5,.88); c=coat('6090e0','90c0ff','3858a0',16,4,.88); m.box((0,.55,-.1),(3.6,.7,1.5),p,(32,16),skip='d'); m.box((0,1.35,-.70),(3.6,1.5,.5),p,(32,16),skip='d',top=.96); sh=None
@@ -172,7 +173,7 @@ def tree(at,lf=('30a048','70d860','186838'),fruit='f03848'):
     return m
 def bush(at): m=Model(at); L=when(coat('38b050','80e068','1c7840',20,6,.75),lambda P,N,A,B:noise(P,4,8)>.80,'ffb0d0'); [m.surf(ball(c,r),8,5,L,(32,24)) for c,r in(((0,.42,0),(.75,.62,.6)),((-.62,.28,.1),(.5,.42,.45)),((.62,.30,.05),(.5,.44,.45)))]; return m
 def sunflower(at):
-    m=Model(at); m.surf(limb([(0,0,0),(.06,.9,.0),(0,1.75,.06)],[.06,.05,.045]),5,3,plain('38a040','1c7030'),(8,16)); m.surf(limb([(.03,.7,0),(.35,1.0,.1),(.62,.9,.15)],[(.02,.03),(.03,.18),(.004,.01)],ref=(0,0,1)),4,3,plain('48b848','1c7030'),(8,12),twin=True)
+    m=Model(at); m.surf(limb([(0,0,-.06),(.05,.8,-.09),(0,1.5,-.12),(0,1.84,-.06)],[.06,.05,.045,.03]),5,3,plain('38a040','1c7030'),(8,16)); m.surf(limb([(.03,.7,0),(.35,1.0,.1),(.62,.9,.15)],[(.02,.03),(.03,.18),(.004,.01)],ref=(0,0,1)),4,3,plain('48b848','1c7030'),(8,12),twin=True)
     q=lambda P,N,A,B:(lambda r,a:over(over(np.broadcast_to(rgb('ffc820'),P.shape).copy(),(a%1)<.14,rgb('d88810')),r<.30,rgb('784018')))(np.hypot(P[...,0],P[...,1]-1.85),np.arctan2(P[...,0],P[...,1]-1.85)/(2*pi)*11+5)
     m.surf(moved(lathe([(.01,.10),(.28,.12),(.56,.04),(.56,-.02),(.01,-.06)]),rot(84),(0,1.85,.10)),11,4,q,(40,40),sym=False); return m
 def fence(at): m=Model(at); w=plain('fff8f0','c0c0e0'); [m.box((x,.55,0),(.24,1.1,.10),w,(8,16),skip='d') for x in(-.75,-.25,.25,.75)]; [m.box((0,y,-.07),(2.0,.13,.06),w,(16,4),skip='d') for y in(.35,.8)]; return m
@@ -234,7 +235,72 @@ def igloo(at): m=Model(at); b=bricks('d8ecff','ffffff','88b0e8',10,5); m.surf(la
 def rock(at,c=('90a0c8','c8d8f0','586898')): m=Model(at); m.surf(lambda u,v:ball((0,.35,0),(.85,.62,.7))(u,v)*(1+.0*np.asarray(v))[...,None] if 0 else ball((0,.35,0),(.85,.62,.7))(u,v),7,4,coat(c[0],c[1],c[2],10,4,.7),(24,24),hard=True); return m
 def lamppost(at): m=Model(at); cyl(m,0,0,.3,0,.2,plain('404870'),(8,8),6); cyl(m,0,.3,2.7,0,.06,plain('505888'),(4,8),5,cap=False); m.surf(lathe([(.10,2.7),(.26,3.2)]),6,1,flat('ffe890'),(8,8)); m.surf(lathe([(.36,3.18),(.02,3.5)]),6,1,plain('ffffff','a8b8e8'),(8,8)); return m
 SCENE=[('sofa','shelf','lamp','table','plant','tv'),('tree','bush','sunflower','fence','cottage','shroom'),('chimney','tank','antenna','acunit','tower','plant'),('light','boat','barrel','shack','umbrella','bollard'),('rack','lantern','pillar','pipes','bottles','barrel'),('pine','snowman','cabin','igloo','rock','lamppost')]
+# ------------------------------------------------------------------ more of each place, for New Shaggy Cat only
+def legs(m,w,d,h,p,t=.14):
+    for x in(-w,w):
+        for z in(-d,d): m.box((x,h/2,z),(t,h,t),p,(8,16),skip='td')
+def cattree(at):
+    m=Model(at); c=side('f0dcc0','c8a888'); m.box((0,.12,0),(2.0,.24,1.5),c,(16,8),skip='d'); [cyl(m,x,.24,h,z,.15,planks('e8c890','b08850',9,line='906838',nail=False),(16,32),7,cap=False) for x,z,h in((-.55,0,3.3),(.6,.1,1.9))]; m.box((.55,1.98,.05),(1.1,.16,1.1),c,(12,8)); m.box((-.55,3.4,0),(1.25,.18,1.2),c,(12,8)); m.surf(ball((-.55,3.55,0),(.52,.16,.5)),8,4,plain('e87890','b04868'),(12,8)); m.box((-.5,1.0,.05),(1.0,.95,1.0),c,(20,20),paints={'f':lambda P,N,A,B:np.where((np.hypot(A-.5,B-.45)<.33)[...,None],rgb('583848'),rgb('e8d0b0'))}); cyl(m,.95,1.35,1.9,.35,.015,flat('806050'),(4,4),3,cap=False); m.surf(ball((.95,1.25,.35),(.13,.13,.13)),6,4,plain('f05060','a02840'),(8,8)); return m
+def clock(at):
+    m=Model(at); w=planks('a05830','703418',2,True); f=lambda P,N,A,B:over(over(over(np.broadcast_to(rgb('a05830'),P.shape).copy(),np.hypot((A-.5)*1.1,(B-.82)*3.6)<.40,rgb('fff4d8')),((np.abs(A-.5)<.03)&(B>.82)&(B<.90))|((np.abs(B-.82)<.008)&(A>.5)&(A<.74)),rgb('402018')),(np.abs(A-.5)<.24)&(B>.16)&(B<.62),np.where((np.hypot((A-.5)*1.1,(B-.28)*3.6)<.15)[...,None],rgb('ffd040'),np.where((np.abs(A-.5)<.02)[...,None],rgb('e0a830'),rgb('482010'))))
+    m.box((0,.2,0),(1.3,.4,.8),w,(16,8),skip='d'); m.box((0,2.0,0),(1.05,3.3,.65),w,(16,40),skip='td',paints={'f':f}); m.box((0,3.75,0),(1.3,.22,.8),w,(16,8)); m.box((0,3.98,0),(.7,.26,.5),w,(12,8)); return m
+def aquarium(at):
+    m=Model(at); w=planks('d0a070','986840',3); m.box((0,.55,0),(2.1,1.1,1.0),w,(24,16),skip='d'); g=lambda P,N,A,B:over(over(over(np.where((B>.88)[...,None],rgb('e8f8ff'),np.where((B<.14)[...,None],rgb('f0d890'),rgb('58c0f0'))),(np.abs(A-.24-.05*sin(B*16))<.035)&(B<.7),rgb('38a050')),(np.hypot((A-.60)*2,(B-.52)*1.4)<.15)|((np.abs(A-.72)<.05)&(np.abs(B-.52)<(A-.67)*1.6)),rgb('ff8c28')),(np.hypot((A-.82)*2,(B-.3)*1.4)<.10),rgb('ffd838')); m.box((0,1.75,0),(1.9,1.25,.85),g,(40,24),skip='d',paints={'t':side('a8e8ff'),'l':plain('58c0f0'),'r':plain('58c0f0')}); m.box((0,2.42,0),(2.0,.12,.95),side('404868'),(8,8)); return m
+def tulips(at):
+    m=Model(at); m.box((0,.2,0),(2.2,.4,.8),planks('c08048','885028',2),(24,8),skip='d')
+    for i,(x,h,c) in enumerate(((-.8,1.25,('f04860','a82040')),(-.4,1.5,('ffd040','d08818')),(0,1.2,('f878b0','b84078')),(.42,1.55,('f04860','a82040')),(.82,1.3,('ffd040','d08818')))): cyl(m,x,.4,h,0,.035,flat('389040'),(4,8),4,cap=False); m.surf(lathe([(.02,h-.05),(.17,h+.1),(.13,h+.36),(.01,h+.28)],c=(x,0,0)),6,3,plain(*c),(8,8)); m.surf(limb([(x,.4,.05),(x+.12,.75,.12),(x+.2,1.0,.1)],[.02,.07,.01]),4,2,plain('48a850','287038'),(4,8))
+    return m
+def birdhouse(at):
+    m=Model(at); cyl(m,0,0,2.1,0,.09,plain('b88050','785030'),(6,16),6,cap=False); m.box((0,2.6,0),(1.0,1.0,.8),side('78c8f0','4888c0'),(24,24),paints={'f':lambda P,N,A,B:np.where((np.hypot(A-.5,B-.55)<.2)[...,None],rgb('304060'),np.where((np.hypot(A-.5,B-.55)<.27)[...,None],rgb('fff8e8'),rgb('78c8f0')))}); r=planks('e85848','a83028',3)
+    for s in(-1,1): m.box((s*.33,3.28,0),(.92,.12,1.1),r,(12,12),M=rot(0,0,-s*42))
+    return m
+def log(at):
+    m=Model(at); b=lambda P,N,A,B:over(np.broadcast_to(rgb('a86c38'),P.shape).copy(),strokes(B,A,9,5,.65,2,.8),rgb('704420')); m.surf(limb([(-1.1,.42,0),(0,.42,0),(1.1,.42,0)],[.42]*3,ref=(0,0,1)),9,2,b,(24,24)); e=lambda P,N,A,B:np.where(((np.hypot(P[...,1]-.42,P[...,2])*9%1)<.35)[...,None],rgb('c89058'),rgb('f0c890'))
+    for x in(-1.1,1.1): m.surf(ball((x,.42,0),(.03,.40,.40)),6,8,e,(12,12))
+    m.surf(limb([(-.4,.7,.1),(-.4,1.0,.1)],[.10,.07]),6,1,plain('fff0d8','d0b0b0'),(6,6)); m.surf(ball((-.4,1.05,.1),(.26,.18,.26)),8,4,when(plain('f0a040','b06020'),lambda P,N,A,B:noise(P,6,3)>.7,'fff8f0'),(12,12)); return m
+def washing(at):
+    m=Model(at); [cyl(m,x,0,2.5,0,.06,plain('c8ccd8','8088a0'),(4,8),5,cap=False) for x in(-1.6,1.6)]; m.box((0,2.4,0),(3.2,.04,.04),flat('f0f0f8'),(4,4))
+    for x,w,h,c in((-1.0,.8,1.0,('f86878','fff8f0')),(-.05,.7,.75,('58b0f0','fff8f0')),(.95,.85,1.1,('ffd050','fff8f0'))): m.box((x,2.4-h/2,0),(w,h,.05),(lambda c:lambda P,N,A,B:np.where(((B*4%1)<.45)[...,None],rgb(c[0]),rgb(c[1])))(c),(16,16))
+    return m
+def dish(at):
+    m=Model(at); cyl(m,0,0,.2,0,.5,side('8088a8'),(8,8)); cyl(m,0,.2,1.3,0,.09,plain('a8b0d0'),(4,8),6,cap=False); M=rot(-38,24,0); sh=m.surf(moved(lathe([(.02,0),(.5,.10),(.95,.38)]),M=M@rot(90,0,0),t=(0,1.6,0)),12,3,plain('f0f4ff','a0a8c8'),(24,16)); m.surf(moved(lathe([(.02,0),(.5,.10),(.95,.38)]),M=M@rot(90,0,0),t=(0,1.6,0)),12,3,None,(24,16),share=sh,flip=True); q=M@V(0,0,.75); m.surf(limb([(0,1.6,0),tuple(q+V(0,1.6,0))],[.04,.04]),4,1,plain('8088a8'),(4,4)); m.surf(ball(q+V(0,1.6,0),(.11,.11,.11)),6,4,plain('f05060','a02840'),(6,6)); return m
+def skylight(at):
+    m=Model(at); m.box((0,.3,0),(2.2,.6,1.4),side('9088a8','605878'),(12,8),skip='d'); g=lambda P,N,A,B:np.where(((np.abs(A*3%1-.5)>.42)|(np.abs(B-.5)>.42))[...,None],rgb('c8c0dc'),np.where((((A*2+B)%1)<.25)[...,None],rgb('fffbd0'),rgb('ffe070')))
+    for s in(-1,1): m.box((0,.92,s*.36),(2.0,.08,.98),g,(32,16),M=rot(s*40,0,0))
+    [m.box((x,.85,0),(.06,.62,.9),flat('9088a8'),(4,4),top=.1) for x in(-.98,.98)]; return m
+def anchor(at):
+    m=Model(at); c=plain('6878a0','384468'); m.surf(limb([(0,.3,0),(0,2.2,0)],[.11,.10]),6,1,c,(8,16)); m.surf(limb([(-.95,1.0,0),(-.62,.42,0),(0,.16,0),(.62,.42,0),(.95,1.0,0)],[.04,.13,.15,.13,.04],ref=(0,0,1)),7,6,c,(24,12)); m.surf(limb([(-.55,1.8,0),(.55,1.8,0)],[.08,.08],ref=(0,0,1)),6,1,c,(8,8)); m.surf(limb([(0,2.2,0),(.2,2.4,0),(0,2.6,0),(-.2,2.4,0),(0,2.2,0)],[.05]*5,ref=(0,0,1)),5,8,c,(8,8)); return m
+def nets(at):
+    m=Model(at); w=planks('d0a060','906030',3); m.box((-.35,.45,0),(1.5,.9,1.1),w,(24,16),skip='d'); m.box((.75,.35,.1),(.8,.7,.9),w,(16,12),skip='d'); m.box((-.45,1.25,0),(1.1,.7,.9),w,(16,12)); [m.surf(ball((x,y,z),(.30,.13,.12)),6,4,plain(*c),(8,8)) for x,y,z,c in((.7,.76,.25,('88b8e0','4878a8')),(.8,.82,-.1,('f09060','b05030')),(-.45,1.66,.1,('88b8e0','4878a8')))]; return m
+def palm(at):
+    m=Model(at); m.surf(limb([(0,0,0),(.18,1.2,0),(.10,2.4,0),(-.10,3.4,0)],[.22,.17,.15,.14]),7,6,lambda P,N,A,B:np.where(((B*11%1)<.22)[...,None],rgb('805028'),rgb('c89058')),(12,40)); g=coat('40b058','88e070','207840',8,5,.7); sh=None
+    for i in range(7): a=i/7*2*pi+.2; h=.35+.12*(i%2); sh=m.surf(limb([(-.1,3.4,0),(-.1+sin(a)*.8,3.4+h,cos(a)*.8),(-.1+sin(a)*1.55,3.0+h*.4,cos(a)*1.55)],[(.05,.08),(.05,.30),(.01,.03)],ref=(cos(a),0,-sin(a))),4,4,g,(12,24),share=sh)
+    [m.surf(ball((-.1+x,3.25,z),(.15,.16,.15)),6,4,plain('a06838','603818'),(6,6)) for x,z in((.16,.14),(-.17,.1))]; return m
+def chest(at):
+    m=Model(at); w=planks('a86030','703818',3); b=lambda P,N,A,B:over(w(P,N,A,B),(np.abs(A-.5)>.42)|(np.abs(A-.5)<.07),rgb('f0b838')); m.box((0,.45,0),(1.8,.9,1.1),w,(32,16),skip='d',paints={'f':b}); m.surf(limb([(-.9,.9,0),(.9,.9,0)],[(.50,.55),(.50,.55)],ref=(0,0,1)),10,1,b,(24,24)); [m.surf(ball((x,.9,0),(.03,.49,.54)),6,8,plain('a86030','703818'),(8,8)) for x in(-.9,.9)]; m.box((0,.86,.58),(.26,.32,.08),side('ffd858'),(8,8)); return m
+def jar(at):
+    m=Model(at); f=lambda P,N,A,B:over(np.where((((A*10+(B*8//1)*.5)%1)<.5)[...,None],rgb('c87048'),rgb('d88858')),(np.abs(B-.62)<.05)|(np.abs(B-.35)<.03),rgb('58b0a0'))
+    for x,z,k in((-.5,0,1.),(.55,.1,.72)): m.surf(lathe([(.30*k,0),(.58*k,.55*k),(.50*k,1.1*k),(.26*k,1.45*k),(.34*k,1.65*k),(.24*k,1.62*k)],c=(x,0,z)),10,5,f,(32,24),sym=False)
+    return m
+def cheeses(at):
+    m=Model(at); w=planks('906040','583420',2,True); [m.box((x,1.5,z),(.14,3.0,.14),w,(8,24),skip='d') for x in(-1.1,1.1) for z in(-.4,.4)]
+    for y in(.5,1.5,2.5): m.box((0,y,0),(2.4,.12,1.0),planks('b07848','784828',2),(16,8))
+    for i,(x,y) in enumerate(((-.55,.56),(.5,.56),(-.1,1.56),(-.6,2.56),(.5,2.56))): m.surf(lathe([(.42,0),(.45,.1),(.45,.32),(.40,.42),(.01,.42)],c=(x,y,0)),9,4,when(plain('ffd040','d89020') if i%2 else plain('e85048','a02828'),lambda P,N,A,B:B>.8,'ffe890'),(16,12))
+    return m
+def sled(at):
+    m=Model(at); r=plain('e84858','a02038'); [m.surf(limb([(-1.2,.12,z),(.9,.12,z),(1.35,.35,z),(1.3,.72,z)],[.06]*4,ref=(0,0,1)),5,5,r,(16,6)) for z in(-.42,.42)]; [m.box((x,.32,z),(.1,.4,.1),r,(4,4),skip='td') for x in(-.8,.6) for z in(-.42,.42)]; m.box((-.1,.56,0),(2.2,.12,1.1),planks('e0a858','a06c30',3),(24,8),paints={'t':planks('f0c070','b07838',4)}); m.surf(ball((-.55,.9,0),(.42,.38,.4)),8,5,plain('b88050','785030'),(16,12)); return m
+def gifts(at):
+    m=Model(at)
+    for (x,z,w,h),a,b in(((-.45,0,1.1,1.0),'48a8f0','fff8f0'),((.62,.1,.85,.75),'f04858','ffd848'),((-.35,0,.7,.6),'58c068','f04858')):
+        y=1.0 if a=='58c068' else 0; m.box((x,y+h/2,z),(w,h,w),(lambda a,b:lambda P,N,A,B:np.where((np.abs(A-.5)<.10)[...,None],rgb(b),rgb(a)))(a,b),(16,16),skip='d'); [m.surf(ball((x+s*.13,y+h+.09,z),(.14,.09,.09)),6,4,plain(b),(6,6)) for s in(-1,1)]
+    return m
+def crystals(at):
+    m=Model(at); c=lambda P,N,A,B:np.where((((A*5)%1)<.5)[...,None],rgb('c0f0ff'),rgb('78c8f8'))+(B[...,None]*50 if np.ndim(B) else 0)
+    for x,z,r,h,t in((0,0,.42,2.1,0),(-.62,.1,.30,1.3,14),(.60,.05,.32,1.5,-13),(.15,.42,.22,.8,-4)): m.surf(moved(lathe([(r*.8,0),(r,h*.68),(.01,h)]),M=rot(0,0,t),t=(x,0,z)),5,2,lambda P,N,A,B:np.clip(c(P,N,A,B),0,255) if c(P,N,A,B).max()>1.5 else c(P,N,A,B),(16,16),sym=False,hard=True)
+    return m
+MORE=[('cattree','clock','aquarium'),('tulips','birdhouse','log'),('washing','dish','skylight'),('anchor','nets','palm'),('chest','jar','cheeses'),('sled','gifts','crystals')]
 def get(n):
-    if n in SMALL: return globals()[n],'small',64,64
     if n in ITEMS: return globals()[n],'items',128,256
+    t=[i for i,s in enumerate(MORE) if n in s]
+    if t: return globals()[n],f'more{t[0]}',128,128
     t=[i for i,s in enumerate(SCENE) if n in s][0]; return globals()[n],f'scene{t}',256,128

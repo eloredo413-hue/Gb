@@ -1,5 +1,6 @@
 """Builds the courses of Shaggy Cat 3D: solid shapes with soft baked light, what the paws feel, and the little map. Lengths in blocks."""
 import numpy as np,struct
+pi_=np.pi
 from soft import C
 SUN=np.array([.42,.80,.43]); SUN=SUN/np.linalg.norm(SUN)
 SLIDE,HURT,CLIMB,NOGRAB,DEEP=1,2,4,8,16
@@ -54,8 +55,22 @@ class World:
         if bot or y0>s.low+20: s.quad([V(x0,y0,z0),V(x1,y0,z0),V(x1,y0,z1),V(x0,y0,z1)],under or side,k=k*.72)
     def wall(s,a,b,y0,y1,mat,fl=0,vis=True,solid=True,ks=(1,1),uv=None):
         s.quad([(a[0],y0,a[1]),(b[0],y0,b[1]),(b[0],y1,b[1]),(a[0],y1,a[1])],mat,fl,vis=vis,solid=solid,ks=[ks[0],ks[0],ks[1],ks[1]],uv=uv)
-    def ramp(s,x0,z0,x1,z1,ya,yb,axis,top,side,base=None,fl=0,lip=None):
+    def spiral(s,cx,cz,r0,r1,a0,a1,y0,y1,top,side,base,n=9):
+        """a way up that hugs a round hill, from angle a0 to a1 (degrees, 0: towards +z), with a level landing at the top"""
+        a0,a1=np.radians(a0),np.radians(a1); A=[a0+(a1-a0)*i/n for i in range(n+1)]; Y=[y0+(y1-y0)*min(1,i/(n-1)) for i in range(n+1)]; p=lambda a,r,y:(cx+np.sin(a)*r,y,cz+np.cos(a)*r); up=a1>a0; f=lambda P,*q,**k:s.quad(P if up else P[::-1],*q,**k)
+        for i in range(n):
+            a,b=A[i],A[i+1]; u,v=Y[i]+.04,Y[i+1]+.04; w=(r1-r0)*16; l=abs(b-a)*(r0+r1)*8; o=l*i; uv=[(0,o),(w,o),(w,o+l),(0,o+l)]; uv=uv if up else uv[::-1]
+            f([p(a,r0,u),p(a,r1,u),p(b,r1,v),p(b,r0,v)],top,uv=uv); f([p(a,r1,base),p(b,r1,base),p(b,r1,v),p(a,r1,u)] if u>base+.1 else [p(a,r1,base),p(b,r1,base),p(b,r1,v)],side,uv=([(o,0),(o+l,0),(o+l,-(v-base)*16),(o,-(u-base)*16)] if u>base+.1 else [(o,0),(o+l,0),(o+l,-(v-base)*16)])[::1 if up else -1])
+        f([p(a1,r0,base),p(a1,r0,Y[-1]+.04),p(a1,r1,Y[-1]+.04),p(a1,r1,base)],side)
+    def steps(s,cx,cz,r0,r1,a0,da,n,y0,rise,thick,top,side,base=None):
+        """wedges round a tower, each one higher"""
+        p=lambda a,r,y:(cx+np.sin(a)*r,y,cz+np.cos(a)*r); k=1 if da>0 else -1
+        for i in range(n):
+            a,b=a0+i*da,a0+(i+1)*da; y=y0+(i+1)*rise; lo=y-thick if base is None else base; f=lambda P,*q,**w:s.quad(P[::k],*q,**w); f([p(a,r0,y),p(a,r1,y),p(b,r1,y),p(b,r0,y)],top); f([p(a,r1,lo),p(b,r1,lo),p(b,r1,y),p(a,r1,y)],side); f([p(a,r0,lo),p(a,r1,lo),p(a,r1,y),p(a,r0,y)],side); f([p(b,r1,lo),p(b,r0,lo),p(b,r0,y),p(b,r1,y)],side)
+            if base is None: f([p(b,r0,lo),p(b,r1,lo),p(a,r1,lo),p(a,r0,lo)],side,k=.7)
+    def ramp(s,x0,z0,x1,z1,ya,yb,axis,top,side,base=None,fl=0,lip=None,land=0):
         """a slope from ya to yb along x or z; base: how far down its sides go"""
+        if land: s.quad([(x0,ya+.04,z0+land),(x1,ya+.04,z0+land),(x1,ya+.04,z0-.4),(x0,ya+.04,z0-.4)],top,fl); [s.quad(q,side) for q in([(x1,(ya if base is None else base),z0+land),(x1,(ya if base is None else base),z0),(x1,ya+.04,z0),(x1,ya+.04,z0+land)],[(x0,(ya if base is None else base),z0),(x0,(ya if base is None else base),z0+land),(x0,ya+.04,z0+land),(x0,ya+.04,z0)])]; z0+=land; ya+=.04      # a level piece that covers the round edge up there
         if base is not None and axis=='z' and 0<yb-base<.6: k=(yb-ya)/(z1-z0); z1+=1.6; yb+=1.6*k; base=min(base,yb)      # runs on into the ground, so no edge of it sticks out where the ground is uneven
         base=min(ya,yb) if base is None else base; h=(lambda x,z:ya+(yb-ya)*((x-x0)/(x1-x0) if axis=='x' else (z-z0)/(z1-z0))); c=[(x0,z1),(x1,z1),(x1,z0),(x0,z0)]; s.quad([(x,h(x,z),z) for x,z in c],top,fl)
         for a,b in zip(c,c[1:]+c[:1]):
@@ -122,8 +137,40 @@ class World:
         """m: number in the course's scenery set; r, h: a solid trunk"""
         y=s.at(x,z,y,0,top); s.props.append((m,x,y,z,yaw,size,big))
         if r: s.cyl.append((x,z,r,y,y+h,1 if climb else 0))
-        s.shade(x,z,y+.03,max(r*1.6,.9*size))
-    def shade(s,x,z,y,r): s.dark.append((x,y,z,r))
+        else: s.hard(m,x,z,y,yaw,size)
+        q=s.HARD.get(s.theme,{}).get(m); fence=s.theme==1 and m==3
+        if fence: s.dark.append((x,y+.03,z,1.0*size,.30*size,yaw,.3))            # a narrow band right below the boards: neighbours join up into one line
+        elif isinstance(q,tuple) and q[0]>0: s.dark.append((x,y+.03,z,q[0]*size*1.2,(q[2]*1.3+.12)*size,yaw,1))
+        else: s.shade(x,z,y+.03,max(r*1.6,.9*size))
+    HARD={0:{0:(1.9,1.0,.85),1:(1.35,4.2,.45),2:.3,3:(1.7,1.65,.95),4:.45,5:(1.2,2.4,.55),6:(1.0,3.5,.75),7:(.65,4.,.4),8:(1.05,2.45,.5)},1:{2:.2,3:(1.05,1.1,.14),4:(2.,2.8,1.5),5:(-.5,1.05),6:(1.1,.45,.4),7:.2,8:(1.15,.84,.42)},2:{0:(.55,2.,.5),1:(-1.2,3.4),2:.15,3:(.7,1.1,.45),5:.45,6:0,7:(-.5,1.3),8:(1.1,.8,.7)},
+          3:{0:1.1,1:(1.5,.8,.5),2:(-.45,1.05),4:.12,5:(-.34,.9),6:(.9,1.,.2),7:(1.1,.9,.55),8:.24},4:{0:(1.5,2.2,.5),2:(.5,5.,.5),4:(1.0,1.0,.35),5:(-.45,1.05),6:(.9,1.3,.55),7:(-.8,1.3),8:(1.2,3.,.5)},5:{1:(-.6,2.3),2:(2.,2.8,1.5),3:(-1.4,1.4),4:(-.75,.9),5:.2,6:(1.2,.62,.5),7:(1.,1.,.55),8:(-.7,1.2)}}
+    def hard(s,m,x,z,y,yaw,k):
+        """makes a piece of scenery solid without drawing anything: a number: a thin post; (-r,h): round; (w,h,d): a box. what is not in the list (bushes) can be walked through"""
+        q=s.HARD.get(s.theme,{}).get(m)
+        if not q: return
+        if not isinstance(q,tuple): s.cyl.append((x,z,q*k,y-.5,y+2.*k,0)); return
+        if q[0]<0: r,h=-q[0]*k,q[1]*k; P=[(x+np.sin(i*pi_/4)*r,z+np.cos(i*pi_/4)*r) for i in range(8)]
+        else: w,h,d=q[0]*k,q[1]*k,q[2]*k; a=np.radians(yaw); c,n=np.cos(a),np.sin(a); P=[(x+u*c+v*n,z-u*n+v*c) for u,v in((-w,d),(w,d),(w,-d),(-w,-d))]
+        for i in range(len(P)): s.quad([(P[i][0],y-.6,P[i][1]),(P[(i+1)%len(P)][0],y-.6,P[(i+1)%len(P)][1]),(P[(i+1)%len(P)][0],y+h,P[(i+1)%len(P)][1]),(P[i][0],y+h,P[i][1])],s.mats[0],32,vis=False)
+        for j in range(1,len(P)-1,2) if len(P)==4 else (1,3,5): s.quad([(P[i][0],y+h,P[i][1]) for i in((0,j,j+1,j+2) if len(P)>4 else (0,1,2,3))],s.mats[0],32,vis=False)
+    def shade(s,x,z,y,r): s.dark.append((x,y,z,r,r,0,1))
+    def drape(s,x,y,z,rx,rz,yaw):
+        """the ground inside a turned rectangle, cut to its edges"""
+        o=[]; a_=np.radians(yaw); U_=np.array([np.cos(a_),0,-np.sin(a_)]); V_=np.array([np.sin(a_),0,np.cos(a_)]); O_=np.array([x,0,z]); r=max(rx,rz)
+        for T,n,fl,m in s.S:
+            if n[1]<.34 or fl&32: continue
+            P=[np.asarray(p,float) for p in T]
+            for k,g,c in((U_,1,rx),(U_,-1,-rx),(V_,1,rz),(V_,-1,-rz)):
+                Q=[]
+                for i,p in enumerate(P):
+                    q=P[(i+1)%len(P)]; a=(c-(p-O_)@k)*g; b=(c-(q-O_)@k)*g
+                    if a>=0: Q.append(p)
+                    if (a<0)!=(b<0): Q.append(p+(q-p)*a/(a-b))
+                P=Q
+                if len(P)<3: break
+            if len(P)<3 or max(p[1] for p in P)<y-r*.8-.2 or min(p[1] for p in P)>y+r*.8: continue
+            P=[p+np.array([0,.02,0]) for p in P]; o+=[P] if len(P)==4 else [[P[0],P[i],P[i+1]] for i in range(1,len(P)-1)]
+        return [[p for p in q] for q in o if np.linalg.norm(np.cross(q[1]-q[0],q[2]-q[0]))+(np.linalg.norm(np.cross(q[2]-q[0],q[3]-q[0])) if len(q)>3 else 0)>2e-3]
     def fish(s,*P,dy=.8,**k): [s.put('fish',x,z,dy=dy,**k) for x,z in P]
     def ring(s,x,z,r,n,y=None,dy=.8): [s.put('fish',x+np.sin(i*2*np.pi/n)*r,z+np.cos(i*2*np.pi/n)*r,y,dy=dy) for i in range(n)]
     def golden(s,name,x,z,y=None,kind='open',dy=1.2,arg=0,top=1e9): i=len(s.gold); y=s.at(x,z,y,dy,top); s.gold.append((name,x,y,z,kind)); s.obj.append(('gold',x,y,z,0,i,{'open':0,'crate':1,'boss':2,'blue':3,'time':4,'fifty':5}[kind],arg,0))
@@ -153,7 +200,7 @@ class World:
         # pictures, 16 x 16 blocks to a piece
         ch={}
         for m,P,U,c in s.R: q=np.mean(P,0); ch.setdefault((int(q[0]//CH),int(q[2]//CH)),{}).setdefault(m,[]).append((P,U,c))
-        for x,y,z,r in s.dark: ch.setdefault((int(x//CH),int(z//CH)),{}).setdefault(255,[]).append(([(x-r,y,z+r),(x+r,y,z+r),(x+r,y,z-r),(x-r,y,z-r)],[(16,32),(32,32),(32,16),(16,16)],[np.zeros(3)]*4))
+        for x,y,z,rx,rz,yaw,flat in s.dark: a_=np.radians(yaw); ca,sa=np.cos(a_),np.sin(a_); ch.setdefault((int(x//CH),int(z//CH)),{}).setdefault(255,[]).extend((q,[(24+((p[0]-x)*ca-(p[2]-z)*sa)/rx*7.9*flat,24+((p[0]-x)*sa+(p[2]-z)*ca)/rz*7.9) for p in q],[np.zeros(3)]*len(q)) for q in s.drape(x,y,z,rx,rz,yaw))
         body=b''; head=[]; total=0
         for key,ms in sorted(ch.items()):
             P=np.array([p for L in ms.values() for q in L for p in q[0]]); lo,hi=P.min(0),P.max(0); ce=(lo+hi)/2; rad=np.linalg.norm(P-ce,axis=1).max(); assert np.abs(P-ce).max()<31.9,(s.name,'piece too wide',key,lo,hi); lists=[]

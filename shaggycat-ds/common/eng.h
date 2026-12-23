@@ -24,7 +24,7 @@ void m_scale(Mtx *o, int sx, int sy, int sz);            // squash along the mod
 void m_place(const Mtx *a, V3 v, V3 *o);                 // a point of the model in the world
 // ---- textures. ids are handed out in order; e_texreset(mark) forgets the later ones
 void e_init(void);
-int e_tex(const void *lz, int rep);                      // rep: 1 repeat s, 2 repeat t
+int e_small(const void *lz, int su, int sv); int e_tex(const void *lz, int rep);                      // rep: 1 repeat s, 2 repeat t
 int e_texmark(void); void e_texreset(int mark);
 extern int e_lim, e_usep, e_usev, e_texused, e_palused, e_polys;               // e_polys: asked for since e_begin, back faces too; the DS keeps 2048 visible ones
 void e_bind(int t);                                      // -1: none
@@ -47,8 +47,8 @@ int a_done(const Actor *a); void a_reset(Actor *a, int n); extern int a_grown;
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o);          // where a point of a bone is
 void e_list(const u32 *p, int words);
 void e_world(const Mtx *w);                              // set the matrix for lists of our own
-void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id);       // facing the camera; dots of the bound texture
-void e_vtx(int x, int y, int z); void e_shadow(V3 p, int r, int h, int alpha, int id);
+extern int e_half; void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id);       // facing the camera; dots of the bound texture
+void e_vtx(int x, int y, int z);
 int e_seen(V3 p, int r);                                 // sphere against the picture; returns depth or 0
 void e_end(void);
 void gx_wait(void);
