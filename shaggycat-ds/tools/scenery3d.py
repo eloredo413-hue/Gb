@@ -25,8 +25,8 @@ def log3(at):
     return m
 def clock3(at): return props.clock(at)
 def sign3(at):
-    """a board on a post; the writing is part of the board's own picture, so nothing lies on top of anything"""
-    m=Model(at); m.box((0,.5,-.02),(.18,1.0,.18),planks('b87c40','885024',1,True,nail=False),(8,24),skip='td')
+    """a board on a post; the writing is part of the board's own picture, so nothing lies on top of anything; the post ends under the board"""
+    m=Model(at); m.box((0,.43,0),(.16,.86,.12),planks('b87c40','885024',1,True,nail=False),(8,24),skip='td')
     def f(P,N,A,B):
         c=over(np.broadcast_to(rgb('d89850'),P.shape).copy(),strokes(A,B,3,14,.75,2),rgb('b87834')); x,y=np.abs(A-.5),np.abs(B-.5); c=over(c,(x>.475)|(y>.455),rgb('8c5426')); q=(x<.42)&(y<.36); c=over(c,(x<.44)&(y<.395),rgb('8c5426')); c=over(c,q,rgb('fff0cc'))
         for i,(a,b) in enumerate(((.20,.80),(.16,.84),(.22,.66))): v=.70-i*.19; c=over(c,(np.abs(B-v)<.042)&(A>a)&(A<b)&((A*9+i*.4)%1>.20),rgb('80583c'))
