@@ -28,12 +28,13 @@ def enc816(a):
 cat=[outline(spr(s)) for s in art.CAT.values()]; foes=[outline(spr(s)) for s in art.FOES.values()]
 emit(2,'CATS',sum((enc816(a) for a in cat),[])); emit(2,'FOES',sum((enc816(a) for a in foes),[]))
 for i,n in enumerate(art.CAT): hdr.append(f'#define F_{n.upper()} {i}\n')
-for i,n in enumerate(art.FOES): hdr.append(f'#define T_{n.upper()} {32+i*4}\n')
+for i,n in enumerate(art.FOES): hdr.append(f'#define T_{n.upper()} {len(cat)*4+i*4}\n')
 def king(s):
     a=spr(s); assert a.shape==(32,32),a.shape; return a
 k1=king(art.KING1); k2=np.vstack([np.zeros((2,32),int),k1[:22],k1[24:]])
 def enck(a): return sum((enc(a[r*16+y:r*16+y+8,x:x+8]) for r in(0,1) for x in range(0,32,8) for y in(0,8)),[])
 emit(2,'KING',enck(k1)+enck(k2))
+hdr.append(f'#define FOE0 {len(cat)*4}\n')
 # ---------------------------------------------------------------- font: heavy letters, black on white
 def glyph(c):
     t=np.zeros((8,8),int)

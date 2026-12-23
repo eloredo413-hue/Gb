@@ -230,7 +230,7 @@ static void draw_cat(void) {
     if (inv & 4) return;
     if (inv > 84) f = F_HURT;
     else if (swipe > 5) f = F_SWIPE;
-    else if (!ground) f = vy < 0 ? F_JUMP : F_FALL;
+    else if (!ground) f = vy < -22 ? F_JUMP : vy < 22 ? F_TOP : F_FALL;
     else if (vx) { anim += vx > 20 || vx < -20 ? 3 : 2; f = anim & 16 ? (anim & 32 ? F_WALK2 : F_WALK1) : (anim & 32 ? F_WALK1 : F_STAND); still = 0; }
     else { if (still < 200) still++; f = still > 100 ? F_SIT : F_STAND; }
     spr(X, Y, f << 2, face ? S_FLIPX : 0);
@@ -321,7 +321,7 @@ static void king(void) {
         if (b && !kinv) { khp--; kinv = 80; if (!kjump) kt = 12; earn(20); sfx(S_HIT); if (!khp) { kt = 120; music(M_NONE); sfx(S_BOOM); inv = 200; } }
     }
     prop = (kd > 0 ? S_FLIPX : 0) | (kinv & 4 ? S_PALETTE : 0);
-    t = 32 + (FOES_N >> 4) + ((kjump || (tick & 16)) && khp ? 16 : 0);
+    t = FOE0 + (FOES_N >> 4) + ((kjump || (tick & 16)) && khp ? 16 : 0);
     b = (u8)(ky >> 4) + 16; x = kx + 8;
     o = &shadow_OAM[on];
     for (i = 0; i < 8; i++, o++, t += 2) { o->y = i > 3 ? b + 16 : b; o->x = (u8)x + (prop & S_FLIPX ? 24 - ((i & 3) << 3) : (i & 3) << 3); o->tile = t; o->prop = prop; }
@@ -334,8 +334,8 @@ static void load(void) {
     theme = stage >> 1; if (theme > 3) theme = 3;
     clean();
     vcopy(2, (void *)(0x9000 + (u16)NFONT * 16), TIL[theme], TILN[theme]);
-    vcopy(2, (void *)0x8000, CATS, CATS_N); vcopy(2, (void *)0x8200, FOES, FOES_N);
-    if (stage == 8) vcopy(2, (void *)(0x8200 + FOES_N), KING, KING_N);
+    vcopy(2, (void *)0x8000, CATS, CATS_N); vcopy(2, (void *)(0x8000 + CATS_N), FOES, FOES_N);
+    if (stage == 8) vcopy(2, (void *)(0x8000 + CATS_N + FOES_N), KING, KING_N);
     SWITCH_ROM(2); memcpy(META, MET[theme], METN[theme]); memset(KD, 0, sizeof KD); memcpy(KD, KINDS, KINDS_N);
     SWITCH_ROM(3);
     p = FOE[stage]; for (n = 0; ; n++) { list[n] = p[n]; if (p[n] == 255) break; }

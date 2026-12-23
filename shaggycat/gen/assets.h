@@ -1,35 +1,37 @@
 #include <stdint.h>
 #pragma once
-extern const uint8_t CATS[512];
-#define CATS_N 512
+extern const uint8_t CATS[576];
+#define CATS_N 576
 extern const uint8_t FOES[1024];
 #define FOES_N 1024
 #define F_STAND 0
 #define F_WALK1 1
 #define F_WALK2 2
 #define F_JUMP 3
-#define F_FALL 4
-#define F_SWIPE 5
-#define F_SIT 6
-#define F_HURT 7
-#define T_MOUSE1 32
-#define T_MOUSE2 36
-#define T_CROW1 40
-#define T_CROW2 44
-#define T_ROBO1 48
-#define T_ROBO2 52
-#define T_SPID1 56
-#define T_SPID2 60
-#define T_DOG1 64
-#define T_DOG2 68
-#define T_CHEESE 72
-#define T_MILK 76
-#define T_LIFE 80
-#define T_PUFF1 84
-#define T_PUFF2 88
-#define T_FISHY 92
+#define F_TOP 4
+#define F_FALL 5
+#define F_SWIPE 6
+#define F_SIT 7
+#define F_HURT 8
+#define T_MOUSE1 36
+#define T_MOUSE2 40
+#define T_CROW1 44
+#define T_CROW2 48
+#define T_ROBO1 52
+#define T_ROBO2 56
+#define T_SPID1 60
+#define T_SPID2 64
+#define T_DOG1 68
+#define T_DOG2 72
+#define T_CHEESE 76
+#define T_MILK 80
+#define T_LIFE 84
+#define T_PUFF1 88
+#define T_PUFF2 92
+#define T_FISHY 96
 extern const uint8_t KING[512];
 #define KING_N 512
+#define FOE0 36
 extern const uint8_t FONTT[800];
 #define FONTT_N 800
 #define C_HEART 44
