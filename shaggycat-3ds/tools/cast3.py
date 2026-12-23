@@ -63,13 +63,16 @@ def toes(m,x,y,z,w,h,l,bone,paint,n=3,claw=None,tex=(16,16),spread=.0,up=1.9):
     if claw:
         s=None
         for q in X: s=m.surf(limb([(x+q*.90*w*(1+spread),y-h*.05,z+l*(.94-.16*q*q)),(x+q*.92*w*(1+spread),y-h*.22,z+l*(1.10-.16*q*q)),(x+q*.92*w*(1+spread),y-h*.62,z+l*(1.20-.16*q*q))],[w*.13,w*.10,.002]),6,2,skin(claw),(8,8),bones=bone,twin=True,share=s,fine=1)
-def cupear(m,P,R,n,out,ins,bone,ref=(0,0,1),depth=.35,thick=.16,tex=(28,28),pw=2.,rows=5):
+def cupear(m,P,R,n,out,ins,bone,ref=(0,0,1),depth=.35,thick=.16,tex=(28,28),pw=2.,rows=5,root=None):
     """an ear with a hollow: the front is pressed in, the rim stays round"""
     L=limb(P,R,ref=ref,pw=pw); C=limb(P,[.0001]*len(R),ref=ref)
     def f(u,v):
         u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); p=L(u,v); c=C(u,v); a=cos(2*pi*u); d=L(0*u,v)-c; n2=np.maximum((d*d).sum(-1),1e-12); k=smooth(.10,.62,a)*smooth(0,.14,v)*smooth(1,.84,v); return p-d*(((p-c)*d).sum(-1)/n2*k*(1+depth))[...,None]
     def pt(q,N,A,B): a=cos(2*pi*A); c=out(q,N,A,B); d=smooth(.16,.40,a)*smooth(.02,.08,B)*smooth(.985,.90,B); return over(c,d,ins(q,N,A,B))
-    m.surf(f,n,rows,pt,tex,bones=bone,twin=True)
+    m.surf(f,n,rows,pt,tex,bones=bend(bone,root,rows) if root else bone,twin=True)
+def bend(b,root,n):
+    """the foot of an ear stays in the head; only what stands out of it bends: so no edge of it ever comes out, and none sinks in"""
+    k=lambda i:float(smooth(root[1],root[2],i/n)); return [(root[0],b,k(i)) if 0<k(i)<1 else b if k(i)>=1 else root[0] for i in range(n+1)]
 # ------------------------------------------------------------------ Shaggy
 HC=V(0,1.04,.42); F0,F1,F2=rgb('211d42'),rgb('35315f'),rgb('66659c'); PK,PK2=rgb('f29aa8'),rgb('c25c78')
 black=lambda P,N,A,B,nu=54,nv=9:fur(F1,F2,F0,nu,nv,.9)(P,N,A,B); white=lambda P,N,A,B,nu=48,nv=8:fur('f6f3f4','ffffff','c4c4d8',nu,nv,.32)(P,N,A,B)
@@ -117,7 +120,7 @@ def cat(at):
     # the cheeks end in fluff
     for x,y,z,r,dx,dy in((.352,-.075,.045,.078,.070,-.060),(.318,-.150,.050,.078,.066,-.078),(.262,-.222,.055,.070,.046,-.076)):
         m.surf(limb([HC+V(x-.055,y+.045,z+.01),HC+V(x+.012,y+.005,z),HC+V(x+dx*.62,y+dy*.45,z-.012),HC+V(x+dx,y+dy,z-.030)],[(r*.60,r*.95),(r*.62,r),(r*.40,r*.62),(.010,.014)],ref=(0,1,0)),8,5,lambda P,N,A,B:black(P,N,A,B,20,5),(20,20),bones='head',twin=True)
-    cupear(m,[(.205,1.21,.40),(.232,1.33,.405),(.262,1.45,.395),(.285,1.555,.375)],[(.150,.080),(.118,.066),(.066,.040),(.006,.006)],9,lambda P,N,A,B:black(P,N,A,B,24,5),lambda P,N,A,B:over(mix(PK2,PK,smooth(.08,.7,B)),strokes(A,B,40,3,.72,3)*edge(B-.45,.2)*.7,rgb('f8f4ff')),'earL',ref=(-.18,0,1),tex=(28,32))
+    cupear(m,[(.205,1.21,.40),(.232,1.33,.405),(.262,1.45,.395),(.285,1.555,.375)],[(.150,.080),(.118,.066),(.066,.040),(.006,.006)],9,lambda P,N,A,B:black(P,N,A,B,24,5),lambda P,N,A,B:over(mix(PK2,PK,smooth(.08,.7,B)),strokes(A,B,40,3,.72,3)*edge(B-.45,.2)*.7,rgb('f8f4ff')),'earL',ref=(-.18,0,1),tex=(28,32),rows=10,root=('head',.22,.85))
     nz=HC+V(0,-.088,.418); m.surf(carve(ball(nz,(.046,.031,.030)),(nz+V(0,-.03,.02),(.012,.03,.03),-.006)),10,6,lambda P,N,A,B:over(over(np.broadcast_to(PK,P.shape),smooth(.1,-.5,N[...,1])*.8,PK2),edge(np.hypot(np.abs(P[...,0])-.020,P[...,1]-nz[1]+.010)-.008,.006),rgb('7c2c48')),(16,16),bones='head')
     whiskers(m,.13,HC[1]-.135,HC[2]+.36,'head')
     leg=lambda P,N,A,B:over(black(P,N,A,B,24,8),edge(P[...,1]-.145-wob(A,16,6,.018),.022),white(P,N,A,B,20,6))
@@ -138,7 +141,7 @@ def mouse(at):
     bd=egg([(.30,-.50,.02,.02,.02),(.31,-.47,.12,.12,.11),(.33,-.36,.235,.215,.18),(.36,-.18,.265,.245,.215),(.355,.0,.235,.235,.20),(.345,.14,.195,.195,.175),(.35,.26,.16,.16,.15)]); m.surf(carve(bd,((.24,.24,-.20),(.10,.15,.16),.045),((-.24,.24,-.20),(.10,.15,.16),.045),((.2,.25,.13),(.08,.12,.09),.02),((-.2,.25,.13),(.08,.12,.09),.02)),14,10,C_,(48,48),bones='body')
     hd_=egg([(.36,.12,.05,.05,.05),(.37,.16,.16,.15,.14),(.39,.26,.205,.195,.165),(.375,.38,.170,.160,.140),(.335,.49,.105,.095,.090),(.315,.565,.068,.058,.055),(.310,.60,.02,.02,.02)]); m.surf(carve(hd_,((.14,.32,.36),(.09,.08,.09),.026),((-.14,.32,.36),(.09,.08,.09),.026),((0,.46,.33),(.05,.08,.12),-.006),((.0,.245,.50),(.05,.03,.06),.012)),14,10,patch(C_,lambda P,N,A,B:np.maximum(np.abs(P[...,1]-.268-.5*np.abs(P[...,0]))-.006,np.maximum(np.abs(P[...,0])-.07,.47-P[...,2])),'40243c',.006),(48,48),bones='head')
     m.surf(ball((0,.322,.605),(.044,.036,.034)),9,6,skin('f07898'),(12,12),bones='head'); m.surf(limb([(.018,.262,.545),(.018,.215,.553)],[(.018,.010),(.016,.007)],ref=(0,0,1),pw=4),6,1,skin('fff8e4','e0c890'),(8,8),bones='head',twin=True)
-    cupear(m,[(.115,.50,.225),(.150,.565,.215),(.195,.665,.205),(.235,.775,.195),(.255,.835,.188),(.262,.855,.185)],[(.060,.050),(.120,.055),(.165,.055),(.140,.048),(.075,.036),(.01,.01)],12,G,skin('f4a4b8','c86888'),'earL',ref=(.35,0,1),depth=.30,tex=(40,36),rows=8)
+    cupear(m,[(.115,.50,.225),(.150,.565,.215),(.195,.665,.205),(.235,.775,.195),(.255,.835,.188),(.262,.855,.185)],[(.060,.050),(.120,.055),(.165,.055),(.140,.048),(.075,.036),(.01,.01)],12,G,skin('f4a4b8','c86888'),'earL',ref=(.35,0,1),depth=.30,tex=(40,36),rows=8,root=('head',.12,.62))
     m.surf(ball((.112,.445,.375),(.052,.070,.044),ref=(.62,.12,1)),10,7,eye((.05,.10),size=.80,pup=.60,iris='54283c'),(28,28),bones='head',twin=True,sym=False); whiskers(m,.075,.315,.52,'head',3,.24)
     for b,z in(('fL',.18),('hL',-.22)):
         m.surf(limb([(.165,.26,z-.01),(.180,.17,z),(.178,.09,z+.01),(.176,.045,z+.03)],[(.07 if b=='fL' else .095,.08 if b=='fL' else .13),(.058,.066),.040,.036]),8,4,patch(G,lambda P,N,A,B:P[...,1]-.075,skin('f4a0b4','c06080'),.03),(16,20),bones=['body',b,b,b,b],twin=True); toes(m,.178,.038,z+.065,.060,.036,.085,b,skin('f4a0b4','c06080'),4,'f8e8e0',(16,16),.10)
@@ -226,7 +229,7 @@ def dog(at):
     for x,z,l in((.050,.800,.044),(.060,.735,.024),(.070,.675,.022)): y=gum(x,z)+.012; s=m.surf(limb([(x,y,z),(x,y-.012-l*.5,z+.002),(x-.002,y-.012-l,z-.004)],[.014,.010,.001]),6,3,skin('fffaf0','d8ccb8'),(8,8),bones='head',twin=True,share=s,fine=1)
     y=J_[3]-.044+.018; m.surf(limb([(.040,y,.785),(.041,y+.022,.787),(.039,y+.036,.783)],[.011,.008,.001]),6,3,skin('fffaf0','d8ccb8'),(8,8),bones='jaw',twin=True,fine=1)
     m.surf(ball((.112,.985,.618),(.052,.066,.042),ref=(.50,.12,1)),10,7,eye((0,0),(.48,'c8641c'),'6c3818',.74,.50,.35),(32,32),bones='head',twin=True,sym=False)
-    cupear(m,[(.150,1.08,.37),(.172,1.19,.385),(.192,1.31,.395),(.205,1.42,.395)],[(.108,.062),(.088,.052),(.050,.034),(.006,.006)],9,O,lambda P,N,A,B:mix('d87c80','ffc4b4',smooth(.1,.8,B)),'earL',ref=(.12,0,1),tex=(24,28))
+    cupear(m,[(.150,1.08,.37),(.172,1.19,.385),(.192,1.31,.395),(.205,1.42,.395)],[(.108,.062),(.088,.052),(.050,.034),(.006,.006)],9,O,lambda P,N,A,B:mix('d87c80','ffc4b4',smooth(.1,.8,B)),'earL',ref=(.12,0,1),tex=(24,28),rows=8,root=('head',.12,.62))
     lg=lambda P,N,A,B:over(O(P,N,A,B),edge(P[...,1]-.15-wob(A,20,3,.03),.02),W(P,N,A,B))
     m.surf(limb([(.115,.62,.22),(.140,.48,.235),(.152,.36,.24),(.158,.24,.235),(.163,.13,.245),(.165,.06,.255)],[(.085,.120),(.095,.115),(.075,.080),(.058,.062),(.050,.054),(.058,.060)]),10,8,lg,(28,44),bones=['body','fuL','fuL','fuL','fuL','fdL','fdL','fdL','fdL'],twin=True); toes(m,.166,.058,.288,.080,.062,.112,'fdL',W,4,'40302c',(32,24))
     m.surf(limb([(.105,.64,-.27),(.145,.50,-.265),(.165,.36,-.265),(.172,.25,-.315),(.172,.16,-.345),(.170,.06,-.310)],[(.080,.145),(.110,.175),(.090,.125),(.058,.072),(.048,.054),(.058,.060)]),10,8,lg,(28,44),bones=['body','huL','huL','huL','huL','hdL','hdL','hdL','hdL'],twin=True); toes(m,.171,.058,-.250,.080,.062,.120,'hdL',W,4,'40302c',(32,24))
@@ -283,7 +286,7 @@ def bat(at):
         u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); a=2*pi*u; l=(v-.5)*pi; x,y,z=cos(l)*sin(a),sin(l),cos(l)*cos(a); ax=np.abs(x); fr=np.clip(z,0,1); g=lambda q,w:np.exp(-(q/w)**2); return np.stack([x*.215*(1+.10*g(y+.3,.35)),.545+y*.185,.015+z*.185+.055*g(ax-.13,.22)*g(y+.42,.24)*fr+.022*g(ax-.45,.25)*g(y-.45,.18)*fr-.015*g(ax-.45,.2)*g(y-.05,.25)*fr],-1)
     m.surf(hf,16,12,patch(patch(U,lambda P,N,A,B:np.maximum(P[...,1]-.490+.10*np.abs(P[...,0]),.05-P[...,2]),Lt,.02),lambda P,N,A,B:np.maximum(np.abs(P[...,1]-.452-1.2*P[...,0]**2)-.006,np.maximum(np.abs(P[...,0])-.10,.1-P[...,2])),'2c1034',.006),(52,48),bones='body')
     m.surf(carve(ball((0,.505,.235),(.036,.026,.024)),((0,.54,.25),(.012,.03,.03),-.006)),8,6,skin('f08098','a04060'),(12,12),bones='body'); m.surf(ball((.092,.560,.165),(.062,.066,.040),ref=(.42,.06,1)),10,7,eye((0,-.05),(.36,'48286c'),'ffcc28',.72,.32,.50,.6),(32,32),bones='body',twin=True,sym=False); m.surf(limb([(.045,.458,.215),(.045,.400,.228)],[.018,.002]),6,2,skin('ffffff','d8d0e0'),(8,8),bones='body',twin=True,fine=1)
-    cupear(m,[(.120,.66,.01),(.150,.755,.015),(.185,.86,.01),(.215,.965,-.005)],[(.088,.050),(.092,.048),(.058,.034),(.005,.005)],10,U,skin('f098b0','a85078'),'earL',ref=(.20,0,1),tex=(28,32))
+    cupear(m,[(.120,.66,.01),(.150,.755,.015),(.185,.86,.01),(.215,.965,-.005)],[(.088,.050),(.092,.048),(.058,.034),(.005,.005)],10,U,skin('f098b0','a85078'),'earL',ref=(.20,0,1),tex=(28,32),rows=8,root=('body',.12,.62))
     i=[a[0] for a in m.anims].index('hang'); S_=lambda t:sin(2*pi*t); m.anims=list(m.anims)
     m.anim('hang',16,lambda t:{'body':(3*S_(t),0,180),'wL':(0,-62-2*S_(2*t),-14),'wR':(0,62+2*S_(2*t),14),'vL':(0,-74,0),'vR':(0,74,0),'earL':(6*S_(2*t),0,0)}); m.anims[i]=m.anims.pop()
     # wings: an arm, three long fingers and a skin that hangs between them
@@ -343,7 +346,7 @@ def king(at):
     tag('face'); m.surf(ball((.250,2.705,.735),(.128,.135,.090),ref=(.36,.16,1)),12,9,eye((-.10,-.08),(.24,'54405f'),'ffb418',.56,.26,.55,.75,'fff4dc',(-.72,'54405f')),(32,28),bones='head',twin=True,sym=False)
     brow=[onto(skull,x,y,k) for x,y,k in((.050,2.700,.020),(.150,2.765,.022),(.270,2.815,.026),(.380,2.815,.030),(.455,2.770,.045))]; m.surf(limb(brow,[(.030,.035),(.052,.052),(.058,.054),(.044,.044),(.006,.006)],ref=(0,1,0)),10,10,fur('3c2c48','6c5878','1c1028',14,10),(20,32),bones='head',twin=True); s=None
     for y,l,z in((2.52,.24,.30),(2.40,.30,.34),(2.28,.25,.36)): s=m.surf(limb([(.44,y,z),(.58,y-.05,z-.05),(.54+l,y-.15,z-.14)],[(.07,.11),(.06,.10),.006],ref=(0,1,0)),8,3,G,(16,16),bones='head',twin=True,share=s)
-    cupear(m,[(.36,2.70,.14),(.47,2.80,.14),(.60,2.95,.13),(.70,3.10,.11),(.75,3.20,.10),(.77,3.235,.095)],[(.10,.09),(.23,.10),(.310,.10),(.27,.09),(.16,.07),(.01,.01)],16,G,lambda P,N,A,B:over(over(skin('f09ca8','a84c68')(P,N,A,B),edge(np.abs(np.abs(((A+.5)%1)-.5)-.06-.10*B)-.008,.02)*.35,rgb('c05874')),strokes(A,B,40,3,.7,2)*edge(B-.30,.2)*.6,rgb('d8c4dc')),'earL',ref=(.22,0,1),depth=.42,tex=(32,28),rows=9)
+    cupear(m,[(.36,2.70,.14),(.47,2.80,.14),(.60,2.95,.13),(.70,3.10,.11),(.75,3.20,.10),(.77,3.235,.095)],[(.10,.09),(.23,.10),(.310,.10),(.27,.09),(.16,.07),(.01,.01)],16,G,lambda P,N,A,B:over(over(skin('f09ca8','a84c68')(P,N,A,B),edge(np.abs(np.abs(((A+.5)%1)-.5)-.06-.10*B)-.008,.02)*.35,rgb('c05874')),strokes(A,B,40,3,.7,2)*edge(B-.30,.2)*.6,rgb('d8c4dc')),'earL',ref=(.22,0,1),depth=.42,tex=(32,28),rows=9,root=('head',.12,.62))
     # crown
     tag('crown'); cc=V(0,0,.20); m.surf(lathe([(.300,2.86),(.352,2.855),(.360,2.875),(.350,2.895),(.352,2.985),(.366,3.005),(.360,3.025),(.315,3.025)],c=cc),20,8,GOLD,(52,16),bones='crown'); m.surf(ball(cc+V(0,2.95,0),(.315,.17,.315)),12,7,velvet('c01c3c','ff6478','700c24'),(32,24),bones='crown'); s=None
     for i in range(6):

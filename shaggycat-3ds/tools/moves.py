@@ -65,7 +65,8 @@ def soft(tail,ears,Rh,Rk,Hy,dt,loop,k=1.):
     w=np.clip(turn(Rh,dt,loop),-420,420); h=np.clip(turn(Rk,dt,loop),-420,420); vy=np.gradient(Hy)/dt; vy=np.clip(vy,-3,3); d=np.zeros_like(tail); e=np.zeros_like(ears)
     for i in range(4): f=(.35,.8,1.,1.2)[i]*k; d[:,i*3]=-f*(w[:,0]*.030+vy*5.); d[:,i*3+1]=-f*w[:,1]*.035; d[:,i*3+2]=-f*w[:,2]*.03
     for i in(0,1): e[:,i*3]=-h[:,0]*.030-vy*5.; e[:,i*3+2]=-h[:,2]*.03
-    t=np.concatenate([spring(tail[:,i*3:i*3+3],d[:,i*3:i*3+3],(24,19,16,14)[i],.50,dt,loop) for i in range(4)],1); return t,spring(ears,e,34,.42,dt,loop)
+    t=np.concatenate([spring(tail[:,i*3:i*3+3],d[:,i*3:i*3+3],(24,19,16,14)[i],.50,dt,loop) for i in range(4)],1); return t,tame(spring(ears,e,34,.42,dt,loop))
+def tame(e): return np.tanh(e/38.)*38.                                                       # ears never fold down onto the head
 def make(m,name,n,fn,loop=True,rate=2,sw=1.):
     g=Rig(m.J); N=n*rate; D=[fn(i/N if loop else i/(N-1)) for i in range(N)]; X=[d.pop('dirs',None) for d in D]; D=[d if isinstance(d.get('p'),np.ndarray) and len(d)==len(SHAPE) else split(flat(d)) for d in D]; [d.update(dirs=x) for d,x in zip(D,X) if x]; W=[g.pose(d) for d in D]; dt=1/(30*rate)
     t,e=soft(np.stack([d['tail'] for d in D]),np.stack([np.concatenate([d['eL'],d['eR']]) for d in D]),[w['hip'][0] for w in W],[w['head'][0] for w in W],np.array([w['hip'][1][1] for w in W]),dt,loop,sw)
