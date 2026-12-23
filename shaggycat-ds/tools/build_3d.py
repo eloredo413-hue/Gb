@@ -7,7 +7,7 @@ import props,soft,softui,mats,courses
 import build_new as BN,scenery3d as S3
 O=Out(os.path.join(H,'../3d/gen')); NG=os.path.join(H,'../new/gen')
 TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22,gate=23)
-MEAN={}
+MEAN={}; PACKED=('cat','king')                                 # big ones: unpacked when needed. A flash card's loader gives up on a program of more than about 2.5 MB
 class R_: pass
 def one(i): w=courses.ALL[i](); b=w.pack(TY); r=R_(); r.mats=list(w.mats); r.name=w.name; r.gold=[(g[0],) for g in w.gold]; r.count=w.count; r.pic=w.map(MEAN,216,112); return r,b
 FLOORS=('floor','clothr')                                      # indoors the ground is boards and carpets seen from low down: one more step, and all of them sooner
@@ -29,7 +29,7 @@ if __name__=='__main__':
             n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').astype(int); c=np.stack([q&31,q>>5&31,q>>10&31],-1).astype(float); l=c.mean(-1,keepdims=True); w_=np.clip((13-l)/9,0,1); c=c*(1+.22*w_)+w_*np.array([1.7,1.7,2.0]); m_=c.mean(-1,keepdims=True); c=c+(m_-c)*.45*w_; c=np.clip(np.round(c),0,31).astype(int); t=t[:12]+(c[:,0]|c[:,1]<<5|c[:,2]<<10).astype('<u2').tobytes()+t[12+n*2:]
         O.lz('T_'+k,t)
         if k=='items': n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').copy(); q=(q&0x3e0)|(q>>10&31)|(q&31)<<10; O.lz('T_blue',t[:12]+q.astype('<u2').tobytes()+t[12+n*2:])
-        for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
+        for n,b in ms: nn='M_'+n+('' if n not in seen else '_'+k); O.lz(nn,b) if n in PACKED else O.bin(nn,b,'u32'); seen.add(n)
     SO,FL=BN.cached('scenery3d',S3.make,'scenery3d.py','kit.py','props.py','foes.py','sprites.py','raster.c'); FN=[f[0] for f in FL]
     for k,ms,t,_ in SO: O.lz('T_'+k,t); [O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32') or seen.add(n) for n,b in ms]
     for n,t,_,_ in FL: O.lz('F_'+n,t)
@@ -50,12 +50,12 @@ if __name__=='__main__':
     # pictures behind: only outdoors
     for t in(1,2,3,5): f_=small(*FAR[t]); O.raw(f'#define HAZE{t} 0x'+''.join('%02x'%int(v) for v in f_[0][200,0])); O.bg(t,f_,(NEAR[t][0],np.zeros((256,256),bool)),soft.run(soft.SKY[t],192))
     for n in('far','farm','near','nearm','farp','sky'): O.raw(f'static const {"u16" if n in("farp","sky") else "u8"} *const BG_{n}[6]={{0,B_{n}1,B_{n}2,B_{n}3,0,B_{n}5}};')
-    HD='static const struct { const u32 *d; const u8 *map; int ox, oz, k; u8 nmat, ngold; const u8 *mat; const char *name, *gold[6]; } COURSE[9]={'
+    big=0; HD='static const struct { const u8 *d; const u8 *map; int ox, oz, k; u8 nmat, ngold; const u8 *mat; const char *name, *gold[6]; } COURSE[9]={'
     COL=[('58c0a0','2c8c80','f09820'),('78d050','309c40','2878e0'),('f8a050','d06030','d83840'),('50b4f8','1c70d0','e89830'),('a868d0','6c3ca4','e87830'),('88c0fc','4484dc','7050d0'),('7870c0','443c8c','389c68'),('b05870','702848','e0a020'),('58c0a0','2c8c80','f09820')]
     for i,(w,b) in enumerate(A):
-        O.bin(f'C_{i}',b,'u32'); O.raw(f'static const u8 CM_{i}[]={{'+','.join(str(used.index(m)) for m in w.mats)+'};'); im,a,(ox,oz,k)=w.pic
+        O.lz(f'C_{i}',b); os.makedirs(O.d+'/raw',exist_ok=True); open(f'{O.d}/raw/C_{i}.bin','wb').write(b); big=max(big,len(b)); O.raw(f'static const u8 CM_{i}[]={{'+','.join(str(used.index(m)) for m in w.mats)+'};'); im,a,(ox,oz,k)=w.pic
         p=softui.paper(*COL[i][:2]); softui.card(p,6,4,250,28,COL[i][2],10); softui.card(p,14,32,242,156,'fff0c8',10); softui.card(p,6,160,250,186,COL[i][2],10); c=p.done()[0]; c[38:150,20:236]=c[38:150,20:236]*(1-a[...,None])+im*a[...,None]; O.lz(f'S_{i}',pic8(c)); O.raw(f'// {w.name}: {w.count}, {len(b)//1024} KB')
         HD+=f'{{C_{i},S_{i},{int((ox-20/k)*4096)},{int((oz-38/k)*4096)},{int(k*4096)},{len(w.mats)},{len(w.gold)},CM_{i},"{w.name}",{{'+','.join(f'"{g[0]}"' for g in w.gold)+'}},'
-    O.raw(HD+'};'); O.raw('static const int NEED[8]={'+','.join(map(str,courses.NEED))+'};'); O.raw('static const char *const SIGNS[]={'+','.join('"'+s.replace('|','\\n')+'"' for s in courses.SIGNS)+'};')
+    O.raw(HD+'};'); O.raw(f'#define BIGGEST {big}'); O.raw('static const int NEED[8]={'+','.join(map(str,courses.NEED))+'};'); O.raw('static const char *const SIGNS[]={'+','.join('"'+s.replace('|','\\n')+'"' for s in courses.SIGNS)+'};')
     c,a_=softui.logo('',('SHAGGY','CAT 3D')); O.bin('T_logo',rgbtex(c,a_,256)); O.lz('S_title',pic8(softui.title())); O.lz('S_menu',pic8(softui.map_()))
     open(O.d+'/sin.c','w').write('#include <stdint.h>\nextern const int16_t SIN[1024]; const int16_t SIN[1024]={'+','.join(str(round(4096*math.sin(i*2*math.pi/1024))) for i in range(1024))+'};\n'); O.done(); print(sum(len(b) for _,b in A)//1024,'KB courses')

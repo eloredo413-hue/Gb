@@ -29,14 +29,17 @@ static int angdiff(int a, int b) { return (s16)((b - a) * 2) / 2; }
 static const u32 WCOL[6] = { 0xffffff, 0xffffff, 0xffffff, 0xffffff, 0x90e098, 0xffffff }, FOG[6] = { 0xf0d8b0, HAZE1, HAZE2, HAZE3, 0x181030, HAZE5 };
 static const u8 TUNE[9] = { M_HUB, M_GARDEN, M_HOUSE, M_HARBOR, M_ROOF, M_SNOW, M_CELLAR, M_BOSS, M_HOUSE };
 static int nameof(const char *a) { (void)a; return 0; }
+static u32 *cdata, *kdata, *catdata; static int chave = -1;
+static u32 *unpacked(const void *lz, u32 *to) { int n = lzsize(lz); if (!to) to = malloc(n + 32); if (to) { unlz(lz, to); DC_FlushRange(to, n + 32); } return to; }      // courses and big models are kept packed, so that the program stays small enough for every flash card
 static int cheat, g_n; static void enter_(int n) {
-    g_n = n;     course(COURSE[n].d, n); memcpy(need, NEED, sizeof need); if (cheat) memset(need, 0, sizeof need); golds_ = count_(); const u8 *b = (const u8 *)(W + 1); PC = (void *)(b + W->off[4]); LS = (void *)(b + W->off[5]); CYL = (void *)(b + W->off[6]); PR = (void *)(b + W->off[7]); DL = (void *)(b + W->off[9]); (void)nameof;
+    g_n = n; gx_wait(); if (chave != n) unpacked(COURSE[n].d, cdata), chave = n; if (n == 7 && !kdata) kdata = unpacked(M_king, 0); else if (n != 7 && kdata) free(kdata), kdata = 0; a_reset(&king_, 1); king_.m = MODEL(kdata);
+    course(cdata, n); memcpy(need, NEED, sizeof need); if (cheat) memset(need, 0, sizeof need); golds_ = count_(); const u8 *b = (const u8 *)(W + 1); PC = (void *)(b + W->off[4]); LS = (void *)(b + W->off[5]); CYL = (void *)(b + W->off[6]); PR = (void *)(b + W->off[7]); DL = (void *)(b + W->off[9]); (void)nameof;
     e_texreset(mark0); tscene = e_tex(T_scene[THEME], 0); for (int i = 0; i < COURSE[n].nmat; i++) { int m = COURSE[n].mat[i], w = MSIZE[m] & 255, h = MSIZE[m] >> 8; mat_[i] = e_tex(X_[m], 3); mat1[i] = e_small(Y_[m], w > 8, h > 8); mat2[i] = e_small(Z_[m], (w > 8) + (w > 16), (h > 8) + (h > 16)); if (mat1[i] < 0) mat1[i] = mat_[i]; if (mat2[i] < 0) mat2[i] = mat1[i]; mat3[i] = V_[m] ? e_small(V_[m], 3, 3) : -1; } twater = e_tex(X_water, 3); twood = e_tex(X_wood, 3); tking = tblue = -1; if (W->water > -400 * ONE) water1 = e_small(Y_water, 1, 1), water2 = e_small(Z_water, 2, 2); tsign = e_tex(T_sign, 0); tdoor = !n || n == 8 || n == 5 ? e_tex(T_doors, 0) : -1;
     for (int k = 0; k < 10; k++) tfoe[k] = -1; for (int i = 0; i < nob; i++) { int k = ob[i].t == O_BIG ? 1 + ob[i].a : ob[i].t >= O_MOUSE && ob[i].t <= O_BAT ? ob[i].t - O_MOUSE + 1 : 0; if (k && tfoe[k] < 0) tfoe[k] = e_tex(T_foe[k], 0); }      // only what lives here
     for (int k = 0; k < 26; k++) tflat[k] = -1; tflat[15] = e_tex(FLATT[15], 0); tflat[16] = e_tex(FLATT[16], 0); for (int k = 1; k < 10; k++) if (tfoe[k] >= 0) tflat[16 + k] = e_tex(FLATT[16 + k], 0); for (int i = 0; i < W->nprop; i++) { int f = SCF[THEME][PR[i].m]; if (f >= 0 && tflat[f] < 0) tflat[f] = e_tex(FLATT[f], 0); }
      if (n == 7) tking = e_tex(T_king, 0); else if (n) tblue = e_tex(T_blue, 0);
     inside_ = THEME == 0 || THEME == 4; if (inside_) { bg_off(); static u16 s[192]; for (int i = 0; i < 192; i++) s[i] = COL5(FOG[THEME]); bg_sky(s); } else bg_load(BG_far[THEME], BG_farm[THEME], BG_farp[THEME], BG_near[THEME], BG_nearm[THEME], 0, BG_sky[THEME]);
-    a_reset(foe_, NO); a_reset(&cat_, 1); cat_.m = MODEL(M_cat); catyaw = g.face; squashy = 0;
+    a_reset(foe_, NO); a_reset(&cat_, 1); cat_.m = MODEL(catdata); catyaw = g.face; squashy = 0;
 }
 // ------------------------------------------------------------------ drawing
 static void lights(void) { if (THEME == 4) { e_light(0, 1700, -3000, -2300, 0xe8dcff); e_light(1, -1500, 2600, -2000, 0x504028); e_amb(0xa0a0a0, 0x505068); } else e_soft(0xffffff, 0x303848); }
@@ -270,8 +273,8 @@ static void ending(void) {
     ui_photo(S_photo); ui_center(128, 172, "THE REAL SHAGGY", 1, 0); for (int i = 0; i < 900; i++) { e_input(); sit(13, 1); fade(i < 16 ? i - 16 : 0); hud_text(76, 24, "THANKS FOR PLAYING", 1); picture(); if (i > 45 && (tdown || down & (KEY_A | KEY_START))) break; } fadeto(0, -16);
 }
 int main(void) {
-    e_init(); ui_init(ICOP, ICOT, NICO, FONTSTR, FONTB); fade(-16); tcat = e_tex(T_cat, 0); tfx = e_tex(T_fx, 0); titem = e_tex(T_items, 0); mark0 = e_texmark();
-    cat_.m = MODEL(M_cat); king_.m = MODEL(M_king); bell_.m = MODEL(M_bell); spr_.m = MODEL(M_spring); fish_.m = MODEL(M_fish);
+    e_init(); cdata = malloc(BIGGEST + 32); catdata = unpacked(M_cat, 0); ui_init(ICOP, ICOT, NICO, FONTSTR, FONTB); fade(-16); tcat = e_tex(T_cat, 0); tfx = e_tex(T_fx, 0); titem = e_tex(T_items, 0); mark0 = e_texmark();
+    cat_.m = MODEL(catdata); bell_.m = MODEL(M_bell); spr_.m = MODEL(M_spring); fish_.m = MODEL(M_fish);
     save_init("/shaggy3d.sav"); if (!sv_load(&sv, sizeof sv) || sv.magic != 0x33444353 || sv.sum != sum()) { memset(&sv, 0, sizeof sv); sv.magic = 0x33444353; } memcpy(goldbits, sv.bits, 8); snd_init();
     for (;;) { dbg_state = 1; int n = title(); lives = 5; for (;;) { dbg_state = 2 + n; int r = play(n); if (r == -1) { words("GAME OVER", "SHAGGY NEEDS A NAP", 200, M_OVER); break; } if (r == -2) { store(); break; } if (r == -3) { ending(); break; } n = r; } }
 }

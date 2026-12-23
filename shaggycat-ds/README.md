@@ -43,3 +43,5 @@ Needs BlocksDS with maxmod, and Python 3 with numpy, scipy and Pillow, and gcc.
 
 `host/` has the tests, which play with the rules of the real games: `solve.c` and `wall.c` (2.5D: every stage can be won), `reach3d.c` (3D: every fish can be reached) and `boss3d.c` (3D: every boss can be beaten).
 Tested in emulation only, not yet on a real console.
+
+The program part of a ROM is loaded into memory in one piece, and loaders of flash cards stop at about 2.5 MB. Courses and the two biggest models of Shaggy Cat 3D are therefore packed and unpacked when needed, and `make` stops with an error above 2.3 MB. The host tests read the unpacked courses in `3d/gen/raw`.
