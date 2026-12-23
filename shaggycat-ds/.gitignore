@@ -1,0 +1,8 @@
+build/
+view/gen/
+new/gen/
+3d/gen/
+view/view.nds
+host/solve
+host/wall
+__pycache__/

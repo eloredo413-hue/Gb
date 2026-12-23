@@ -1,0 +1,152 @@
+#include "eng.h"
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+Cam cam; Mtx camrot; int e_texused, e_palused; volatile int vbl; u32 held, down; int tx, ty, tdown, theld;
+static volatile u32 tapped;
+static struct { u32 fmt, pal; } tex[64]; static int ntex, bound; static struct { int n, at, pat; } marks[8]; static int nmark;
+static V3 eye; static int tanh_;
+void gx_wait(void) { while (DMA_CR(0) & DMA_BUSY); }
+ITCM_CODE void e_list(const u32 *p, int words) {
+    gx_wait(); if (!words) return;
+    while (GFX_STATUS & BIT(27) && !(GFX_STATUS & BIT(25)));
+    DMA_SRC(0) = (u32)p; DMA_DEST(0) = (u32)&GFX_FIFO; DMA_CR(0) = DMA_FIFO | words;
+}
+// ------------------------------------------------------------------ files packed as the BIOS likes them
+int lzsize(const void *s) { return *(const u32 *)s >> 8; }
+void unlz(const void *s, void *d) { decompress(s, d, LZ77); }
+// ------------------------------------------------------------------ textures
+static int l2(int n) { int k = 0; while ((8 << k) < n) k++; return k; }
+int e_texmark(void) { marks[nmark].n = ntex; marks[nmark].at = e_texused; marks[nmark].pat = e_palused; return nmark++; }
+void e_texreset(int m) { ntex = marks[m].n; e_texused = marks[m].at; e_palused = marks[m].pat; nmark = m + 1; bound = -2; }
+int e_tex(const void *lz, int rep) {
+    static const u8 bpp[8] = { 0, 8, 2, 4, 8, 2, 8, 16 };
+    int n = lzsize(lz); u8 *b = malloc(n + 4); if (!b) return -1;
+    unlz(lz, b); DC_FlushRange(b, n);
+    u16 *h = (u16 *)b; int w = h[0], hh = h[1], fmt = h[2] & 7, key = h[2] >> 3 & 1, nc = h[3], len = w * hh * bpp[fmt] / 8;
+    u16 *pal = h + 6; u8 *px = (u8 *)pal + ((nc * 2 + 3) & ~3);
+    vramSetBankA(VRAM_A_LCD); vramSetBankB(VRAM_B_LCD); vramSetBankE(VRAM_E_LCD);
+    dmaCopyWords(3, px, (u8 *)VRAM_A + e_texused, len);
+    dmaCopyHalfWords(3, pal, (u8 *)VRAM_E + e_palused, nc * 2);
+    vramSetBankA(VRAM_A_TEXTURE_SLOT0); vramSetBankB(VRAM_B_TEXTURE_SLOT1); vramSetBankE(VRAM_E_TEX_PALETTE);
+    tex[ntex].fmt = e_texused >> 3 | (rep & 3) << 16 | l2(w) << 20 | l2(hh) << 23 | fmt << 26 | key << 29; tex[ntex].pal = e_palused >> 4;
+    e_texused = (e_texused + len + 7) & ~7; e_palused = (e_palused + nc * 2 + 15) & ~15; free(b); bound = -2;
+    return ntex++;
+}
+void e_bind(int t) { if (t == bound) return; gx_wait(); GFX_TEX_FORMAT = t < 0 ? 0 : tex[t].fmt; if (t >= 0) GFX_PAL_FORMAT = tex[t].pal; bound = t; }
+// ------------------------------------------------------------------ matrices
+void m_euler(Mtx *o, V3 p, int rx, int ry, int rz, int s) {  // z first, then x, then y
+    int cx = cosq(rx), sx = sinq(rx), cy = cosq(ry), sy = sinq(ry), cz = cosq(rz), sz = sinq(rz); int *m = o->m;
+    int sxsy = sx * sy >> 12, sxcy = sx * cy >> 12;
+    m[0] = (cz * cy + sz * sxsy) >> 12; m[1] = sz * cx >> 12; m[2] = (-cz * sy + sz * sxcy) >> 12;
+    m[3] = (-sz * cy + cz * sxsy) >> 12; m[4] = cz * cx >> 12; m[5] = (sz * sy + cz * sxcy) >> 12;
+    m[6] = cx * sy >> 12; m[7] = -sx; m[8] = cx * cy >> 12;
+    if (s != ONE) for (int i = 0; i < 9; i++) m[i] = m[i] * s >> 12;
+    m[9] = p.x; m[10] = p.y; m[11] = p.z;
+}
+void m_yaw(Mtx *o, V3 p, int yaw, int s) { int c = cosq(yaw), n = sinq(yaw); if (s != ONE) { c = c * s >> 12; n = n * s >> 12; } *o = (Mtx){ { c, 0, -n, 0, s, 0, n, 0, c, p.x, p.y, p.z } }; }
+void m_scale(Mtx *o, int sx, int sy, int sz) { for (int i = 0; i < 3; i++) { o->m[i] = mulq(o->m[i], sx); o->m[3 + i] = mulq(o->m[3 + i], sy); o->m[6 + i] = mulq(o->m[6 + i], sz); } }
+void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mulq(v.x, m[0]) + mulq(v.y, m[3]) + mulq(v.z, m[6]); o->y = m[10] + mulq(v.x, m[1]) + mulq(v.y, m[4]) + mulq(v.z, m[7]); o->z = m[11] + mulq(v.x, m[2]) + mulq(v.y, m[5]) + mulq(v.z, m[8]); }
+// ------------------------------------------------------------------ the picture
+static u32 nrm10(int x, int y, int z) { int l = sqrt32(x * x + y * y + z * z); if (l < 1) l = 1; return ((x * 511 / l) & 1023) | ((y * 511 / l) & 1023) << 10 | ((z * 511 / l) & 1023) << 20; }
+void e_light(int slot, int x, int y, int z, u32 rgb) { gx_wait(); GFX_LIGHT_VECTOR = nrm10(x, y, z) | slot << 30; GFX_LIGHT_COLOR = COL5(rgb) | slot << 30; }
+void e_amb(u32 d, u32 a) { gx_wait(); GFX_DIFFUSE_AMBIENT = COL5(d) | BIT(15) | COL5(a) << 16; GFX_SPECULAR_EMISSION = 0; }
+void e_toon(const u16 *t) { for (int i = 0; i < 32; i++) GFX_TOON_TABLE[i] = t[i]; }
+void e_edges(const u16 *c) { for (int i = 0; i < 8; i++) GFX_EDGE_TABLE[i] = c[i]; }
+static int fogon;
+void e_fog(u32 rgb, int start, int end, int max) {
+    fogon = end > 0; if (!fogon) { glDisable(GL_FOG); return; }
+    int span = (end - start) >> 9, sh = 10;               // the unit is 1/8
+    while (sh > 1 && (0x400 >> sh) * 32 < span) sh--;
+    glFogShift(sh); glFogOffset(start >> 9);
+    for (int i = 0; i < 32; i++) GFX_FOG_TABLE[i] = MIN(max, i * (0x400 >> sh) * max / span);
+    GFX_FOG_COLOR = COL5(rgb) | 31 << 16; glEnable(GL_FOG);
+}
+static void load43(const int *m) { for (int i = 0; i < 12; i++) MATRIX_LOAD4x3 = m[i]; }
+void e_begin(void) {
+    int cy = cosq(cam.yaw), sy = sinq(cam.yaw), cp = cosq(cam.pitch), sp = sinq(cam.pitch); int t = cam.tanv, a, b;
+    // yaw 0 looks along -z; positive pitch looks down
+    int r[9] = { cy, -(sy * sp >> 12), sy * cp >> 12, 0, cp, sp, -sy, -(cy * sp >> 12), cy * cp >> 12 };
+    int n = cam.near, f = cam.far; eye = cam.eye; tanh_ = t * 4 / 3; bound = -2;
+    for (int i = 0; i < 9; i++) camrot.m[i] = r[i];
+    camrot.m[9] = camrot.m[10] = camrot.m[11] = 0;
+    gx_wait(); GFX_VIEWPORT = 0 | 0 << 8 | 255 << 16 | 191 << 24;
+    GFX_CONTROL = (GFX_CONTROL & ~0x3000);
+    MATRIX_CONTROL = GL_PROJECTION;
+    MATRIX_LOAD4x4 = divf32(ONE, tanh_); MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = 0;
+    MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = divf32(ONE, t); MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = 0;
+    a = -divf32(f + n, f - n); b = -(int)(((s64)2 * f * n) / (f - n));
+    MATRIX_LOAD4x4 = cam.shiftx; MATRIX_LOAD4x4 = cam.shifty; MATRIX_LOAD4x4 = a; MATRIX_LOAD4x4 = -ONE;
+    MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = b; MATRIX_LOAD4x4 = 0;
+    MATRIX_CONTROL = GL_MODELVIEW; load43(camrot.m); MATRIX_STORE = 0;
+}
+void e_end(void) { gx_wait(); GFX_FLUSH = GL_WBUFFERING | GL_TRANS_MANUALSORT; }
+void e_poly(int alpha, int id, int fl) {
+    gx_wait(); GFX_POLY_FORMAT = (fl & F_FLAT ? 0 : POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1) | (fl & F_TWO ? POLY_CULL_NONE : fl & F_MIRROR ? POLY_CULL_FRONT : POLY_CULL_BACK) | (fl & F_FOG && fogon ? POLY_FOG : 0) | POLY_ALPHA(alpha) | POLY_ID(id) | (alpha < 31 ? 0 : 1 << 11);
+}
+static inline void mult43(const int *m) { for (int i = 0; i < 12; i++) MATRIX_MULT4x3 = m[i]; }
+void e_world(const Mtx *w) {
+    gx_wait(); MATRIX_RESTORE = 0; for (int i = 0; i < 9; i++) MATRIX_MULT4x3 = w->m[i];
+    MATRIX_MULT4x3 = w->m[9] - eye.x; MATRIX_MULT4x3 = w->m[10] - eye.y; MATRIX_MULT4x3 = w->m[11] - eye.z;
+}
+static inline void scale3(int s) { if (s != ONE) { MATRIX_SCALE = s; MATRIX_SCALE = s; MATRIX_SCALE = s; } }
+void e_part(const Model *m, int n) { e_list((const u32 *)m + m->tab[n * 2], m->tab[n * 2 + 1]); }
+void e_model(const Model *m, int t, const Mtx *w, int id, int alpha, int fl) { e_poly(alpha, id, fl); e_bind(t); e_world(w); scale3(m->scale); e_part(m, 0); }
+// ------------------------------------------------------------------ animation
+static const u32 *animtab(const Model *m, int a) { return m->tab + m->nlists * 2 + a * 2; }
+static DTCM_BSS s16 pose[NBONE][12];
+static ITCM_CODE ARM_CODE void getpose(const Actor *a, s16 *o) {
+    const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; const s16 *F = (const s16 *)((const u32 *)m + t[0]);
+    int g = f + 1; if (f >= n) f = loop ? f % n : n - 1; if (g >= n) g = loop ? 0 : n - 1;
+    const s16 *p = F + f * len, *q = F + g * len;
+    for (int i = 0; i < len; i++) o[i] = p[i] + ((q[i] - p[i]) * k >> 8);
+    if (a->blend > 0 && a->from) { const s16 *z = a->from[0]; int w = a->blend * 256 / a->blen; for (int i = 0; i < len; i++) o[i] += (z[i] - o[i]) * w >> 8; }
+}
+void a_play(Actor *a, int anim, int blend) {
+    if (a->anim == anim) return;
+    if (!a->from) a->from = calloc(a->m->nb, 24);
+    if (blend && a->from) { getpose(a, pose[0]); memcpy(a->from, pose, a->m->nb * 24); }
+    a->anim = anim; a->pos = 0; a->blend = a->blen = blend;
+}
+void a_tick(Actor *a, int sp) { u32 t = animtab(a->m, a->anim)[1]; int n = (t & 0xffff) << 8; a->pos += sp; if (t >> 16) { while (a->pos >= n) a->pos -= n; while (a->pos < 0) a->pos += n; } else if (a->pos > n - 256) a->pos = n - 256; if (a->blend > 0) a->blend--; }
+int a_done(const Actor *a) { u32 t = animtab(a->m, a->anim)[1]; return !(t >> 16) && a->pos >= ((int)(t & 0xffff) - 1) << 8; }
+void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o) {
+    getpose(a, pose[0]); const s16 *m = pose[b]; V3 q = { m[9] + ((at.x * m[0] + at.y * m[3] + at.z * m[6]) >> 12), m[10] + ((at.x * m[1] + at.y * m[4] + at.z * m[7]) >> 12), m[11] + ((at.x * m[2] + at.y * m[5] + at.z * m[8]) >> 12) }; m_place(w, q, o);
+}
+ITCM_CODE void e_actor(Actor *a, int t, const Mtx *w, int id, int alpha, int fl) {
+    const Model *m = a->m; getpose(a, pose[0]); e_poly(alpha, id, fl); e_bind(t); e_world(w); MATRIX_STORE = 1;
+    for (int i = 0; i < m->nb; i++) { const s16 *p = pose[i]; MATRIX_RESTORE = 1; for (int k = 0; k < 12; k++) MATRIX_MULT4x3 = p[k]; scale3(m->scale); MATRIX_STORE = i + 2; }
+    e_part(m, 0);
+}
+// soft light from the upper left, a cool fill from below
+void e_soft(u32 key, u32 fill) { e_light(0, 1700, -3000, -2300, key); e_light(1, -1500, 2600, -2000, fill); e_amb(0x808080, 0x909090); }
+// ------------------------------------------------------------------ sprites in the world
+void e_vtx(int x, int y, int z) { GFX_VERTEX16 = (x & 0xffff) | y << 16; GFX_VERTEX16 = z & 0xffff; }
+static void toview(V3 p, V3 *o) { const int *r = camrot.m; p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; o->x = mulq(p.x, r[0]) + mulq(p.y, r[3]) + mulq(p.z, r[6]); o->y = mulq(p.x, r[1]) + mulq(p.y, r[4]) + mulq(p.z, r[7]); o->z = mulq(p.x, r[2]) + mulq(p.y, r[5]) + mulq(p.z, r[8]); }
+int e_seen(V3 p, int r) {
+    V3 q; toview(p, &q); int z = -q.z; if (z < -r || z > cam.far + r) return 0;
+    int hx = mulq(z, tanh_) + r + (r >> 1), hy = mulq(z, cam.tanv) + r + (r >> 1); q.x -= mulq(z, mulq(cam.shiftx, tanh_)); q.y -= mulq(z, mulq(cam.shifty, cam.tanv));
+    if (ABS(q.x) > hx || ABS(q.y) > hy) return 0;
+    return MAX(z, 1);
+}
+void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id) {
+    if (alpha < 1) return;
+    V3 q; toview(p, &q); if (q.z > -cam.near) return;
+    int c = cosq(rot), s = sinq(rot); e_poly(alpha, id, F_FLAT | F_TWO);
+    int m[12] = { mulq(w, c), mulq(w, s), 0, -mulq(h, s), mulq(h, c), 0, 0, 0, ONE, q.x, q.y, q.z }; load43(m);
+    GFX_COLOR = COL5(col); GFX_BEGIN = GL_QUADS;
+    GFX_TEX_COORD = TEXTURE_PACK(u0 << 4, v1 << 4); e_vtx(-2048, -2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u1 << 4, v1 << 4); e_vtx(2048, -2048, 0);
+    GFX_TEX_COORD = TEXTURE_PACK(u1 << 4, v0 << 4); e_vtx(2048, 2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u0 << 4, v0 << 4); e_vtx(-2048, 2048, 0);
+}
+// ------------------------------------------------------------------ the machine
+void (*e_hook)(void);
+static void on_vbl(void) { vbl++; tapped |= keysCurrent(); if (e_hook) e_hook(); }
+void e_init(void) {
+    powerOn(POWER_ALL); lcdMainOnTop(); irqSet(IRQ_VBLANK, on_vbl); irqEnable(IRQ_VBLANK);
+    glInit(); glEnable(GL_TEXTURE_2D | GL_BLEND | GL_ANTIALIAS); glDisable(GL_OUTLINE); glSetOutlineColor(0, 0);
+    vramSetBankA(VRAM_A_TEXTURE_SLOT0); vramSetBankB(VRAM_B_TEXTURE_SLOT1); vramSetBankE(VRAM_E_TEX_PALETTE);
+    GFX_CLEAR_COLOR = 0 | 63 << 24; GFX_CLEAR_DEPTH = GL_MAX_DEPTH; GFX_ALPHA_TEST = 0; bound = -2;
+}
+void e_input(void) {
+    scanKeys(); u32 h = (keysCurrent() | tapped) & ~KEY_LID, p = held; tapped = 0; held = h; down = h & ~p; int t = theld; theld = !!(keysCurrent() & KEY_TOUCH); tdown = theld && !t;
+    if (theld) { touchPosition q; touchRead(&q); if (q.px || q.py) { tx = q.px; ty = q.py; } }
+}
+void e_vsync(int n) { static int last; do swiWaitForVBlank(); while (vbl - last < n); last = vbl; }

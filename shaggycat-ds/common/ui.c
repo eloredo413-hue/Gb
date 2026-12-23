@@ -1,0 +1,80 @@
+#include "ui.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <fat.h>
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+u16 *sub; static u16 *base; static const char *fstr; static const u8 *fbits; static u8 fidx[128], fw[128], fl[128];
+static int nobj, nsub, fadev, hudf; static u16 skyc[193];
+// ------------------------------------------------------------------ setting up
+static void glyphs(void) {
+    memset(fidx, 0, 128); for (int i = 0; fstr[i]; i++) fidx[(int)fstr[i]] = i + 1;
+    for (int c = 0; c < 128; c++) { fw[c] = 5; fl[c] = 0; if (!fidx[c]) continue; int a = 8, b = 0; const u8 *g = fbits + fidx[c] * 64; for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) if (g[y * 8 + x] > 1) { if (x < a) a = x; if (x > b) b = x; } if (a < 8) fl[c] = a, fw[c] = b - a + 2; }
+}
+static void vb(void) { REG_MASTER_BRIGHT = REG_MASTER_BRIGHT_SUB = fadev ? (fadev > 0 ? 1 << 14 | fadev : 2 << 14 | -fadev) : 0; if (hudf) { DC_FlushRange(oamMain.oamMemory, 1024); dmaCopyHalfWords(3, oamMain.oamMemory, OAM, 1024); dmaCopyHalfWords(3, oamSub.oamMemory, OAM_SUB, 1024); hudf = 0; }
+    DMA_CR(1) = 0; BG_PALETTE[0] = skyc[0]; DMA_SRC(1) = (u32)(skyc + 1); DMA_DEST(1) = (u32)BG_PALETTE; DMA_CR(1) = DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_16_BIT | DMA_SRC_INC | DMA_DST_FIX | 1; }
+extern void (*e_hook)(void);
+void ui_init(const u16 *icop, const void *icot, int nico, const char *font, const u8 *bits) {
+    videoSetMode(MODE_0_3D | DISPLAY_SPR_ACTIVE | DISPLAY_SPR_1D | DISPLAY_SPR_1D_SIZE_32); videoSetModeSub(MODE_5_2D | DISPLAY_BG3_ACTIVE | DISPLAY_SPR_ACTIVE | DISPLAY_SPR_1D | DISPLAY_SPR_1D_SIZE_32);
+    vramSetBankC(VRAM_C_SUB_BG_0x06200000); vramSetBankD(VRAM_D_MAIN_BG_0x06000000); vramSetBankG(VRAM_G_MAIN_SPRITE_0x06400000); vramSetBankI(VRAM_I_SUB_SPRITE);
+    int b = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); sub = bgGetGfxPtr(b); bgUpdate(); base = malloc(256 * 192 * 2);
+    REG_BG0CNT = BG_PRIORITY(1); fstr = font; fbits = bits; glyphs();
+    for (int k = 0; k < 2; k++) {                                       // letters: tiles 256.., icons: 0..
+        u16 *v = k ? SPRITE_GFX_SUB : SPRITE_GFX, *p = k ? SPRITE_PALETTE_SUB : SPRITE_PALETTE; dmaCopyWords(3, icot, v, nico * 128); dmaCopyHalfWords(3, icop, p, nico * 32);
+        for (int g = 0; font[g] || !g; g++) for (int y = 0; y < 8; y++) { const u8 *s = bits + (g + 1) * 64 + y * 8; v[(256 + g) * 16 + y * 2] = s[0] | s[1] << 4 | s[2] << 8 | s[3] << 12; v[(256 + g) * 16 + y * 2 + 1] = s[4] | s[5] << 4 | s[6] << 8 | s[7] << 12; }
+        static const u16 fp[4][3] = { { RGB15(8, 8, 14), 0x7fff, RGB15(24, 27, 31) }, { RGB15(8, 8, 14), RGB15(31, 27, 8), RGB15(31, 19, 4) }, { RGB15(8, 8, 14), RGB15(31, 14, 14), RGB15(26, 6, 9) }, { RGB15(8, 8, 14), RGB15(18, 31, 14), RGB15(9, 24, 9) } };
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 3; j++) ((vu16 *)p)[(12 + i) * 16 + 1 + j] = fp[i][j];
+    }
+    oamInit(&oamMain, SpriteMapping_1D_32, false); oamInit(&oamSub, SpriteMapping_1D_32, false); hud_begin(); hud_end(); e_hook = vb;
+}
+// ------------------------------------------------------------------ the lower screen
+static void show(int x, int y, int w, int h) { DC_FlushRange(base, 256 * 384); for (int i = y; i < y + h; i++) dmaCopyHalfWords(3, base + i * 256 + x, sub + i * 256 + x, w * 2); }
+void ui_panel(const void *lz) { u8 *b = malloc(lzsize(lz) + 4); unlz(lz, b); u16 *p = (u16 *)b; for (int i = 0; i < 256 * 192; i++) base[i] = p[b[512 + i]] | BIT(15); free(b); show(0, 0, 256, 192); }
+void ui_photo(const void *lz) { unlz(lz, base); show(0, 0, 256, 192); }
+void ui_clear(int x, int y, int w, int h) { show(x, y, w, h); }
+void ui_rect(int x, int y, int w, int h, u32 c) { u16 v = COL5(c) | BIT(15); for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) sub[j * 256 + i] = v; }
+void ui_pic(const u16 *p, int w, int h, int x, int y) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++, p++) if (*p & BIT(15) && x + i >= 0 && x + i < 256 && y + j >= 0 && y + j < 192) sub[(y + j) * 256 + x + i] = *p; }
+int ui_width(const char *s, int z) { int w = 0; while (*s) w += fw[*s++ & 127] * z; return w; }
+int ui_text(int x, int y, const char *s, int z, u32 col) {              // letters with a dark line round them
+    u16 A = (col ? COL5(col) : 0x7fff) | BIT(15), L = RGB15(9, 9, 16) | BIT(15);
+    for (int pass = 0; pass < 2; pass++) for (int c, q = x, i = 0; (c = s[i] & 127); i++) {
+        if (fidx[c]) { const u8 *g = fbits + fidx[c] * 64; for (int v = 0; v < 8; v++) for (int u = 0; u < 8; u++) if (g[v * 8 + u] > 1) { int X = q + (u - fl[c]) * z, Y = y + v * z; if (X < 2 || X > 252 || Y < 2 || Y > 188) continue; if (!pass) { for (int j = -1; j <= z; j++) for (int k = -1; k <= z; k++) sub[(Y + j) * 256 + X + k] = L; for (int k = -1; k <= z; k++) sub[(Y + z + 1) * 256 + X + k] = L; } else for (int j = 0; j < z; j++) for (int k = 0; k < z; k++) sub[(Y + j) * 256 + X + k] = A; } }
+        q += fw[c] * z; if (pass && !s[i + 1]) x = q;
+    }
+    return x;
+}
+void ui_center(int x, int y, const char *s, int z, u32 col) { ui_text(x - ui_width(s, z) / 2, y, s, z, col); }
+char *itoa_(int n, char *b) { sprintf(b, "%d", n); return b; }
+void ui_num(int x, int y, int n, int d, int z, u32 col) { char b[16]; sprintf(b, "%0*d", d, n); ui_text(x, y, b, z, col); }
+// ------------------------------------------------------------------ counters
+void hud_begin(void) { nobj = nsub = 0; oamClear(&oamMain, 0, 0); oamClear(&oamSub, 0, 0); }
+static void obj(OamState *o, int *n, int x, int y, int big, int tile, int pal) { if (*n > 127 || x < -16 || x > 255 || y < -16 || y > 191) return; SpriteEntry *e = &o->oamMemory[(*n)++]; e->attribute[0] = (y & 255) | ATTR0_COLOR_16 | ATTR0_SQUARE; e->attribute[1] = (x & 511) | (big ? ATTR1_SIZE_16 : ATTR1_SIZE_8); e->attribute[2] = tile | pal << 12 | ATTR2_PRIORITY(0); }
+void hud_icon(int i, int x, int y) { obj(&oamMain, &nobj, x, y, 1, i * 4, i); }
+void sub_icon(int i, int x, int y) { obj(&oamSub, &nsub, x, y, 1, i * 4, i); }
+void hud_text(int x, int y, const char *s, int pal) { for (int c; (c = *s & 127); s++) { if (fidx[c]) obj(&oamMain, &nobj, x - fl[c], y, 0, 255 + fidx[c], 12 + pal); x += fw[c]; } }
+void hud_end(void) { hudf = 1; }
+// ------------------------------------------------------------------ painted backgrounds: maps in the first 16 KB, then the tiles
+static int lzv(const void *s, u16 *d) { int n = lzsize(s); u16 *b = malloc(n + 4); unlz(s, b); DC_FlushRange(b, n); dmaCopyHalfWords(3, b, d, n); free(b); return n; }
+void bg_load(const void *ft, const void *fm, const u16 *pal, const void *nt, const void *nm, const u16 *unused, const u16 *sky) {
+    int nb = 1 + (lzv(ft, BG_TILE_RAM(1)) + 16383) / 16384; (void)unused; lzv(fm, BG_MAP_RAM(0)); lzv(nt, BG_TILE_RAM(nb)); lzv(nm, BG_MAP_RAM(1)); dmaCopyHalfWords(3, pal + 1, BG_PALETTE + 1, 510); bg_sky(sky);
+    REG_BG3CNT = BG_TILE_BASE(1) | BG_MAP_BASE(0) | BG_COLOR_256 | BG_32x32 | BG_PRIORITY(3); REG_BG2CNT = BG_TILE_BASE(nb) | BG_MAP_BASE(1) | BG_COLOR_256 | BG_32x32 | BG_PRIORITY(2); videoBgEnable(2); videoBgEnable(3);
+}
+void bg_move(int fx, int fy, int nx, int ny) { REG_BG3HOFS = fx & 511; REG_BG3VOFS = fy; REG_BG2HOFS = nx & 511; REG_BG2VOFS = ny; }
+void bg_sky(const u16 *s) { for (int i = 0; i < 192; i++) skyc[i] = s ? s[i] : 0; skyc[192] = skyc[0]; DC_FlushRange(skyc, sizeof skyc); }
+void bg_off(void) { videoBgDisable(2); videoBgDisable(3); }
+void fade(int v) { fadev = v; }
+// ------------------------------------------------------------------ saves: a file on flashcards with an SD card, otherwise the cartridge's own memory
+static int sd; static const char *fname;
+static u8 spi(u8 v) { REG_AUXSPIDATA = v; while (REG_AUXSPICNT & CARD_SPI_BUSY); return REG_AUXSPIDATA; }
+static void sel(void) { REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE | CARD_SPI_HOLD; }
+static void ee_read(int at, u8 *d, int n) { sel(); spi(3); spi(at >> 8); spi(at); while (n--) { if (!n) REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE; *d++ = spi(0); } REG_AUXSPICNT = 0; }
+static void ee_cmd(u8 c) { REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE; spi(c); REG_AUXSPICNT = 0; }
+static void ee_write(int at, const u8 *d, int n) {
+    while (n > 0) {
+        int k = n < 32 ? n : 32; ee_cmd(6); sel(); spi(2); spi(at >> 8); spi(at); for (int i = 0; i < k; i++) { if (i == k - 1) REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE; spi(d[i]); } REG_AUXSPICNT = 0;
+        for (int t = 0; t < 2000; t++) { sel(); spi(5); REG_AUXSPICNT = CARD_ENABLE | CARD_SPI_ENABLE; int s = spi(0); REG_AUXSPICNT = 0; if (!(s & 1)) break; }
+        at += k; d += k; n -= k;
+    }
+}
+void save_init(const char *f) { fname = f; sd = fatInitDefault(); if (!sd) { u8 t; sysSetCardOwner(BUS_OWNER_ARM9); ee_read(0, &t, 1); } }
+int sv_load(void *p, int n) { if (sd) { FILE *f = fopen(fname, "rb"); if (!f) return 0; int ok = fread(p, 1, n, f) == (size_t)n; fclose(f); return ok; } ee_read(0, p, n); return 1; }
+void sv_save(const void *p, int n) { if (sd) { FILE *f = fopen(fname, "wb"); if (f) { fwrite(p, 1, n, f); fclose(f); } return; } ee_write(0, p, n); }
