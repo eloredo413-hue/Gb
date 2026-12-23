@@ -35,7 +35,7 @@ u8 kind(u16 x, s16 y); Ent *spawn(u8 t, u16 x, u8 y); void puff(u16 x, u8 y); vo
 void clean(void); void show(void); void picture(u8 n); void text(u8 x, u8 y, const char *s); void cells(u8 x, u8 y, u8 n); void digits(u8 *o, u16 v, u8 n); u8 code(char c);
 void vcopy(u8 bank, u8 *to, const u8 *from, u16 n);
 // foes.c
-void entities(void) BANKED; void king(void) BANKED; void movers(void) BANKED; void bits(void) BANKED;
+void entities(void) BANKED; void king(void) BANKED; void movers(void) BANKED; void room(void) BANKED; void furniture(void) BANKED; void bits(void) BANKED;
 // ui.c
 void title(void) BANKED; u8 worldmap(void) BANKED; void card(void) BANKED; void ending(void) BANKED; void gameover(void) BANKED;
 void save_load(void) BANKED; void save_stage(void) BANKED; u8 goldcount(void) BANKED;
@@ -44,3 +44,4 @@ extern u8 crowned;
 enum { M_TITLE, M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW, M_BOSS, M_CLEAR, M_OVER, M_END, M_MAP, M_NONE = 255 };
 enum { S_JUMP, S_FISH, S_SWIPE, S_HIT, S_HURT, S_BUMP, S_POWER, S_LIFE, S_SPRING, S_BELL, S_CLANK, S_BOOM, S_GOLD, S_SPLASH, S_TYPE };
 void snd_init(void); void snd_tick(void); void music(u8 n); void sfx(u8 n);
+extern u8 wide, runs, sent, has[85], fhas[8], ROW[48]; extern const u8 *next_;

@@ -3,6 +3,35 @@ u8 keys, down, tick;
 // ------------------------------------------------------------------ the blank: scenery that scrolls slower than the ground
 // The two bands of scenery are 96 tiles. Every frame they are copied again, moved a little, from one of eight copies in the cartridge.
 static u8 plx, plxbank, nb, na, fb, fa; u8 scx, scy; static const u8 *nearp, *farp;
+// The living room's near band is 64 tiles long and always new: each column of the map has four tiles of its own, and only furniture is copied, a list of runs made ready beforehand.
+u8 wide, runs, sent, has[85], fhas[8]; const u8 *next_;        // a run: bank, from (high, low), to (high, low), blocks - 1
+static void send(void) __naked {
+__asm
+    ld a, (_runs)
+    or a
+    ret z
+    ld b, a
+    ld hl, #_next_
+    ld a, (hl+)
+    ld h, (hl)
+    ld l, a
+1$: ld a, (hl+)
+    ld (#0x2000), a
+    ld a, (hl+)
+    ldh (#0x51), a
+    ld a, (hl+)
+    ldh (#0x52), a
+    ld a, (hl+)
+    ldh (#0x53), a
+    ld a, (hl+)
+    ldh (#0x54), a
+    ld a, (hl+)
+    ldh (#0x55), a
+    dec b
+    jr nz, 1$
+    ret
+__endasm;
+}
 static void dma(const u8 *from, u16 to, u8 n) {                  // n blocks of 16 bytes
     if (!n) return;
     HDMA1_REG = (u16)from >> 8; HDMA2_REG = (u8)from; HDMA3_REG = to >> 8; HDMA4_REG = (u8)to; HDMA5_REG = n - 1;
@@ -12,8 +41,11 @@ static void vbl(void) {
     SCX_REG = scx; SCY_REG = scy;
     if (plx) {
         b = CURRENT_BANK; v = VBK_REG; SWITCH_ROM(plxbank); VBK_REG = 1;
+        if (wide) { send(); sent = 1; }
+        else {
         dma(nearp + ((u16)nb << 10) + ((u16)na << 6), 0x9000, (16 - na) << 2); dma(nearp + ((u16)nb << 10), 0x9000 + ((u16)(16 - na) << 6), na << 2);
         dma(farp + ((u16)fb << 9) + ((u16)fa << 6), 0x9400, (8 - fa) << 2); dma(farp + ((u16)fb << 9), 0x9400 + ((u16)(8 - fa) << 6), fa << 2);
+        }
         VBK_REG = v; SWITCH_ROM(b);
     }
     tick++;
@@ -335,8 +367,9 @@ static void load(void) {
     pcopy(b, 0, PALS[theme], 28);
     SWITCH_ROM(b); memcpy(META, MET[theme], 160); memcpy(MATT, MAT[theme], 160); memcpy(ROW, ROWS[theme], 48);
     plxbank = b; nearp = NEARS[theme]; farp = FARS[theme];
-    if (stage == 1) { plxbank = NEAR6_B; nearp = NEAR6; farp = FAR6; }             // the kitchen
-    SWITCH_ROM(2); memset(KD, 0, sizeof KD); memcpy(KD, KINDS, KINDS_N);
+    SWITCH_ROM(2); wide = !stage;
+    if (wide) { memcpy(has, LONGHAS, 85); memcpy(fhas, FARHAS, 8); room(); }        // the living room
+    memset(KD, 0, sizeof KD); memcpy(KD, KINDS, KINDS_N);
     SWITCH_ROM(3);
     p = FOE[stage]; for (n = 0; ; ) { v = list[n] = p[n]; n++; if (v == 255) break; list[n] = p[n]; n++; list[n] = p[n]; n++; }
     memset(map, 0, sizeof map);
@@ -348,6 +381,7 @@ static void load(void) {
 }
 static void parallax(void) {                                     // near scenery at half the speed, far scenery at a quarter
     u8 n = (u8)((cam >> 1) - cam), f = (u8)((cam >> 2) - cam);
+    if (wide) furniture();
     CRITICAL { scx = (u8)cam; scy = shake ? (shake & 2 ? 2 : 0) : 0; nb = n & 7; na = (n >> 3) & 15; fb = f & 7; fa = (f >> 3) & 7; }
 }
 static void begin(void) {                                        // put the cat at the start or at the bell

@@ -36,62 +36,85 @@ def cloud(d,x,y,s,w,sh):
     for dx,dy,r in((0,4,5),(7,1,7),(15,0,8),(23,3,6)): d.ellipse((x+dx*s-r*s,y+dy*s-r*s,x+dx*s+r*s,y+dy*s+r*s),fill=w)
 def cat(d,x,y):                               # a portrait of a certain cat
     d.rectangle((x,y,x+13,y+13),fill=2); d.rectangle((x+1,y+1,x+12,y+12),fill=0); d.polygon([(x+3,y+3),(x+5,y+5),(x+8,y+5),(x+10,y+3),(x+10,y+10),(x+3,y+10)],fill=3); d.point([(x+5,y+7),(x+8,y+7)],fill=1); d.line((x+6,y+9,x+7,y+9),fill=0); d.rectangle((x+4,y+11,x+9,y+12),fill=3)
-def bands(th,room=0):
+PLAIN=np.zeros((32,1),int)
+def living():
+    """the first stage: windows in the far band, and a near strip four times as long as the others, 512 dots. Nine pieces of furniture, every one standing on the floor, with bare wall between them (only what is not wall is copied while playing)."""
+    def far(d,x):
+        d.rectangle((x+10,0,x+45,31),fill=3); d.rectangle((x+13,3,x+42,28),fill=2); d.rectangle((x+27,3,x+28,28),fill=3); d.rectangle((x+13,14,x+42,15),fill=3)
+        for a,b in((16,9),(32,20)):
+            for k in range(3): d.line((x+a+k,b+3,x+a+5+k,b-2),fill=0)
+        d.polygon([(x+10,2),(x+21,2),(x+15,14),(x+14,29),(x+10,29)],fill=1); d.polygon([(x+45,2),(x+34,2),(x+40,14),(x+41,29),(x+45,29)],fill=1)
+        for a in(11,14,17): d.line((x+a,4,x+a-(a-11)//2,27),fill=0)
+        for a in(44,41,38): d.line((x+a,4,x+a+(44-a)//2,27),fill=0)
+        d.rectangle((x+8,0,x+47,2),fill=3); d.rectangle((x+8,29,x+47,31),fill=3); d.line((x+8,29,x+47,29),fill=1)
+    def palm(d,x):
+        for b,c,e in((14,1,9),(14,3,3),(14,9,0),(14,12,0),(14,18,3),(14,21,9)): d.line((x+11,b,x+c,e),fill=1,width=2); d.line((x+c,e,x+c+(2 if c<11 else -2),e+4),fill=1)
+        d.line((x+11,4,x+11,16),fill=3); d.polygon([(x+4,16),(x+18,16),(x+16,31),(x+6,31)],fill=1); d.rectangle((x+3,16,x+19,18),fill=2); d.line((x+6,31,x+16,31),fill=3); d.line((x+7,20,x+8,28),fill=0)
+    def books(d,x):
+        d.rectangle((x,0,x+23,31),fill=3)
+        for t in(2,9,17,25):
+            h=5; d.rectangle((x+2,t,x+21,t+h),fill=0); q=x+2
+            for k,(w,c,o) in enumerate(((3,2,0),(2,1,1),(3,1,0),(2,2,2),(3,2,1),(3,1,0),(2,2,0))):
+                if (k+t)%5!=3: d.rectangle((q,t+o,q+w-1,t+h),fill=(c if t<16 or k%2 else 1)); d.line((q+w-1,t+o,q+w-1,t+h),fill=3)
+                q+=w
+    def sofa(d,x):                            # everything from row 16 down is in the red colours, above that in green and yellow
+        d.rounded_rectangle((x+5,16,x+40,30),3,fill=1); d.line((x+22,17,x+22,23),fill=2); d.rectangle((x+6,24,x+39,26),fill=2); d.rounded_rectangle((x,18,x+8,30),3,fill=2); d.rounded_rectangle((x+37,18,x+45,30),3,fill=2); d.line((x+2,20,x+2,27),fill=1); d.line((x+39,20,x+39,27),fill=1)
+        d.polygon([(x+10,18),(x+17,17),(x+18,23),(x+11,24)],fill=2); d.line((x+12,20,x+16,19),fill=0); d.rectangle((x+3,30,x+42,30),fill=3); d.rectangle((x+3,31,x+5,31),fill=3); d.rectangle((x+40,31,x+42,31),fill=3)
+    def lamp(d,x):
+        d.polygon([(x+1,11),(x+5,1),(x+12,1),(x+16,11)],fill=2); d.line((x+1,11,x+16,11),fill=3); d.line((x+6,3,x+4,9),fill=0); d.rectangle((x+8,12,x+9,29),fill=3); d.rectangle((x+4,30,x+13,31),fill=3)
+    def tower(d,x):                           # for climbing and scratching, with a den
+        d.rounded_rectangle((x+13,0,x+27,2),1,fill=2); d.line((x+13,3,x+27,3),fill=3); d.rectangle((x+19,4,x+22,28),fill=2)
+        for k in range(5,28,3): d.line((x+19,k+1,x+22,k),fill=3)
+        d.rounded_rectangle((x+1,12,x+18,14),1,fill=2); d.line((x+1,15,x+18,15),fill=3); d.rectangle((x+3,16,x+16,28),fill=1); d.ellipse((x+5,18,x+14,29),fill=3); d.rectangle((x,29,x+28,31),fill=3); d.line((x+1,29,x+27,29),fill=2)
+        d.line((x+25,4,x+25,8),fill=3); d.ellipse((x+23,8,x+27,12),fill=1)
+    def tv(d,x):
+        d.line((x+10,2,x+7,-2),fill=3); d.line((x+16,2,x+20,-2),fill=3); d.rounded_rectangle((x+2,2,x+27,17),2,fill=3); d.rectangle((x+5,4,x+20,15),fill=1); d.line((x+8,11,x+12,6),fill=0); d.line((x+11,12,x+15,7),fill=0); d.rectangle((x+23,5,x+24,6),fill=1); d.rectangle((x+23,9,x+24,10),fill=0)
+        d.rectangle((x,18,x+29,31),fill=3); d.rectangle((x+2,20,x+13,29),fill=2); d.rectangle((x+16,20,x+27,29),fill=2); d.line((x+2,20,x+13,20),fill=1); d.line((x+16,20,x+27,20),fill=1); d.point([(x+12,25),(x+17,25)],fill=0)
+    def tallclock(d,x):
+        d.polygon([(x+1,4),(x+8,-1),(x+15,4)],fill=3); d.rectangle((x+1,4,x+15,31),fill=3); d.ellipse((x+3,4,x+13,14),fill=0); d.line((x+8,9,x+8,6),fill=3); d.line((x+8,9,x+10,10),fill=3); d.rectangle((x+4,16,x+12,27),fill=1); d.line((x+8,16,x+8,22),fill=3); d.ellipse((x+6,21,x+10,25),fill=2); d.rectangle((x,29,x+16,31),fill=3); d.line((x+1,29,x+15,29),fill=2)
+    def hearth(d,x):                          # bricks, logs and a fire; on the mantelpiece a little plant, a clock and two candles
+        d.rectangle((x+3,16,x+36,31),fill=2)
+        for r,y in enumerate(range(18,31,4)):
+            d.line((x+3,y,x+36,y),fill=3)
+            for c in range(x+3+(r%2)*4,x+37,8): d.line((c,y-3,c,y),fill=3)
+        d.rectangle((x,13,x+39,15),fill=3); d.line((x+1,13,x+38,13),fill=2); d.rectangle((x+9,18,x+30,31),fill=3); d.polygon([(x+12,29),(x+14,23),(x+16,25),(x+20,18),(x+23,25),(x+26,22),(x+27,29)],fill=1); d.polygon([(x+17,29),(x+20,23),(x+23,29)],fill=0); d.rectangle((x+11,29,x+28,30),fill=2)
+        d.rectangle((x+15,11,x+25,12),fill=3); d.ellipse((x+15,2,x+25,12),fill=3); d.ellipse((x+17,4,x+23,10),fill=0); d.line((x+20,7,x+20,5),fill=3); d.line((x+20,7,x+21,7),fill=3)
+        for c in(29,34): d.rectangle((x+c,7,x+c+1,12),fill=2); d.line((x+c,4,x+c,5),fill=2); d.line((x+c-1,12,x+c+2,12),fill=3)
+        d.rectangle((x+5,9,x+9,12),fill=3); d.ellipse((x+3,3,x+11,9),fill=1); d.point([(x+5,5),(x+8,6)],fill=2)
+    def piano(d,x):
+        d.rectangle((x+1,1,x+31,17),fill=3); d.line((x+1,1,x+31,1),fill=2); d.rectangle((x+4,4,x+28,12),fill=2); d.rectangle((x+11,5,x+21,11),fill=0); d.line((x+13,7,x+19,7),fill=3); d.line((x+13,9,x+18,9),fill=3)
+        d.rectangle((x,16,x+33,20),fill=3); d.rectangle((x+2,17,x+31,18),fill=0); [d.point((c,17),fill=3) for c in range(x+4,x+31,3)]; d.rectangle((x+3,21,x+29,28),fill=2); d.rectangle((x+1,21,x+3,31),fill=3); d.rectangle((x+29,21,x+32,31),fill=3); d.rectangle((x+3,29,x+29,29),fill=3); d.rectangle((x+14,29,x+15,31),fill=1); d.rectangle((x+18,29,x+19,31),fill=1)
+    N=[(palm,5,22),(sofa,62,46),(lamp,135,18),(books,179,24),(hearth,234,40),(tower,292,29),(tallclock,357,17),(piano,401,34),(tv,454,30)]      # spaced so that the most to copy in one blank is as little as can be
+    for i,(f,x,w) in enumerate(N): n=(N[i+1][1] if i<8 else 512+N[0][1])-x-w; assert n>=14,(f.__name__,n)
+    return wrap(64,32,far),wrap(512,32,lambda d,x:[f(d,x+a) for f,a,_ in N])
+def bands(th):
     """far 32x64, near 32x128, and the plain rows {row:(tile, palette)}"""
     F=np.full((8,8),0)
     if th==0:
         def far(d,x):
-            d.rectangle((x+12,0,x+51,31),fill=3); d.rectangle((x+15,3,x+48,28),fill=2); d.rectangle((x+31,3,x+32,28),fill=3); d.rectangle((x+15,14,x+48,15),fill=3)
-            for a,b in((19,9),(37,20)):
-                for k in range(3): d.line((x+a+k,b+3,x+a+5+k,b-2),fill=0)
-            d.polygon([(x+12,2),(x+24,2),(x+18,14),(x+16,29),(x+12,29)],fill=1); d.polygon([(x+51,2),(x+39,2),(x+45,14),(x+47,29),(x+51,29)],fill=1)
-            for a in(13,16,19): d.line((x+a,4,x+a-(a-13)//2,27),fill=0)
-            for a in(50,47,44): d.line((x+a,4,x+a+(50-a)//2,27),fill=0)
-            d.rectangle((x+10,0,x+53,2),fill=3); d.rectangle((x+10,29,x+53,31),fill=3); d.line((x+10,29,x+53,29),fill=1)
-            for c in(x,x+64):                 # a clock on the wall between two windows
-                d.rectangle((c-4,19,c+4,29),fill=3); d.rectangle((c-2,19,c+2,27),fill=1); d.line((c,18,c,24),fill=3); d.ellipse((c-2,22,c+2,26),fill=3)
-                d.ellipse((c-8,3,c+8,19),fill=3); d.ellipse((c-6,5,c+6,17),fill=0); d.line((c,11,c,7),fill=3); d.line((c,11,c+3,13),fill=3)
-                for p,q in((0,-5),(5,0),(0,5),(-5,0)): d.point((c+p,11+q),fill=1)
-        def near(d,x):                        # plant, bookcase, sofa with pictures above, lamp, cat tree, television
-            for a,b,c,e in((8,14,2,5),(8,14,4,1),(8,14,8,0),(8,14,12,1),(8,14,15,5)): d.line((x+a,b,x+c,e),fill=1,width=2)
-            d.polygon([(x+3,16),(x+13,16),(x+11,31),(x+5,31)],fill=1); d.rectangle((x+2,16,x+14,18),fill=2)
-            d.rectangle((x+18,0,x+39,31),fill=3)
-            for t in(2,9,17,25):
-                h=5; d.rectangle((x+20,t,x+37,t+h),fill=0); q=x+20
-                for k,(w,c,o) in enumerate(((3,2,0),(2,1,1),(3,1,0),(2,2,2),(3,2,1),(3,1,0))):
-                    if (k+t)%5!=3: d.rectangle((q,t+o,q+w-1,t+h),fill=(c if t<16 or k%2 else 1)); d.line((q+w-1,t+o,q+w-1,t+h),fill=3)
-                    q+=w
-            cat(d,x+45,1); d.rectangle((x+62,2,x+76,12),fill=3); d.rectangle((x+64,4,x+74,10),fill=0); d.ellipse((x+65,5,x+71,9),fill=2); d.polygon([(x+71,7),(x+74,4),(x+74,10)],fill=2); d.point((x+67,7),fill=3)
-            d.rounded_rectangle((x+45,17,x+77,30),3,fill=1); d.rectangle((x+47,24,x+75,25),fill=2); d.line((x+61,18,x+61,24),fill=2); d.rounded_rectangle((x+42,20,x+48,31),2,fill=2); d.rounded_rectangle((x+74,20,x+80,31),2,fill=2); d.rectangle((x+49,30,x+73,31),fill=3)
-            d.polygon([(x+82,10),(x+85,2),(x+91,2),(x+94,10)],fill=2); d.line((x+82,10,x+94,10),fill=3); d.rectangle((x+87,11,x+88,31),fill=3); d.rectangle((x+84,29,x+91,31),fill=3)
-            d.rectangle((x+106,2,x+124,15),fill=3); d.rectangle((x+108,4,x+122,13),fill=1); d.line((x+111,10,x+115,6),fill=0); d.line((x+114,10,x+117,7),fill=0)
-            d.rectangle((x+103,16,x+126,31),fill=3); d.rectangle((x+105,19,x+113,29),fill=2); d.rectangle((x+116,19,x+124,29),fill=2); d.point((x+111,24),fill=0); d.point((x+118,24),fill=0)
-            d.ellipse((x+94,23,x+101,30),fill=1); d.line((x+95,25,x+100,28),fill=2); d.line((x+96,29,x+100,24),fill=2); d.line((x+99,31,x+102,31),fill=1)       # a ball of yarn
-        if room:                              # the second stage is the kitchen
-            def far(d,x):
-                d.rectangle((x+4,6,x+33,31),fill=3); d.rectangle((x+7,9,x+30,28),fill=2); d.rectangle((x+18,9,x+19,28),fill=3); d.rectangle((x+2,29,x+35,31),fill=3); d.line((x+2,29,x+35,29),fill=1)
-                d.rectangle((x+2,2,x+35,3),fill=3)
-                for k in range(4): d.pieslice((x+3+k*8,-3,x+10+k*8,13),0,180,fill=1); d.line((x+6+k*8,5,x+6+k*8,9),fill=0)
-                d.polygon([(x+9,28),(x+15,28),(x+14,24),(x+10,24)],fill=1); d.line((x+12,23,x+12,19),fill=3); d.ellipse((x+10,16,x+14,20),fill=1)
-                d.rectangle((x+39,3,x+62,4),fill=3)                                     # pans on a rail, a shelf with jars
-                for a,r in((44,4),(56,3)): d.line((x+a,5,x+a,9),fill=3); d.ellipse((x+a-r,9,x+a+r,9+2*r),fill=3); d.ellipse((x+a-r+2,11,x+a+r-2,7+2*r),fill=1)
-                d.rectangle((x+38,29,x+62,30),fill=3)
-                for a,c in((40,1),(48,2),(56,1)): d.rectangle((x+a,22,x+a+5,28),fill=c); d.rectangle((x+a,20,x+a+5,21),fill=3)
-            def near(d,x):
-                d.rounded_rectangle((x+2,0,x+22,31),2,fill=3); d.rectangle((x+4,2,x+20,11),fill=0); d.rectangle((x+4,14,x+20,29),fill=0); d.rectangle((x+17,5,x+18,9),fill=3); d.rectangle((x+17,18,x+18,24),fill=3)
-                d.rectangle((x+7,4,x+10,7),fill=2); d.rectangle((x+12,6,x+14,9),fill=1)                                                        # notes on the fridge
-                d.rectangle((x+27,14,x+72,15),fill=3); d.rectangle((x+28,16,x+71,31),fill=2)                                                  # cupboards and a stove
-                for a in(29,60): d.rectangle((x+a,18,x+a+10,29),fill=1); d.rectangle((x+a+(8 if a<40 else 2),22,x+a+(8 if a<40 else 2),24),fill=3)
-                d.rectangle((x+42,16,x+57,31),fill=3); d.rectangle((x+44,21,x+55,28),fill=2); d.rectangle((x+46,23,x+53,26),fill=1); [d.point((x+k,18),fill=0) for k in(45,48,51,54)]
-                d.rectangle((x+43,7,x+55,13),fill=2); d.rectangle((x+42,6,x+56,7),fill=3); d.rectangle((x+48,4,x+50,5),fill=3); d.line((x+40,9,x+42,9),fill=3); d.line((x+56,9,x+58,9),fill=3)
-                d.rounded_rectangle((x+29,5,x+37,13),2,fill=1); d.rectangle((x+31,3,x+35,4),fill=3); d.line((x+38,7,x+40,10),fill=1)            # kettle
-                d.rectangle((x+62,4,x+69,13),fill=3); d.rectangle((x+63,7,x+68,12),fill=1); d.line((x+64,3,x+64,1),fill=2); d.line((x+67,3,x+68,0),fill=2)
-                d.rectangle((x+76,14,x+104,15),fill=3); d.rectangle((x+76,16,x+104,17),fill=1); d.rectangle((x+79,18,x+80,31),fill=3); d.rectangle((x+100,18,x+101,31),fill=3)    # a table with fruit, a stool
-                d.polygon([(x+83,9),(x+97,9),(x+94,13),(x+86,13)],fill=3); d.ellipse((x+84,4,x+89,9),fill=2); d.ellipse((x+91,4,x+96,9),fill=2); d.ellipse((x+87,2,x+93,8),fill=1)
-                d.rectangle((x+85,24,x+95,25),fill=2); d.line((x+86,26,x+86,31),fill=2); d.line((x+94,26,x+94,31),fill=2)
-                d.rectangle((x+115,2,x+118,15),fill=2); d.rectangle((x+115,16,x+118,29),fill=1)                                              # a scratching post for the cat
-                for k in range(4,29,3): d.line((x+115,k,x+118,k-1),fill=3)
-                d.rounded_rectangle((x+109,0,x+124,3),1,fill=3); d.rounded_rectangle((x+116,13,x+127,15),1,fill=3); d.rectangle((x+108,29,x+125,31),fill=3); d.line((x+110,3,x+110,8),fill=3); d.ellipse((x+108,8,x+112,12),fill=1)
+            d.rectangle((x+4,6,x+33,31),fill=3); d.rectangle((x+7,9,x+30,28),fill=2); d.rectangle((x+18,9,x+19,28),fill=3); d.rectangle((x+2,29,x+35,31),fill=3); d.line((x+2,29,x+35,29),fill=1)
+            d.rectangle((x+2,2,x+35,3),fill=3)
+            for k in range(4): d.pieslice((x+3+k*8,-3,x+10+k*8,13),0,180,fill=1); d.line((x+6+k*8,5,x+6+k*8,9),fill=0)
+            d.polygon([(x+9,28),(x+15,28),(x+14,24),(x+10,24)],fill=1); d.line((x+12,23,x+12,19),fill=3); d.ellipse((x+10,16,x+14,20),fill=1)
+            d.rectangle((x+39,3,x+62,4),fill=3)                                     # pans on a rail, a shelf with jars
+            for a,r in((44,4),(56,3)): d.line((x+a,5,x+a,9),fill=3); d.ellipse((x+a-r,9,x+a+r,9+2*r),fill=3); d.ellipse((x+a-r+2,11,x+a+r-2,7+2*r),fill=1)
+            d.rectangle((x+38,29,x+62,30),fill=3)
+            for a,c in((40,1),(48,2),(56,1)): d.rectangle((x+a,22,x+a+5,28),fill=c); d.rectangle((x+a,20,x+a+5,21),fill=3)
+        def near(d,x):
+            d.rounded_rectangle((x+2,0,x+22,31),2,fill=3); d.rectangle((x+4,2,x+20,11),fill=0); d.rectangle((x+4,14,x+20,29),fill=0); d.rectangle((x+17,5,x+18,9),fill=3); d.rectangle((x+17,18,x+18,24),fill=3)
+            d.rectangle((x+7,4,x+10,7),fill=2); d.rectangle((x+12,6,x+14,9),fill=1)                                                        # notes on the fridge
+            d.rectangle((x+27,14,x+72,15),fill=3); d.rectangle((x+28,16,x+71,31),fill=2)                                                  # cupboards and a stove
+            for a in(29,60): d.rectangle((x+a,18,x+a+10,29),fill=1); d.rectangle((x+a+(8 if a<40 else 2),22,x+a+(8 if a<40 else 2),24),fill=3)
+            d.rectangle((x+42,16,x+57,31),fill=3); d.rectangle((x+44,21,x+55,28),fill=2); d.rectangle((x+46,23,x+53,26),fill=1); [d.point((x+k,18),fill=0) for k in(45,48,51,54)]
+            d.rectangle((x+43,7,x+55,13),fill=2); d.rectangle((x+42,6,x+56,7),fill=3); d.rectangle((x+48,4,x+50,5),fill=3); d.line((x+40,9,x+42,9),fill=3); d.line((x+56,9,x+58,9),fill=3)
+            d.rounded_rectangle((x+29,5,x+37,13),2,fill=1); d.rectangle((x+31,3,x+35,4),fill=3); d.line((x+38,7,x+40,10),fill=1)            # kettle
+            d.rectangle((x+62,4,x+69,13),fill=3); d.rectangle((x+63,7,x+68,12),fill=1); d.line((x+64,3,x+64,1),fill=2); d.line((x+67,3,x+68,0),fill=2)
+            d.rectangle((x+76,14,x+104,15),fill=3); d.rectangle((x+76,16,x+104,17),fill=1); d.rectangle((x+79,18,x+80,31),fill=3); d.rectangle((x+100,18,x+101,31),fill=3)    # a table with fruit, a stool
+            d.polygon([(x+83,9),(x+97,9),(x+94,13),(x+86,13)],fill=3); d.ellipse((x+84,4,x+89,9),fill=2); d.ellipse((x+91,4,x+96,9),fill=2); d.ellipse((x+87,2,x+93,8),fill=1)
+            d.rectangle((x+85,24,x+95,25),fill=2); d.line((x+86,26,x+86,31),fill=2); d.line((x+94,26,x+94,31),fill=2)
+            d.rectangle((x+115,2,x+118,15),fill=2); d.rectangle((x+115,16,x+118,29),fill=1)                                              # a scratching post for the cat
+            for k in range(4,29,3): d.line((x+115,k,x+118,k-1),fill=3)
+            d.rounded_rectangle((x+109,0,x+124,3),1,fill=3); d.rounded_rectangle((x+116,13,x+127,15),1,fill=3); d.rectangle((x+108,29,x+125,31),fill=3); d.line((x+110,3,x+110,8),fill=3); d.ellipse((x+108,8,x+112,12),fill=1)
         top=F.copy(); top[0:2]=3; top[2]=1; top[4]=3; top[5]=1
         strip=F.copy(); strip[0]=3; strip[1]=2; strip[7]=2
         rows={0:(top,4),1:(F,4),6:(F,4),11:(strip,3)}

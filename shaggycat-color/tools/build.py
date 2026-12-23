@@ -43,7 +43,7 @@ fnt=[np.full((8,8),1)]+[g(c) for c in art.FONT]+[heart,nohe,fish,nofi,clock,face
 fr=np.full((8,8),1); tp=fr.copy(); tp[1]=2; tp[2]=3; tp[3]=2; lf=tp.T.copy(); tl=fr.copy(); tl[1,2:]=2; tl[2:,1]=2; tl[2,2:]=3; tl[2:,2]=3; tl[3,3:]=2; tl[3:,3]=2
 fnt+=[tl,tp,tl[:,::-1],lf,lf[:,::-1],tl[::-1],tp[::-1],tl[::-1,::-1]]; D('C_FRAME',b0+7)
 for i,n in enumerate(('HEART','NOHEART','GOLD','NOGOLD','CLOCK','FACE','ARROW')): D('C_'+n,b0+i)
-hdr.append('#define FONTSTR "'+art.FONT+'"\n'); emit(2,'FONTT',sum((enc(t) for t in fnt),[])); assert len(fnt)<=128; emit(2,'HUDPAL',c15(SC.HUD),'uint16_t')
+hdr.append('#define FONTSTR "'+art.FONT+'"\n'); emit(2,'FONTT',sum((enc(t) for t in fnt),[])); assert len(fnt)<=96; emit(2,'HUDPAL',c15(SC.HUD),'uint16_t')
 # ---------------------------------------------------------------- blocks
 FUNC=['empty','top','inner','block','plank','crate','box','milk','used','fish','spikes','spring','crumb','bell','bk1','bk2','life','gold','spikeair','spikepit']
 KIND=dict(empty=0,top=1,inner=1,block=1,plank=2,crate=17,box=33,milk=33,used=1,fish=8,spikes=4,spring=1,crumb=2,bell=64,bk1=128,bk2=128,life=33,gold=8,tuft=0,spikeair=4,spikepit=4)
@@ -107,7 +107,11 @@ for th in range(6):
     emit(b,f'TILES{th}',sum(tl,[])); emit(b,f'META{th}',mt+[0]*(160-len(mt))); emit(b,f'MATT{th}',ma+[0]*(160-len(ma))); emit(b,f'ROWS{th}',base+mask+at); emit(b,f'PAL{th}',c15(SC.PAL[th]),'uint16_t')
     prev.append((B,rw,Fa,Ne)); print(SC.WORLD[th],len(tl),'tiles',sum(n for _,n in banks[b]),'bytes')
 assert len(mt)<=160
-n_,f_=bandtiles(*SC.bands(0,1)[:2]); emit(13,'NEAR6',n_); emit(13,'FAR6',f_)      # the kitchen: the second stage in the house
+Fa,Wd=SC.living(); emit(13,'FARL',bandtiles(Fa,np.zeros((32,128),int))[1])     # the living room: the first stage. Its near strip is 64 tiles long and fills two banks, 32 columns in each: [shift][column][row]
+for h in(0,1): emit(14+h,f'LONG{h}',sum((enc(np.roll(Wd,-k,1)[r*8:r*8+8,c*8:c*8+8]) for k in range(8) for c in range(h*32,h*32+32) for r in range(4)),[]))
+full=np.array([[np.roll(Wd,-k,1)[:,c*8:c*8+8].any() for c in range(64)] for k in range(8)]); emit(2,'LONGHAS',[sum(int(full[k,c%64])<<k for k in range(8)) for c in range(85)])      # which of its columns are more than bare wall, at every shift
+v=np.array([[np.roll(full[k],-c)[:21].sum() for c in range(64)] for k in range(8)]); print('long strip: columns to copy at once, most',v.max(),'mean %.1f'%v.mean()); assert v.max()<=15
+emit(2,'FARHAS',[sum(int(np.roll(Fa,-k,1)[:,c*8:c*8+8].any())<<c for c in range(8)) for k in range(8)])
 w=np.zeros((4,8,8),int)
 for k in range(4): w[k]=np.roll(SC.bands(3)[2][12][0],k*2,1)
 emit(2,'WAVES',sum((enc(t) for t in w),[]))
