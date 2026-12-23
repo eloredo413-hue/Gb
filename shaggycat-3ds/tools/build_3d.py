@@ -1,6 +1,6 @@
 """Everything Shaggy Cat 3D for the 3DS shows -> 3d/romfs, 3d/gen: python3 tools/build_3d.py [course numbers]"""
 import hd,struct,re,sys,os,math,hashlib,pickle,time
-import world3,courses,scene3,cast3,props,scenery3d as S3,assets,hud,panel3,mats3,sky3
+import world3,courses3 as courses,scene3,cast3,props,scenery3d as S3,assets,hud,panel3,mats3,sky3
 import numpy as np
 from kit import rot
 from PIL import Image
@@ -8,7 +8,7 @@ from multiprocessing import Pool
 T0=time.time(); H=os.path.dirname(os.path.abspath(__file__)); O=H+'/../3d'; R=O+'/romfs/'; CK=assets.CK
 TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22,gate=23)
 ITEMS='fish gold milk tuna bell basket crate boxq used spring cheese spikes sign3 doorout doorin carton3 cartonc'.split(); CAST='cat king mouse crow robo spider dog crab puffer frog bat'.split()
-WORLD=[list(w) for w in S3.WORLD]; WORLD[5][4]='rocks'; WORLD[3][5]='bollard'; EXTRA=['tuft','palm']; SC=sorted({n for w in WORLD for n in w}|set(EXTRA)); NOSHADOW=('fence','tuft')
+WORLD=[list(w) for w in S3.WORLD]; WORLD[5][4]='rocks'; WORLD[3][5]='bollard'; WORLD[0]+=['bigsofa','bigtable','bigchair','biglamp']; EXTRA=['tuft','palm']; SC=sorted({n for w in WORLD for n in w}|set(EXTRA)); NOSHADOW=('fence','tuft')
 def fn(n): return next(getattr(m,n) for m in(scene3,cast3 if n in CAST else scene3,S3,props) if hasattr(m,n)) if n not in('pillar','pipes') else getattr(S3,n+'_3d') if not hasattr(scene3,n) else getattr(scene3,n)
 def stamp(*f): h=hashlib.sha1(); [h.update(open(p,'rb').read()) for p in f]; return h.hexdigest()
 TOOLS=[H+'/'+f for f in('hd.py','trace.c','cast3.py','moves.py','scene3.py','assets.py','mats3.py')]+[hd.DS+'/'+f for f in('kit.py','props.py','scenery3d.py','foes.py','shaggy.py')]
@@ -160,7 +160,7 @@ if __name__=='__main__':
     ph=Image.open(next(p for p in(hd.DS+'/cat.jpg',H+'/../../shaggycat/tools/cat.jpg',H+'/../../shaggycat-color/tools/cat.jpg') if os.path.exists(p))).convert('RGB'); w,h=ph.size; q=min(w/320,h/240); ph=ph.crop((int(w/2-160*q),int(h/2-120*q),int(w/2+160*q),int(h/2+120*q))).resize((320,240),Image.LANCZOS); panel3.save(R+'photo.tx',np.asarray(ph,float))
     if not only:
         t=['// made by tools/build_3d.py']; t.append('static const char *const MATS[]={'+','.join(f'"m_{m}.tx"' for m in used)+f'}};\n#define NMATS {len(used)}\n#define MIST {used.index("mist") if "mist" in used else 255}\n#define WATER {used.index("water")}\n#define WOOD {used.index("wood")}'); N=ITEMS+CAST[1:]+SC
-        t.append('enum { '+', '.join('X_'+n for n in N)+' }; static const char *const MDL[]={'+','.join(f'"{n}"' for n in N)+'};'); t.append('static const short SCN[6][9]={'+','.join('{'+','.join('X_'+n for n in w+[w[-1]]*(9-len(w)))+'}' for w in WORLD)+'};')
+        t.append('enum { '+', '.join('X_'+n for n in N)+' }; static const char *const MDL[]={'+','.join(f'"{n}"' for n in N)+'};'); t.append('static const short SCN[6][16]={'+','.join('{'+','.join('X_'+n for n in w+[w[-1]]*(16-len(w)))+'}' for w in WORLD)+'};')
         o='static const struct { int ox, oz, k; unsigned char nmat, ngold, npage; const unsigned char mat[24]; const char *name, *gold[8]; } COURSE[9]={'
         for a in sorted(A): o+='{%d,%d,%d,%d,%d,%d,{%s},"%s",{%s}},\n'%(*a[8],len(a[7]),len(a[6]),a[4],','.join(str(used.index(m)) for m in a[7]),a[1],','.join(f'"{g}"' for g in a[6]))
         t.append(o+'};'); t.append('static const int NEED[8]={'+','.join(map(str,courses.NEED))+'};'); t.append('static const char *const SIGNS[]={'+','.join('"'+s.replace('|','\\n')+'"' for s in courses.SIGNS)+'};'); assets.write(O+'/gen/data.h','\n'.join(t).encode()+b'\n')

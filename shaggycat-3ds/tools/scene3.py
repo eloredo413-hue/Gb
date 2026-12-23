@@ -287,7 +287,7 @@ def tv(at):
 # ------------------------------------------------------------------ furniture
 def cush(c,sz,e=4.,M=None):
     """a cushion: a box whose edges are round, a little fuller in its middle"""
-    c=np.array(c,float); x,y,z=np.array(sz,float)/2; M=np.eye(3) if M is None else M; p=2/e; s_=lambda a:np.sign(a)*np.abs(a)**p
+    c=np.array(c,float); x,y,z=np.array(sz,float)/2; M=np.eye(3) if M is None else M; p=2/e; s_=lambda a:np.where(np.abs(a)<1e-9,0,np.sign(a)*np.abs(a)**p)
     def f(u,v): u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); a=2*pi*u; b=(v-.5)*pi; return np.stack([x*s_(np.sin(a))*np.cos(b)**p,y*s_(np.sin(b)),z*s_(np.cos(a))*np.cos(b)**p],-1)@M.T+c
     return f
 def cloth3(c,k=1.,seam=None):
@@ -631,3 +631,65 @@ def lamppost(at):
     M=V(0,2.36,.075); w=m.surf((lambda u,v:(lambda a,b_:np.stack([(.17+.05*np.cos(b_))*np.sin(a),(.17+.05*np.cos(b_))*np.cos(a),.05*np.sin(b_)],-1))(*np.broadcast_arrays(2*pi*np.asarray(v,float),2*pi*np.asarray(u,float)))+M),6,16,lambda P,N,A,B:over(mix('1c6838','68c868',noise(P,22,2)),hash2(np.floor(B*26),np.floor(A*4),6)>.90,rgb('f05048')),(14,48),sym=False,fine=1)
     for s in(-1,1): m.surf(ball(M+V(s*.065,-.18,.05),(.07,.042,.03)),7,5,plain('f05450','98283c'),(6,6),fine=1)
     m.surf(ball(M+V(0,-.18,.065),(.03,.03,.03)),6,4,plain('f05450','98283c'),(4,4),fine=1); m.shade=.9; return m
+# ------------------------------------------------------------------ furniture of the big house, made for size 4: tops and sides where the course has them
+def loop(c,x,z,r,e=7.,n=28):
+    """a cord that lies round a cushion"""
+    a=np.arange(n+1)*2*pi/n; s_=lambda t:np.where(np.abs(t)<1e-9,0,np.sign(t)*np.abs(t)**(2/e)); return limb([(c[0]+x*s_(np.sin(t)),c[1],c[2]+z*s_(np.cos(t))) for t in a],[r]*(n+1),ref=(0,1,0))
+def cloth4(c,k=1.):
+    """cloth of a couch: a soft weave with little diamonds in it"""
+    c=rgb(c); lt=np.minimum(c*1.22+.04,1)
+    def f(P,N,A,B):
+        q=np.abs(N); h=np.where(q[...,0]>np.maximum(q[...,1],q[...,2]),P[...,2],P[...,0]); v=np.where(q[...,1]>np.maximum(q[...,0],q[...,2]),P[...,2],P[...,1]); a,b=((h+v)*4.2*k)%1-.5,((h-v)*4.2*k)%1-.5; o=mix(c,lt,.13*((a*b)>0))
+        w=.97+.03*np.sin(P[...,0]*90)*np.sin(P[...,1]*90+P[...,2]*90)+.06*(noise(P,3.2,4)-.5); return np.clip(o*(w*(.70+.38*smooth(-.8,.9,N[...,1])))[...,None],0,1)
+    return f
+def bigsofa(at):
+    m=Model(at); c='5484dc'; d='426cc4'; pp=plain('8cb4f4','3c60b0'); L=cloth4(c); D=cloth4(d); f=None
+    for x in(-2.02,2.02):
+        for z in(-.86,.86): f=turned(m,x,z,[(.06,0),(.10,.05),(.075,.09),(.12,.17),(.12,.20)],plain('9c6034','54301c'),10,(12,12),f)
+    m.surf(cush((0,.315,.0),(3.62,.31,1.94),12),24,6,D,(96,20),sym=False,fine=1); m.surf(cush((0,.98,-.80),(3.62,1.62,.48),9),24,8,D,(96,48),sym=False,fine=1)
+    q=b=a=p=None; k=None; t=None
+    for s in(-1,1):
+        q=m.surf(cush((s*.875,.600,.13),(1.74,.31,1.66),9),28,8,L,(80,56),sym=False,share=q,fine=1); m.surf(loop((s*.875,.60,.13),.873,.833,.020,9,28),5,28,pp,(4,32),sym=False,fine=1)
+        B=cush((s*.875,1.27,-.515),(1.72,1.14,.40),5); X=[(s*.875+i*.50,1.27+j*.27) for i in(-1,0,1) for j in(-1,1)]
+        def tuft(u,v,B=B,X=X):                                                # the cloth is drawn in where a button sits
+            P=B(u,v).copy(); f_=P[...,2]>-.515
+            for x,y in X: P[...,2]-=np.where(f_,.075*np.exp(-((P[...,0]-x)**2+(P[...,1]-y)**2)/.020),0)
+            return P
+        b=m.surf(tuft,36,16,L,(80,64),sym=False,share=b,fine=1)
+        for x,y in X: k=m.surf(ball((x,y,-.375),(.045,.045,.030)),8,4,pp,(8,6),share=k,fine=1)
+        a=m.surf(cush((s*2.025,.62,.0),(.50,.96,2.06),7),22,8,D,(48,56),sym=False,share=a,fine=1)      # the arm, and the thick roll on it
+        r=lambda u,v,s=s:(lambda g:np.stack([s*2.025+g[...,0]*.29,1.02+np.minimum(g[...,1]*.24,.18),g[...,2]],-1))(cush((0,0,0),(2,2,2.1),2.6)(u,v)*V(1,1,1)); 
+        prof=lathe([(.001,-1.09),(.13,-1.09),(.225,-1.06),(.255,-1.0),(.255,1.0),(.225,1.06),(.13,1.09),(.001,1.09)]); t=m.surf(lambda u,v,s=s:(lambda g:np.stack([s*2.025+g[...,0]*1.10,1.0+np.minimum(-g[...,2]*.96,.205),g[...,1]],-1))(prof(u,v)),18,7,L,(56,56),sym=False,share=t,fine=1)
+        for z in(1.075,): m.surf(moved(lathe([(.11,0),(.085,.03),(.001,.045)]),rot(90),(s*2.025,1.0,z)),12,3,pp,(12,8),sym=False,fine=1)
+    sq=lambda P,N,A,B:over(over(cloth3('e8504c')(P,N,A,B),np.abs(((P[...,0]*3.4)%1)-.5)<.07,rgb('ffd070')),np.abs(((P[...,2]*3.4)%1)-.5)<.07,rgb('ffd070'))
+    m.surf(cush((-.75,.875,.10),(1.0,.25,.90),4.5),24,8,sq,(56,48),sym=False,fine=1); m.surf(loop((-.75,.872,.10),.502,.452,.018,4.5,24),5,24,plain('ffdc88','b07830'),(4,24),sym=False,fine=1)
+    m.shade=.9; return m
+def bigtable(at):
+    m=Model(at); W=grain(*OAK,k=5,ax=0); m.surf(cush((0,1.675,0),(3.76,.15,2.26),16),40,6,lambda P,N,A,B:over(W(P,N,A,B),(np.abs(((P[...,2]*2.2)%1)-.5)>.485)&(N[...,1]>.6),rgb('8c5424')),(128,88),sym=False,fine=1)
+    for s in(1,-1): m.box((0,1.53,s*.90),(3.1,.16,.07),W,(64,6),skip='t'); m.box((s*1.60,1.53,0),(.07,.16,1.66),grain(*OAK,ax=2),(8,40),skip='t')
+    t=None
+    for x in(-1.60,1.60):
+        for z in(-.875,.875): t=turned(m,x,z,[(.07,0),(.105,.05),(.075,.14),(.085,.40),(.125,.74),(.085,1.0),(.12,1.06),(.08,1.12),(.135,1.22),(.135,1.62)],grain(*OAK,ax=1),14,(32,72),t)
+    ck=lambda P,N,A,B:(lambda x,z:np.clip(mix(mix('fffaf0','f4a09c',((x*4)%1<.5)*.5+((z*4)%1<.5)*.5),'e4504c',((x*4)%1<.5)&((z*4)%1<.5))*(.80+.22*smooth(-.2,.9,N[...,1]))[...,None],0,1))(P[...,0]+np.where(np.abs(P[...,0])>1.88,P[...,1],0),P[...,2])
+    def runner(u,v):                                                          # a cloth over the middle that hangs down at both ends
+        u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); s=(u-.5)*2*2.42; z=(.5-v)*1.36; e=1.905; r=.05; a=np.abs(s); h=np.clip(a-e,0,None); x=np.sign(s)*np.where(a<e,a,e+r*np.minimum(h/r,1)); y=np.where(a<e,1.757,1.757-np.maximum(h-r*.5,0)); return np.stack([x+np.sign(s)*.014*(1+np.sin(z*16))*np.clip(h*4,0,1),y,z],-1)
+    m.surf(runner,40,12,ck,(128,56),sym=False,fine=1); m.surf(lambda u,v:runner(1-np.asarray(u,float),v)*V(.995,1,1)-V(0,.004,0),40,2,lambda P,N,A,B:np.broadcast_to(rgb('c89890'),P.shape)*1.,(16,8),sym=False,fine=1)
+    Y=1.758; pl=lambda P,N,A,B:(lambda r:over(over(np.broadcast_to(rgb('fdf6ea'),P.shape)*(.84+.18*smooth(-.4,.9,N[...,1]))[...,None],np.abs(r-.355)<.018,rgb('3c78d0')),np.abs(r-.315)<.007,rgb('3c78d0')))(np.hypot(P[...,0]-.5,P[...,2]+.125)); m.surf(lathe([(.17,Y),(.20,Y+.02),(.33,Y+.07),(.405,Y+.112),(.39,Y+.117),(.30,Y+.085),(.20,Y+.060),(.001,Y+.055)],c=(.5,0,-.125)),24,7,pl,(48,32),sym=False,fine=1)
+    fi=lambda P,N,A,B:over(np.clip(mix('f07828','ffb85c',smooth(-.5,.9,N[...,1]))*1.,0,1),np.abs(((P[...,0]*17)%1)-.5)<.14,rgb('d8601c')); m.surf(ball((.47,Y+.105,-.125),(.19,.05,.085)),14,6,fi,(32,20),sym=False,fine=1); m.surf(ball((.70,Y+.105,-.125),(.075,.028,.10)),8,4,plain('f07828','b84c14'),(12,8),sym=False,fine=1); m.surf(ball((.355,Y+.145,-.095),(.016,.016,.016)),6,4,plain('2c2030','100810'),(4,4),sym=False,fine=1)
+    mg=lambda P,N,A,B:(lambda y:over(over(mix('2c8c54','6cd08c',smooth(-.7,.8,N[...,1]+N[...,0]*.4)),np.abs(y-.20)<.05,rgb('fff6e4')),np.abs(y-.20)<.012,rgb('2c8c54')))(P[...,1]-Y); C=(-.75,0,.125); m.surf(lathe([(.17,Y),(.20,Y+.02),(.215,Y+.10),(.215,Y+.375),(.205,Y+.392),(.185,Y+.375),(.18,Y+.33)],c=C),18,6,mg,(48,32),sym=False,fine=1); m.surf(lathe([(.183,Y+.335),(.001,Y+.335)],c=C),18,1,lambda P,N,A,B:mix('fff0d8','e8c8a0',np.hypot(P[...,0]-C[0],P[...,2]-C[2])*5),(16,8),sym=False,fine=1)
+    m.surf(limb([(-.545,Y+.31,.125),(-.44,Y+.31,.125),(-.40,Y+.20,.125),(-.44,Y+.09,.125),(-.545,Y+.09,.125)],[.028]*5,ref=(0,0,1)),8,10,plain('6cd08c','2c8c54'),(8,20),sym=False,fine=1); m.shade=.9; return m
+def bigchair(at):
+    m=Model(at); W=grain(*OAK,ax=1); H=grain(*OAK,ax=2); t=None; r=None
+    for x in(-.34,.34):
+        for z in(-.34,.34): t=turned(m,x,z,[(.045,0),(.065,.04),(.05,.12),(.065,.42),(.05,.55),(.07,.60),(.07,.72)],W,10,(16,40),t)
+    for z in(-.34,.34): m.surf(limb([(-.33,.25,z),(.33,.25,z)],[.028,.028]),7,1,grain(*OAK,ax=0),(8,24),sym=False,fine=1)
+    m.surf(cush((0,.735,0),(.89,.10,.89),10),24,5,grain(*OAK,ax=0),(48,40),sym=False,fine=1); m.surf(cush((.02,.805,0),(.78,.10,.80),6),24,6,cloth3('e0504c'),(48,40),sym=False,fine=1); m.surf(loop((.02,.80,0),.392,.402,.013,6,24),5,24,plain('ffb09c','a83838'),(4,16),sym=False,fine=1)
+    for z in(-.37,.37): r=m.surf(limb([(-.455,.70,z),(-.46,1.3,z),(-.465,1.90,z)],[.050,.045,.040],ref=(0,0,1)),9,3,W,(12,56),sym=False,share=r,fine=1); m.surf(ball((-.465,1.93,z),(.06,.055,.06)),9,6,plain('d89c58','a8642c'),(10,8),sym=False,fine=1)
+    for y,h in((1.76,.22),(1.12,.12)): m.surf(cush((-.465,y,0),(.05,h,.70),8),20,6,H,(48,20),sym=False,fine=1)
+    s=None
+    for z in(-.22,-.075,.075,.22): s=m.surf(cush((-.465,1.42,z),(.035,.58,.075),6),12,4,W,(12,40),sym=False,share=s,fine=1)
+    m.shade=.9; return m
+def biglamp(at):
+    m=Model(at); sh=lambda P,N,A,B:np.clip(mix('e85450','ff9c84',smooth(-.8,.9,N[...,1]))*(1+.07*np.sin(A*2*pi*24))[...,None],0,1); gd=plain('ffdc88','b47c30')
+    m.surf(lathe([(1.10,3.10),(1.08,3.20),(1.0,3.285),(.92,3.30),(.30,3.302),(.001,3.302)]),32,5,sh,(96,40),sym=False,fine=1); m.surf(lathe([(.001,3.24),(.95,3.22),(1.09,3.10)]),32,2,lambda P,N,A,B:mix('fff4c0','f4b070',np.hypot(P[...,0],P[...,2])),(48,16),sym=False,fine=1); m.surf(lathe([(1.09,3.075),(1.13,3.10),(1.09,3.13)]),32,2,gd,(24,6),sym=False,fine=1)
+    m.surf(ball((0,3.06,0),(.20,.20,.20)),14,8,lambda P,N,A,B:np.broadcast_to(rgb('fffbe0'),P.shape)*1.,(8,8),sym=False,fine=1); m.surf(lathe([(.17,3.30),(.13,3.36),(.05,3.40),(.022,3.44),(.022,4.5)]),10,4,gd,(12,24),sym=False,fine=1); m.shade=1.; return m
