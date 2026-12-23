@@ -2,6 +2,7 @@
 import struct
 from kit import *
 import props,sprites,foes
+for n in('lantern','pillar','pipes'): f=getattr(props,n+'_3d'); f.__name__=n; setattr(props,n,f)      # seen from all sides these keep their first shape
 from props import *
 from foes import coat,plain,when
 # ------------------------------------------------------------------ solid things
@@ -14,7 +15,7 @@ def birdhouse3(at):
     q=lambda x,h,z:(x,y+h,z)
     m.face([q(-W,0,D),q(W,0,D),q(W,H,D),q(-W,H,D)],front,(40,36)); g=m.face([q(-W,H,D),q(W,H,D),q(0,H+.52,D),q(0,H+.52,D)],bl,(16,12)); m.face([q(W,H,-D),q(-W,H,-D),q(0,H+.52,-D),q(0,H+.52,-D)],None,share=g)
     s=m.face([q(W,0,D),q(W,0,-D),q(W,H,-D),q(W,H,D)],bl,(16,16)); m.face([q(-W,0,-D),q(-W,0,D),q(-W,H,D),q(-W,H,-D)],None,share=s); m.face([q(W,0,-D),q(-W,0,-D),q(-W,H,-D),q(W,H,-D)],None,share=s)
-    R=tiles('e85040','ff8868','982830',4,3); a,b=.78,.62; e=H-.20; t=H+.62; k=.11; E=flat('fff0dc'); U=flat('8c5030'); sh=m.face([q(a,e,b),q(a,e,-b),q(0,t,-b),q(0,t,b)],R,(32,24)); m.face([q(-a,e,-b),q(-a,e,b),q(0,t,b),q(0,t,-b)],None,share=sh); ed=None; un=None
+    R=tiles('e85040','ff8868','982830',4,3); a,b=.85,.62; e=H-.35; t=H+.62; k=.11; E=flat('fff0dc'); U=flat('8c5030'); sh=m.face([q(a,e,b),q(a,e,-b),q(0,t,-b),q(0,t,b)],R,(32,24)); m.face([q(-a,e,-b),q(-a,e,b),q(0,t,b),q(0,t,-b)],None,share=sh); ed=None; un=None
     for s_ in(1,-1):
         un=m.face([q(s_*a,e-k,-s_*b),q(s_*a,e-k,s_*b),q(0,t-k,s_*b),q(0,t-k,-s_*b)],U,(4,4),share=un); f=[q(s_*a,e-k,s_*b),q(s_*a,e-k,-s_*b),q(s_*a,e,-s_*b),q(s_*a,e,s_*b)]; ed=m.face(f,E,(4,4),share=ed)
         for z in(b,-b): f=[q(s_*a,e-k,z),q(s_*a,e,z),q(0,t,z),q(0,t-k,z)]; m.face(f if s_*z>0 else f[::-1],None,share=ed)

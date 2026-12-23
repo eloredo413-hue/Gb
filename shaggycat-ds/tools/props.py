@@ -228,9 +228,23 @@ def rack(at):
     for x in(-.725,.725):
         for y in(.64,1.80): c=V(x,y,0); sh2=m.surf(moved(lathe([(.42,-.5),(.52,0),(.42,.5)]),rot(90),c),9,2,lambda P,N,A,B:over(np.where((((A*9)%1)<.12)[...,None],rgb('683820'),rgb('b07040')),np.abs(np.abs(B-.5)-.36)<.05,rgb('686890')),(24,16),share=sh,sym=False); sh=sh or sh2; m.surf(moved(lathe([(.42,.5),(.38,.46),(.01,.46)]),rot(90),c),9,2,when(plain('c08850','804828'),lambda P,N,A,B:(np.abs(P[...,0]-x)<.07)&(np.abs(P[...,1]-y+.18)<.07),'382030'),(16,16))
     return m
-def lantern(at): m=Model(at); m.box((0,-.2,0),(.05,.8,.05),side('585878'),(4,4)); m.surf(lathe([(.02,-.56),(.30,-.64),(.24,-.72)]),6,2,plain('686890'),(8,8)); m.surf(lathe([(.20,-1.2),(.24,-.72)]),6,1,lambda P,N,A,B:np.where((((A*6)%1)<.16)[...,None],rgb('484868'),rgb('fff090')),(24,12),sym=False); m.surf(lathe([(.01,-1.28),(.26,-1.24),(.20,-1.18)]),6,2,plain('686890'),(8,8)); return m
-def pillar(at): m=Model(at); s=bricks('7c78a8','9890c0','40386c',2,8); m.box((0,2.5,0),(.9,5,.9),s,(24,64),skip='td'); m.box((0,.25,0),(1.2,.5,1.2),side('9890c0'),(8,8),skip='d'); m.box((0,4.8,0),(1.2,.5,1.2),side('9890c0'),(8,8)); return m
-def pipes(at): m=Model(at); g=when(plain('58b088','28685c'),lambda P,N,A,B:((B*3)%1)<.10,'98e8b8'); m.surf(limb([(-.5,0,0),(-.5,1.6,0),(-.3,2.1,0),(.5,2.2,0),(.9,2.7,0),(.9,5,0)],[.26]*6,ref=(0,0,1)),8,9,g,(20,64)); m.surf(limb([(.35,0,.1),(.35,5,.1)],[.17,.17]),7,1,when(plain('d08048','884028'),lambda P,N,A,B:((B*4)%1)<.08,'ffc080'),(12,48)); return m
+def lantern(at):      # hangs from an iron stand with a foot
+    m=Model(at); ir=plain('6c7098','383c60'); m.surf(lathe([(.42,0),(.42,.16),(.20,.17),(.18,.30),(.01,.32)]),8,4,ir,(8,8)); m.surf(limb([(0,.2,0),(0,1.7,0),(0,2.9,0),(.16,3.32,0),(.55,3.42,0),(.80,3.20,0)],[.075,.065,.06,.055,.05,.04],ref=(0,0,1)),6,7,ir,(8,24)); m.box((.80,3.08,0),(.05,.30,.05),flat('a0a4c8'),(4,4)); X=(.80,0,0)
+    m.surf(lathe([(.03,3.02),(.12,2.94),(.36,2.76),(.30,2.70)],c=X),8,3,ir,(16,8)); m.surf(lathe([(.25,1.98),(.30,2.70)],c=X),8,1,lambda P,N,A,B:np.where((((A*4)%1)<.14)[...,None],rgb('4c5078'),mix('ffb840','fff8b8',np.exp(-((B-.45)/.32)**2))),(32,16),sym=False); m.surf(lathe([(.01,1.86),(.33,1.90),(.25,1.99)],c=X),8,2,ir,(8,8)); return m
+def lantern_3d(at): m=Model(at); m.box((0,-.2,0),(.05,.8,.05),side('585878'),(4,4)); m.surf(lathe([(.02,-.56),(.30,-.64),(.24,-.72)]),6,2,plain('686890'),(8,8)); m.surf(lathe([(.20,-1.2),(.24,-.72)]),6,1,lambda P,N,A,B:np.where((((A*6)%1)<.16)[...,None],rgb('484868'),rgb('fff090')),(24,12),sym=False); m.surf(lathe([(.01,-1.28),(.26,-1.24),(.20,-1.18)]),6,2,plain('686890'),(8,8)); return m
+def pillar(at):       # a stone stand with a bowl of fire on it
+    m=Model(at); s=bricks('7c78a8','9890c0','40386c',2,5); m.box((0,.18,0),(1.35,.36,1.2),side('9890c0'),(8,8),skip='d'); m.box((0,1.22,0),(.86,1.74,.8),s,(20,32),skip='td'); m.box((0,2.2,0),(1.2,.26,1.1),side('a8a0d0'),(8,8)); ir=plain('5c5c80','303050'); m.surf(lathe([(.20,2.33),(.26,2.44),(.62,2.72),(.68,2.86),(.56,2.86),(.40,2.78),(.01,2.76)]),10,6,lambda P,N,A,B:over(ir(P,N,A,B),B>.86,rgb('ff9030')),(24,16)); sh=None
+    for x,z,h,r in((0,0,.92,.34),(-.24,.10,.62,.22),(.25,.08,.68,.23)): sh=m.surf(limb([(x,2.74,z),(x*1.25,2.74+h*.35,z),(x*.8+.05,2.74+h*.72,z),(x*.6-.04,2.74+h,z)],[r*.8,r,r*.55,.01],ref=(0,0,1)),6,4,lambda P,N,A,B:over(over(np.broadcast_to(rgb('ff7820'),P.shape).copy(),B<.66+.10*np.cos(A*4*pi),rgb('ffb830')),B<.36+.08*np.cos(A*4*pi),rgb('fff4a0')),(12,24),share=sh)
+    return m
+def pillar_3d(at): m=Model(at); s=bricks('7c78a8','9890c0','40386c',2,8); m.box((0,2.5,0),(.9,5,.9),s,(24,64),skip='td'); m.box((0,.25,0),(1.2,.5,1.2),side('9890c0'),(8,8),skip='d'); m.box((0,4.8,0),(1.2,.5,1.2),side('9890c0'),(8,8)); return m
+def pipes(at):        # out of the floor and back into it, with a gauge and a red valve
+    m=Model(at); g=when(plain('58b088','28685c'),lambda P,N,A,B:(np.abs(B-.20)<.02)|(np.abs(B-.80)<.02),'a8ecc8'); fl=plain('78c8a0','306c60'); co=when(plain('d08048','884028'),lambda P,N,A,B:(np.abs(B-.27)<.025)|(np.abs(B-.73)<.025),'ffc890')
+    m.surf(limb([(-1.05,0,0),(-1.05,1.0,0),(-1.05,1.75,0),(-.80,2.25,0),(-.30,2.42,0),(.30,2.42,0),(.80,2.25,0),(1.05,1.75,0),(1.05,1.0,0),(1.05,0,0)],[.24]*10,ref=(0,0,1)),8,14,g,(16,56)); m.surf(limb([(-.48,0,.05),(-.48,.8,.05),(-.40,1.22,.05),(0,1.40,.05),(.40,1.22,.05),(.48,.8,.05),(.48,0,.05)],[.14]*7,ref=(0,0,1)),6,9,co,(8,48)); sh=None
+    for x,r in((-1.05,.37),(1.05,.37)): sh=m.surf(lathe([(r,0),(r,.16),(r*.7,.20)],c=(x,0,0)),8,2,fl,(16,8),share=sh)
+    for y in(.95,): [m.surf(lathe([(.25,y-.09),(.32,y-.08),(.32,y+.08),(.25,y+.09)],c=(x,0,0)),8,3,fl,(16,8),share=sh) for x in(-1.05,1.05)]
+    fa=lambda P,N,A,B:(lambda r,x,y:over(over(over(np.broadcast_to(rgb('fff8e8'),P.shape).copy(),(r>.62)&(r<.82)&((np.arctan2(y,x)*9/pi)%1<.35),rgb('50507c')),(np.abs(y-x*.9)<.13)&(x>-.1)&(r<.66),rgb('e83848')),r>.84,rgb('d8a040')))(np.hypot(P[...,0],P[...,1]-2.42)/.40,P[...,0]/.40,(P[...,1]-2.42)/.40); m.surf(ball((0,2.42,.22),(.40,.40,.10)),10,4,fa,(28,28),sym=False)
+    m.surf(moved(lathe([(.10,0),(.12,.10),(.30,.12),(.30,.20),(.05,.22),(.01,.22)]),rot(90,0,0),(1.05,1.5,.18)),9,5,lambda P,N,A,B:np.where(((np.hypot(P[...,0]-1.05,P[...,1]-1.5)>.12)&(np.hypot(P[...,0]-1.05,P[...,1]-1.5)<.20)&(((A*4)%1)>.3))[...,None],rgb('7c1828'),rgb('e84050')),(20,20),sym=False); return m
+def pipes_3d(at): m=Model(at); g=when(plain('58b088','28685c'),lambda P,N,A,B:((B*3)%1)<.10,'98e8b8'); m.surf(limb([(-.5,0,0),(-.5,1.6,0),(-.3,2.1,0),(.5,2.2,0),(.9,2.7,0),(.9,5,0)],[.26]*6,ref=(0,0,1)),8,9,g,(20,64)); m.surf(limb([(.35,0,.1),(.35,5,.1)],[.17,.17]),7,1,when(plain('d08048','884028'),lambda P,N,A,B:((B*4)%1)<.08,'ffc080'),(12,48)); return m
 def bottles(at):
     m=Model(at); m.box((0,.95,0),(2.0,.12,.6),planks('885040','502838',1),(16,8)); cs=('48a068','a04868','4878b8','c08838')
     for i,c in enumerate(cs): x=-.72+i*.48; m.surf(lathe([(.14,1.0),(.15,1.38),(.05,1.52),(.05,1.72),(.001,1.73)],c=(x,0,0)),6,4,when(plain(c),lambda P,N,A,B:(B>.12)&(B<.4),'fff0d8'),(12,16))
@@ -263,9 +277,12 @@ def tulips(at):
     m=Model(at); m.box((0,.2,0),(2.2,.4,.8),planks('c08048','885028',2),(24,8),skip='d')
     for i,(x,h,c) in enumerate(((-.8,1.25,('f04860','a82040')),(-.4,1.5,('ffd040','d08818')),(0,1.2,('f878b0','b84078')),(.42,1.55,('f04860','a82040')),(.82,1.3,('ffd040','d08818')))): cyl(m,x,.4,h,0,.035,flat('389040'),(4,8),4,cap=False); m.surf(lathe([(.02,h-.05),(.17,h+.1),(.13,h+.36),(.01,h+.28)],c=(x,0,0)),6,3,plain(*c),(8,8)); m.surf(limb([(x,.4,.05),(x+.12,.75,.12),(x+.2,1.0,.1)],[.02,.07,.01]),4,2,plain('48a850','287038'),(4,8))
     return m
-def birdhouse(at):
-    m=Model(at); cyl(m,0,0,2.1,0,.09,plain('b88050','785030'),(6,16),6,cap=False); m.box((0,2.6,0),(1.0,1.0,.8),side('78c8f0','4888c0'),(24,24),paints={'f':lambda P,N,A,B:np.where((np.hypot(A-.5,B-.55)<.2)[...,None],rgb('304060'),np.where((np.hypot(A-.5,B-.55)<.27)[...,None],rgb('fff8e8'),rgb('78c8f0')))}); r=planks('e85848','a83028',3)
-    for s in(-1,1): m.box((s*.33,3.28,0),(.92,.12,1.1),r,(12,12),M=rot(0,0,-s*42))
+def birdhouse(at):    # a small house: walls up into a gable, and a roof that comes down over them
+    m=Model(at); cyl(m,0,0,2.1,0,.09,plain('b88050','785030'),(6,16),6,cap=False); w=side('78c8f0','4888c0'); m.box((0,2.06,.06),(1.22,.10,1.08),planks('d89850','a06830',2),(12,8))
+    f=lambda P,N,A,B:(lambda r:over(over(np.broadcast_to(rgb('78c8f0'),P.shape).copy(),r<.27,rgb('fff8e8')),r<.195,rgb('304060')))(np.hypot(P[...,0],P[...,1]-2.60)); m.box((0,2.5,0),(1.0,.80,.8),w,(24,20),skip='td',paints={'f':f})
+    for s in(1,-1): m.face([(-s*.5,2.9,s*.4),(s*.5,2.9,s*.4),(0,3.42,s*.4),(0,3.42,s*.4)],f,(16,12))
+    r=planks('e85848','a83028',4); a=np.arctan2(.84,.74); L=np.hypot(.84,.74); n=V(sin(a),cos(a),0); sh=None
+    for s in(-1,1): c=V(.37,3.54-.42,0)-n*.06; sh=m.box((s*c[0],c[1],0),(L,.12,1.12),r,(16,12),M=rot(0,0,-s*np.degrees(a)),share=sh)
     return m
 def log(at):
     m=Model(at); b=lambda P,N,A,B:over(np.broadcast_to(rgb('a86c38'),P.shape).copy(),strokes(B,A,9,5,.65,2,.8),rgb('704420')); m.surf(limb([(-1.1,.42,0),(0,.42,0),(1.1,.42,0)],[.42]*3,ref=(0,0,1)),9,2,b,(24,24)); e=lambda P,N,A,B:np.where(((np.hypot(P[...,1]-.42,P[...,2])*9%1)<.35)[...,None],rgb('c89058'),rgb('f0c890'))
