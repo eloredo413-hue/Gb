@@ -1,0 +1,50 @@
+// Shaggy Cat 3D: the rules. No hardware in here: the same code runs in tests on a PC. Lengths Q12 (4096 = one block), 30 steps a second, a full turn is 32768.
+// Heading 0 looks along +z, a quarter turn (8192) along +x.
+#pragma once
+#include <stdint.h>
+#include <string.h>
+#define U(v) ((int)((v) * 4096))
+#define ABS_(a) ((a) < 0 ? -(a) : (a))
+#define MIN_(a, b) ((a) < (b) ? (a) : (b))
+#define MAX_(a, b) ((a) > (b) ? (a) : (b))
+#define CL(v, a, b) ((v) < (a) ? (a) : (v) > (b) ? (b) : (v))
+static inline int mq(int a, int b) { return (int)(((int64_t)a * b) >> 12); }
+typedef struct { int a, b, c; int16_t n[3], y0, y1; uint16_t v[4]; uint8_t nv, fl, kind, mat; uint16_t pad; } Poly;      // floor: y = a x + b z + c; wall: n p = c
+typedef struct { int x, y, z, r; uint16_t first, n; uint32_t pad; } Piece;                                              // 16 x 16 blocks of picture
+typedef struct { uint16_t mat, n; uint32_t at, len; } List;
+typedef struct { int x, z, r, y0, y1, climb; } Cyl;
+typedef struct { int x, y, z; int16_t m, yaw; int s, big; } Prop;
+typedef struct { int x, y, z; int16_t t, yaw, a, b, c, d; } Thing;
+typedef struct { int x0, z0, water, low; uint16_t gw, gh, npiece, ncyl, nprop, nthing, theme, npoly; int sx, sy, sz, pad; uint32_t off[10]; } Course;
+enum { SLIDE = 1, HURT = 2, CLIMB = 4, NOGRAB = 8 };
+enum { O_NONE, O_FISH, O_BLUE, O_GOLD, O_BOX, O_CRATE, O_SPRING, O_LIFT, O_BELL, O_SIGN, O_PORTAL, O_MILK, O_TUNA, O_BIG, O_KING, O_CRUMB, O_SPIKES, O_USED, O_CHEESE, O_POP, O_MOUSE = 24, O_CROW, O_ROBO, O_SPIDER, O_DOG, O_CRAB, O_PUFFER, O_FROG, O_BAT };
+enum { A_STAND, A_AIR, A_POUND0, A_POUND, A_POUNDL, A_CROUCH, A_DIVE, A_BELLY, A_WALL, A_POLE, A_CLIMB, A_HANG, A_PULL, A_SWIM, A_HURT, A_DEAD, A_WIN, A_ENTER, A_TALK };
+enum { J_FALL, J_1, J_2, J_3, J_BACK, J_LONG, J_SIDE, J_KICK, J_SPRING };
+enum { K_A = 1, K_B = 2, K_SEL = 4, K_START = 8, K_RIGHT = 16, K_LEFT = 32, K_UP = 64, K_DOWN = 128, K_R = 256, K_L = 512, K_X = 1024, K_Y = 2048 };
+enum { P_DUST, P_STAR, P_SHARD, P_DROP, P_RING, P_ZED };
+typedef struct { int x, y, z, vy, st, tm, hx, hy, hz; int16_t yaw, a, b, c, d; uint8_t t, was, hp, on; } Obj;
+typedef struct { int x, y, z, vx, vy, vz; uint8_t t, life, max, col; } Bit;
+typedef struct { int x0, y0, z0, x1, y1, z1, dx, dy, dz, o; } Bx;
+#define NO 200
+#define NB 40
+typedef struct {
+    int x, y, z, vx, vy, vz, spd, face, act, kind, tm;                    // the cat. spd: along face, on the ground
+    int combo, landt, skid, swipe, crouch, jumpb, inv, hp, mega, still, ground, floory, water, fast;
+    const Poly *fl; int rideo, wn[3]; const Poly *wp; int pole, wallt, lastx, lasty, lastz, safet, poundy;
+    int cy, cp, dist, ex, ey, ez, tx, ty, tz, cman, cbehind;              // camera: heading from the cat to the lens, tilt, distance
+    int fish, blue, nblue, timer, timed, won, wong, msg, msgt, enter, shake, tick, shown;
+    int khp, kst, ktm, kobj, dizzy;                                       // the Rat King
+    unsigned seed;
+} Game;
+extern Game g; extern Obj ob[NO]; extern Bit bit[NB]; extern Bx bx[32]; extern int nob, nbx; extern const Course *W; extern uint32_t keys, down; extern int lives, need[8], golds_, crs; extern uint8_t goldbits[8];
+extern const int16_t SIN[1024];
+static inline int sn(int a) { return SIN[(a >> 5) & 1023]; }
+static inline int cs(int a) { return SIN[((a >> 5) + 256) & 1023]; }
+int at2(int x, int z);                                                   // heading of a direction
+int isq(uint32_t v); int hyp(int x, int z);
+void course(const void *data, int n); void step(void); void camera(int snap); void place(int x, int y, int z, int face);
+int floor_at(int x, int y, int z, const Poly **p); int ceil_at(int x, int y, int z);
+void spark(int t, int x, int y, int z, int n, int col); unsigned rnd(void);
+enum { M_TITLE, M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW, M_BOSS, M_CLEAR, M_OVER, M_END, M_MAP, M_MEGA, M_SLIDE, M_HUB, M_NONE = 255 };
+enum { S_JUMP, S_FISH, S_SWIPE, S_HIT, S_HURT, S_BUMP, S_POWER, S_LIFE, S_SPRING, S_BELL, S_CLANK, S_BOOM, S_GOLD, S_SPLASH, S_TYPE, S_POUNCE, S_ROAR, S_CRACK, S_COUNT, S_WALL, S_FLIP, S_THROW, S_WARP, S_ITEM, S_MEOW, S_GROW, S_DOWN };
+void sfx(int n); void music(int n);

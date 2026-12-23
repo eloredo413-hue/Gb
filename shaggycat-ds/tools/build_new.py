@@ -18,7 +18,7 @@ def allmodels():
     with Pool(4) as p: return p.map(models,GR,1)
 def softland(C,T):
     from scipy.ndimage import gaussian_filter; import soft
-    C=C.astype(float); k=(C.sum(-1)==0)&T; C[k]=(136,120,96); C=soft.grade(soft.bilateral(C/255,T,rs=.24,n=3)*255); C=np.stack([gaussian_filter(C[...,i],.6) for i in range(3)],-1); return np.clip(C*.80+52,0,255)
+    C=C.astype(float); k=(C.sum(-1)==0)&T; C[k]=(136,120,96); C=soft.grade(soft.bilateral(C/255,T,rs=.24,n=3)*255); C=np.stack([gaussian_filter(C[...,i],.6) for i in range(3)],-1); g=C.mean(-1,keepdims=True); return np.clip((g+(C-g)*1.15)*1.0+6,0,255)
 if __name__=='__main__':
     R=cached('models',allmodels,'kit.py','props.py','foes.py','shaggy.py'); seen=set()
     for (k,L,_,_),(ms,t) in zip(GR,R):
@@ -52,12 +52,12 @@ if __name__=='__main__':
     put(8,np.ones((16,16),bool),3); put(8,(Y>-7)&(((X+8).astype(int)+(Y>-4)*4)%16<9)&(np.abs(Y+4.5)<1),2)   # water body
     w=2.2+1.4*np.sin((X+8)/16*2*pi); put(9,Y+8>w,3); put(9,(Y+8>w)&(Y+8<w+2),5); put(9,(Y+8>w+4)&(Y+8<w+5.2),2)
     lf=(np.hypot(X-3,Y+3)<8)&(np.hypot(X+3,Y-3)<8); put(10,lf,1); lf=(np.hypot(X-3.5,Y+3.5)<7.3)&(np.hypot(X+3.5,Y-3.5)<7.3); put(10,lf,3); put(10,lf&(np.abs(X+Y)<.8),2)
-    O.bin('T_fx',tex(F,[(255,0,255),(150,136,140),(214,214,226),(255,255,255),(40,40,72),(255,255,255)]))
+    O.bin('T_fx',tex(F,[(255,0,255),(96,80,96),(200,200,216),(255,255,255),(24,20,48),(255,255,255)]))
     # -------------------------------------------------------------- the map: 8 pieces of 128 x 128 with 15 colours each, and what stands on it
     import island as IL
     C,T,L,d,rd,at=cached('land',IL.land,'../../shaggycat-advance/tools/island.py'); C=softland(C,T)
     for k in range(8): x,y=k%4*128,k//4*128; O.bin(f'MP_{k}',rgbtex(C[y:y+128,x:x+128],T[y:y+128,x:x+128]))
-    O.raw('static const u8 *const MP_[8]={'+','.join(f'MP_{k}' for k in range(8))+'};'); se=np.uint8(np.clip(np.asarray(IL.sea())*.55+np.array([84,112,114]),0,255)); O.bin('T_sea',rgbtex(np.tile(se,(2,2,1))[:64,:64]))
+    O.raw('static const u8 *const MP_[8]={'+','.join(f'MP_{k}' for k in range(8))+'};'); se=np.uint8(np.clip(np.asarray(IL.sea())*.85+np.array([20,44,46]),0,255)); O.bin('T_sea',rgbtex(np.tile(se,(2,2,1))[:64,:64]))
     O.bin('ROAD',np.array([(int(a*16),int(b*16)) for a,b in rd],'<i2').tobytes(),'s16'); O.d_('NROAD',len(rd)); O.raw('static const u16 NODEAT[13]={'+','.join(map(str,at))+'};')
     rr=random.Random(5); Z=[]; ok=lambda x,y,q:0<=x<512 and 0<=y<256 and L[y,x] and d[y,x]>q and d[max(0,y-8),x]>q-3 and L[max(0,y-6),x] and L[min(255,y+7),x]
     for x,y,s,i,z in((66,176,1,4,.62),(166,58,3,3,.5),(228,54,1,4,.5),(196,64,3,5,.7),(170,214,3,0,.62),(228,168,3,3,.55),(338,128,5,3,.8),(294,112,5,1,.85),(302,52,5,2,.55),(200,248,3,1,.7),(16,60,3,1,.6),(400,238,3,1,.7)): Z.append((x,y,s,i,z))
@@ -67,10 +67,10 @@ if __name__=='__main__':
         if ok(x,y,12) and all(np.hypot(x-a,(y-b))>17 for a,b,*_ in Z): Z.append((x,y,s,i,z))
     print('map things',len(Z)); O.raw(f'#define NMAPT {len(Z)}\nstatic const struct {{ s16 x, y; u8 s, i; s16 z; }} MAPT[NMAPT]={{'+','.join(f'{{{x},{y},{s},{i},{int(z*4096)}}}' for x,y,s,i,z in Z)+'};')
     # -------------------------------------------------------------- letters, small pictures, logo
-    fs,fb=fontbits(); O.bin('FONTB',fb); O.raw('#define FONTSTR "'+fs+'"'); ic=np.asarray(Image.open(H+'/icons.png').convert('RGBA')).astype(int); k_=ic[...,:3].sum(-1)<60; ic[...,:3]=np.clip(ic[...,:3]*.9+24,0,255); ic[k_,:3]=(72,64,104)
+    fs,fb=fontbits(); O.bin('FONTB',fb); O.raw('#define FONTSTR "'+fs+'"'); ic=np.asarray(Image.open(H+'/icons.png').convert('RGBA')).astype(int); k_=ic[...,:3].sum(-1)<60; ic[k_,:3]=(32,24,56)
     sm=[ic[0:16,k*40:k*40+16] for k in range(6)]; hh=['.XX...XX........','XRRX.XRRX.......','XRWRXRRRX.......','XRRRRRRRX.......','XRRRRRRDX.......','.XRRRRDX........','..XRRDX.........','...XDX..........','....X...........']
     def px(rows,m,ox=0,oy=0): o=np.zeros((16,16,4),int); [o.__setitem__((y+oy,x+ox),m[c]+(255,)) for y,r in enumerate(rows) for x,c in enumerate(r) if c in m]; return o
-    HM=dict(X=(120,48,88),R=(255,104,120),D=(224,72,104),W=(255,224,232)); he=px(hh,HM,3,3); h0=px(hh,dict(X=(104,100,136),R=(160,156,188),D=(140,136,172),W=(184,180,208)),3,3); ck=px(['....XXXXX...','..XXWWWWWXX.','.XWWWWKWWWWX','.XWWWWKWWWWX','XWWWWWKWWWWWX','XWWWWWKKKKWWX','XWWWWWWWWWWWX','.XWWWWWWWWWX','.XWWWWWWWWWX','..XXWWWWWXX.','....XXXXX...'],dict(X=(88,80,120),W=(255,250,240),K=(224,64,64)),2,2)
+    HM=dict(X=(88,8,32),R=(248,40,56),D=(184,16,48),W=(255,208,208)); he=px(hh,HM,3,3); h0=px(hh,dict(X=(48,44,72),R=(112,108,140),D=(88,84,116),W=(144,140,168)),3,3); ck=px(['....XXXXX...','..XXWWWWWXX.','.XWWWWKWWWWX','.XWWWWKWWWWX','XWWWWWKWWWWWX','XWWWWWKKKKWWX','XWWWWWWWWWWWX','.XWWWWWWWWWX','.XWWWWWWWWWX','..XXWWWWWXX.','....XXXXX...'],dict(X=(88,80,120),W=(255,250,240),K=(224,64,64)),2,2)
     al=sm+[he,h0,ck]; allp=np.concatenate([q.reshape(-1,4) for q in al]); qp=np.unique(allp[allp[:,3]>0][:,:3],axis=0); pi_=Image.fromarray(allp[allp[:,3]>0][None,:,:3].astype(np.uint8)).quantize(47,method=0,dither=0); 
     b=b'';P=b''
     for q in al:                                                          # each has its own 15 colours

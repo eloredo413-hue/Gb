@@ -3,10 +3,16 @@ import numpy as np
 from PIL import Image,ImageDraw
 from scipy.ndimage import gaussian_filter,distance_transform_edt as edt
 Z=4
-def C(h): return np.array([int(h[i:i+2],16) for i in(0,2,4)],float) if isinstance(h,str) else np.asarray(h,float)
+TONE=1.
+def rich(c,k=1.):
+    """full colours in place of pale ones; white and grey stay"""
+    c=np.asarray(c,float); g=c.mean(-1,keepdims=True); sat=(c.max(-1,keepdims=True)-c.min(-1,keepdims=True))/255; o=np.clip(g+(c-g)*(1+.85*k),0,255); return o*(1-.34*k*np.clip(sat*2.2,0,1)*np.clip(1.25-g/205,0,1))
+def C(h): return rich(np.array([int(h[i:i+2],16) for i in(0,2,4)],float),TONE) if isinstance(h,str) else np.asarray(h,float)
+def deep(q): return np.clip(q*q/255*np.array([.52,.44,.62]),0,255)                   # the shadow of a colour: darker and fuller
+def lite(q): return 255-(255-q)*(255-q)/255*.62                                        # its light
 def grade(c):
-    """colours a little lighter and calmer"""
-    c=np.asarray(c,float); g=c.mean(-1,keepdims=True); return np.clip((g+(c-g)*.94)*.90+20,0,255)
+    """model pictures: full colour, clear light and dark"""
+    c=np.asarray(c,float); g=c.mean(-1,keepdims=True); return np.clip((g+(c-g)*1.12)*1.02,0,255)
 class Pic:
     """a picture of w x h dots that repeats sideways"""
     def __init__(s,w,h): s.w,s.h=w,h; s.c=np.zeros((h*Z,w*Z,3)); s.a=np.zeros((h*Z,w*Z)); s.Y,s.X=np.mgrid[0:h*Z,0:w*Z]/Z
@@ -20,7 +26,7 @@ class Pic:
         if not m.any(): return
         top=C(top); bot=top if bot is None else C(bot); ys=np.where(m.any(1))[0]/Z; y0=ys[0] if y0 is None else y0; y1=ys[-1] if y1 is None else y1; t=np.clip((s.Y-y0)/max(1,y1-y0),0,1)[...,None]; q=top+(bot-top)*t
         if rim or dark:
-            p=np.pad(m,((8*Z,8*Z),(0,0)),mode='edge'); p=np.concatenate([p[:,-8*Z:],p,p[:,:8*Z]],1).astype(float); b=gaussian_filter(p,soft*Z); gy,gx=np.gradient(b); L=((gx*.55+gy*.84)*soft*Z*2.5)[8*Z:-8*Z,8*Z:-8*Z,None]; q=q+(np.clip(L,0,1)*(255-q)*rim)+np.clip(L,-1,0)*q*dark
+            p=np.pad(m,((8*Z,8*Z),(0,0)),mode='edge'); p=np.concatenate([p[:,-8*Z:],p,p[:,:8*Z]],1).astype(float); b=gaussian_filter(p,soft*Z); gy,gx=np.gradient(b); L=((gx*.55+gy*.84)*soft*Z*2.5)[8*Z:-8*Z,8*Z:-8*Z,None]; u=np.clip(L*1.5,0,1)*min(1,rim*1.5); d_=np.clip(-L*1.5,0,1)*min(1,dark*3.4); q=q+(lite(q)-q)*u; q=q+(deep(q)-q)*d_
         m=(m*al)[...,None]; mc=np.where((s.a[...,None]==0)&(m>0),1.,m); s.c=s.c*(1-mc)+q*mc; s.a=np.maximum(s.a,m[...,0])
     def poly(s,P): return s.mask(lambda d,o:d.polygon([((x+o)*Z,y*Z) for x,y in P],fill=255))
     def oval(s,x,y,a,b): return s.mask(lambda d,o:d.ellipse(((x-a+o)*Z,(y-b)*Z,(x+a+o)*Z,(y+b)*Z),fill=255))
@@ -31,8 +37,9 @@ class Pic:
         h,w=s.h,s.w; a=s.a.reshape(h,Z,w,Z).mean((1,3)); c=(s.c*s.a[...,None]).reshape(h,Z,w,Z,3).mean((1,3)); b=np.zeros((h,w,3)) if back is None else np.broadcast_to(back,(h,w,3)); return c+b*(1-a[...,None]),a>=.35
 def run(cs,h):
     """a smooth run of colours, h lines"""
-    cs=np.array([C(c) for c in cs]); t=np.linspace(0,len(cs)-1,h); return np.stack([np.interp(t,range(len(cs)),cs[:,k]) for k in range(3)],-1)
-SKY=[['ffe8c8','ffe0c0','ffd4b8'],['68b8f8','98d4ff','c8ecff','f0fbff'],['8890e0','c8a0dc','ffb8b8','ffd8a8'],['60b0f8','98d8ff','d0f0ff','f0fcff'],['585888','686898','7878a4'],['88b8f0','b0d4fa','d8ecff','fff0f4']]
+    global TONE; T0=TONE; TONE=0.
+    cs=np.array([C(c) for c in cs]); t=np.linspace(0,len(cs)-1,h); TONE=T0; return np.stack([np.interp(t,range(len(cs)),cs[:,k]) for k in range(3)],-1)
+SKY=[['ffe8c8','ffe0c0','ffd4b8'],['3c98f8','6cbcff','a8dcff','e0f6ff'],['5058d0','a868d8','ff8c98','ffc878'],['3490f4','64bcff','a4e0ff','dcf6ff'],['585888','686898','7878a4'],['5898ec','8cbcf8','c4e0ff','f4f4ff']]
 def cloud(p,x,y,k,c='ffffff',b='d8ecfc',al=.95):
     m=np.zeros_like(p.a,bool)
     for a,o,r,q in((-15,3,9,7),(-4,-3,12,11),(9,0,11,9),(19,4,8,6)): m|=p.oval(x+a*k,y+o*k,r*k,q*k)
@@ -58,6 +65,7 @@ def house(p,x,y,w,h,wall,roof,lit=None,snow=False):
     n=max(1,int(w//16)); 
     for i in range(n): q=x-w/2+(i+.5)*w/n; p.fill(p.rect(q-4,y-h*.72,q+4,y-h*.72+9,1.5),lit or 'e8f8ff','ffffff' if not lit else C(lit)*.95)
 def far(t,w=256,h=256):
+    global TONE; TONE=.62
     """the art's floor is at 200"""
     p=Pic(w,h); sky=run(SKY[t],192); back=np.repeat(np.concatenate([np.repeat(sky[:1],32,0),sky,np.repeat(sky[-1:],32,0)])[:h],1,0)[:,None]
     if t==0:
@@ -77,7 +85,7 @@ def far(t,w=256,h=256):
         p.fill(p.oval(176,120,24,24),'fff4d0','ffe4b0'); 
         for x,y,k in((40,60,.9),(130,42,.7),(220,70,1)): cloud(p,x,y,k,'ffe8ec','f8c4d0',.8)
         r=np.random.RandomState(4); x=0
-        while x<256: w_=r.randint(18,34); h_=r.randint(34,76); p.fill(p.rect(x,200-h_,x+w_,256,2),'c4a0d0','d8b4cc',120,200,rim=.12); [p.fill(p.rect(x+4+i*7,200-h_+6+j*11,x+8+i*7,200-h_+12+j*11,1),'ffe8b8',al=.8) for i in range((w_-6)//7) for j in range(4) if r.rand()<.6]; x+=w_
+        while x<256: w_=r.randint(18,34); h_=r.randint(34,76); p.fill(p.rect(x,200-h_,x+w_,256,2),'c4a0d0','d8b4cc',120,200,rim=.12); [p.fill(p.rect(x+4+i*7,200-h_+6+j*11,x+8+i*7,200-h_+12+j*11,1),'ffdc9c',al=.8) for i in range((w_-6)//7) for j in range(4) if r.rand()<.6]; x+=w_
     elif t==3:
         for x,y,k in((30,54,1.1),(110,76,.7),(190,46,.9)): cloud(p,x,y,k)
         p.fill(p.oval(70,166,54,26)|p.oval(100,168,30,18),'b0dcd0','c8ecd4',rim=.3); p.fill(p.oval(212,168,40,16),'bce4dc','d0f0dc',rim=.3)
@@ -98,6 +106,7 @@ def far(t,w=256,h=256):
         for x in(20,48,118,170,214): pine(p,x,176+x%9,.62,'a8d0d8','b8dce0')
     return p.done(back)
 def near(t,w=256,h=256):
+    global TONE; TONE=.80
     p=Pic(w,h); sky=run(SKY[t],192)[150]; back=np.broadcast_to(sky,(h,1,3))
     if t==0:
         for x,k in((20,0),(150,1)):
@@ -114,12 +123,12 @@ def near(t,w=256,h=256):
         for x,k in((74,.8),(110,1),(190,.9),(250,.8)): bush(p,x,200,k,'a4e08c','7cc880')
         p.fill(p.Y>=203,'a8e088','90d080')
     elif t==2:
-        for x,y,w_,h_,c,r in((34,204,58,40,'e4b8c0','d08ca0'),(104,204,50,26,'dcb0cc','b88cc0'),(168,204,64,50,'ecc0b8','d8948c'),(232,204,46,30,'d8b0d0','b48cc4')): house(p,x,y,w_,h_,c,r,'fff0b0')
+        for x,y,w_,h_,c,r in((34,204,58,40,'e4b8c0','d08ca0'),(104,204,50,26,'dcb0cc','b88cc0'),(168,204,64,50,'ecc0b8','d8948c'),(232,204,46,30,'d8b0d0','b48cc4')): house(p,x,y,w_,h_,c,r,'ffdc98')
         for x,y in((20,132),(184,118),(110,160)): p.fill(p.rect(x-5,y-8,x+5,y+18,1),'d49c9c','c08c98',rim=.2,dark=.1); p.fill(p.rect(x-7,y-11,x+7,y-6,2),'e8c0b4')
         p.fill(p.Y>=203,'c094b8','b088b0')
     elif t==3:
         for x,w_,h_,c,r in((40,50,30,'f8ecd8','f4a890'),(196,44,26,'d8ecf4','f8d088')): house(p,x,196,w_,h_,c,r)
-        p.fill(p.poly([(116,196),(119,130),(129,130),(132,196)]),'ffffff','f0f0f0',rim=.1,dark=.15); [p.fill(p.poly([(116,196),(119,130),(129,130),(132,196)])&(p.Y>y)&(p.Y<y+11),'f8a8a0','ec9498') for y in(140,162,184)]; p.fill(p.rect(116,126,132,131,1),'b0b8cc'); p.fill(p.rect(120,117,128,126),'fff0b0'); p.fill(p.poly([(117,118),(124,109),(131,118)]),'f49c94',rim=.2)
+        p.fill(p.poly([(116,196),(119,130),(129,130),(132,196)]),'ffffff','f0f0f0',rim=.1,dark=.15); [p.fill(p.poly([(116,196),(119,130),(129,130),(132,196)])&(p.Y>y)&(p.Y<y+11),'f8a8a0','ec9498') for y in(140,162,184)]; p.fill(p.rect(116,126,132,131,1),'b0b8cc'); p.fill(p.rect(120,117,128,126),'ffdc98'); p.fill(p.poly([(117,118),(124,109),(131,118)]),'f49c94',rim=.2)
         for x in range(8,256,32): p.fill(p.rect(x,200,x+8,256),'d0b090','bca088',rim=.2,dark=.15)
         p.fill(p.rect(0,195,256,204),'ecd0a4','d8b890'); p.fill((p.Y>=195)&(p.Y<197),'fff0d0'); [p.fill(p.rect(x,180,x+16,196,2),'e8c898','d4b084',rim=.25,dark=.12) for x in(84,152,160+80)]
         p.a[(p.Y>204)&(p.a<.5)]=0
@@ -131,53 +140,71 @@ def near(t,w=256,h=256):
     else:
         hills(p,204,26,2,'f4f9ff','ffffff',.1)
         for x,k in((24,1),(58,.8),(140,1.05),(170,.75),(240,.9)): pine(p,x,202,k,'84c0bc','68a8b0')
-        house(p,102,203,46,30,'d8b098','ffffff','fff0b0',True); p.fill(p.rect(112,146,120,164),'c49c90'); p.fill(p.rect(110,143,122,148,2),'ffffff')
+        house(p,102,203,46,30,'d8b098','ffffff','ffdc98',True); p.fill(p.rect(112,146,120,164),'c49c90'); p.fill(p.rect(110,143,122,148,2),'ffffff')
         p.fill(p.Y>=203,'fcfeff','ecf4ff')
     return p.done(back)
-# ------------------------------------------------------------------ the ground: repeating pictures with soft light
-FILL=[('d8a478','c89068'),('dcb484','cca070'),('b894bc','a884b0'),('bcc4d4','a8b0c4'),('9494bc','8484b0'),('b8d4f4','a4c4ec')]
-LIP=[('f48c8c','e47480'),('8cdc68','60bc58'),('f4a088','e08878'),('ecc48c','d8a870'),('90c0a0','74a890'),('ffffff','e4f0ff')]
+# ------------------------------------------------------------------ the ground: repeating pictures, round and solid
+FILL=[('c8804c','9c5834'),('f0b450','dc8c38'),('b078c0','8850a0'),('8cb8bc','5c8c98'),('7078c0','5058a0'),('c0704c','9c5038')]
+LIP=[('e03c40','b02034'),('58d828','18901c'),('f07040','c04028'),('e8b058','b87838'),('50b858','207848'),('f8fcff','a8c8f8')]
+def mottle(p,m,a,seed,n=60,s=2.2,al=.35):
+    r=np.random.RandomState(seed+99)
+    for i in range(n): x,y,q=r.rand()*p.w,r.rand()*p.h,s*(.5+r.rand()); o=both(p,lambda d:p.oval(x,y+d,q*1.5,q*.7))&m; p.fill(o,lite(a) if i%2 else deep(a),al=al)
+def both(p,f):
+    m=np.zeros_like(p.a,bool)
+    for d in(-p.h,0,p.h): m|=f(d)
+    return m
+def slab(p,x0,y0,x1,y1,c,r=2.,bev=1.6,seed=0,rough=.25):
+    """a block with cut edges: light above and left, deep below and right"""
+    c=np.asarray(c,float); m=p.rect(x0,y0,x1,y1,r); p.fill(m,deep(c)*.8); i=p.rect(x0+.5,y0+.5,x1-.9,y1-1.1,r); p.fill(i,lite(c),c,y0,y1); j=p.rect(x0+.5+bev*.6,y0+.5+bev*.7,x1-.4-bev,y1-.6-bev,max(.5,r-.7)); k=p.rect(x0+.5+bev*.6,y0+.5+bev*.7,x1-.2,y1-.2,max(.5,r-.7)); p.fill(k&i,c*.72+deep(c)*.28); p.fill(j,c*1.02,c*.90+deep(c)*.10,y0,y1)
+    if rough: mottle(p,j,c,seed,18,1.5,rough)
+def strata(p,a,b,n,amp,thick,seed,per=1):
+    """bands of earth"""
+    for k in range(n):
+        y0=(k+.55)*p.h/n; f=lambda x:y0+amp*np.sin(x/p.w*2*np.pi*per*2+k*2.1)+amp*.45*np.sin(x/p.w*2*np.pi*per*5+k); d=p.Y-f(p.X); d=(d+p.h/2)%p.h-p.h/2; w=thick*(1+.35*np.sin(p.X/p.w*2*np.pi*per*3+k*1.7)); p.fill(np.abs(d)<w,b); p.fill((d>w-.9)&(d<w+.5),deep(C(b) if isinstance(b,str) else b)*.6+C(b)*.4,al=.7); p.fill((d<-w+.9)&(d>-w-.2),lite(np.asarray(C(b),float)),al=.45)
 def ground(t):
     """-> fill 64x64, lip 64x16, top 64x32, brick 16x32, plank 16x8"""
-    a,b=C(FILL[t][0]),C(FILL[t][1]); w=Pic(64,192); y0=64; w.fill(np.ones_like(w.a,bool),(a+b)/2); r=np.random.RandomState(3+t); al3=lambda f:[f(k*64) for k in(0,1,2)]
-    if t in(1,5):                                        # earth with soft stones
-        for _ in range(11):
-            x,y,s=r.rand()*64,r.rand()*64,4+r.rand()*6
-            for k in(0,1,2): w.fill(w.oval(x,y+k*64,s,s*.8),a+8,b+2,rim=.22,dark=.14,soft=1.2)
-        for _ in range(14):
-            x,y,s=r.rand()*64,r.rand()*64,1+r.rand()*1.2
-            for k in(0,1,2): w.fill(w.oval(x,y+k*64,s,s*.8),b*.94)
-    else:                                                 # laid stones or boards
-        n=(16,0,16,16,16)[t] if t<5 else 16; L=(32,0,32,32,32)[t]
-        for j in range(12):
-            for i in range(3): x=i*L+(j%2)*L/2; k=np.random.RandomState((i%2)*7+(j%4)*3).rand()*10-4; w.fill(w.rect(x+.7,j*16+.7,x+L-.7,j*16+15.3,3.4 if t!=0 else 2),a+k+6,b+k,j*16,j*16+16,rim=.28,dark=.16,soft=1.3)
-    c,_=w.done(); fill=c[64:128]
-    a,b=C(LIP[t][0]),C(LIP[t][1]); l=Pic(64,48); l.c[:]=np.tile(np.repeat(np.repeat(fill,Z,0),Z,1),(1,1,1))[:48*Z]; l.a[:]=1
-    if t in(1,4,5): e=lambda x:(8.6+2.6*np.sin(x/64*2*np.pi*4)+1.2*np.sin(x/64*2*np.pi*7+1)); sh=l.under(lambda x:0*x)&(l.Y<e(l.X)+2.6); l.fill(sh,C(FILL[t][1])*.84,al=.55); m=l.Y<e(l.X); l.fill(m,a,b,0,11); l.fill(m&(l.Y>e(l.X)-2.2),b*.93,al=.6); l.fill(l.Y<2.4,a+(255-a)*.45,a+(255-a)*.2)
-    elif t==0: l.fill(l.Y<10,a,b,0,10); l.fill((l.Y>6)&(l.Y<8),'ffdc98'); l.fill(l.Y<2,a+(255-a)*.4); l.fill((l.Y>=10)&(l.Y<12),C(FILL[t][1])*.8,al=.5); l.fill((l.Y>8)&(l.Y<11)&(l.X%4<2),'ffdc98')
-    elif t==2:
-        for x in range(0,64,16): m=l.rect(x+.5,-6,x+15.5,11,5); l.fill(m,a,b,0,11,rim=.35,dark=.22,soft=1.4)
-        l.fill((l.Y>=11)&(l.Y<13),C(FILL[t][1])*.8,al=.5)
+    global TONE; TONE=0.; a,b=C(FILL[t][0]),C(FILL[t][1]); w=Pic(64,64); full=np.ones_like(w.a,bool); w.fill(full,a)
+    if t in(1,5):
+        strata(w,a,b,4,1.9,2.9 if t==1 else 3.6,t); mottle(w,full,a,4,26,1.0,.5)
+        for x,y,s_ in((11,9,3.2),(43,22,2.6),(25,41,3.),(56,54,2.4)): o=w.oval(x,y,s_*1.3,s_); w.fill(w.oval(x+.5,y+.9,s_*1.35,s_*1.05),deep(b)); w.fill(o,lite(a),a*.8+b*.2)
+    elif t==3:
+        r=np.random.RandomState(5); w.fill(full,deep(b)*.8)
+        for j in range(5):
+            for i in range(4): x=i*16+(j%2)*8; k=r.rand()*22-11; m=both(w,lambda d:w.poly([(x+1,j*12.8+d+3),(x+5,j*12.8+d),(x+13,j*12.8+d+.6),(x+15.6,j*12.8+d+5),(x+14,j*12.8+d+11.6),(x+6,j*12.8+d+12.6),(x+.8,j*12.8+d+9)])); w.fill(m,a+k,b+k,j*12.8,j*12.8+13); q=both(w,lambda d:w.poly([(x+2.4,j*12.8+d+3.6),(x+5.6,j*12.8+d+1.2),(x+11.6,j*12.8+d+1.7),(x+8,j*12.8+d+5.6)])); w.fill(q,lite(a+k)); w.fill(both(w,lambda d:w.poly([(x+14.8,j*12.8+d+5.6),(x+13.6,j*12.8+d+11),(x+6.4,j*12.8+d+12),(x+10.4,j*12.8+d+8.6)])),deep(b)*.5+b*.5)
     else:
-        for x in range(0,64,16): l.fill(l.rect(x+.4,0,x+15.6,9,1.5),a,b,0,9,rim=.35,dark=.2,soft=1); l.fill(l.oval(x+4,5,1,1)|l.oval(x+12,5,1,1),b*.72)
-        l.fill((l.Y>=9)&(l.Y<11.5),C(FILL[t][1])*.78,al=.55)
-    lip=l.done()[0][:16]
-    a=a+(255-a)*.10; q=Pic(64,96); q.fill(np.ones_like(q.a,bool),a*.985)
-    for k in(0,1,2):
-        r=np.random.RandomState(8+t)
-        if t in(1,4,5):
-            for _ in range(26): x,y=r.rand()*64,r.rand()*32; q.fill(q.oval(x,y+k*32,3+r.rand()*5,1.2+r.rand()*1.6),a+(255-a)*.22 if _%2 else b+(a-b)*.55,al=.6)
-        elif t==0: q.fill((q.Y%32>3)&(q.Y%32<5.5),'ffdc98'); q.fill((q.Y%32>27)&(q.Y%32<29.5),'ffdc98'); [q.fill(q.oval(x,16+k*32,4.5,4.5),a+(255-a)*.3,al=.8) for x in(8,24,40,56)]
-        elif t==2: [q.fill(q.rect(i*16+(j%2)*8+.5,j*8+.5+k*32,i*16+(j%2)*8+15.5,j*8+9+k*32,4),a,b+(a-b)*.4,rim=.3,dark=.14,soft=1.1) for j in range(4) for i in range(4)]
-        else: [q.fill(q.rect(i*16+.5,k*32-1,i*16+15.5,k*32+33,1),a+(i%2)*6-3,a+(i%2)*6-6,rim=.2,dark=.14,soft=1) for i in range(4)]
-    top=q.done()[0][32:64]
-    BR=[('9cc8f0','7cace0'),('ecc898','d8ac7c'),('f0a498','dc8884'),('94d8d0','74c0bc'),('b0a8bc','9890a8'),('d0f0ff','a8dcf8')][t]; z=Pic(16,32); z.fill(np.ones_like(z.a,bool),C(BR[1])*.80)
+        L,H_=(32,16) if t!=4 else (32,32)
+        for j in range(64//H_):
+            for i in range(-1,3):
+                x=i*L+(j%2)*L/2; k=np.random.RandomState((i%2)*7+j*3+t).rand()*20-10
+                if t==4 and (i+j)%2: slab(w,x,j*32,x+L,j*32+16,a+k,2.4,2.2,i%2+j*5); slab(w,x,j*32+16,x+L,j*32+32,b*1.1+k,2.4,2.2,i%2+j*5+2)
+                else: slab(w,x,j*H_,x+L,j*H_+H_,a+k if t!=2 else a+k,2.4 if t else 1.2,2.0,i%2+j*5)
+    fill=w.done()[0]; a,b=C(LIP[t][0]),C(LIP[t][1]); l=Pic(64,16); l.c[:]=np.repeat(np.repeat(fill[:16],Z,0),Z,1); l.a[:]=1; dk=deep(C(FILL[t][1]))
+    if t in(1,4,5):                                      # tufts that hang over the edge, each one round
+        T=[(4,10.4,7.6),(15,8.8,6.6),(26,11,8),(38,9,6.8),(49,10.6,7.4),(60,8.6,6.4)]; g=lambda e,o:np.any([l.oval(x,2+o,q+e,y+e-2+(0)) for x,y,q in T],0)|(l.Y<5+o)
+        l.fill(g(1.6,1.2),dk*.8,al=.85); l.fill(g(0,0),a,b,2,11)
+        for x,y,q in T: m=l.oval(x,2,q,y-2); l.fill(m,lite(a) if t!=5 else a,b,0,y*1.05,al=1); l.fill(m&~l.oval(x-.8,.6,q-.6,y-2.6),b if t!=5 else b*.92,al=.75); l.fill(l.oval(x-q*.25,3.2,q*.42,1.5),lite(lite(a)),al=.55)
+        l.fill(l.Y<2.,lite(a),al=.9); l.fill(l.Y<.9,lite(lite(a)))
+    elif t==0:
+        l.fill(l.Y<13.4,dk*.8,al=.8); l.fill(l.Y<11.6,a,b,0,12); l.fill(l.Y<1.6,lite(a)); l.fill((l.Y>5)&(l.Y<8.2),'fcc830','d08c10',5,8); l.fill((l.Y>5)&(l.Y<5.9),'fff0a0'); [l.fill(l.poly([(x,8.8),(x+4,8.8),(x+2,13.2)]),'fcc830','c87c10') for x in range(0,64,4)]
+    elif t==2:
+        for x in range(0,64,16): l.fill(l.rect(x+.2,-6,x+16,13.2,6),dk*.7); l.fill(l.rect(x+.7,-6,x+15.3,11.8,6),a,b,1,12); l.fill(l.rect(x+2.4,-6,x+8,8.6,2.6),lite(a),a,0,9,al=.8); l.fill(l.rect(x+12.4,-6,x+15.3,10,2)&l.rect(x+.7,-6,x+15.3,11.8,6),deep(a)*.4+b*.6)
+        l.fill(l.Y<1.4,lite(a),al=.8)
+    else:
+        l.fill(l.Y<12.4,dk*.8,al=.8)
+        for i,x in enumerate(range(0,64,16)): slab(l,x,-1,x+16,10.4,a+(i%2)*10-5,1.2,1.6,i,.2); [l.fill(l.oval(x+q,5,1.2,1.2),deep(b)) for q in(3.4,12.6)]; [l.fill(l.oval(x+q-.3,4.7,.5,.5),lite(a)) for q in(3.4,12.6)]
+    lip=l.done()[0]; q=Pic(64,32); fu=np.ones_like(q.a,bool); q.fill(fu,a if t!=5 else 'f4faff'); r=np.random.RandomState(8+t)
+    if t in(1,4,5):
+        for i in range(44):
+            x,y,z=r.rand()*64,r.rand()*32,2.6+r.rand()*2.6; c=a if t!=5 else C('f4faff'); q.fill(both(q,lambda d:q.oval(x,y+d,z*1.5,z*.8)),lite(c) if i%3==0 else b*.45+c*.55 if i%3==1 else c,al=.55 if t!=5 else .4)
+    elif t==0: q.fill(fu,a,al=1); [q.fill((q.Y>y)&(q.Y<y+2.4),'fcc830') for y in(3,26.6)]; [q.fill(q.poly([(x-6,16),(x,10),(x+6,16),(x,22)]),lite(a),a) for x in(8,24,40,56)]; [q.fill(q.poly([(x-3,16),(x,13),(x+3,16),(x,19)]),'fcc830') for x in(8,24,40,56)]
+    elif t==2: q.fill(fu,deep(b)); [(q.fill(both(q,lambda d:q.rect(i*16+(j%2)*8+.4,j*8+.3+d,i*16+(j%2)*8+15.6,j*8+9+d,4)),a,b,j*8,j*8+10),q.fill(q.rect(i*16+(j%2)*8+3,j*8+1.2,i*16+(j%2)*8+9,j*8+3.4,1),lite(a),al=.8)) for j in range(4) for i in range(-1,4)]
+    else: [slab(q,i*16,-3,i*16+16,36,a+(i%2)*12-6,.6,1.3,i,.3) for i in range(4)]
+    top=q.done()[0]; BR=[('3c90e8','2060b8'),('e89438','b05c1c'),('e85838','a82c24'),('38b0a8','1c787c'),('8c80a8','5c5080'),('90e0fc','48a8e8')][t]; z=Pic(16,32); z.fill(np.ones_like(z.a,bool),deep(C(BR[1])))
     for yy in(0,16):
-        if t==5: z.fill(z.rect(.4,yy+.4,15.6,yy+15.6,2.5),BR[0],BR[1],yy,yy+16,rim=.6,dark=.15,soft=1.3); z.fill(z.poly([(3,yy+10),(10,yy+3),(12,yy+3),(3,yy+12)]),'ffffff',al=.5)
-        else: [z.fill(z.rect(x0+.5,yy+y+.5,x1-.5,yy+y+7.5,1.6),BR[0],BR[1],yy+y,yy+y+8,rim=.4,dark=.18,soft=.9) for y,x0,x1 in((0,0,8),(0,8,16),(8,-4,4),(8,4,12),(8,12,20))]
-        if yy==16: z.fill((z.Y>=16)&(z.Y<17.6),C(BR[0])+(255-C(BR[0]))*.5)
-    brick=z.done()[0]; PL=[('f49890','e07c80'),('ecc08c','d49c6c'),('ecc08c','d49c6c'),('ecc890','d4a870'),('b4b0c4','9894b0'),('c8ecff','a0d4f4')][t]; z=Pic(16,8); z.fill(np.ones_like(z.a,bool),PL[0],PL[1]); z.fill(z.Y<1.4,C(PL[0])+(255-C(PL[0]))*.45); z.fill(z.Y>6.4,C(PL[1])*.86); z.fill((z.X>7.4)&(z.X<8.4),C(PL[1])*.88,al=.7); plank=z.done()[0]
-    return fill,lip,top,brick,plank
+        c=C(BR[0])
+        if t==5: slab(z,0,yy,16,yy+16,c,2.,2.4,1,0); z.fill(z.poly([(3.4,yy+10),(10,yy+3.4),(12.4,yy+3.4),(3.4,yy+12.4)]),'ffffff',al=.7)
+        else: [slab(z,x0,yy+y,x1,yy+y+8,c,1.,1.3,2,0) for y,x0,x1 in((0,0,8),(0,8,16),(8,-4,4),(8,4,12),(8,12,20))]
+    brick=z.done()[0]; PL=[('e84848','a82838'),('e0a04c','a86428'),('e0a04c','a86428'),('e8b058','b07434'),('8c88b8','5c5888'),('90e0fc','50a8e8')][t]; z=Pic(16,8); z.fill(np.ones_like(z.a,bool),PL[0],PL[1]); z.fill(z.Y<1.4,lite(C(PL[0]))); z.fill(z.Y>6.2,deep(C(PL[1]))); z.fill((z.X>7.2)&(z.X<8.4),deep(C(PL[1])),al=.8); z.fill((z.X>8.4)&(z.X<9.2)&(z.Y<6.2),lite(C(PL[0])),al=.6); return fill,lip,top,brick,z.done()[0]
 def bilateral(c,a,rs=.20,n=3):
     """strokes melt into soft shades, clear borders stay. c: h w 3, 0..1; a: solid"""
     h,w=a.shape; o=np.zeros_like(c); W=np.zeros((h,w)); P=np.pad(c,((n,n),(n,n),(0,0)),mode='edge'); A=np.pad(a.astype(float),n,mode='edge')

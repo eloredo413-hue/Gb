@@ -21,7 +21,7 @@ void ui_init(const u16 *icop, const void *icot, int nico, const char *font, cons
     for (int k = 0; k < 2; k++) {                                       // letters: tiles 256.., icons: 0..
         u16 *v = k ? SPRITE_GFX_SUB : SPRITE_GFX, *p = k ? SPRITE_PALETTE_SUB : SPRITE_PALETTE; dmaCopyWords(3, icot, v, nico * 128); dmaCopyHalfWords(3, icop, p, nico * 32);
         for (int g = 0; font[g] || !g; g++) for (int y = 0; y < 8; y++) { const u8 *s = bits + (g + 1) * 64 + y * 8; v[(256 + g) * 16 + y * 2] = s[0] | s[1] << 4 | s[2] << 8 | s[3] << 12; v[(256 + g) * 16 + y * 2 + 1] = s[4] | s[5] << 4 | s[6] << 8 | s[7] << 12; }
-        static const u16 fp[4][3] = { { RGB15(8, 8, 14), 0x7fff, RGB15(24, 27, 31) }, { RGB15(8, 8, 14), RGB15(31, 27, 8), RGB15(31, 19, 4) }, { RGB15(8, 8, 14), RGB15(31, 14, 14), RGB15(26, 6, 9) }, { RGB15(8, 8, 14), RGB15(18, 31, 14), RGB15(9, 24, 9) } };
+        static const u16 fp[4][3] = { { RGB15(3, 3, 9), 0x7fff, RGB15(24, 27, 31) }, { RGB15(3, 3, 9), RGB15(31, 27, 8), RGB15(31, 19, 4) }, { RGB15(3, 3, 9), RGB15(31, 14, 14), RGB15(26, 6, 9) }, { RGB15(3, 3, 9), RGB15(18, 31, 14), RGB15(9, 24, 9) } };
         for (int i = 0; i < 4; i++) for (int j = 0; j < 3; j++) ((vu16 *)p)[(12 + i) * 16 + 1 + j] = fp[i][j];
     }
     oamInit(&oamMain, SpriteMapping_1D_32, false); oamInit(&oamSub, SpriteMapping_1D_32, false); hud_begin(); hud_end(); e_hook = vb;
@@ -35,7 +35,7 @@ void ui_rect(int x, int y, int w, int h, u32 c) { u16 v = COL5(c) | BIT(15); for
 void ui_pic(const u16 *p, int w, int h, int x, int y) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++, p++) if (*p & BIT(15) && x + i >= 0 && x + i < 256 && y + j >= 0 && y + j < 192) sub[(y + j) * 256 + x + i] = *p; }
 int ui_width(const char *s, int z) { int w = 0; while (*s) w += fw[*s++ & 127] * z; return w; }
 int ui_text(int x, int y, const char *s, int z, u32 col) {              // letters with a dark line round them
-    u16 A = (col ? COL5(col) : 0x7fff) | BIT(15), L = RGB15(9, 9, 16) | BIT(15);
+    u16 A = (col ? COL5(col) : 0x7fff) | BIT(15), L = RGB15(4, 4, 11) | BIT(15);
     for (int pass = 0; pass < 2; pass++) for (int c, q = x, i = 0; (c = s[i] & 127); i++) {
         if (fidx[c]) { const u8 *g = fbits + fidx[c] * 64; for (int v = 0; v < 8; v++) for (int u = 0; u < 8; u++) if (g[v * 8 + u] > 1) { int X = q + (u - fl[c]) * z, Y = y + v * z; if (X < 2 || X > 252 || Y < 2 || Y > 188) continue; if (!pass) { for (int j = -1; j <= z; j++) for (int k = -1; k <= z; k++) sub[(Y + j) * 256 + X + k] = L; for (int k = -1; k <= z; k++) sub[(Y + z + 1) * 256 + X + k] = L; } else for (int j = 0; j < z; j++) for (int k = 0; k < z; k++) sub[(Y + j) * 256 + X + k] = A; } }
         q += fw[c] * z; if (pass && !s[i + 1]) x = q;

@@ -124,7 +124,7 @@ ITCM_CODE void e_actor(Actor *a, int t, const Mtx *w, int id, int alpha, int fl)
     e_part(m, 0); e_polys += m->polys;
 }
 // soft light from the upper left, a cool fill from below
-void e_soft(u32 key, u32 fill) { e_light(0, 1700, -3000, -2300, key); e_light(1, -1500, 2600, -2000, fill); e_amb(0x808080, 0x909090); }
+void e_soft(u32 key, u32 fill) { e_light(0, 1700, -3000, -2300, key); e_light(1, -1500, 2600, -2000, fill); e_amb(0xa0a0a0, 0x707078); }
 // ------------------------------------------------------------------ sprites in the world
 void e_vtx(int x, int y, int z) { GFX_VERTEX16 = (x & 0xffff) | y << 16; GFX_VERTEX16 = z & 0xffff; }
 static void toview(V3 p, V3 *o) { const int *r = camrot.m; p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; o->x = mulq(p.x, r[0]) + mulq(p.y, r[3]) + mulq(p.z, r[6]); o->y = mulq(p.x, r[1]) + mulq(p.y, r[4]) + mulq(p.z, r[7]); o->z = mulq(p.x, r[2]) + mulq(p.y, r[5]) + mulq(p.z, r[8]); }
