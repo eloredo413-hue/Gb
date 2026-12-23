@@ -1,0 +1,42 @@
+# Shaggy Cat for Nintendo DS
+
+Two games with the same tuxedo cat, new pictures and new music. They keep the worlds of the Game Boy games and take the bright, rounded look of DS platform games. All characters, pictures and tunes are original.
+
+## New Shaggy Cat (`new/newshaggycat.nds`): 2.5D
+Models in 3D on a side view. 6 worlds, 12 stages and the Rat King, 36 golden fish, an island map in 3D, and a spare item to drop from the lower screen.
+
+| Button | |
+|---|---|
+| Left, Right | walk |
+| A | jump, off walls too |
+| B | swipe; hold it to run |
+| Down | crouch; in the air: pounce |
+| Start | pause |
+
+## Shaggy Cat 3D (`3d/shaggycat3d.nds`): out of the box
+The worlds again as open places. Cardboard boxes in the yard lead to a garden hill, a giant house, a harbor, the rooftops, a snowy hill, a cellar and the Rat King. 37 golden fish, 6 in each place and one for the crown.
+
+| Button | |
+|---|---|
+| D-pad | run |
+| B | jump; three in a row go higher and higher |
+| A | swipe; while running or in the air: dive |
+| R | crouch; in the air: land with a bang |
+| R, then B | backflip; while running: long jump |
+| B at a wall | wall jump |
+| L | camera behind the cat |
+| X, Y | turn the camera |
+| Select | map or list of golden fish |
+| Start | pause |
+
+Poles, tree trunks, ivy and curtains can be climbed, ledges can be held. In water B swims up and R dives.
+
+Both save by themselves: to a file on a flashcard with an SD card, otherwise to the cartridge's own memory.
+
+## Building
+Needs BlocksDS with maxmod, and Python 3 with numpy, scipy and Pillow.
+
+    python3 tools/build_new.py && python3 tools/audio.py && python3 tools/build_3d.py && make -C new && make -C 3d
+
+`host/` has the tests, which play with the rules of the real games: `solve.c` and `wall.c` (2.5D: every stage can be won), `reach3d.c` (3D: every fish can be reached) and `boss3d.c` (3D: every boss can be beaten).
+Tested in emulation only, not yet on a real console.

@@ -66,7 +66,7 @@ static void drawcat(int run) {
     if (g.inv && g.act != A_HURT && g.act != A_WIN && g.inv & 2) return;
     Mtx m; if (catpitch > 100 || catpitch < -100) m_euler(&m, v3(g.x, y, g.z), catpitch, catyaw, 0, s); else m_yaw(&m, v3(g.x, y, g.z), catyaw, s); m_scale(&m, sx, sy, sx);
     if (g.act == A_CLIMB || g.act == A_HANG) { m.m[9] -= g.wn[0] / 12; m.m[11] -= g.wn[2] / 12; }
-    e_amb(0xb8b8b8, 0x9090a0); e_actor(a, tcat, &m, 20, 31, 0); if (run && ++blinkt > 95) blinkt = 0; int eye = an == 9 || an == 8 ? 5 : an == 14 ? 3 : an == 15 ? 4 : blinkt < 2 ? 2 : blinkt < 4 ? 3 : 1; e_part(a->m, eye); lights();
+    e_amb(0xc8c8c8, 0x707078); e_actor(a, tcat, &m, 20, 31, 0); if (run && ++blinkt > 95) blinkt = 0; int eye = an == 9 || an == 8 ? 5 : an == 14 ? 3 : an == 15 ? 4 : blinkt < 2 ? 2 : blinkt < 4 ? 3 : 1; e_part(a->m, eye); lights();
 }
 static void drawfoe(int i, int run, int far) {
     Obj *o = ob + i; int t = o->t, gone = t == O_USED + 100, big = 0; if (gone) t = o->was; if (t == O_BIG) big = 1, t = O_MOUSE + o->a; if (t < O_MOUSE || t > O_BAT) return; int k = t - O_MOUSE + 1, an = 0, sp = 256; Actor *a = &foe_[i];
