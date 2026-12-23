@@ -1,0 +1,122 @@
+"""Makes gen/ for the game: python3 tools/build.py"""
+import os,sys,random,struct
+import numpy as np
+H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H); R=os.path.dirname(H)+'/gen/'; os.makedirs(R,exist_ok=True)
+import cat,cast,worlds as WO,ground as GD,levels,font,pics
+from clay import merge,limit
+bin_=[]; asm=['.section .rodata\n']; hdr=['#pragma once\n']; host=['#include "assets.h"\n']
+def emit(n,v,t='u16'):
+    v=np.asarray(v).reshape(-1); dt={'u8':'<u1','u16':'<u2','u32':'<u4','s16':'<i2'}[t]; v.astype(np.int64).astype(dt).tofile(R+n.lower()+'.bin'); hdr.append(f'extern const {t} {n}[{len(v)}];\n'); asm.append(f'.global {n}\n.balign 4\n{n}: .incbin "gen/{n.lower()}.bin"\n')
+D=lambda n,v:hdr.append(f'#define {n} {v}\n')
+def c15(p): p=np.clip(np.round(np.asarray(p,float).reshape(-1,3)/255*31),0,31).astype(int); return p[:,0]|p[:,1]<<5|p[:,2]<<10
+def pal16(p,n=16): v=[0]+list(c15(p)); assert len(v)<=n,len(v); return v+[0]*(n-len(v))
+def enc(t): t=np.asarray(t); return (t[:,::2]|t[:,1::2]<<4).astype(np.uint8).tobytes()
+def tiles(a): return b''.join(enc(a[y:y+8,x:x+8]) for y in range(0,a.shape[0],8) for x in range(0,a.shape[1],8))
+def words(b): return np.frombuffer(b,'<u4')
+class Set:
+    """a set of tiles without doubles; mirror images count as doubles"""
+    def __init__(s,first): s.t=[];s.k={};s.first=first
+    def add(s,t):
+        for f,q in enumerate((t,t[:,::-1],t[::-1],t[::-1,::-1])):
+            i=s.k.get(q.tobytes())
+            if i is not None: return i+s.first|f<<10
+        s.k[t.tobytes()]=len(s.t); s.t.append(t.copy()); return len(s.t)-1+s.first
+    def map(s,a,p): return np.array([[s.add(a[y:y+8,x:x+8])|p<<12 for x in range(0,a.shape[1],8)] for y in range(0,a.shape[0],8)])
+    def data(s): return words(b''.join(enc(t) for t in s.t))
+# ---------------------------------------------------------------- sprites
+A,p,N=cat.frames(); emit('CATT',words(b''.join(tiles(a) for a in A)),'u32'); emit('CATP',pal16(p)); big=cat.bigframes(); emit('BIGT',words(b''.join(tiles(a) for a in big[0])),'u32'); emit('BIGP',pal16(big[1]))
+for n,f in N.items(): D('F_'+n.upper(),f[0]); D('N_'+n.upper(),len(f))
+GR=cast.groups(); row=[]
+for i,(n,(A,p)) in enumerate(GR.items()):
+    h,w=A[0].shape; emit('G_'+n.upper(),words(b''.join(tiles(a) for a in A)),'u32'); emit('GP_'+n.upper(),pal16(p)); D('GR_'+n.upper(),i); row.append(f'{{G_{n.upper()},GP_{n.upper()},{len(A)},{w//8*h//8}}}')
+D('NGROUP',len(GR)); hdr.append('typedef struct { const u32 *t; const u16 *p; u8 n, size; } Group;\n#ifdef TABLES\nconst Group GROUPS[] = { '+', '.join(row)+' };\n#endif\nextern const Group GROUPS[];\n')
+FT=font.tiles(); emit('FONTT',words(b''.join(enc(t) for t in FT)),'u32'); emit('FONTP',pal16([(16,12,40),(255,255,255),(176,212,255)])); D('FONTT_N',len(FT)); hdr.append('#define FONTSTR "'+font.FONT+'"\n')
+# ---------------------------------------------------------------- blocks
+FUNC=['empty','box','milk','life','used','crate','crumb','fish','gold','spring','bell','basket','basket2','spikes']; KIND=dict(empty=0,box=33,milk=33,life=33,used=1,crate=17,crumb=2,fish=8,gold=8,spring=1,bell=64,basket=128,basket2=128,spikes=4,ground=1,brick=1,plank=2,deco=0)
+for i,n in enumerate(FUNC): D('B_'+n.upper(),i)
+B_GR=16; B_BR=48; B_PL=64; B_DE=68   # ground 16 x 2, brick, plank, decorations
+KI=[KIND[n] for n in FUNC]+[0]*2+[1]*32+[1]*16+[2]*4+[0]*60; emit('KINDS',KI,'u8'); L4=[(l,r,t,b) for b in(0,1) for t in(0,1) for r in(0,1) for l in(0,1)]
+LIQ=[None,((24,96,208),(72,168,248),(200,240,255)),None,((16,80,200),(64,152,248),(208,240,255)),((32,120,40),(96,208,72),(216,255,160)),((40,96,200),(120,184,248),(240,250,255))]
+lay=WO.layers(); Wt=[]; prev=[]
+def art(th): return [GD.ground(th,*q,v) for v in(0,1) for q in L4],[GD.brick(th,*q) for q in L4]+[GD.plank(th,l,r) for r in(0,1) for l in(0,1)],GD.deco(th)
+from multiprocessing import Pool
+with Pool(4) as p_: ART=p_.map(art,range(6),1)
+for th in range(6):
+    S=Set(0); S.add(np.zeros((8,8),int)); pals=np.zeros((16,16),int)
+    gr,gp=limit(*merge(ART[th][0])); br,bp=limit(*merge(ART[th][1])); bx,xp=limit(*merge([GD.box(k) for k in(0,1,3)])); ms,mp=limit(*merge([GD.box(k) for k in(2,4,5,6)]))
+    de=ART[th][2]; half=[limit(*merge([d[2] for d in de[i::2]])) for i in(0,1)]
+    pals[1]=pal16(gp); pals[2]=pal16(bp); pals[3]=pal16(xp); pals[4]=pal16(mp); pals[5]=pal16(half[0][1]); pals[6]=pal16(half[1][1]); pals[7]=pal16(lay[th][1][1]); pals[8]=pal16(lay[th][0][1]); pals[0]=pal16([(16,12,40),(255,255,255),(176,212,255)])
+    MT=np.zeros((128,4),int)
+    def blk(i,a,p): MT[i]=S.map(a,p).reshape(-1)
+    for k,(n,q) in enumerate((('box',0),('milk',1),('life',2))): blk(FUNC.index(n),bx[k],3)
+    for k,n in enumerate(('used','crate','crumb','spikes')): blk(FUNC.index(n),ms[k],4)
+    for i in range(32): blk(B_GR+i,gr[i],1)
+    for i in range(16): blk(B_BR+i,br[i],2)
+    for i in range(4): blk(B_PL+i,br[16+i],2)
+    dl=[]; at=B_DE
+    for i,(w,h,_) in enumerate(de):
+        a=half[i%2][0][i//2]; dl.append((w,h,at))
+        for y in range(h):
+            for x in range(w): blk(at,a[y*16:y*16+16,x*16:x*16+16],5+i%2); at+=1
+    assert at<=128
+    # the front layer: liquid and light, seen through
+    fl=np.zeros((16,4),int); wt=len(S.t)
+    if LIQ[th]:
+        q=LIQ[th]; pals[9]=pal16([tuple(v*(.5 if th in(4,5) else 1) for v in c_) for c_ in q]); x=np.arange(16); an=[]
+        for f in range(4):                     # the surface moves; its two tiles are replaced as it goes
+            s=2.4+1.3*np.sin((x/16+f/4)*2*np.pi); y=np.arange(8)[:,None]; an.append(np.where(y<s,0,np.where(y<s+1.4,3,np.where(y<s+2.4,2,1))))
+        for t in(an[0][:,:8],an[0][:,8:]): S.k[('w',len(S.t))]=len(S.t); S.t.append(t.copy())
+        body=np.full((8,8),1); body2=body.copy(); body2[3,1:5]=2; b1=S.add(body); b2=S.add(body2); v=9<<12; fl[1]=[wt|v,wt+1|v,b1|v,b2|v]; fl[2]=[b1|v,b1|v,b2|v,b1|v]; emit(f'WAVE{th}',words(b''.join(enc(a[:,i:i+8]) for a in an for i in(0,8))),'u32')
+    else: emit(f'WAVE{th}',[0],'u32')
+    if th in(2,4,5):                           # light round a lamp, 3 x 3 blocks, brighter to the middle
+        y,x=np.mgrid[0:48,0:48]; r=np.hypot(x-23.5,y-23.5); g=np.clip(((24-r)/24)*6+((x+y)%2)*.5,0,6).astype(int); pals[10]=pal16([(c*.18*k,c2*.18*k,c3*.18*k) for k,(c,c2,c3) in enumerate([(200,150,60)]*6,1)]); m=S.map(g,10)
+        for j in range(3):
+            for i in range(3): fl[4+j*3+i]=m[j*2:j*2+2,i*2:i*2+2].reshape(-1)
+    np_=len(S.t); emit(f'TILES{th}',S.data(),'u32'); emit(f'BLOCKS{th}',MT); emit(f'FBLOCKS{th}',fl)
+    q=[]; first=np_
+    for k,((a,),_) in ((7,lay[th][1]),(8,lay[th][0])):
+        base=0 if first<512 and k==7 else 1 if k==7 else 2
+        if k==8 : base=min(2,first//512)
+        first=max(first,base*512); s=Set(first-base*512); m=s.map(a,k); q.append((base,first,len(s.t))); emit(f'{"NEAR" if k==7 else "FAR"}T{th}',s.data(),'u32'); emit(f'{"NEAR" if k==7 else "FAR"}M{th}',m); assert first-base*512+len(s.t)<=1024; first+=len(s.t)
+    assert first<=1600,(th,first); emit(f'BGPAL{th}',pals); emit(f'SKY{th}',c15(WO.sky(th)))
+    print('world',th,'tiles',np_,q[0][2],q[1][2],'of 1600:',first); Wt.append(f'{{TILES{th},NEART{th},FART{th},BLOCKS{th},FBLOCKS{th},NEARM{th},FARM{th},BGPAL{th},SKY{th},WAVE{th},{np_},{q[0][2]},{q[1][2]},{q[0][0]},{q[1][0]},{q[0][1]},{q[1][1]},{wt}}}'); prev.append((MT,S,pals,dl))
+hdr.append('typedef struct { const u32 *tiles, *neart, *fart; const u16 *blocks, *fblocks, *nearm, *farm, *pal, *sky; const u32 *wave; u16 nt, nn, nf, nb, fb, na, fa, wt; } World;\n#ifdef TABLES\nconst World WORLDS[] = { '+', '.join(Wt)+' };\n#endif\nextern const World WORLDS[];\n')
+# ---------------------------------------------------------------- stages
+CH={'.':'empty','C':'crate','?':'box','M':'milk','L':'life','f':'fish','^':'spikes','S':'spring','~':'crumb','K':'bell','G':'basket','H':'basket2','g':'gold'}
+EN=dict(m=1,c=2,r=3,s=4,d=5,b=6,p=7,j=8,w=9,h=20,v=21); Lt=[]
+for i,(th,names) in enumerate(levels.STAGES):
+    r=[list(x) for x in levels.build(names)]; w=len(r[0]); f=[(x,y) for y in range(11) for x in range(w) if r[y][x]=='f']; en=[]; rr=random.Random(i+40)
+    if f:                                      # the best hidden fish of each third is golden
+        for k in range(3):
+            q=[p for p in f if w*k//3<=p[0]<w*(k+1)//3 and p[0]>18]; y=min(p[1] for p in q); q=[p for p in q if p[1]==y]; x,y=q[len(q)//2]; r[y][x]='g'
+    gm=np.zeros((11,w),int); fm=np.zeros((11,w),int); S='#B'; at=lambda x,y:r[min(y,10)][x] if 0<=x<w and y>=0 else ('#' if y>=0 and 0<=y else '.')
+    for y in range(11):
+        for x in range(w):
+            c=r[y][x]
+            if c in EN: en.append((x,y,EN[c])); continue
+            if c in S:
+                o=[(at(x+dx,y+dy) if 0<=x+dx<w else c) for dx,dy in((-1,0),(1,0),(0,-1),(0,1))]; b=sum((o[k]!=c if c=='B' else o[k] not in S)<<k for k in range(4)); 
+                if y==10: b&=~8
+                gm[y,x]=B_BR+b if c=='B' else B_GR+b+16*rr.randrange(2)
+            elif c=='=': gm[y,x]=B_PL+(at(x-1,y)!='=')+2*(at(x+1,y)!='=')
+            else: gm[y,x]=FUNC.index(CH[c])
+    dl=prev[th][3]; x=2                        # decorations on free ground
+    while x<w-3:
+        k=rr.randrange(len(dl)); dw,dh,b=dl[k]
+        if names!='boss' and rr.random()<.34 and all(gm[8,x+a]==0 and gm[8-dh+1:9,x+a].sum()==0 and r[8][x+a]=='.' and B_GR<=gm[9,x+a]<B_GR+32 for a in range(dw)):
+            for yy in range(dh):
+                for a in range(dw): gm[9-dh+yy,x+a]=b+yy*dw+a
+            if (th,k) in((4,1),):
+                for yy in range(3): 
+                    for a in range(3): fm[6+yy,x-1+a]=4+yy*3+a
+            x+=dw+1
+        x+=1
+    if LIQ[th]:
+        for x in range(w):
+            if r[10][x] not in S: fm[10,x]=1
+    en.sort(); D(f'W_{i}',w); emit(f'LV{i}',gm.T,'u8'); emit(f'FV{i}',fm.T,'u8'); emit(f'EN{i}',sum((list(e) for e in en),[])+[255],'u8'); Lt.append(f'{{LV{i},FV{i},EN{i},{w},{th}}}')
+D('NSTAGE',len(levels.STAGES)); hdr.append('typedef struct { const u8 *map, *front, *foes; u16 w; u8 theme; } Stage;\n#ifdef TABLES\nconst Stage STAGES[] = { '+', '.join(Lt)+' };\n#endif\nextern const Stage STAGES[];\n')
+emit('SINT',np.round(np.sin(np.arange(320)/128*np.pi)*256),'s16')
+pics.build(emit,D,c15,pal16,tiles,words,Set)
+open(R+'assets.h','w').write('#include "types.h"\n'+''.join(hdr).replace('#pragma once\n','')); open(R+'assets.s','w').write(''.join(asm))
+print(sum(os.path.getsize(R+f) for f in os.listdir(R) if f.endswith('.bin'))//1024,'KB')

@@ -1,0 +1,10 @@
+build/
+gen/
+__pycache__/
+host/*.o
+host/assets.s
+host/solve
+host/play
+host/menu
+host/fuzz
+host/music
