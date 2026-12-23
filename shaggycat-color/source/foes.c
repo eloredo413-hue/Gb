@@ -18,8 +18,8 @@ static u8 solidfor(Ent *e) {                                     // must a walke
     u16 x = e->d < 0 ? e->x : e->x + 15;
     return (kind(x, e->y + 8) & SOLID) || !(kind(x, (s16)e->y + 16) & (SOLID | THIN));
 }
-static const u8 TILE[] = { 0, T_MOUSE1, T_CROW1, T_ROBO1, T_SPID1, T_DOG1, T_CRAB1, T_JUMP1, T_MILK, T_LIFE, T_PUFF1, T_CHEESE, T_FISHY };
-static const u8 PROP[] = { 0, V1 | 2, V1 | 3, V1 | 4, V1 | 7, V1 | 5, V1 | 4, V1 | 6, V1 | 7, V1 | 0, V1 | 0, V1 | 6, V1 | 5 };
+static const u8 TILE[] = { 0, T_MOUSE1, T_CROW1, T_ROBO1, T_SPID1, T_DOG1, T_CRAB1, T_JUMP1, T_FROG1, T_BAT1, T_MILK, T_LIFE, T_PUFF1, T_CHEESE, T_FISHY };
+static const u8 PROP[] = { 0, V1 | 2, V1 | 3, V1 | 4, V1 | 7, V1 | 5, V1 | 4, V1 | 6, V1 | 1, V1 | 7, V1 | 7, V1 | 0, V1 | 0, V1 | 6, V1 | 5 };
 void entities(void) BANKED {
     u8 i, t, f, dy, hit; s16 dx; Ent *e = ent;
     while (*next != 255 && ((u16)*next << 4) < cam + 176) { if (((u16)*next << 4) + 16 > cam) { if (next[2] < 20) spawn(next[2], (u16)*next << 4, next[1] << 4); else addmover(); } next += 3; }
@@ -36,6 +36,24 @@ void entities(void) BANKED {
                 if (e->tm & 64) { e->y = 160; continue; }
                 dy = e->tm & 63; if (dy == 1) sfx(S_SPLASH);
                 e->y = 126 - (u8)(((u16)dy * (64 - dy)) >> 4); f = dy > 32 ? 4 : 0; break;
+            case E_FROG:                                               // waits, then hops at the cat. st: 0 waiting, else its speed + 100
+                if (!e->st) { f = 0; e->d = dx > 0 ? -1 : 1; if (e->tm > 56 && dx < 80 && dx > -80) { e->st = 48; e->tm = 0; sfx(S_BUMP); } }
+                else {
+                    f = 4; if (e->st < 160) e->st += 3;
+                    dy = e->y; e->y += (s8)(e->st - 100) >> 4;
+                    if (!(kind(e->d < 0 ? e->x : e->x + 15, e->y + 8) & SOLID)) e->x += e->d;
+                    if (e->st > 100 && ((kind(e->x + 4, (s16)e->y + 16) | kind(e->x + 11, (s16)e->y + 16)) & (SOLID | THIN)) && ((u8)(dy + 15) >> 4) < ((u8)(e->y + 16) >> 4)) { e->y &= 0xf0; e->st = 0; e->tm = 0; }
+                    else if (e->y > 124) { e->t = 0; continue; }
+                }
+                break;
+            case E_BAT:                                                // hangs until the cat comes near, then swoops
+                if (!e->st) { f = 8; if (dx < 64 && dx > -64) { e->st = 1; e->tm = 0; e->d = dx > 0 ? -1 : 1; } }
+                else {
+                    e->x += e->d; f = e->tm & 4;
+                    if (e->tm < 60) { if ((s16)e->y < Y - 2) e->y += 1 + (e->tm & 1); }
+                    else if (e->tm & 1) { if (!--e->y) { e->t = 0; continue; } }
+                }
+                break;
             case E_CROW: e->x--; if (!(e->tm & 1)) { if (e->tm & 32) e->y++; else e->y--; } break;
             case E_SPID:
                 if (e->st == 0) { f = 0; if (dx < 40 && dx > -40) { e->st = 1; e->hp = 1; } }
@@ -57,7 +75,7 @@ void entities(void) BANKED {
             case E_POP: f = 0; e->y--; if (e->tm > 16) { e->t = 0; continue; } break;
             case E_CHEESE: f = 0; e->x += e->d; e->x += e->d; if (e->st < 40) e->st += 2; if (e->tm < 14) e->y -= 2; else e->y += 2; if (e->y > 82) { e->t = E_PUFF; e->tm = 0; continue; } break;
         }
-        spr(e->x, e->y, TILE[t] + f, e->d > 0 && t < E_MILK ? PROP[t] | S_FLIPX : PROP[t]);
+        spr(e->x, e->y, TILE[t] + f, f == 8 ? PROP[t] | S_FLIPY : e->d > 0 && t < E_MILK ? PROP[t] | S_FLIPX : PROP[t]);
         if (t == E_PUFF || t == E_POP) continue;
         // the cat's paw
         dx = e->x - X; dy = e->y - (u8)Y + 16;
@@ -120,13 +138,17 @@ void king(void) BANKED {
 }
 
 // ------------------------------------------------------------------ leaves, sparkles, drops
-static u8 bx[4], by[4]; static u16 was;
+static u8 bx[6], by[6]; static u16 was;
 void bits(void) BANKED {                                         // garden: leaves in the wind. rooftops: stars, high up only. cellar: dripping pipes
     u8 i, d = (u8)(cam - was);
     was = cam;
-    if (stage == 10 || theme == 0 || theme == 3) return;
-    for (i = 0; i < 4; i++) {
-        if (theme == 1) {
+    if (stage == BOSS || theme == 0 || theme == 3) return;
+    for (i = 0; i < (theme == 5 ? 6 : 4); i++) {
+        if (theme == 5) {                                        // snow
+            bx[i] -= d + ((tick + i) & 1); by[i] += 1 + (tick & i & 1);
+            if (by[i] > 124) { by[i] = 0; bx[i] = DIV_REG; }
+            spr1(bx[i], by[i], T_FLAKE, V1);
+        } else if (theme == 1) {
             bx[i] -= d + 1 - ((tick >> 4 ^ i) & 1); by[i] += (tick + i) & 1;
             if (by[i] > 120) { by[i] = 0; bx[i] = DIV_REG; }
             spr1(bx[i], by[i], T_LEAF, 5);

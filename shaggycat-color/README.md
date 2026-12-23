@@ -5,8 +5,8 @@ A platform game for the **Game Boy Color only** (an older Game Boy shows a messa
 ![Screens](shots/screens.png)
 
 - `shaggycat-color.gbc`: the game, 256 KB, MBC5 with battery memory. It keeps the furthest stage, golden fish and best score.
-- Five worlds of two stages (house, garden, rooftops, harbor, cellar), then the Rat King. Three golden fish hide in every regular stage.
-- Two layers of scenery scroll behind the action; ferries and lifts; crabs and puffer fish; a world map; 11 tunes.
+- Six worlds of two stages (house, garden, rooftops, harbor, snowy hill, cellar), then the Rat King: the same stages as the Game Boy Advance version. Three golden fish hide in every regular stage.
+- Two layers of scenery scroll behind the action; ferries and lifts; crabs, puffer fish, frogs and bats; a world map; 12 tunes. Saves from the first version are carried over.
 
 **Controls:** left and right walk, A jumps, B runs and swipes, Start pauses. On the map: pad moves, A enters, B goes back. Select on the title opens music, sounds and erase save.
 

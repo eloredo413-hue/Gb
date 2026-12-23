@@ -37,7 +37,9 @@ S['boss']=(4,"E5 E5 D#5 E5 G5 E5 D#5 E5 F5 F5 E5 F5 G#5 F5 E5 F5 E5 E5 D#5 E5 A5
 S['clear']=(5,"C5 E5 G5 C6 E6:4 D6 B5 C6:8 -:8","C C",'s','w',"kksskssk")
 S['over']=(9,"C5:4 B4:4 A#4:4 A4:4 G#4:8 G4:8","C G",'l','l',"k-------")
 S['end']=(8,"G5:4 E5:4 C5:4 E5:4 A5:8 G5:8 F5:4 A5:4 C6:4 A5:4 G5:12 -:4 F5:4 G5:4 A5:4 B5:4 C6:8 E5:8 D5:4 E5:4 F5:4 D5:4 C5:12 -:4","C F F C F C G C",'a','l',"k-h-s-h-")
-ORDER=['title','house','garden','roof','cellar','boss','clear','over','end']
+S['harbor']=(6,"C5 F5 A5 F5 C6:4 A5:4 A#5 A5 G5 F5 D5:4 -:4 E5 G5 C6 G5 A#5:4 G5:4 A5 G5 F5 E5 F5:4 -:4 D5 F5 A#5 F5 D6:4 A#5:4 C6 A5 F5 A5 C6:4 -:4 A#5 A5 G5 E5 C5 D5 E5 G5 F5:4 A5:4 F5:4 -:4","F A# C F A# F C F",'s','w',"k-hhs-kh")
+S['snow']=(6,"G5:4 E5 F5 G5:4 C6:4 A5:4 F5 G5 A5:4 C6:4 G5:4 E5 F5 G5 E5 C5 E5 D5:8 -:8 C6:4 B5 A5 E5:4 A5:4 A5:4 G5 F5 C5:4 F5:4 G5 A5 B5 D6 B5:4 G5:4 C6:12 -:4","C F C G Am F G7 C",'a','w',"h-h-h-hh")
+ORDER=['title','house','garden','roof','harbor','cellar','snow','boss','clear','over','end']
 def songs():
     R=[]
     for n in ORDER:

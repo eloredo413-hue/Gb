@@ -1,24 +1,29 @@
 #pragma bank 1
 #include "game.h"
 // ------------------------------------------------------------------ the save: battery memory in the cartridge
-typedef struct { u8 magic[4], open, gold[11]; u16 best; u8 sum; } Save;
+typedef struct { u8 magic[4], open, gold[NSTAGE]; u16 best; u8 sum; } Save;
 static Save sv; u8 crowned; static u8 at;                        // open: the furthest stage; at: where the cat stands on the map
-static u8 sum(void) { u8 i, s = 0x5a, *p = (u8 *)&sv; for (i = 0; i < sizeof(Save) - 1; i++) s = (s << 1 | s >> 7) ^ *p++; return s; }
+static u8 sums(const u8 *p, u8 n) { u8 s = 0x5a; while (n--) s = (s << 1 | s >> 7) ^ *p++; return s; }
+static u8 sum(void) { return sums((u8 *)&sv, sizeof(Save) - 1); }
 static void store(void) { sv.sum = sum(); ENABLE_RAM; SWITCH_RAM(0); memcpy((u8 *)0xA000, &sv, sizeof sv); DISABLE_RAM; }
-static void fresh(void) { memset(&sv, 0, sizeof sv); memcpy(sv.magic, "SHAG", 4); }
-u8 goldcount(void) BANKED { u8 i, n = 0; for (i = 0; i < 11; i++) { if (sv.gold[i] & 1) n++; if (sv.gold[i] & 2) n++; if (sv.gold[i] & 4) n++; } return n; }
+static void fresh(void) { memset(&sv, 0, sizeof sv); memcpy(sv.magic, "SHA2", 4); }
+u8 goldcount(void) BANKED { u8 i, n = 0; for (i = 0; i < NSTAGE; i++) { if (sv.gold[i] & 1) n++; if (sv.gold[i] & 2) n++; if (sv.gold[i] & 4) n++; } return n; }
 void save_load(void) BANKED {
-    ENABLE_RAM; SWITCH_RAM(0); memcpy(&sv, (u8 *)0xA000, sizeof sv); DISABLE_RAM;
-    if (memcmp(sv.magic, "SHAG", 4) || sv.sum != sum() || sv.open > 10) fresh();
-    at = sv.open; crowned = goldcount() == 30;
+    u8 old[19];
+    ENABLE_RAM; SWITCH_RAM(0); memcpy(&sv, (u8 *)0xA000, sizeof sv); memcpy(old, (u8 *)0xA000, 19); DISABLE_RAM;
+    if (!memcmp(old, "SHAG", 4) && old[18] == sums(old, 18) && old[4] < 11) {   // saved before there was snow: the cellar has moved up by two stages
+        fresh(); sv.open = old[4] < 8 ? old[4] : old[4] + 2; memcpy(sv.gold, old + 5, 8); memcpy(sv.gold + 10, old + 13, 3); sv.best = old[16] | (u16)old[17] << 8; store();
+    }
+    if (memcmp(sv.magic, "SHA2", 4) || sv.sum != sum() || sv.open > BOSS) fresh();
+    at = sv.open; crowned = goldcount() == 3 * BOSS;
 }
 void save_stage(void) BANKED {
-    sv.gold[stage] |= gold; if (stage == sv.open && stage < 10) sv.open++;
+    sv.gold[stage] |= gold; if (stage == sv.open && stage < BOSS) sv.open++;
     if (score > sv.best) sv.best = score;
-    crowned = goldcount() == 30; store();
+    crowned = goldcount() == 3 * BOSS; store();
 }
 // ------------------------------------------------------------------ screens
-static const char *const PLACE[] = { "THE HOUSE", "THE GARDEN", "THE ROOFTOPS", "THE HARBOR", "THE CELLAR", "THE RAT KING" };
+static const char *const PLACE[] = { "THE HOUSE", "THE GARDEN", "THE ROOFTOPS", "THE HARBOR", "THE SNOWY HILL", "THE CELLAR", "THE RAT KING" };
 static u8 len(const char *s) { u8 n = 0; while (*s++) n++; return n; }
 static void mid(u8 y, const char *s) { text((20 - len(s)) >> 1, y, s); }
 static void drift(void) { if (tick & 1) { scx++; scy--; } }          // the paw prints wander
@@ -42,7 +47,7 @@ static void options(void) {
         if (down & J_DOWN) row = row == 2 ? 0 : row + 1;
         if (down & J_UP) row = row ? row - 1 : 2;
         if (row < 2) {
-            i = row ? 13 : NSONG - 1;
+            i = row ? 14 : NSONG - 1;
             if (down & J_RIGHT) { if (n[row] == i) n[row] = 0; else n[row]++; }
             if (down & J_LEFT) { if (n[row]) n[row]--; else n[row] = i; }
             if (down & J_A) { if (row) sfx(n[1]); else { music(M_NONE); music(n[0]); } }
@@ -86,9 +91,9 @@ void title(void) BANKED {
 static void label(void) {
     u8 i;
     memset(line, 0, 20); cells(0, 0, 20); cells(0, 1, 20);
-    if (at == 10) line[1] = code('!'); else { line[1] = 28 + (at >> 1); line[2] = code('-'); line[3] = 28 + (at & 1); }
-    cells(0, 0, 4); text(5, 0, PLACE[at == 10 ? 5 : at >> 1]);
-    if (at < 10) { for (i = 0; i < 3; i++) line[i] = sv.gold[at] & (1 << i) ? C_GOLD : C_NOGOLD; cells(1, 1, 3); }
+    if (at == BOSS) line[1] = code('!'); else { line[1] = 28 + (at >> 1); line[2] = code('-'); line[3] = 28 + (at & 1); }
+    cells(0, 0, 4); text(5, 0, PLACE[at >> 1]);
+    if (at < BOSS) { for (i = 0; i < 3; i++) line[i] = sv.gold[at] & (1 << i) ? C_GOLD : C_NOGOLD; cells(1, 1, 3); }
     line[0] = C_FACE; line[1] = code('X'); line[2] = 27 + lives; cells(8, 1, 3);
     line[0] = C_GOLD; digits(line + 1, goldcount(), 2); line[3] = 0; cells(15, 1, 3);
 }
@@ -122,8 +127,8 @@ u8 worldmap(void) BANKED {                                       // walk to a st
 void card(void) BANKED {
     u8 i;
     clean();
-    if (stage == 10) mid(3, "LAST STAGE"); else { text(5, 3, "STAGE"); line[0] = 28 + (stage >> 1); line[1] = code('-'); line[2] = 28 + (stage & 1); cells(11, 3, 3); }
-    mid(5, PLACE[stage == 10 ? 5 : stage >> 1]); line[0] = C_FACE; line[1] = code('X'); line[2] = 27 + lives; cells(8, 9, 3);
+    if (stage == BOSS) mid(3, "LAST STAGE"); else { text(5, 3, "STAGE"); line[0] = 28 + (stage >> 1); line[1] = code('-'); line[2] = 28 + (stage & 1); cells(11, 3, 3); }
+    mid(5, PLACE[stage >> 1]); line[0] = C_FACE; line[1] = code('X'); line[2] = 27 + lives; cells(8, 9, 3);
     walker(0); show(); for (i = 0; i < 100; i++) { pages(); walker(i); } fade_out();
 }
 static void scores(const char *s) {

@@ -1,7 +1,7 @@
 """Levels are strung together from 16 x 8 pieces.
 . air  # ground  B block  = thin platform  C crate  ? box with fish  M box with milk  L box with a life
 f fish  ^ spikes  S spring cushion  ~ crumbling plank  K bell (checkpoint)  G basket
-m mouse  c crow  r robot  s spider  d dog  b crab  p puffer fish  h ferry  v lift"""
+m mouse  j frog  w bat  c crow  r robot  s spider  d dog  b crab  p puffer fish  h ferry  v lift"""
 P = {}
 def p(n, s): 
     r = s.strip('\n').split('\n'); assert len(r) == 8 and all(len(x) == 16 for x in r), (n, [len(x) for x in r]); P[n] = r
@@ -42,19 +42,30 @@ p('lift',"...........ff...\n"+E_+"..........BBBB..\n..........BBBB..\n..........
 p('pier',E_*3+"....f.....f.....\n"+E_+"........b.......\n####..#####..###\n####p.#####p.###")
 p('crabs',E_*3+".....?....?.....\n"+E_+"....b....C...b..\n"+GG)
 p('net',E_+".......f.f......\n......=====.....\n"+E_+"..===......===..\n....b...m....b..\n"+GG)
+p('frogs',E_*2+".......f.f......\n....f.......f...\n......=====.....\n....j......j....\n"+GG)
+p('pond',E_*3+"......f..f......\n"+E_+"..j..........j..\n####..####..####\n####..####..####")
+p('stairs',E_+"......f..f......\n......====......\n"+E_+"...===....===...\n......f..f......\n####........####\n####........####")
+p('dig',E_*3+"......f..f......\n....CCCCCCCC....\n..m.CfCCfCfC....\n"+GG)
+p('nest',"...w.......w....\n"+E_*2+"......fff.......\n......===.......\n"+E_+GG)
+p('ice',E_+"....f....f......\n"+E_+"........BBB.....\n...BBB..BBB..==.\n...BBB..BBB.....\n######..###.####\n######..###.####")
+p('slope',E_+"......ff.ff.....\n"+E_+"......BBBBB.....\n....BBBBBBBBB...\n..BBBBBBBBBBBBj.\n"+GG)
+p('bridge',E_*2+"....f..?..f.....\n"+E_*2+"~~~~..~~~~..~~~~\n#..............#\n#..............#")
+p('crates2',".......L........\n"+E_*2+"......CC........\n.....CCCC.......\n....CCCCCC..r...\n"+GG)
 P['boss']=["B........B......","B........B......","B........B......","B........B......","B==....==B......","B........B......","################","################"]
 P['boss']=[r[:10] for r in P['boss']]
 STAGES=[
  (0,'start boxes gap1 mice crates bell high spring gap2 steps goal'),
- (0,'start robo gap2 high spikes bell ferry mice wall gap1 robo2 rest goal'),
- (1,'start crow1 isle steps spikes2 bell dog lift crow2 boxes spring goal'),
- (1,'start dog crow2 isle2 tower ferry bell robo spikes high crow1 dog2 goal'),
- (2,'start crow1 crumb isle wall bell crow2 spikes2 ferry2 dog gap2 goal'),
- (2,'start isle2 lift crow2 crumb2 dog2 tower bell crumb isle wall crow1 ferry spikes goal'),
- (3,'start crabs pier ferry net bell crow1 pier crumb steps rest goal'),
+ (0,'start robo gap2 high spikes bell ferry dig wall gap1 crates2 robo2 rest goal'),
+ (1,'start crow1 frogs isle steps spikes2 bell pond lift crow2 boxes spring goal'),
+ (1,'start dog crow2 isle2 stairs tower bell ferry frogs spikes high crow1 dog2 goal'),
+ (2,'start crow1 crumb isle wall bell crow2 spikes2 ferry2 dog stairs goal'),
+ (2,'start isle2 lift crow2 crumb2 dog2 bell tower crumb isle wall crow1 ferry spikes goal'),
+ (3,'start crabs pier ferry net bell crow1 pier crumb steps bridge rest goal'),
  (3,'start pier ferry2 crabs spikes2 lift bell net isle2 crow2 pier ferry tower goal'),
- (4,'start spid tunnel gap2 robo2 bell tunnel2 ferry spikes2 spid crumb mice rest goal'),
- (4,'start tunnel2 crumb2 spid tower bell lift tunnel isle robo ferry2 wall spikes rest goal'),
+ (5,'start slope mice ice frogs bell stairs crow1 ferry steps dog rest goal'),
+ (5,'start ice spikes2 bridge slope bell crow2 lift isle2 dog2 stairs ice crates goal'),
+ (4,'start spid tunnel gap2 robo2 bell tunnel2 nest ferry spikes2 spid crumb rest goal'),
+ (4,'start tunnel2 crumb2 spid tower nest bell lift tunnel isle robo ferry2 wall spikes goal'),
  (4,'boss')]
 def build(names):
     r=['']*8

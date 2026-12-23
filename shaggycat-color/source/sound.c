@@ -3,7 +3,7 @@ typedef struct { const u8 *p, *start; u8 left; } Ch;
 static Ch ch[4]; static u8 playing = 255, tempo, cnt, once;
 static const u8 *const SONG[NSONG][4] = {
 #define X(n) { SONG##n##_0, SONG##n##_1, SONG##n##_2, SONG##n##_3 }
-    X(0), X(1), X(2), X(3), X(4), X(5), X(6), X(7), X(8), X(9), X(10) };
+    X(0), X(1), X(2), X(3), X(4), X(5), X(6), X(7), X(8), X(9), X(10), X(11) };
 static const u8 WAVE[16] = { 0x01, 0x35, 0x79, 0xbd, 0xef, 0xfe, 0xdb, 0x97, 0x53, 0x10, 0x01, 0x23, 0x45, 0x43, 0x21, 0x00 };
 // effects: tones slide, noises just ring
 typedef struct { u8 len, duty, env; u16 f; s8 slide; u8 nenv, npoly; } Fx;

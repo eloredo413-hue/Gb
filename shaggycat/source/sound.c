@@ -1,9 +1,9 @@
 #include "game.h"
 typedef struct { const u8 *p, *start; u8 left; } Ch;
 static Ch ch[4]; static u8 playing = 255, tempo, cnt, once;
-static const u8 *const SONG[9][4] = {
+static const u8 *const SONG[NSONG][4] = {
 #define X(n) { SONG##n##_0, SONG##n##_1, SONG##n##_2, SONG##n##_3 }
-    X(0), X(1), X(2), X(3), X(4), X(5), X(6), X(7), X(8) };
+    X(0), X(1), X(2), X(3), X(4), X(5), X(6), X(7), X(8), X(9), X(10) };
 static const u8 WAVE[16] = { 0x01, 0x35, 0x79, 0xbd, 0xef, 0xfe, 0xdb, 0x97, 0x53, 0x10, 0x01, 0x23, 0x45, 0x43, 0x21, 0x00 };
 // effects: tones slide, noises just ring
 typedef struct { u8 len, duty, env; u16 f; s8 slide; u8 nenv, npoly; } Fx;
@@ -19,7 +19,8 @@ static const Fx FX[] = {
     { 18, 0x40, 0xc3, 1000, 50, 0, 0 },       // spring
     { 30, 0x80, 0xd5, 1881, 0, 0, 0 },        // bell
     { 6, 0x00, 0xc1, 1950, 0, 0x81, 0x21 },   // clank
-    { 40, 0x40, 0xe5, 700, -9, 0xf6, 0x66 } };// boom
+    { 40, 0x40, 0xe5, 700, -9, 0xf6, 0x66 },   // boom
+    { 0, 0, 0, 0, 0, 0xc4, 0x54 } };          // splash
 static const Fx *fx; static u8 ft, nt; static u16 ff;
 void snd_init(void) {
     u8 i;

@@ -25,10 +25,13 @@ for i,n in enumerate(('Z','SPARK','LEAF','DROP')): add(s0,'T_'+n,SP.BITS[i])
 fo=[SP.outline(SP.A(SP.ALL[n])) for n in SP.FO]
 for n,a in zip('COLR',SP.LETTERS): add(s0,'T_BIG'+n,a)
 for n,a in zip(SP.FO,fo): add(s1,'T_'+n.upper(),a)
+add(s1,'T_CROWN',SP.CROWN)
 k1=SP.A(art.KING1); k2=np.vstack([np.zeros((2,32),int),k1[:22],k1[24:]]); k1[:6]=0; k2[:8]=0
 for k,src,dy in((k1,SP.A(art.KING1),0),(k2,SP.A(art.KING1),2)):     # keep the ears, the crown is a sprite of its own
     k[5+dy,:]=np.where((np.arange(32)<7)|(np.arange(32)>16),src[5],0)
-add(s1,'T_KING',np.vstack([k1,k2])); add(s1,'T_CROWN',SP.CROWN)
+kt=enc816(np.vstack([k1,k2])); D('T_KING',len(s1)//16); assert len(s1)+len(kt)<=2048; emit(2,'KINGT',kt)       # the king's tiles take the place of these:
+for n in('frog1','frog2','bat1','bat2','bath'): add(s1,'T_'+n.upper(),SP.outline(SP.A(SP.ALL[n])))
+sk=SC.spikes()[:,:8]; add(s1,'T_SPIKE',sk); add(s1,'T_FLAKE',SP.FLAKE)
 emit(2,'SPR0',s0); emit(2,'SPR1',s1); emit(2,'OBJPAL',np.concatenate([np.r_[0,c15(p)] for p in SP.PALS]),'uint16_t')
 # ---------------------------------------------------------------- letters and signs: white on navy, never see-through
 def rows(s): return np.array([[int(c) for c in r] for r in s.split()])
@@ -42,17 +45,17 @@ fnt+=[tl,tp,tl[:,::-1],lf,lf[:,::-1],tl[::-1],tp[::-1],tl[::-1,::-1]]; D('C_FRAM
 for i,n in enumerate(('HEART','NOHEART','GOLD','NOGOLD','CLOCK','FACE','ARROW')): D('C_'+n,b0+i)
 hdr.append('#define FONTSTR "'+art.FONT+'"\n'); emit(2,'FONTT',sum((enc(t) for t in fnt),[])); assert len(fnt)<=128; emit(2,'HUDPAL',c15(SC.HUD),'uint16_t')
 # ---------------------------------------------------------------- blocks
-FUNC=['empty','top','inner','block','plank','crate','box','milk','used','fish','spikes','spring','crumb','bell','bk1','bk2','life','gold']
-KIND=dict(empty=0,top=1,inner=1,block=1,plank=2,crate=17,box=33,milk=33,used=1,fish=8,spikes=4,spring=1,crumb=2,bell=64,bk1=128,bk2=128,life=33,gold=8,tuft=0)
+FUNC=['empty','top','inner','block','plank','crate','box','milk','used','fish','spikes','spring','crumb','bell','bk1','bk2','life','gold','spikeair','spikepit']
+KIND=dict(empty=0,top=1,inner=1,block=1,plank=2,crate=17,box=33,milk=33,used=1,fish=8,spikes=4,spring=1,crumb=2,bell=64,bk1=128,bk2=128,life=33,gold=8,tuft=0,spikeair=4,spikepit=4)
 CH={'.':'empty','#':'top','B':'block','=':'plank','C':'crate','?':'box','M':'milk','L':'life','f':'fish','^':'spikes','S':'spring','~':'crumb','K':'bell','G':'bk1','H':'bk2','g':'gold'}
-EN=dict(m=1,c=2,r=3,s=4,d=5,b=6,p=7,h=20,v=21)
+EN=dict(m=1,c=2,r=3,s=4,d=5,b=6,p=7,j=8,w=9,h=20,v=21)
 VAR={};NV=len(FUNC)
 for n in('top','inner','plank','spikes'):
     for l,r in((1,0),(0,1),(1,1)): VAR[FUNC.index(n),l,r]=NV; FUNC.append(n); NV+=1
 TUFT=NV; FUNC+=['tuft','tuft']; NB=len(FUNC); emit(2,'KINDS',[KIND[n] for n in FUNC])
 E_=None; prev=[]
-for th in range(5):
-    b=4+th; Fa,Ne,rw=SC.bands(th)
+for th in range(6):
+    b=(4,5,6,7,8,12)[th]; Fa,Ne,rw=SC.bands(th)
     near=[];far=[]                             # eight copies, each a pixel further along: (columns of four tiles)
     for s in range(8):
         n_=np.roll(Ne,-s,1); f_=np.roll(Fa,-s,1)
@@ -65,6 +68,8 @@ for th in range(5):
     def full(t,p): return [(t[:8],p),(t[8:],p)]
     B=[]
     def blk(t,pt,pb): B.append([(t[y:y+8,x:x+8],p) for x in(0,8) for y,p in((0,pt),(8,pb))])
+    def pit(t):                                # spikes at the bottom of a pit are drawn onto the dark in there
+        t=np.array(t); s=np.hstack([rw[13][0]]*2); t[8:]=np.where(t[8:]==0,s,t[8:]); return t
     def floor(t):                              # things that stand on the strip of floor are drawn onto its own pattern
         t=np.array(t); s=np.hstack([rw[11][0]]*2); t[8:]=np.where(t[8:]==0,s,t[8:]); return t
     N=None; e=Z=np.zeros((16,16),int)
@@ -78,6 +83,7 @@ for th in range(5):
         elif n in('box','milk','life'): blk(q,2,2)
         elif n=='used': blk(BK.used(),2,2)
         elif n=='spikes': blk(floor(SC.spikes(l,r)),N,3)
+        elif n=='spikepit': blk(pit(SC.spikes()),N,3)
         elif n=='crumb': blk(SC.crumb(),1,N)
         elif n=='tuft': blk(floor(tf[i-TUFT]),N,3)
         else: blk(e,N,N)
@@ -116,6 +122,7 @@ for i,(th,names) in enumerate(levels.STAGES):
             if c in EN: en.append((x,y,EN[c])); c='.'
             gm[y,x]=FUNC.index(CH[c])
             if c=='#' and y and r[y-1][x]=='#': gm[y,x]=2
+            if c=='^' and y!=5: gm[y,x]=FUNC.index('spikepit' if y>5 else 'spikeair')      # high up they are sprites: the scenery shows behind them
     for y in range(8):                         # no more than three fish side by side, a line of the screen holds ten sprites
         for x in range(w-10): assert sum(gm[y,x+j] in(9,17) for j in range(10))<=4,(i,x,y)
     solid=lambda v:KIND[FUNC[v]]&1; o=gm.copy()
@@ -140,7 +147,7 @@ paw=np.zeros((16,16),int)
 for y,x,h,w_ in((3,4,3,2),(2,7,3,2),(3,10,3,2),(7,5,4,6),(9,4,3,8)): paw[y:y+h,x:x+w_]=1
 pt=np.zeros((32,32),int); pt[:16,:16]=paw; pt[16:,16:]=paw; pt[:16,16:]=2; pt[16:,:16]=2; pt[16:,:16][paw>0]=3; pt[:16,16:][paw>0]=3
 emit(2,'PAWS',sum((enc(pt[y*8:y*8+8,x*8:x*8+8]) for y in range(4) for x in range(4)),[]))
-emit(2,'PAWPAL',c15([(248,176,72),(255,208,112),(240,152,56),(255,192,96), (96,184,240),(136,208,255),(72,160,224),(112,192,248), (176,136,224),(200,168,240),(152,112,208),(184,144,232), (88,200,176),(128,224,200),(64,176,160),(104,208,184), (240,128,152),(255,160,176),(224,104,136),(248,144,168)]),'uint16_t')
+emit(2,'PAWPAL',c15([(248,176,72),(255,208,112),(240,152,56),(255,192,96), (96,184,240),(136,208,255),(72,160,224),(112,192,248), (176,136,224),(200,168,240),(152,112,208),(184,144,232), (88,200,176),(128,224,200),(64,176,160),(104,208,184), (240,128,152),(255,160,176),(224,104,136),(248,144,168), (136,184,240),(184,216,255),(112,160,224),(160,200,248)]),'uint16_t')
 rd,ra=pics.curve(pics.NODES); emit(1,'ROAD',sum(([int(round(x)),int(round(y))] for x,y in rd),[])); emit(1,'STOP',ra,'uint16_t')     # the way over the map, a point for every pixel
 # ---------------------------------------------------------------- music
 SO=music.songs(); D('NSONG',len(SO))

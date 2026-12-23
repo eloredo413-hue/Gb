@@ -2,7 +2,7 @@
 GBDK_HOME ?= /opt/gbdk
 LCC = $(GBDK_HOME)/bin/lcc
 ALLOCS ?= 1500
-OBJ = $(patsubst %,build/%.o,main sound foes ui b1 b2 b3 b4 b5 b6 b7 b8 b9 b10)
+OBJ = $(patsubst %,build/%.o,main sound foes ui b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b12)
 VPATH = source:gen
 shaggycat-color.gbc: $(OBJ)
 	$(LCC) -Wm-yC -Wm-yt0x1B -Wm-yo16 -Wm-ya1 -Wm-yn"SHAGGY COLOR" -Wl-m -Wl-j -o $@ $(OBJ)

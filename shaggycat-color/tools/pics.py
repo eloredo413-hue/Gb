@@ -77,7 +77,7 @@ def title():
 def ending():
     A=np.zeros((144,160,3)); A[:]=NAVY; A[:112]=shrink(colour_photo(),(120,60,920,620),160,112,.75); A[111:113]=(248,184,64)
     write(A,'THE FISH IS SAVED!',8,118,CREAM); write(A,'GOOD KITTY!',36,131,(248,200,88)); return A
-NODES=[(22,93),(41,74),(32,48),(54,33),(77,49),(96,67),(119,61),(139,44),(145,67),(121,92),(80,100)]
+NODES=[(22,93),(41,74),(32,48),(54,33),(77,49),(96,67),(119,61),(139,44),(148,68),(140,91),(121,104),(106,88),(80,100)]
 def curve(P,step=1.0):
     """a smooth line through the points, one point every pixel or so; also where each given point comes on it"""
     P=[np.array(p,float) for p in P]; Q=[2*P[0]-P[1]]+P+[2*P[-1]-P[-2]]; o=[]; at=[]
@@ -94,7 +94,7 @@ def stroke(im,pts,rad,col,dy=0):
     for x,y in pts: m|=(xx-x)**2+(yy-y-dy)**2<=rad*rad
     a[m]=col; return Image.fromarray(a)
 G,G2,CR,BR,K_,RED=(120,200,96),(96,176,80),(248,224,152),(136,72,48),(40,32,64),(232,72,72); SEA,FOAM,DG,PU,GO=(56,152,224),(216,240,255),(40,128,72),(136,136,176),(255,208,72)
-MAPPAL=[(G,DG,K_,(136,88,56)),(G,CR,BR,RED),(G,CR,K_,RED),(G,PU,K_,GO),(SEA,FOAM,CR,G),(SEA,FOAM,K_,RED),(G,G2,CR,BR)]   # chosen by hand, so that every edge keeps one colour
+MAPPAL=[(G,DG,K_,(136,88,56)),(G,CR,BR,RED),(G,CR,K_,RED),(G,PU,K_,GO),(SEA,FOAM,CR,G),(SEA,FOAM,K_,RED),(CR,FOAM,BR,RED)]   # chosen by hand, so that every edge keeps one colour
 def worldmap():
     im=Image.new('RGB',(160,144),G); d=ImageDraw.Draw(im); K=K_
     for y in range(0,128,4):                                          # mown grass
@@ -102,11 +102,15 @@ def worldmap():
     sea,_=curve([(104,-8),(109,5),(116,15),(119,24),(132,30),(148,29),(168,31)])
     im=stroke(im,sea,3.2,CR); d=ImageDraw.Draw(im); d.polygon([(168,-8)]+[(x+1,y-1) for x,y in sea]+[(168,-8)],fill=SEA); im=stroke(im,sea,1.6,CR); d=ImageDraw.Draw(im)
     for x,y in((120,4),(152,24),(124,13),(130,22)): d.line((x,y,x+4,y),fill=FOAM)
-    road,_=curve(NODES)
+    road,_=curve(NODES); road=[q for q in road if not(70<q[0]<97 and q[1]>80)]
     im=stroke(im,road,3.7,BR,.5); im=stroke(im,road,2.7,CR); d=ImageDraw.Draw(im)
     def tree(x,y): d.rectangle((x-1,y+4,x+1,y+7),fill=(136,88,56)); d.ellipse((x-5,y-6,x+5,y+4),fill=DG,outline=K); d.ellipse((x-3,y-4,x,y-1),fill=G)
-    for t in((12,28),(36,12),(12,56),(76,16),(58,68),(152,92),(52,112),(28,112),(100,112),(8,112),(140,112)): tree(*t)
-    for x,y in((58,8),(62,12),(20,42),(16,12),(48,90),(72,116),(124,108),(44,100),(116,78),(108,82)): d.point((x,y),fill=CR); d.point((x+1,y+1),fill=CR); d.point((x-1,y+1),fill=CR); d.point((x,y+2),fill=CR)      # flowers
+    for t in((12,28),(36,12),(12,56),(76,16),(58,68),(52,112),(28,112),(100,116),(8,112)): tree(*t)
+    m=Image.new('L',(160,144),0); q=ImageDraw.Draw(m); q.ellipse((128,72,170,115),fill=255); q.ellipse((136,66,175,100),fill=255); snow=np.asarray(m)>0; a=np.asarray(im).copy(); a[snow]=FOAM; im=Image.fromarray(a)      # the snowy hill, with a snowman and firs
+    pt=[q for q in road if snow[min(143,int(q[1])),min(159,int(q[0]))]]; im=stroke(im,pt,3.7,BR,.5); im=stroke(im,pt,2.7,CR); d=ImageDraw.Draw(im)
+    for x,y in((156,78),(156,92)): d.polygon([(x,y-7),(x-5,y+2),(x+5,y+2)],fill=G); d.line((x,y+3,x,y+4),fill=G)
+    d.ellipse((144,104,151,111),fill=FOAM,outline=BR); d.ellipse((145,98,150,103),fill=FOAM,outline=BR); d.line((145,104,150,104),fill=RED)
+    for x,y in((58,8),(62,12),(20,42),(16,12),(48,90),(72,116),(44,100),(90,72),(112,78)): d.point((x,y),fill=CR); d.point((x+1,y+1),fill=CR); d.point((x-1,y+1),fill=CR); d.point((x,y+2),fill=CR)      # flowers
     x,y,w,h=3,75,20,12                                               # home
     d.rectangle((x,y,x+w,y+h),fill=CR,outline=K); d.polygon([(x-3,y),(x+w//2,y-10),(x+w+3,y)],fill=RED,outline=K); d.rectangle((x+w//2-2,y+h-7,x+w//2+2,y+h),fill=K); d.rectangle((x+3,y+4,x+5,y+6),fill=K); d.rectangle((x+w-5,y+4,x+w-3,y+6),fill=K)
     for x,h in((88,11),(97,20),(107,14)):                             # town
@@ -115,7 +119,7 @@ def worldmap():
     d.polygon([(141,14),(141,2),(151,12),(141,12)],fill=FOAM,outline=K); d.polygon([(136,15),(152,15),(149,20),(139,20)],fill=RED,outline=K)
     d.rectangle((153,41,158,53),fill=CR,outline=K); d.rectangle((153,36,158,41),fill=RED,outline=K); d.line((154,47,157,47),fill=RED)
     d.ellipse((64,84,95,106),fill=PU,outline=K); d.ellipse((70,88,89,106),fill=K); d.rectangle((64,104,95,107),fill=G)   # the cellar door
-    im=stroke(im,[q for q in road if q[0]>98],2.7,CR); d=ImageDraw.Draw(im)
+    im=stroke(im,[q for q in road if q[0]>98 and not snow[min(143,int(q[1])),min(159,int(q[0]))]],2.7,CR); d=ImageDraw.Draw(im)
     d.polygon([(74,82),(74,74),(77,78),(80,73),(83,78),(86,74),(86,82)],fill=GO,outline=K)
     d.rectangle((0,128,160,144),fill=NAVY); d.line((0,126,160,126),fill=GO); d.line((0,127,160,127),fill=GO); return np.asarray(im,float)
 def nodes(A):

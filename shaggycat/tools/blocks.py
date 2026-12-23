@@ -92,6 +92,8 @@ def plank(th,l=0,r=0):
     if th==0: t[3,2:6]=2; t[2,9:13]=2
     if th==1: t[1]=1; t[1,::4]=0; t[1,1::4]=0; t[2:5]=2; t[3,3:6]=1; t[3,11:14]=1
     if th==2: t[1:5,7]=3; t[1:5,15]=3; t[1:4,6]=2; t[1:4,14]=2
+    if th==4: t[3,2:6]=2; t[2,9:13]=2
+    if th==5: t[1:3]=0; t[2,3:5]=1; t[2,10:13]=1
     if th==3: t[2:5]=2; t[2,3:5]=0; t[2,11:13]=0; t[3,3:5]=3; t[3,11:13]=3
     t=cap(t,l,r,slice(0,6))
     for on,xs in((l,(2,3,4)),(r,(13,12,11))):  # a bracket under each end
@@ -139,6 +141,15 @@ def ground(th):
         a[13]=2; a[14]=2; a[15]=3
         b=Z(1)
         for i,y in enumerate(range(0,16,4)): b[y+3]=2; b[y:y+3,3 if i%2==0 else 11]=2
+    elif th==4:                               # the boards of the pier, on beams
+        a=Z(1); a[0]=3; a[1]=0; a[7]=3; a[2:7,7]=2; a[2:7,15]=2; a[6]=2; a[3,1:5]=2; a[4,10:13]=2; q=Z(3); q[:,2:7]=1; q[:,2]=0; q[:,6]=2; q[:,10:15]=1; q[:,10]=0; q[:,14]=2; a[8:]=q[8:]; a[9:11]=np.where(a[9:11]==3,2,a[9:11])
+        b=q.copy(); b[4]=np.where(b[4]==3,2,b[4]); b[12]=np.where(b[12]==3,2,b[12])
+    elif th==5:                               # snow over ice
+        d=[5,6,7,6,5,6,8,7,5,6,7,8,6,5,7,6]; a=Z(1); a[0]=3
+        for x in range(16): a[1:d[x],x]=0; a[d[x],x]=2
+        b=Z(1)
+        for t,P in((a,((11,3),(13,10))),(b,((2,11),(6,4),(10,12),(13,6)))):
+            for y,x in P: t[y,x:x+3]=0; t[y+1,x+1:x+4]=2
     else:                                     # big stones
         a=Z(2)
         for y in(0,8): a[y]=3; a[y+1]=1
@@ -146,6 +157,15 @@ def ground(th):
         b=a.copy(); b[a==1]=2
     return a,b
 def block(th):
+    if th==4:                                 # a shipping crate
+        t=frame(1); t[2:14,2:14]=1
+        for x in(4,7,10): t[2:14,x]=2; t[2:14,x+1]=0
+        t[2,2:14]=3; t[13,2:14]=3; return t
+    if th==5:                                 # ice
+        t=frame(1)
+        for k in range(4,9): t[k,12-k]=t[k,13-k]=0
+        for k in range(9,12): t[k,20-k]=0
+        return t
     if th==0:                                 # a shelf of books
         t=Z(3)
         for x,w,top,s in((1,3,3,1),(5,2,4,2),(8,3,2,1),(12,3,3,2)):
@@ -315,8 +335,31 @@ VENT=A('''
 |                |
 |                |
 ''')
+def sketch(w,h,f):
+    from PIL import Image,ImageDraw
+    im=Image.new('L',(w,h),0); f(ImageDraw.Draw(im)); return np.asarray(im).astype(int)
+def boat(d):
+    d.polygon([(14,2),(14,20),(3,20)],outline=1); d.polygon([(17,5),(17,20),(27,20)],outline=1); d.line((15,0,15,24),fill=1); d.polygon([(2,24),(30,24),(26,31),(6,31)],outline=1); d.line((4,27,28,27),fill=1)
+def light(d):
+    d.rectangle((5,6,10,13),outline=1); d.polygon([(4,6),(8,1),(11,6)],outline=1); d.line((3,14,12,14),fill=1); d.line((4,14,2,63),fill=1); d.line((11,14,13,63),fill=1)
+    for y in(22,36,50): d.rectangle((4,y,11,y+6),fill=1)
+def pine(d):
+    d.rectangle((14,42,17,47),outline=1)
+    for k,(y,w) in enumerate(((2,6),(12,9),(24,13))): d.polygon([(15,y),(15-w,y+16),(16+w,y+16)],fill=0,outline=1); d.line((15-w+3,y+14,16+w-3,y+14),fill=1)
+def snowman(d):
+    d.ellipse((1,14,14,30),outline=1); d.ellipse((3,5,12,14),fill=0,outline=1); d.rectangle((5,0,10,4),fill=1); d.line((3,5,12,5),fill=1); d.point([(6,9),(9,9),(8,18),(8,22),(8,26)],fill=1); d.line((3,15,12,15),fill=1)
+FLAKE=A('\n'.join(['|                |']*3+['|       .        |','|     . . .      |','|      ...       |','|    .......     |','|      ...       |','|     . . .      |','|       .        |']+['|                |']*2+['|            .   |','|           ...  |','|            .   |','|                |']))
+def sea():                                    # the top of the water, and below
+    a=Z(1); a[:3]=0
+    for x in range(16): y=(2,2,1,1,2,2,3,3)[x%8]; a[:y,x]=0; a[y,x]=3; a[y+1,x]=0
+    b=Z(1)
+    for t,P in((a,((8,2),(12,9))),(b,((2,10),(6,3),(11,8),(14,1)))):
+        for y,x in P: t[y,x:x+4]=2
+    return a,b
 def back(th):
     e=Z()
+    if th==4: return e,dict(cloud=cloud(),boat=sketch(32,32,boat),light=sketch(16,64,light))
+    if th==5: return e,dict(cloud=cloud(),pine=sketch(32,48,pine),snowman=sketch(16,32,snowman),flake=FLAKE)
     if th==0: e[4,4]=e[12,12]=1; return e,dict(window=window(),lamp=LAMP,frame=PICTURE)
     if th==1: return e,dict(cloud=cloud(),fence=np.hstack([FENCE,FENCE]),flower=FLOWER)
     if th==2: return e,dict(moon=moon(),star=STAR,town=town())
