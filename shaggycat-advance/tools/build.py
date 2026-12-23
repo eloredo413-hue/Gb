@@ -9,7 +9,8 @@ def emit(n,v,t='u16'):
     v=np.asarray(v).reshape(-1); dt={'u8':'<u1','u16':'<u2','u32':'<u4','s16':'<i2'}[t]; v.astype(np.int64).astype(dt).tofile(R+n.lower()+'.bin'); hdr.append(f'extern const {t} {n}[{len(v)}];\n'); asm.append(f'.global {n}\n.balign 4\n{n}: .incbin "gen/{n.lower()}.bin"\n')
 D=lambda n,v:hdr.append(f'#define {n} {v}\n')
 def c15(p): p=np.clip(np.round(np.asarray(p,float).reshape(-1,3)/255*31),0,31).astype(int); return p[:,0]|p[:,1]<<5|p[:,2]<<10
-def pal16(p,n=16): v=[0]+list(c15(p)); assert len(v)<=n,len(v); return v+[0]*(n-len(v))
+from vivid import vivid
+def pal16(p,n=16): v=[0]+list(c15(vivid(p))); assert len(v)<=n,len(v); return v+[0]*(n-len(v))
 def enc(t): t=np.asarray(t); return (t[:,::2]|t[:,1::2]<<4).astype(np.uint8).tobytes()
 def tiles(a): return b''.join(enc(a[y:y+8,x:x+8]) for y in range(0,a.shape[0],8) for x in range(0,a.shape[1],8))
 def words(b): return np.frombuffer(b,'<u4')

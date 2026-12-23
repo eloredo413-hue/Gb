@@ -5,6 +5,7 @@ The Game Boy Advance version of Shaggy Cat, made in the style of the 16-bit cons
 - 6 worlds (house, garden, rooftops, harbor, snowy hill, cellar), 12 stages and the Rat King; 36 golden fish to find
 - scenery in three depths, see-through water and lamp light, weather, and a round curtain that closes on the cat
 - new moves and foes: the pounce, slippery ice, frogs and bats
+- a scrolling island map with a landmark for each world, on a moving sea
 - 12 pieces of music for a sampled band and 18 sound effects (listen to them under OPTIONS)
 - saves to battery memory and, on a SuperCard SD, also into the game's own file on the card
 

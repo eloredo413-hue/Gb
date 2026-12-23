@@ -80,6 +80,7 @@ void catspr(int x, int y, int fl, int prio) { put(x, y, catat, 0, 2, 0, fl, prio
 void bigspr(int x, int y) { put(x, y, bigat, 0, 3, 1, 0, 1); }
 void bigload(void) { bigat = obase; obase += 64; npal = 2; }
 void logoat(int y) { r_vofs[1] = y & 511; r_hofs[1] = 0; }
+void layer(int n, int x, int y) { r_hofs[n] = x; r_vofs[n] = y; }
 void hide(void) { for (int i = on; i < 128; i++) oam[i].attr0 = 0x200; aff = 0; }
 int code(char c) { static const char F[] = FONTSTR; for (int i = 0; F[i]; i++) if (F[i] == c) return i + 1; return 0; }
 void otext(int x, int y, const char *s) { for (; *s; s++, x += 8) { int c = code(*s); if (c) put(x, y, fontat + c, 0, 0, 15, 0, 0); } }

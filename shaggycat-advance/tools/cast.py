@@ -244,12 +244,24 @@ def jobs():
     for t in range(5): G['mover%d'%t]=[('mover',t)]
     return G
 def one(j): return globals()[j[0]](*j[1:])
+def markers():
+    """the map's stage markers (closed, open, open and lit, won) and a cloud"""
+    o=[]
+    for r in ([(80,64,120),(152,136,184),(208,200,232)],[(136,16,56),(240,48,72),(255,152,128)],[(200,88,24),(255,176,48),(255,248,168)],[(24,64,184),(64,136,255),(168,232,255)]):
+        c=Clay(16,16,(0,0,0)); c.tex='flat'; q=[r[0],r[0],r[1],r[2],r[2]]
+        c.draw([(8+6.6*np.cos(t),10+4.4*np.sin(t)) for t in np.linspace(0,6.283,12,endpoint=False)],[r[0]]*5,k=1); c.draw([(8+6.6*np.cos(t),7.6+4.4*np.sin(t)) for t in np.linspace(0,6.283,12,endpoint=False)],q,k=1.1); o.append(c.done())
+    return o
+def cloudpic():
+    c=Clay(32,32,(96,120,216)); c.tex='flat'; W_=[(176,192,248),(255,255,255)]
+    for a,b,q in((9,17,6),(17,13,7.4),(24,17,5.6)): c.ball(a,b+2,q,q*.86,[W_[0]])
+    for a,b,q in((9,17,6),(17,13,7.4),(24,17,5.6)): c.ball(a,b,q,q*.86,[W_[1]])
+    return [c.done()]
 def groups():
     """name -> (pictures, palette); every group shares one palette"""
     from multiprocessing import Pool
     J=jobs(); flat=[j for v in J.values() for j in v]
     with Pool(4) as p: R=iter(p.map(one,flat,4))
-    return {k:limit(*merge([next(R) for _ in v])) for k,v in J.items()}
+    G={k:limit(*merge([next(R) for _ in v])) for k,v in J.items()}; G['node']=limit(*merge(markers())); G['cloud']=limit(*merge(cloudpic())); return G
 if __name__=='__main__':
     import sys
     from PIL import Image
