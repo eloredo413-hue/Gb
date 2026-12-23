@@ -134,10 +134,7 @@ static void drawworld(int run) {
     int c0 = MAX(0, g.cam / 16 - 1), c1 = MIN(width, g.cam / 16 + 19);
     // the ground
     static const u8 fl[5] = { 1, 2, 3, 4, 5 }; const int tx_[5] = { tfill, tlip, ttop, tbrick, tplank }; (void)fl;
-    for (int k = 0; k < 5; k++) { e_poly(31, k == 3 ? 3 : k == 4 ? 4 : 1 + (k == 2), F_FLAT); e_bind(tx_[k]); for (int ch = c0 / 8; ch <= (c1 - 1) / 8 && ch < NCH; ch++) if (chl[ch][k]) { if (tilted && ch > 1) continue; Mtx m; if (tilted) { V3 q = { (ch * 8 - 4) * ONE, 7 * ONE, 0 }, o; m_place(&tiltm, q, &o); m = tiltm; m.m[9] = o.x; m.m[10] = o.y; m.m[11] = o.z; } else m_yaw(&m, v3((ch * 8 + 4) * ONE, 8 * ONE, 0), 0, ONE); e_world(&m); e_list(chl[ch][k], chn_[ch][k]); } }
-    // scenery, a little paler than what matters
-    e_light(0, 1700, -3000, -2300, 0xffffff); e_light(1, -1500, 2600, -2000, 0x505058); e_amb(0x686868, 0xb8b8b8);
-    for (int i = 0; i < nprop; i++) { int d = prop[i].x - cx; if (d < -190 || d > 190) continue; int big = (theme == 1 && prop[i].m == 4) || (theme == 3 && prop[i].m == 3) || (theme == 5 && prop[i].m == 2) || (theme == 2 && prop[i].m == 4); Mtx w; m_yaw(&w, v3(WX(prop[i].x), WY(prop[i].y), big ? -6800 : -6100), prop[i].yaw, big ? 3000 : 3700); e_model(MODEL(PROPS[theme][prop[i].m]), tscene, &w, 8 + i % 4, 31, F_TOON); }
+    for (int k = 0; k < 5; k++) { e_poly(31, k == 3 ? 3 : k == 4 ? 4 : 1 + (k == 2), F_FLAT); e_bind(tx_[k]); for (int ch = c0 / 8; ch <= (c1 - 1) / 8 && ch < NCH; ch++) if (chl[ch][k]) { if (tilted && ch > 1) continue; Mtx m; if (tilted) { V3 q = { (ch * 8 - 4) * ONE, 7 * ONE, 0 }, o; m_place(&tiltm, q, &o); m = tiltm; m.m[9] = o.x; m.m[10] = o.y; m.m[11] = o.z; } else m_yaw(&m, v3((ch * 8 + 4) * ONE, 8 * ONE, 0), 0, ONE); e_world(&m); e_list(chl[ch][k], chn_[ch][k]); e_polys += chn_[ch][k] / 4; } }
     lights();
     // blocks and things
     a_tick(&fish_, run ? 64 : 0); int fyaw = 5200 + sinq(frameno * 220) / 2;
@@ -162,6 +159,11 @@ static void drawworld(int run) {
     }
     for (int i = 0; i < NE; i++) if (g.ent[i].t) drawfoe(i, run);
     static int dt; dt = g.dead ? dt + 1 : 0; drawcat(dt);
+    // scenery, a little paler than what matters; nearest the middle first, as far as the picture memory goes
+    e_light(0, 1700, -3000, -2300, 0xffffff); e_light(1, -1500, 2600, -2000, 0x505058); e_amb(0x686868, 0xb8b8b8);
+    static u8 ord[80]; int no = 0; for (int i = 0; i < nprop; i++) if (ABS(prop[i].x - cx) < 190) { int j = no++; while (j && ABS(prop[ord[j - 1]].x - cx) > ABS(prop[i].x - cx)) ord[j] = ord[j - 1], j--; ord[j] = i; }
+    for (int o = 0; o < no; o++) { int i = ord[o]; if (e_polys + MODEL(PROPS[theme][prop[i].m])->polys > 3300) break; int big = (theme == 1 && prop[i].m == 4) || (theme == 3 && prop[i].m == 3) || (theme == 5 && prop[i].m == 2) || (theme == 2 && prop[i].m == 4); Mtx w; m_yaw(&w, v3(WX(prop[i].x), WY(prop[i].y), big ? -6800 : -6100), prop[i].yaw, big ? 3000 : 3700); e_model(MODEL(PROPS[theme][prop[i].m]), tscene, &w, 8 + i % 4, 31, F_TOON); }
+    lights();
     // water
     if (WATER[theme]) {
         tilted = 0; int y = 3700 + (sinq(frameno * 200) >> 5), x0 = WX(g.cam) - 2 * ONE, off = (frameno / 2 + g.cam) & 15; Mtx m; m_yaw(&m, v3(x0 + 10 * ONE, y, 0), 0, ONE); e_bind(-1); e_poly(17, 41, F_FLAT); e_world(&m); GFX_COLOR = COL5(WATER[theme]); GFX_BEGIN = GL_QUADS; int W = 5 * ONE; for (int i = -2; i < 2; i++) { int a = i * W, b = a + W; e_vtx(a, 0, 1700); e_vtx(b, 0, 1700); e_vtx(b, 0, ZB); e_vtx(a, 0, ZB); }
@@ -179,7 +181,7 @@ static void drawworld(int run) {
 }
 // ------------------------------------------------------------------ counters above, panel below
 static int shown[8]; static u16 *bigico;
-static void panel0(void) { ui_panel(S_game[theme]); for (int i = 0; i < 8; i++) shown[i] = -1; static const char *const WN[6] = { "HOUSE", "GARDEN", "ROOFTOPS", "HARBOR", "CELLAR", "SNOWY HILL" }; char b[24]; if (stage == BOSS) strcpy(b, "THE RAT KING"); else sprintf(b, "%s %d", WN[theme], (stage & 1) + 1); ui_center(128, 16, b, 1, 0); ui_center(191, 166, "TOUCH TO DROP", 1, 0); ui_text(18, 64, "GOLDEN FISH", 1, 0xffd848); ui_text(18, 134, "SCORE", 1, 0xffd848); ui_text(18, 160, "BEST", 1, 0xffd848); if (!bigico) { bigico = malloc(40 * 240 * 2); unlz(BIGICO, bigico); } }
+static void panel0(void) { ui_panel(S_game[theme]); for (int i = 0; i < 8; i++) shown[i] = -1; static const char *const WN[6] = { "HOUSE", "GARDEN", "ROOFTOPS", "HARBOR", "CELLAR", "SNOWY HILL" }; char b[24]; if (stage == BOSS) strcpy(b, "THE RAT KING"); else sprintf(b, "%s %d", WN[theme], (stage & 1) + 1); ui_center(128, 16, b, 1, 0); ui_center(191, 166, "TOUCH TO DROP", 1, 0); ui_ink(18, 64, "GOLDEN FISH", 0xd88038); ui_ink(18, 136, "SCORE", 0xd88038); ui_ink(18, 162, "BEST", 0xd88038); if (!bigico) { bigico = malloc(40 * 240 * 2); unlz(BIGICO, bigico); } }
 static void counters(void) {
     char b[16]; hud_icon(0, 4, 3); sprintf(b, "X%02d", fishes); hud_text(22, 8, b, 0); hud_icon(5, 56, 2); sprintf(b, "X%02d", lives); hud_text(75, 8, b, 0);
     if (stage == BOSS) for (int i = 0; i < 8; i++) hud_icon(i < g.khp ? 6 : 7, 100 + i * 11, 176); 
@@ -187,30 +189,34 @@ static void counters(void) {
     hud_icon(8, 206, 2); sprintf(b, "%03d", g.timer); hud_text(223, 8, b, g.timer < 60 ? 2 : 0);
     int p = g.hidden ? 0 : g.X * 206 / (STAGES[stage].w * 16); sub_icon(5, 16 + p, 27);
     if (shown[0] != gold) { shown[0] = gold; ui_clear(12, 76, 104, 40); for (int i = 0; i < 3; i++) { const u16 *q = bigico + 1600; int on = gold >> i & 1; for (int y = 7; y < 34; y++) for (int x = 0; x < 40; x++) { u16 v = q[y * 40 + x]; if (!(v & BIT(15))) continue; if (!on) v = RGB15(22, 20, 19) | BIT(15); int X = 10 + i * 34 + x * 34 / 40, Y = 78 + (y - 7); sub[Y * 256 + X] = v; } } }
-    if (shown[1] != score) { shown[1] = score; ui_clear(50, 134, 66, 20); ui_num(54, 138, score * 10, 6, 1, 0); if ((u32)score > sv.best) sv.best = score; ui_clear(50, 160, 66, 18); ui_num(54, 164, sv.best * 10, 6, 1, 0); }
+    if (shown[1] != score) { shown[1] = score; ui_clear(60, 134, 56, 20); ui_num(66, 134, score * 10, 6, 1, 0); if ((u32)score > sv.best) sv.best = score; ui_clear(60, 160, 56, 18); ui_num(66, 160, sv.best * 10, 6, 1, 0); }
     if (shown[2] != g.item) { shown[2] = g.item; ui_clear(150, 72, 84, 84); if (g.item) { int k = g.item == E_MILK ? 2 : g.item == E_YARN ? 3 : 4; ui_pic(bigico + k * 1600, 40, 40, 172, 93); } }
 }
 static void blocks_changed(void) { for (int i = 0; i < chn; i++) { int o = 0, x = chx[i]; (void)o; int b = map[x * ROWS + chy[i]]; if (b == B_EMPTY && !(KINDS[STAGES[stage].map[x * ROWS + chy[i]]] & HARD)) continue; chunk(x / 8); if (!(x & 7) && x) chunk(x / 8 - 1); if ((x & 7) == 7 && x / 8 + 1 < NCH) chunk(x / 8 + 1); } }
 static void restart(void) { begin(); memset(foe_, 0, sizeof foe_); cat_.anim = 0; cat_.blend = 0; king_.anim = 0; king_.pos = 0; yaw = 6900; for (int i = 0; i * 8 < width; i++) chunk(i); }
 static int pausemenu(void) {
     int k = 0; ui_clear(0, 0, 256, 192); sfx(S_COUNT); snd_volume(300);
-    for (int d = -1;; ) { if (d != k) { d = k; ui_rect(48, 62, 160, 92, 0x181030); ui_rect(50, 64, 156, 88, 0x5848a8); ui_center(128, 70, "PAUSE", 2, 0xffd848); ui_center(128, 100, k == 0 ? "> PLAY ON <" : "PLAY ON", 1, k == 0 ? 0xffffff : 0xa8a0d8); ui_center(128, 118, k == 1 ? "> TRY AGAIN <" : "TRY AGAIN", 1, k == 1 ? 0xffffff : 0xa8a0d8); ui_center(128, 136, k == 2 ? "> TO THE MAP <" : "TO THE MAP", 1, k == 2 ? 0xffffff : 0xa8a0d8); }
+    for (int d = -1;; ) { if (d != k) { d = k; ui_card(44, 58, 168, 98, 0x88b8f4); ui_center(128, 70, "PAUSE", 2, 0xffd848); ui_center(128, 100, k == 0 ? "> PLAY ON <" : "PLAY ON", 1, k == 0 ? 0xffffff : 0xc8dcff); ui_center(128, 118, k == 1 ? "> TRY AGAIN <" : "TRY AGAIN", 1, k == 1 ? 0xffffff : 0xc8dcff); ui_center(128, 136, k == 2 ? "> TO THE MAP <" : "TO THE MAP", 1, k == 2 ? 0xffffff : 0xc8dcff); }
         hud_begin(); counters(); drawworld(0); picture(); e_input(); if (down & KEY_DOWN && k < 2) k++, sfx(S_COUNT); if (down & KEY_UP && k) k--, sfx(S_COUNT); if (tdown && ty > 94 && ty < 152 && tx > 48 && tx < 208) { k = (ty - 94) / 19; if (k > 2) k = 2; break; } if (down & KEY_START) { k = 0; break; } if (down & KEY_A) break; }
     snd_volume(1024); sfx(S_POWER); panel0(); return k;
 }
 static void freechunks(void) { for (int i = 0; i < NCH; i++) for (int k = 0; k < 5; k++) { free(chl[i][k]); chl[i][k] = 0; chn_[i][k] = 0; } }
 static int play(int n) {                                                   // 1 won, 0 back to the map, -1 no lives left
-    gold = sv.gold[n]; g.check = 0; load_stage(n); setscene(theme == 4 && n == BOSS ? 4 : theme); setground(theme); setbg(theme); scenery(); panel0(); restart(); music(n == BOSS ? M_BOSS : theme); g.item = 0;
+    gold = sv.gold[n]; g.check = 0; load_stage(n); setscene(theme == 4 && n == BOSS ? 4 : theme); setground(theme); setbg(theme); scenery(); panel0(); restart(); music(n == BOSS ? M_BOSS : theme + 1); g.item = 0;
     int fd = -16, dt = 0, res = 9, late = 0; chn = 0;
     while (res == 9) {
         e_input(); keys = held; down &= 0xffff; if (tdown && tx > 136 && ty > 58) drop_item();
         if (down & KEY_START && !g.dead && !g.won && !g.warpt) { int k = pausemenu(); if (k == 2) { res = 0; break; } if (k == 1) { g.dead = 1; lives++; } down = 0; }
         if (!g.dead) { step(); if (chn) blocks_changed(); if (g.dead) { music(M_NONE); sfx(S_MEOW); sfx(S_HURT); dt = 0; } }
-        else if (++dt > 80) { for (; fd > -16; fd -= 2) { fade(fd); e_vsync(1); } if (--lives < 0) { res = -1; break; } int it = g.item, ck = g.check; load_stage(n); g.item = it; g.check = ck; restart(); music(n == BOSS ? M_BOSS : theme); }
-        if (dbg_cmd) { int c = dbg_cmd; dbg_cmd = 0; if (c == 99) g.won = 1; else if (c == 98) g.power = 1; else if (c == 97) g.mega = 540; else if (c == 96) g.khp = 1; else if (c >= 1000) { g.X = (c - 1000) * 16; g.px = g.X << 4; g.py = 40 << 4; g.cam = -9999; g.next = 0; const unsigned char *q = STAGES[n].foes; while (q[g.next * 4 + 2] != 255 && (q[g.next * 4] | (q[g.next * 4 + 3] & 1) << 8) < c - 1000) g.next++; } }
+        else if (++dt > 80) { for (; fd > -16; fd -= 2) { fade(fd); e_vsync(1); } if (--lives < 0) { res = -1; break; } int it = g.item, ck = g.check; load_stage(n); g.item = it; g.check = ck; restart(); music(n == BOSS ? M_BOSS : theme + 1); }
+        if (dbg_cmd) { int c = dbg_cmd; dbg_cmd = 0; if (c == 99) g.won = 1; else if (c == 98) g.power = 1; else if (c == 97) g.mega = 540; else if (c == 96) g.khp = 1; else if (c == 95) g.khp = 0, g.kt = 130; else if (c == 94) g.dead = 1; else if (c == 93) lives = 0; else if (c >= 1000) { g.X = (c - 1000) * 16; g.px = g.X << 4; g.py = 40 << 4; g.cam = -9999; g.next = 0; const unsigned char *q = STAGES[n].foes; while (q[g.next * 4 + 2] != 255 && (q[g.next * 4] | (q[g.next * 4 + 3] & 1) << 8) < c - 1000) g.next++; } }
         hud_begin(); counters(); drawworld(1); if (g.warpt) fd = g.warpt < 34 ? -MAX(0, g.warpt - 17) : -16; else if (g.won > (stage == BOSS ? 200 : 190)) fd -= 1; else if (fd < 0) fd += 1;
         fade(MAX(fd, -16)); if (fd < -16) res = 1;
-        dbg[3] = GFX_POLYGON_RAM_USAGE; dbg[4] = GFX_VERTEX_RAM_USAGE; dbg[1] = REG_VCOUNT; dbg[5] = vbl; int v0 = vbl; e_end(); hud_end(); e_vsync(1); late += vbl - v0 > 1; dbg[6] = late; frameno++; dbg[7] = g.X; dbg[2] = g.Y; dbg[0] = g.dead | g.won << 8 | g.hidden << 16;
+        
+#ifdef COUNT
+        { extern int e_nv, e_np; if (e_nv > dbg[4]) dbg[4] = e_nv; if (e_np > dbg[3]) dbg[3] = e_np; e_nv = e_np = 0; }
+#endif
+        dbg[1] = REG_VCOUNT; dbg[5] = vbl; int v0 = vbl; e_end(); hud_end(); e_vsync(1); late += vbl - v0 > 1; dbg[6] = late; frameno++; dbg[7] = g.X; dbg[2] = g.Y; dbg[0] = g.dead | g.won << 8 | g.hidden << 16;
         if (g.dead == 1 && dt == 0) { }
     }
     freechunks(); sv.gold[n] = gold; fade(-16); e_vsync(1); g.item = 0; return res;
@@ -231,7 +237,7 @@ static int worldmap(void) {
             if (tdown && ty > 150) down |= KEY_A;
             if (down & (KEY_A | KEY_START) && f == 0) { out = 1; res = node; sfx(S_MEOW); }
         } else if (mv) at += go > node ? MIN(2, NODEAT[go] - at) : -MIN(2, at - NODEAT[go]);
-        if (sel != node) { sel = node; ui_clear(0, 0, 256, 192); ui_center(128, 18, NM[node], 2, 0); char b[32]; if (node < 12) { ui_text(24, 60, "GOLDEN FISH", 1, 0xffd848); if (!bigico) { bigico = malloc(19200); unlz(BIGICO, bigico); } for (int i = 0; i < 3; i++) { static u16 q[1600]; for (int j = 0; j < 1600; j++) { q[j] = bigico[1600 + j]; if (q[j] & BIT(15) && !(sv.gold[node] >> i & 1)) q[j] = RGB15(22, 20, 19) | BIT(15); } ui_pic(q, 40, 40, 24 + i * 44, 66); } } else ui_text(24, 76, "HE STOLE EVERY FISH!", 1, 0xe04050); sprintf(b, "ALL TOGETHER %d/36", golds()); ui_text(24, 112, b, 1, 0); sprintf(b, "LIVES %d   FISH %d", lives, fishes); ui_text(24, 128, b, 1, 0); ui_center(128, 164, "A OR TOUCH: PLAY", 1, 0); }
+        if (sel != node) { sel = node; ui_clear(0, 0, 256, 192); ui_center(128, 18, NM[node], 2, 0); char b[32]; if (node < 12) { ui_ink(24, 58, "GOLDEN FISH", 0xd88038); if (!bigico) { bigico = malloc(19200); unlz(BIGICO, bigico); } for (int i = 0; i < 3; i++) { static u16 q[1600]; for (int j = 0; j < 1600; j++) { q[j] = bigico[1600 + j]; if (q[j] & BIT(15) && !(sv.gold[node] >> i & 1)) q[j] = RGB15(22, 20, 19) | BIT(15); } ui_pic(q, 40, 40, 24 + i * 44, 66); } } else ui_ink(24, 76, "HE STOLE EVERY FISH!", 0xe05868); sprintf(b, "ALL TOGETHER %d/36", golds()); ui_ink(24, 112, b, 0x6070a8); sprintf(b, "LIVES %d   FISH %d", lives, fishes); ui_ink(24, 126, b, 0x6070a8); ui_center(128, 164, "A OR TOUCH: PLAY", 1, 0); }
         V3 p = roadat(at, 0); ex += (p.x - ex) / 10; ez += (p.z - ez) / 10; hud_begin(); 
         cam.eye = v3(CLAMP(ex, 6 * ONE, 26 * ONE), 9 * ONE, ez + 9 * ONE); cam.yaw = 0; cam.pitch = 4000; cam.tanv = FX(.42f); cam.shiftx = cam.shifty = 0; cam.near = 800; cam.far = 60 * ONE; e_begin(); lights(); e_amb(0x707070, 0xa8a8a8);
         { Mtx m; m_yaw(&m, v3(16 * ONE, -900, 8 * ONE), 0, ONE); e_world(&m); e_poly(31, 1, F_FLAT); e_bind(tsea); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int o = frameno / 3 & 63; for (int i = -5; i < 5; i++) for (int j = -4; j < 4; j++) { V3 cc = v3((16 + i * 6 + 3) * ONE, -900, (8 + j * 5 + 2) * ONE); if (!e_seen(cc, 5 * ONE)) continue; m_yaw(&m, cc, 0, ONE); e_world(&m); GFX_BEGIN = GL_QUADS; int a = -3 * ONE, b = 3 * ONE, c = -2 * ONE, d = 3 * ONE; int u = (i & 1) * 32 + o, v = (j * 16) & 63; GFX_TEX_COORD = TEXTURE_PACK(u << 4, (v + 80) << 4); e_vtx(a, 0, d); GFX_TEX_COORD = TEXTURE_PACK((u + 96) << 4, (v + 80) << 4); e_vtx(b, 0, d); GFX_TEX_COORD = TEXTURE_PACK((u + 96) << 4, v << 4); e_vtx(b, 0, c); GFX_TEX_COORD = TEXTURE_PACK(u << 4, v << 4); e_vtx(a, 0, c); }
@@ -258,10 +264,10 @@ static void title(void) {
     }
     if (!sel) { memset(&sv, 0, sizeof sv); sv.magic = 0x5353434e; } freechunks(); node = sv.open;
 }
-static void words(const char *a, const char *b, int n, int snd) { hud_begin(); bg_off(); bg_sky(0); music(snd); ui_panel(S_title); ui_center(128, 74, a, 2, 0xffd848); ui_center(128, 108, b, 1, 0); for (int i = 0; i < n; i++) { e_input(); cam.eye = v3(0, 3200, 7 * ONE); cam.yaw = cam.pitch = 0; cam.tanv = FX(.35f); cam.shiftx = cam.shifty = 0; cam.near = 400; cam.far = 30 * ONE; e_begin(); lights(); Mtx m; m_yaw(&m, v3(0, 0, 0), 1200, 5200); a_play(&cat_, snd == M_OVER ? 14 : 15, 6); a_tick(&cat_, 128); e_actor(&cat_, tcat, &m, 20, 31, F_TOON); e_part(cat_.m, snd == M_OVER ? 3 : 4); fade(MIN(0, MAX(i - 16, n - 17 - i < 0 ? -(i - n + 17) : -99) > 0 ? 0 : i < 16 ? i - 16 : i > n - 17 ? n - 17 - i : 0)); hud_begin(); picture(); if (i > 60 && i < n - 17 && (tdown || down & (KEY_A | KEY_START))) i = n - 17; } }
+static void words(const char *a, const char *b, int n, int snd) { hud_begin(); setbg(snd == M_OVER ? 2 : 1); bg_move(0, 30, 0, 12); music(snd); ui_panel(S_title); ui_center(128, 74, a, 2, 0xffd848); ui_center(128, 108, b, 1, 0); for (int i = 0; i < n; i++) { e_input(); cam.eye = v3(0, 7400, 7 * ONE); cam.yaw = cam.pitch = 0; cam.tanv = FX(.35f); cam.shiftx = cam.shifty = 0; cam.near = 400; cam.far = 30 * ONE; e_begin(); lights(); Mtx m; m_yaw(&m, v3(0, 0, 0), 1200, 6200); a_play(&cat_, snd == M_OVER ? 14 : 15, 6); a_tick(&cat_, 128); e_actor(&cat_, tcat, &m, 20, 31, F_TOON); e_part(cat_.m, snd == M_OVER ? 3 : 4); fade(MIN(0, MAX(i - 16, n - 17 - i < 0 ? -(i - n + 17) : -99) > 0 ? 0 : i < 16 ? i - 16 : i > n - 17 ? n - 17 - i : 0)); hud_begin(); picture(); if (i > 60 && i < n - 17 && (tdown || down & (KEY_A | KEY_START))) i = n - 17; } }
 static void ending(void) {
     sv.crown = 1; store(); int all = golds() == 36; words("YOU DID IT!", "THE FISH ARE HOME AGAIN", 420, M_END); words(all ? "EVERY GOLDEN FISH!" : "GOLDEN FISH", all ? "NOTHING ESCAPES THIS CAT" : "ARE THERE MORE TO FIND?", 360, M_END);
-    ui_photo(S_photo); ui_center(128, 172, "THE REAL SHAGGY", 1, 0); for (int i = 0; i < 1200; i++) { e_input(); cam.eye = v3(0, 3200, 7 * ONE); e_begin(); lights(); Mtx m; m_yaw(&m, v3(0, 0, 0), 1200, 5200); a_play(&cat_, 13, 10); a_tick(&cat_, 128); e_actor(&cat_, tcat, &m, 20, 31, F_TOON); e_part(cat_.m, 1); fade(i < 16 ? i - 16 : 0); hud_begin(); hud_text(76, 24, "THANKS FOR PLAYING", 1); picture(); if (i > 90 && (tdown || down & (KEY_A | KEY_START))) break; } fadeout();
+    ui_photo(S_photo); ui_center(128, 172, "THE REAL SHAGGY", 1, 0); for (int i = 0; i < 1200; i++) { e_input(); cam.eye = v3(0, 7400, 7 * ONE); e_begin(); lights(); Mtx m; m_yaw(&m, v3(0, 0, 0), 1200, 6200); a_play(&cat_, 13, 10); a_tick(&cat_, 128); e_actor(&cat_, tcat, &m, 20, 31, F_TOON); e_part(cat_.m, 1); fade(i < 16 ? i - 16 : 0); hud_begin(); hud_text(76, 24, "THANKS FOR PLAYING", 1); picture(); if (i > 90 && (tdown || down & (KEY_A | KEY_START))) break; } fadeout();
 }
 int main(void) {
     e_init(); e_toon(DAY); static const u16 ed[8] = { RGB15(1, 0, 2), RGB15(1, 0, 2), RGB15(1, 0, 2), RGB15(1, 0, 2), RGB15(1, 0, 2), RGB15(1, 0, 2), RGB15(1, 0, 2), RGB15(1, 0, 2) }; e_edges(ed); ui_init(ICOP, ICOT, NICO, FONTSTR, FONTB); fade(-16);

@@ -26,7 +26,7 @@ void m_place(const Mtx *a, V3 v, V3 *o);                 // a point of the model
 void e_init(void);
 int e_tex(const void *lz, int rep);                      // rep: 1 repeat s, 2 repeat t
 int e_texmark(void); void e_texreset(int mark);
-extern int e_texused, e_palused;
+extern int e_texused, e_palused, e_polys;               // e_polys: asked for since e_begin, back faces too; the DS keeps 2048 visible ones
 void e_bind(int t);                                      // -1: none
 // ---- the picture
 typedef struct { V3 eye; int yaw, pitch, tanv, shifty, shiftx, near, far; } Cam;  // tanv: tangent of half the height; shifts move the picture on the lens (Q12 of half a screen)

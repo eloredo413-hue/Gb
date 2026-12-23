@@ -1,11 +1,18 @@
 #include "eng.h"
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-Cam cam; Mtx camrot; int e_texused, e_palused; volatile int vbl; u32 held, down; int tx, ty, tdown, theld;
+Cam cam; Mtx camrot; int e_texused, e_palused, e_polys; volatile int vbl; u32 held, down; int tx, ty, tdown, theld;
 static volatile u32 tapped;
 static struct { u32 fmt, pal; } tex[64]; static int ntex, bound; static struct { int n, at, pat; } marks[8]; static int nmark;
 static V3 eye; static int tanh_;
 void gx_wait(void) { while (DMA_CR(0) & DMA_BUSY); }
+#ifdef COUNT                                              // tests: how much of the picture memory one picture asks for
+int e_nv, e_np; static struct { const u32 *p; u16 v, q; } seen_[512]; static const u8 AR[128] = { [0x10] = 1, [0x11] = 0, [0x12] = 1, [0x13] = 1, [0x14] = 1, [0x15] = 0, [0x16] = 16, [0x17] = 12, [0x18] = 16, [0x19] = 12, [0x1a] = 9, [0x1b] = 3, [0x1c] = 3, [0x20] = 1, [0x21] = 1, [0x22] = 1, [0x23] = 2, [0x24] = 1, [0x25] = 1, [0x26] = 1, [0x27] = 1, [0x28] = 1, [0x29] = 1, [0x2a] = 1, [0x2b] = 1, [0x30] = 1, [0x31] = 1, [0x32] = 1, [0x33] = 1, [0x40] = 1 };
+static void count(const u32 *p, int n, int again) { int h = ((u32)p >> 2) % 512; if (seen_[h].p != p || again) { int v = 0, q = 0, m = 0, k = 0; const u32 *e = p + n; while (p < e) { u32 c = *p++; for (int i = 0; i < 4; i++, c >>= 8) { int o = c & 127; if (o == 0x40) { m = *p & 3; k = 0; } if (o >= 0x23 && o <= 0x28) { k++; v++; q += m == 0 ? k % 3 == 0 : m == 1 ? k % 4 == 0 : m == 2 ? k > 2 : k > 3 && !(k & 1); } p += AR[o]; } } seen_[h].p = e - n; seen_[h].v = v; seen_[h].q = q; } e_nv += seen_[h].v; e_np += seen_[h].q; }
+#else
+#define count(p, n, a)
+#endif
 ITCM_CODE void e_list(const u32 *p, int words) {
+    count(p, words, 0);
     gx_wait(); if (!words) return;
     while (GFX_STATUS & BIT(27) && !(GFX_STATUS & BIT(25)));
     DMA_SRC(0) = (u32)p; DMA_DEST(0) = (u32)&GFX_FIFO; DMA_CR(0) = DMA_FIFO | words;
@@ -65,7 +72,7 @@ void e_begin(void) {
     int cy = cosq(cam.yaw), sy = sinq(cam.yaw), cp = cosq(cam.pitch), sp = sinq(cam.pitch); int t = cam.tanv, a, b;
     // yaw 0 looks along -z; positive pitch looks down
     int r[9] = { cy, -(sy * sp >> 12), sy * cp >> 12, 0, cp, sp, -sy, -(cy * sp >> 12), cy * cp >> 12 };
-    int n = cam.near, f = cam.far; eye = cam.eye; tanh_ = t * 4 / 3; bound = -2;
+    int n = cam.near, f = cam.far; eye = cam.eye; tanh_ = t * 4 / 3; bound = -2; e_polys = 0;
     for (int i = 0; i < 9; i++) camrot.m[i] = r[i];
     camrot.m[9] = camrot.m[10] = camrot.m[11] = 0;
     gx_wait(); GFX_VIEWPORT = 0 | 0 << 8 | 255 << 16 | 191 << 24;
@@ -89,7 +96,7 @@ void e_world(const Mtx *w) {
 }
 static inline void scale3(int s) { if (s != ONE) { MATRIX_SCALE = s; MATRIX_SCALE = s; MATRIX_SCALE = s; } }
 void e_part(const Model *m, int n) { e_list((const u32 *)m + m->tab[n * 2], m->tab[n * 2 + 1]); }
-void e_model(const Model *m, int t, const Mtx *w, int id, int alpha, int fl) { e_poly(alpha, id, fl); e_bind(t); e_world(w); scale3(m->scale); e_part(m, 0); }
+void e_model(const Model *m, int t, const Mtx *w, int id, int alpha, int fl) { e_poly(alpha, id, fl); e_bind(t); e_world(w); scale3(m->scale); e_part(m, 0); e_polys += m->polys; }
 // ------------------------------------------------------------------ animation
 static const u32 *animtab(const Model *m, int a) { return m->tab + m->nlists * 2 + a * 2; }
 static DTCM_BSS s16 pose[NBONE][12];
@@ -114,7 +121,7 @@ void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o) {
 ITCM_CODE void e_actor(Actor *a, int t, const Mtx *w, int id, int alpha, int fl) {
     const Model *m = a->m; getpose(a, pose[0]); e_poly(alpha, id, fl); e_bind(t); e_world(w); MATRIX_STORE = 1;
     for (int i = 0; i < m->nb; i++) { const s16 *p = pose[i]; MATRIX_RESTORE = 1; for (int k = 0; k < 12; k++) MATRIX_MULT4x3 = p[k]; scale3(m->scale); MATRIX_STORE = i + 2; }
-    e_part(m, 0);
+    e_part(m, 0); e_polys += m->polys;
 }
 // soft light from the upper left, a cool fill from below
 void e_soft(u32 key, u32 fill) { e_light(0, 1700, -3000, -2300, key); e_light(1, -1500, 2600, -2000, fill); e_amb(0x808080, 0x909090); }

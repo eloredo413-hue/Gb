@@ -77,7 +77,7 @@ static void cat(void) {
     if (g.swipe) { g.swipe--; if (g.swipe == 12) { nx = g.face ? g.X - 5 : g.X + 20; strike(nx, g.Y + 5, 0); if (((g.Y + 5) >> 4) != ((g.Y + 13) >> 4)) strike(nx, g.Y + 13, 0); } }
     // a giant cat walks through everything but the ground
     if (g.mega) {
-        if (!--g.mega) { g.inv = 70; sfx(S_DOWN); music(theme); }
+        if (!--g.mega) { g.inv = 70; sfx(S_DOWN); music(theme + 1); }
         for (int x = g.X - 14 + (g.vx >> 4); x <= g.X + 30 + (g.vx >> 4); x += 15) for (int y = g.Y - 36; y <= g.Y + 13; y += 12) strike(x, y, 1);
     }
     // across
@@ -154,7 +154,7 @@ static void warp(void) {                                                 // into
     g.warpt++;
     if (g.warpt == 34) {
         int c = -1; if (g.warp == B_CIN) { g.hidden = 1; for (int x = STAGES[stage].w; x < width; x++) if (!(kind(x * 16, 208) & SOLID)) { c = x + 1; break; } g.bounds0 = STAGES[stage].w * 16; g.bounds1 = width * 16 - 16; music(M_BONUS); }
-        else { g.hidden = 0; for (int x = 0; x < STAGES[stage].w; x++) if (map[x * ROWS + 13] == B_COUT) c = x; g.bounds0 = 0; g.bounds1 = STAGES[stage].w * 16 - 16; music(theme); }
+        else { g.hidden = 0; for (int x = 0; x < STAGES[stage].w; x++) if (map[x * ROWS + 13] == B_COUT) c = x; g.bounds0 = 0; g.bounds1 = STAGES[stage].w * 16 - 16; music(theme + 1); }
         if (c < 0) c = 2;
         g.px = c << 8; g.py = (g.hidden ? 60 : 200) << 4; g.X = c * 16; g.Y = g.py >> 4; memset(g.ent, 0, sizeof g.ent); memset(g.mov, 0, sizeof g.mov); g.cam = -9999; sfx(S_WARP);
         if (!g.hidden) { const unsigned char *n = STAGES[stage].foes; g.next = 0; while (n[g.next * 4 + 2] != 255 && (n[g.next * 4] | (n[g.next * 4 + 3] & 1) << 8) < c + 5) g.next++; }

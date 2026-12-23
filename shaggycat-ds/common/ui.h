@@ -7,6 +7,8 @@ void ui_panel(const void *lz);                                        // palette
 void ui_photo(const void *lz);
 void ui_clear(int x, int y, int w, int h);
 int ui_text(int x, int y, const char *s, int size, u32 col);          // size 1 or 2; col 0: white. returns the end
+void ui_ink(int x, int y, const char *s, u32 col);                       // small letters without a line, for pale cards
+void ui_card(int x, int y, int w, int h, u32 col);                    // a rounded card with a white rim
 int ui_width(const char *s, int size);
 void ui_center(int x, int y, const char *s, int size, u32 col);
 void ui_num(int x, int y, int n, int digits, int size, u32 col);

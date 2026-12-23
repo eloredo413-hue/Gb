@@ -67,9 +67,35 @@ def fx(d):
     t=q(.5); st=np.floor(t/.06); E['item']=sw(440*2**((st%4*4+st//4*5)/12))*np.exp(-(t%.06)*18)*np.exp(-t*2)*fd(t); t=q(.8); E['grow']=(sw(120+500*t+60*np.sign(np.sin(2*np.pi*11*t)))+.5*sw(240+1000*t))*fd(t); t=q(.5); E['down']=sw(620*np.exp(-t*3.5)+100+70*np.sign(np.sin(2*np.pi*12*t)))*np.exp(-t*2.5)*fd(t)
     for k,a in E.items(): a=np.clip(a/np.abs(a).max()*.9,-1,1); w=wave.open(d+k+'.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((a*32700).astype('<i2').tobytes()); w.close()
 def write(d,L):
-    os.makedirs(d,exist_ok=True); [os.remove(d+f) for f in os.listdir(d) if f.endswith(('.xm','.wav'))]; fx(d); G['OUT']=d; ns=[]
-    for n in L: G['xm'](n); ns.append(n)
-    open(d+'../order.h','w').write('#define FX_LIST '+', '.join('SFX_'+f.upper() for f in FX)+'\n#define MUS_LIST '+', '.join('MOD_'+n.upper() for n in ns)+f'\n#define ONCE {ns.index("clear")}\n'); print(d.split('/')[-4],sum(os.path.getsize(d+f) for f in os.listdir(d))//1024,'KB'); 
+    """every tune in one file, so that they share their instruments: music.xm, tune n starts at order STARTS[n]"""
+    import struct
+    os.makedirs(d,exist_ok=True); [os.remove(d+f) for f in os.listdir(d) if f.endswith(('.xm','.wav'))]; fx(d); CHN,PAN,IN,INS=G['CHN'],G['PAN'],G['IN'],G['INS']
+    for f in FX:                                                             # effects in 8 bits
+        w=wave.open(d+f+'.wav'); r=w.getframerate(); x=np.frombuffer(w.readframes(w.getnframes()),'<i2').astype(float); w.close(); w=wave.open(d+f+'.wav','wb'); w.setnchannels(1); w.setsampwidth(1); w.setframerate(r); w.writeframes((np.round(x/257)+128).clip(0,255).astype(np.uint8).tobytes()); w.close()
+    SG=[G['build'](n) for n in L]; used=sorted({c[1] for g,_ in SG for r in g for c in r if c and c!='off'},key=IN.index); body=b''; st=[]; k=0; H=''; quiet=sum(-(-len(g)//64) for g,_ in SG)
+    for n,(g,s) in zip(L,SG):
+        st.append(k); np_=-(-len(g)//64); end=quiet if n in('clear','over') else k
+        for p in range(np_):
+            d_=b''; R=g[p*64:p*64+64]
+            for y,r in enumerate(R):
+                E={}; free=[c for c in range(CHN) if not r[c]] or [CHN-1]
+                if p==0 and y==0: E[free[-1]]=(15,s['bpm'])
+                if p==np_-1 and y==len(R)-1: E[free[0]]=(11,end)
+                for c,x in enumerate(r):
+                    e=E.get(c) or ((8,PAN[c]) if x and x!='off' else None)
+                    if x=='off': d_+=b'\x81'+bytes([97]) if not e else b'\x99'+bytes([97,*e])
+                    elif x: d_+=b'\x9f'+bytes([x[0]-11,used.index(x[1])+1,0x10+max(1,min(64,x[2])),*e])
+                    elif e: d_+=b'\x98'+bytes(e)
+                    else: d_+=b'\x80'
+            body+=struct.pack('<IBHH',9,0,len(R),len(d_))+d_
+        k+=np_
+    d_=b'\x81a'*CHN+(b'\x80'*CHN)*62+b'\x98'+bytes([11,quiet])+b'\x80'*(CHN-1); body+=struct.pack('<IBHH',9,0,64,len(d_))+d_; k+=1; assert k<256,k
+    b=b'Extended Module: '+b'shaggy cat'.ljust(20)+b'\x1a'+b'shaggy cat tools    '+struct.pack('<H',0x104)+struct.pack('<I8H',276,k,0,CHN,k,len(used),1,6,125)+bytes(range(k)).ljust(256,b'\0')+body
+    for n in used:
+        a,ls,ll,at,env,fade,vol=INS[n]; q=12*np.log2(SR/8363)-(at-60); rel=int(np.floor(q+.5)); fine=int(round((q-rel)*128)); pts=env or []; sus=max(0,len(pts)-2)
+        b+=struct.pack('<I',263)+n.encode().ljust(22,b'\0')+struct.pack('<BHI',0,1,40)+bytes(96)+b''.join(struct.pack('<HH',*v) for v in pts).ljust(48,b'\0')+bytes(48)+struct.pack('<14BHH',len(pts),0,sus,0,0,0,0,0,3 if pts else 0,0,0,0,0,0,fade,0)+bytes(20)
+        d8=np.diff(np.concatenate([[0],a]))&255; b+=struct.pack('<IIIBbBBbB',len(a),ls,ll,64,max(-128,min(127,fine)),1 if ll else 0,128,rel,0)+n.encode().ljust(22,b'\0')+bytes(d8.astype(np.uint8))
+    open(d+'music.xm','wb').write(b); open(d+'../order.h','w').write('#define FX_LIST '+', '.join('SFX_'+f.upper() for f in FX)+'\n#define STARTS '+', '.join(map(str,st))+'\n'); print(d.split('/')[-4],sum(os.path.getsize(d+f) for f in os.listdir(d))//1024,'KB',k,'patterns',len(used),'instruments')
 if __name__=='__main__':
     O='title house garden roof harbor cellar snow boss clear over end map'.split(); R=os.path.join(H0,'..')
     for n,o in NEW: make(n,o)

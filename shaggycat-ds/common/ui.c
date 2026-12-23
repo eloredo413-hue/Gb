@@ -42,6 +42,10 @@ int ui_text(int x, int y, const char *s, int z, u32 col) {              // lette
     }
     return x;
 }
+void ui_ink(int x, int y, const char *s, u32 col) { u16 A = COL5(col) | BIT(15); for (int c; (c = *s & 127); s++) { if (fidx[c]) { const u8 *g = fbits + fidx[c] * 64; for (int v = 0; v < 8; v++) for (int u = 0; u < 8; u++) if (g[v * 8 + u] > 1) sub[(y + v) * 256 + x + u - fl[c]] = A; } x += fw[c]; } }
+static int inround(int x, int y, int w, int h, int r) { int a = x < r ? r - x : x >= w - r ? x - (w - r - 1) : 0, b = y < r ? r - y : y >= h - r ? y - (h - r - 1) : 0; return x >= 0 && y >= 0 && x < w && y < h && a * a + b * b <= r * r; }
+static u32 mixc(u32 a, u32 b, int k) { u32 o = 0; for (int s = 0; s < 24; s += 8) o |= ((((a >> s & 255) * (16 - k) + (b >> s & 255) * k) >> 4) & 255) << s; return o; }
+void ui_card(int x, int y, int w, int h, u32 c) { for (int j = 0; j < h + 3; j++) for (int i = 0; i < w; i++) { u32 p; if (inround(i, j, w, h, 12)) p = inround(i - 3, j - 3, w - 6, h - 6, 9) ? mixc(mixc(c, 0xffffff, 6), c, MIN(16, j * 20 / h)) : 0xffffff; else if (inround(i, j - 3, w, h, 12)) p = mixc(c, 0x203060, 9); else continue; sub[(y + j) * 256 + x + i] = COL5(p) | BIT(15); } }
 void ui_center(int x, int y, const char *s, int z, u32 col) { ui_text(x - ui_width(s, z) / 2, y, s, z, col); }
 char *itoa_(int n, char *b) { sprintf(b, "%d", n); return b; }
 void ui_num(int x, int y, int n, int d, int z, u32 col) { char b[16]; sprintf(b, "%0*d", d, n); ui_text(x, y, b, z, col); }
