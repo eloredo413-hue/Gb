@@ -95,8 +95,12 @@ def box(k):
     if k==5:
         e=[(96,56,24),(152,96,40),(224,160,72),(255,216,128),(255,240,184)]; c.draw([(0,0,1),(16,0,1),(16,5,1),(14,7,1),(12,5.4,1),(10,8,1),(7,6,1),(5,8.4,1),(3,6,1),(0,7,1)],e,k=.9); c.ink([(5,1),(6.4,3.4),(4.8,5)],e[0],.5); c.ink([(11,1),(10,3),(12,4.6)],e[0],.5); c.rect(0,0,16,1,[LN]); o,p=c.done(False); m=o>0; m2=np.zeros_like(m); m2[1:]=m[:-1]; o=o.copy(); o[m2&~m]=1; o[0]=1; o[1:7,0]=o[1:7,15]=1; return o,p      # every board falls by itself, so each has its own line
     if k>=6:
-        for x in(-.17,4.83,10.83): c.draw([(x+.4,16,1),(x+2.67,3.4,1),(x+4.95,16,1)],[STL[1],STL[1],STL[2],STL[3],STL[4]],k=1.2); c.rect(x,14,x+5.4,16,[STL[0]])
-        o,p=c.done(False); o=o.copy(); o[13]=1; m=o>0; q=np.pad(m,((1,1),(0,0))); w=np.pad(m,((0,0),(1,1)),mode='wrap'); o[~m&(q[2:]|q[:-2]|w[:,2:]|w[:,:-2])]=1; return o,p      # a black line round every spike, carried on into the next block
+        # two spikes to a block, dot by dot: both alike, eight dots apart, so the row stays even from block to block
+        P=["...kk...","...kk...","..kwmk..","..kwmk..","..kwmk..",".kwlmdk.",".kwlmdk.",".kwlmdk.","kwllmddk","kwllmddk","kwllmddk","kkkkkkkk","dddddddd"]
+        q=[LN,STL[1],STL[2],STL[3],STL[4]]; o=np.zeros((16,16),int)
+        for y,row in enumerate(P):
+            for x in range(16): o[y+3,x]=".kdmlw".index(row[x%8])
+        return o,q
     return c.done(False)
 class Soft(Clay):
     """decoration: it is not there to be touched, so it has a coloured line instead of a black one, and paler colours"""

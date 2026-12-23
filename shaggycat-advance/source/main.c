@@ -267,7 +267,7 @@ static void glass(int o) { REG_BLDCNT = o ? 0x3e41 : 0; REG_BLDALPHA = BLA[theme
 static void doiris(int out) {
     REG_WININ = 0x3f; REG_WINOUT = 0x20; REG_WIN0V = 160; REG_WIN0H = 0; REG_BLDCNT = 0x00ff; REG_BLDY = 16; REG_WINOUT = 0x20;
     u16 dc = REG_DISPCNT; skyon = 1;
-    for (int i = 0; i <= 26; i++) { iris = (out ? 26 - i : i) * 10; REG_WININ = 0x1f; if (i == 1) REG_DISPCNT = dc | WIN0_ON; view(catframe(), 0); frame(); }
+    for (int i = 0; i <= 26; i++) { iris = (out ? 26 - i : i) * 10; if (dead) tick++; REG_WININ = 0x1f; if (i == 1) REG_DISPCNT = dc | WIN0_ON; view(dead ? -1 : catframe(), 0); frame(); }      // a beaten cat has fallen away: only the circle closes
     if (out) { bright(0); skyon = 0; frame(); frame(); REG_DISPCNT = 0; } else { REG_DISPCNT = dc & ~WIN0_ON; glass(1); }
     iris = -1;
 }
@@ -281,6 +281,7 @@ static void load(void) {
     for (const u8 *p = STAGES[stage].foes; *p != 255; p += 3) if (p[2] < 20) loadgroup(foeg(p[2]));
     lastcat = -1; coll = 1000; colr = -1000; tick = 0;
 }
+static void drift(void) { for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; if (b->t != P_NUM) b->x += b->vx; b->y += b->vy; if (b->t == P_SHARD || b->t == P_DROP) b->vy += 3; } tilt -= tilt / 8; }     // what flies about goes on flying
 int playstage(void) {                                                 // 1 won, 0 lost a life
     load(); begin(); bright(16); columns(); view(F_STAND, 0); frame();
     REG_DISPCNT = stage == BOSS ? MODE_1 | BG0_ON | BG1_ON | BG2_ON | OBJ_ON | OBJ_1D_MAP : MODE_0 | BG0_ON | BG1_ON | BG2_ON | BG3_ON | OBJ_ON | OBJ_1D_MAP;
@@ -298,9 +299,13 @@ int playstage(void) {                                                 // 1 won, 
     shake = 0;
     if (dead) {
         music(M_NONE); hearts = 0; sfx(S_HURT); 
-        for (int i = 0; i < 16; i++) { view(F_HURT, 0); frame(); }
-        if (dead == 1) { vy = -64; while (Y < 190) { if (vy < 60) vy += 4; py += vy; Y = py >> 4; view(F_FLOP + (tick++ >> 3 & 1), 0); frame(); } }
-        wait(24); Y = 100; doiris(1); return 0;
+        if (dead == 1) {                                              // a short hop, then all the way down and out of the picture
+            for (int i = 0; i < 8; i++) { view(F_HURT, 0); frame(); }
+            vy = -56;
+        }
+        while (Y - camy < 180) { if (vy < 72) vy += 4; py += vy; Y = py >> 4; tick++; drift(); view(F_FLOP + (tick >> 3 & 1), 0); frame(); }
+        for (int i = 0; i < 24; i++) { tick++; drift(); view(-1, 0); frame(); }
+        Y = camy + 140; doiris(1); return 0;
     }
     music(M_CLEAR);
     for (int i = 0; i < 90; i++) { tick++; chn = 0; if (i % 14 == 0) spark(P_STAR, X - 10 + (rnd() & 31), Y - 20 + (rnd() & 31), 0, -4, 24); for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; b->y += b->vy; } view(catframe(), 0); mid(56, "STAGE CLEAR!"); hide(); frame(); }
