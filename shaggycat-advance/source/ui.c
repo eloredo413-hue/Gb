@@ -31,8 +31,8 @@ void title(void) {
             t++; x += t & 1; if (lit < 16) bright(++lit);
             v += 9; drop += v; if (drop > 0) { drop = 0; v = v > 40 ? -v / 3 : 0; if (v) sfx(S_BUMP); }
             on = 0; if (t > 60 && !(t & 32)) mid(128, "PRESS START"); if (t > 60) mid(146, "SELECT FOR OPTIONS");
-            for (int i = 0; i < 5; i++) { int fx = 250 - ((t + i * 56) % 280), k = SINT[(t * 2 + i * 60) & 255] >> 5; spr(GR_FISH, t >> 3 & 3, fx, 104 + k, HF, 2); }
-            bigspr(8, 81); int b = t % 190 > 182 ? 3 : (int[]){ 0, 1, 2, 1 }[t >> 4 & 3]; if (b != big) loadbig(big = b);
+            for (int i = 0; i < 5; i++) { int a = (t / 2 + i * 51) & 255; spr(GR_FISH, t >> 3 & 3, 160 + (SINT[(a + 64) & 255] * 56 >> 8), 110 - (SINT[a] * 9 >> 8), a < 128 ? HF : 0, 2); }
+            bigspr(-13, 81); int b = t % 190 > 182 ? 3 : (int[]){ 0, 1, 2, 1 }[t >> 4 & 3]; if (b != big) loadbig(big = b);
             hide(); lines(x, 0, 1); logoat(-(drop >> 4)); frame(); save_run();
             if (t > 20 && (down & (K_START | K_A | K_SEL))) break;
         }
@@ -134,5 +134,5 @@ void ending(void) {
     music(M_END); paper(0); show(); int t = 0;
     for (int i = 0; E[i]; i++) for (int k = 0; k <= (int)strlen(E[i]); k++) { char b[2] = { E[i][k], 0 }; if (b[0]) tx(2 + k, 4 + i * 2, b); for (int w = 0; w < 3; w++) { t++; on = 0; catat_(104, 108, F_WIN + (t >> 4 & 1), 0); pages(); } }
     for (int i = 0; i < 90; i++) { t++; on = 0; catat_(104, 108, F_WIN + (t >> 4 & 1), 0); pages(); } fade_out();
-    pics(PHOTO, PHOTOP); on = 0; mid(144, "THANK YOU FOR PLAYING!"); hide(); show(); for (t = 0; t < 150 || !(down & (K_START | K_A)); t++) frame(); fade_out(); scores("GOOD KITTY!", 1);
+    pics(PHOTO, PHOTOP); on = 0; mid(150, "THANK YOU FOR PLAYING!"); hide(); show(); for (t = 0; t < 150 || !(down & (K_START | K_A)); t++) frame(); fade_out(); scores("GOOD KITTY!", 1);
 }

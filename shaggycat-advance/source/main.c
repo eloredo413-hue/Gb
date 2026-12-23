@@ -22,7 +22,7 @@ static void vblank(void) {
         DMA3COPY(oam, OAM, 256 | DMA32);
         if (paldirty) { paldirty = 0; DMA3COPY(shp, BG_COLORS, 256 | DMA32); }
         if (catp) { DMA3COPY(catp, 0x06010000 + catat * 32, 128 | DMA32); catp = 0; }
-        if (bigp) { DMA3COPY(bigp, 0x06010000 + bigat * 32, 512 | DMA32); bigp = 0; }
+        if (bigp) { DMA3COPY(bigp, 0x06010000 + bigat * 32, 1024 | DMA32); bigp = 0; }
         if (kingp) { DMA3COPY(kingp, 0x06010000 + kingat * 32, 512 | DMA32); kingp = 0; }
         if (wavep) { DMA3COPY(wavep, 0x06000000 + waveat * 32, 16 | DMA32); wavep = 0; }
         memcpy(v_hofs, r_hofs, 8); memcpy(v_vofs, r_vofs, 8); memcpy(v_reg, a_reg, sizeof a_reg); vhline = hline; vhdest = hdest; vskyv = skyv; vskyon = skyon;
@@ -58,7 +58,7 @@ static int gt[NGROUP], gp[NGROUP], npal, fontat; static int aff = 4;
 static int newpal(const u16 *p) { memcpy(pal + 256 + npal * 16, p, 32); return npal++; }
 static void vload(int at, const u32 *s, int tiles) { copy32((void *)(0x06010000 + at * 32), s, tiles * 32); }
 void loadcat(int f) { catp = CATT + f * 128; }
-void loadbig(int f) { bigp = BIGT + f * 512; }
+void loadbig(int f) { bigp = BIGT + f * 1024; }
 void loadfont(void) { npal = 0; catat = obase; obase += 16; newpal(CATP); fontat = obase; obase += FONTT_N; vload(fontat, FONTT, FONTT_N); memcpy(pal + 256 + 15 * 16, FONTP, 32); for (int i = 0; i < NGROUP; i++) gt[i] = -1; }
 int loadgroup(int g) {
     if (gt[g] >= 0) return 1;
@@ -90,8 +90,8 @@ void turned(int g, int f, int x, int y, int a) {               // a 32 x 32 spri
     o->attr0 = ((y - 16) & 255) | 0x300; o->attr1 = ((x - 16) & 511) | aff << 9 | 2 << 14; o->attr2 = (gt[g] + f * 16) | 1 << 10 | gp[g] << 12; aff++;
 }
 void catspr(int x, int y, int fl, int prio) { put(x, y, catat, 0, 2, 0, fl, prio); }
-void bigspr(int x, int y) { put(x, y, bigat, 0, 3, 1, 0, 1); }
-void bigload(void) { bigat = obase; obase += 64; npal = 2; }
+void bigspr(int x, int y) { put(x, y, bigat, 0, 3, 1, 0, 1); put(x + 64, y, bigat + 64, 0, 3, 1, 0, 1); }      // two sprites side by side
+void bigload(void) { bigat = obase; obase += 128; npal = 2; }
 void logoat(int y) { r_vofs[1] = y & 511; r_hofs[1] = 0; }
 void layer(int n, int x, int y) { r_hofs[n] = x; r_vofs[n] = y; }
 void hide(void) { for (int i = on; i < 128; i++) oam[i].attr0 = 0x200; aff = 4; }

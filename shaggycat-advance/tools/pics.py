@@ -34,16 +34,9 @@ def island_():
     for i,k in enumerate(K): sx[(se==k).all(-1)]=i+1
     return lp,op,a,ap,b,bp,I.frame(),sx,rd,at
 def photo():
-    """the photo is black and white: the floor becomes warm wood, the cat keeps its tuxedo and gets green eyes"""
-    im=Image.open(H+'/cat.jpg').convert('L'); L=np.asarray(im,float); ramp=lambda L,st:np.stack([np.interp(L,[s[0] for s in st],[s[1][k] for s in st]) for k in range(3)],-1)
-    P=[(236,130),(262,108),(300,140),(345,175),(395,165),(440,100),(462,86),(468,190),(494,240),(496,296),(530,322),(530,350),(570,343),(640,346),(740,408),(832,488),(892,590),(918,690),(926,838),(1000,825),(1120,788),(1220,728),(1270,680),(1272,580),(1300,570),(1346,620),(1354,700),(1322,762),(1240,832),(1100,900),(950,955),(880,960),(850,998),(800,1016),(640,1022),(540,1024),(512,1008),(440,1014),(398,995),(403,948),(455,935),(455,850),(430,740),(380,650),(340,600),(290,562),(254,515),(248,460),(242,340),(236,230)]
-    m=Image.new('L',im.size,0); ImageDraw.Draw(m).polygon(P,fill=255); m=np.asarray(m.filter(ImageFilter.GaussianBlur(4)),float)[...,None]/255
-    A=ramp(L,[(0,(38,18,22)),(45,(104,54,38)),(90,(176,104,60)),(140,(226,158,96)),(255,(255,226,170))])*(1-m)+ramp(L,[(0,(10,10,20)),(40,(28,30,52)),(90,(96,100,132)),(170,(206,204,222)),(230,(255,250,244)),(255,(255,255,255))])*m
-    def tint(cx,cy,rx,ry,st):
-        t=Image.new('L',im.size,0); ImageDraw.Draw(t).ellipse((cx-rx,cy-ry,cx+rx,cy+ry),fill=255); t=np.asarray(t.filter(ImageFilter.GaussianBlur(3)),float)[...,None]/255; return A*(1-t)+ramp(L,st)*t
-    for q in((351,259,24,17),(452,249,20,18)): A=tint(*q,[(0,(10,12,18)),(110,(56,120,32)),(200,(136,208,40)),(255,(192,248,72))])
-    for q in((268,190,20,42),(447,152,14,34)): A=tint(*q,[(0,(18,10,20)),(60,(110,60,72)),(150,(220,150,150)),(255,(255,214,206))])
-    im=Image.fromarray(np.clip(A,0,255).astype(np.uint8)).crop((100,30,1300,830)).resize((240,160),Image.LANCZOS).filter(ImageFilter.UnsharpMask(1,80,2)); a=np.asarray(im,float)/255; a=np.clip(a**.78*1.06,0,1)*255
+    """the real Shaggy, in the photo's own colours, a little brighter for the small screen"""
+    im=Image.open(H+'/cat.jpg').convert('RGB').crop((66,0,1729,1109)).resize((240,160),Image.LANCZOS).filter(ImageFilter.UnsharpMask(1,70,2)); a=np.asarray(im,float)/255; a=np.clip(a**.72*1.12,0,1)
+    g=a.mean(-1,keepdims=True); a=np.clip(g+(a-g)*1.35,0,1)*255
     q=Image.fromarray(a.astype(np.uint8)).quantize(220,dither=Image.Dither.FLOYDSTEINBERG); return np.asarray(q).astype(int)+1,np.array(q.getpalette()[:660]).reshape(-1,3)
 def paper():
     pt=np.full((32,32),1); paw=np.zeros((16,16),int)
