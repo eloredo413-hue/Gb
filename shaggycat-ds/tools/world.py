@@ -56,6 +56,7 @@ class World:
         s.quad([(a[0],y0,a[1]),(b[0],y0,b[1]),(b[0],y1,b[1]),(a[0],y1,a[1])],mat,fl,vis=vis,solid=solid,ks=[ks[0],ks[0],ks[1],ks[1]],uv=uv)
     def ramp(s,x0,z0,x1,z1,ya,yb,axis,top,side,base=None,fl=0,lip=None):
         """a slope from ya to yb along x or z; base: how far down its sides go"""
+        if base is not None and axis=='z' and 0<yb-base<.6: k=(yb-ya)/(z1-z0); z1+=1.6; yb+=1.6*k; base=min(base,yb)      # runs on into the ground, so no edge of it sticks out where the ground is uneven
         base=min(ya,yb) if base is None else base; h=(lambda x,z:ya+(yb-ya)*((x-x0)/(x1-x0) if axis=='x' else (z-z0)/(z1-z0))); c=[(x0,z1),(x1,z1),(x1,z0),(x0,z0)]; s.quad([(x,h(x,z),z) for x,z in c],top,fl)
         for a,b in zip(c,c[1:]+c[:1]):
             p=[(a[0],base,a[1]),(b[0],base,b[1]),(b[0],h(*b),b[1]),(a[0],h(*a),a[1])]

@@ -103,5 +103,8 @@ def anims(m):
     m.anim('climb',16,climb)
     def hang(t): b=S(t); return {'':((-86,0,0),(0,-.02,-.02)),'head':(40,0,0),'fuL':(-92,0,10),'fuR':(-92,0,-10),'fdL':(-4,0,0),'fdR':(-4,0,0),'huL':(74+10*b,0,4),'huR':(74-10*b,0,-4),'hdL':(20,0,0),'hdR':(20,0,0),**tail(36,10,14*b)}
     m.anim('hang',16,hang)
+    def slam(t):
+        g=smooth(0,.42,t)*(1-smooth(.55,.95,t)); d=smooth(.55,.95,t)              # gathers himself in the air, then drops on four stiff legs
+        return {'root':((-10*g+4*d,0,0),(0,.16*g+.02*d,0)),'hip':(-34*g-6*d,0,0),'chest':(34*g+6*d,0,0),'head':(16*g-16*d,0,0),'fuL':(-76*g-14*d,0,16*d),'fuR':(-76*g-14*d,0,-16*d),'fdL':(96*g+4*d,0,0),'fdR':(96*g+4*d,0,0),'huL':(-46*g+10*d,0,16*d),'huR':(-46*g+10*d,0,-16*d),'hdL':(78*g-6*d,0,0),'hdR':(78*g-6*d,0,0),'earL':(-26*g+14*d,0,14*d),'earR':(-26*g+14*d,0,-14*d),**tail(30*g+16*d,24*g-10*d)}
     def dive(t): return {'':((6,0,0),(0,0,0)),'head':(-10,0,0),'fuL':(-86,0,10),'fuR':(-86,0,-10),'huL':(82,0,8),'huR':(82,0,-8),'hdL':(8,0,0),'hdR':(8,0,0),'earL':(-34,0,0),'earR':(-34,0,0),**tail(-46,-16,8*S(t))}
-    m.anim('dive',6,dive)
+    m.anim('dive',6,dive); m.anim('slam',12,slam,False)

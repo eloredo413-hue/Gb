@@ -12,7 +12,7 @@
 typedef struct { int x, y, z; } V3;
 typedef struct { int m[12]; } Mtx;                      // x axis, y axis, z axis, place
 typedef struct { int nb, scale, nlists, radius, nanim, tex, polys, pad; u32 tab[]; } Model;
-typedef struct { const Model *m; s16 (*from)[12]; int anim, pos, blend, blen; } Actor;      // pos: Q8 frames
+typedef struct { const Model *m; s16 (*from)[12]; int anim, pos, blend, blen, bones; } Actor;      // pos: Q8 frames
 #define NBONE 28
 static inline int mulq(int a, int b) { return (int)(((s64)a * b) >> 12); }
 static inline int sinq(int a) { return sinLerp(a); }     // a full turn is 32768
@@ -26,7 +26,7 @@ void m_place(const Mtx *a, V3 v, V3 *o);                 // a point of the model
 void e_init(void);
 int e_tex(const void *lz, int rep);                      // rep: 1 repeat s, 2 repeat t
 int e_texmark(void); void e_texreset(int mark);
-extern int e_texused, e_palused, e_polys;               // e_polys: asked for since e_begin, back faces too; the DS keeps 2048 visible ones
+extern int e_lim, e_usep, e_usev, e_texused, e_palused, e_polys;               // e_polys: asked for since e_begin, back faces too; the DS keeps 2048 visible ones
 void e_bind(int t);                                      // -1: none
 // ---- the picture
 typedef struct { V3 eye; int yaw, pitch, tanv, shifty, shiftx, near, far; } Cam;  // tanv: tangent of half the height; shifts move the picture on the lens (Q12 of half a screen)
@@ -43,12 +43,12 @@ void e_part(const Model *m, int n);                      // list n of the model 
 void e_actor(Actor *a, int tex, const Mtx *w, int id, int alpha, int flags);
 void a_play(Actor *a, int anim, int blend);              // blend: frames the change takes
 void a_tick(Actor *a, int speed);                        // Q8
-int a_done(const Actor *a);
+int a_done(const Actor *a); void a_reset(Actor *a, int n); extern int a_grown;
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o);          // where a point of a bone is
 void e_list(const u32 *p, int words);
 void e_world(const Mtx *w);                              // set the matrix for lists of our own
 void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id);       // facing the camera; dots of the bound texture
-void e_vtx(int x, int y, int z);
+void e_vtx(int x, int y, int z); void e_shadow(V3 p, int r, int h, int alpha, int id);
 int e_seen(V3 p, int r);                                 // sphere against the picture; returns depth or 0
 void e_end(void);
 void gx_wait(void);

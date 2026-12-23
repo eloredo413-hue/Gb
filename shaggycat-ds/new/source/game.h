@@ -26,7 +26,7 @@ typedef struct {
     int power, mega, item, warp, warpt, drop, posth, end, bounds0, bounds1, hidden, stomps;
     int cam, camy, look, timer, tick, tsub, check, shake;
     int khp, kx, ky, kv, kd, kt, kinv, kjump, kthrow, tilt, tiltv, squash, kdizzy;
-    int next; unsigned seed; struct { short c, r; unsigned char t; } cr[6];
+    int next; unsigned seed; struct { short c, r; unsigned char t; } cr[6], bump[4];      // planks that fall, boxes that were hit
     Ent ent[NE]; Mover mov[2];
 } Game;
 extern Game g; extern Bit bit[NB]; extern unsigned char map[336 * ROWS]; extern const Stage STAGES[NSTAGE]; extern const unsigned short KINDS[NKIND];

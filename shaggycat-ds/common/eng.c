@@ -41,9 +41,10 @@ int e_texmark(void) { marks[nmark].n = ntex; marks[nmark].at = e_texused; marks[
 void e_texreset(int m) { ntex = marks[m].n; e_texused = marks[m].at; e_palused = marks[m].pat; nmark = m + 1; bound = -2; }
 int e_tex(const void *lz, int rep) {
     static const u8 bpp[8] = { 0, 8, 2, 4, 8, 2, 8, 16 };
-    int n = lzsize(lz); u8 *b = malloc(n + 4); if (!b) return -1;
+    int n = lzsize(lz); u8 *b = malloc(n + 4); if (!b) return -1; gx_wait();
     unlz(lz, b); DC_FlushRange(b, n);
     u16 *h = (u16 *)b; int w = h[0], hh = h[1], fmt = h[2] & 7, key = h[2] >> 3 & 1, nc = h[3], len = w * hh * bpp[fmt] / 8;
+    if (e_texused + len > 262144) { free(b); return -1; }
     u16 *pal = h + 6; u8 *px = (u8 *)pal + ((nc * 2 + 3) & ~3);
     vramSetBankA(VRAM_A_LCD); vramSetBankB(VRAM_B_LCD); vramSetBankE(VRAM_E_LCD);
     dmaCopyWords(3, px, (u8 *)VRAM_A + e_texused, len);
@@ -69,7 +70,8 @@ void m_scale(Mtx *o, int sx, int sy, int sz) { for (int i = 0; i < 3; i++) { o->
 void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mulq(v.x, m[0]) + mulq(v.y, m[3]) + mulq(v.z, m[6]); o->y = m[10] + mulq(v.x, m[1]) + mulq(v.y, m[4]) + mulq(v.z, m[7]); o->z = m[11] + mulq(v.x, m[2]) + mulq(v.y, m[5]) + mulq(v.z, m[8]); }
 // ------------------------------------------------------------------ the picture
 static u32 nrm10(int x, int y, int z) { int l = sqrt32(x * x + y * y + z * z); if (l < 1) l = 1; return ((x * 511 / l) & 1023) | ((y * 511 / l) & 1023) << 10 | ((z * 511 / l) & 1023) << 20; }
-void e_light(int slot, int x, int y, int z, u32 rgb) { gx_wait(); GFX_LIGHT_VECTOR = nrm10(x, y, z) | slot << 30; GFX_LIGHT_COLOR = COL5(rgb) | slot << 30; }
+// the DS turns a light by the matrix in force when it is set: back to the camera first, or it turns with whatever was drawn last
+void e_light(int slot, int x, int y, int z, u32 rgb) { gx_wait(); MATRIX_RESTORE = 0; GFX_LIGHT_VECTOR = nrm10(x, y, z) | slot << 30; GFX_LIGHT_COLOR = COL5(rgb) | slot << 30; }
 void e_amb(u32 d, u32 a) { gx_wait(); GFX_DIFFUSE_AMBIENT = COL5(d) | BIT(15) | COL5(a) << 16; GFX_SPECULAR_EMISSION = 0; }
 void e_toon(const u16 *t) { for (int i = 0; i < 32; i++) GFX_TOON_TABLE[i] = t[i]; }
 void e_edges(const u16 *c) { for (int i = 0; i < 8; i++) GFX_EDGE_TABLE[i] = c[i]; }
@@ -100,7 +102,8 @@ void e_begin(void) {
     MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = b; MATRIX_LOAD4x4 = 0;
     MATRIX_CONTROL = GL_MODELVIEW; load43(camrot.m); MATRIX_STORE = 0;
 }
-void e_end(void) { gx_wait(); GFX_FLUSH = GL_WBUFFERING | GL_TRANS_MANUALSORT; }
+int e_lim = 3600, e_usep, e_usev;                                         // how much may be asked for: follows what the DS could really keep (2048 faces, 6144 corners)
+void e_end(void) { gx_wait(); while (GFX_STATUS & BIT(27)); int p = GFX_POLYGON_RAM_USAGE, v = GFX_VERTEX_RAM_USAGE; if (p > 1880 || v > 5600) e_lim = MAX(1200, MIN(e_lim, e_polys) * 15 / 16); else if (p < 1700 && v < 5100 && e_lim < e_polys + 400) e_lim += 20; e_usep = p; e_usev = v; GFX_FLUSH = GL_WBUFFERING | GL_TRANS_MANUALSORT; }
 void e_poly(int alpha, int id, int fl) {
     gx_wait(); GFX_POLY_FORMAT = (fl & F_FLAT ? 0 : POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1) | (fl & F_TWO ? POLY_CULL_NONE : fl & F_MIRROR ? POLY_CULL_FRONT : POLY_CULL_BACK) | (fl & F_FOG && fogon ? POLY_FOG : 0) | POLY_ALPHA(alpha) | POLY_ID(id) | (alpha < 31 ? 0 : 1 << 11);
 }
@@ -122,9 +125,12 @@ static ITCM_CODE ARM_CODE void getpose(const Actor *a, s16 *o) {
     for (int i = 0; i < len; i++) o[i] = p[i] + ((q[i] - p[i]) * k >> 8);
     if (a->blend > 0 && a->from) { const s16 *z = a->from[0]; int w = a->blend * 256 / a->blen; for (int i = 0; i < len; i++) o[i] += (z[i] - o[i]) * w >> 8; }
 }
+int a_grown;
+void a_reset(Actor *a, int n) { for (; n--; a++) { s16 (*f)[12] = a->from; memset(a, 0, sizeof *a); a->from = f; } }
 void a_play(Actor *a, int anim, int blend) {
     if (a->anim == anim) return;
-    if (!a->from) a->from = calloc(a->m->nb, 24);
+    if (!a->from) a->from = calloc(NBONE, 24);            // room for any model: an actor may become somebody else
+    if (a->bones != a->m->nb) { if (a->bones && a->bones < a->m->nb) a_grown++; if (a->bones) blend = 0; a->bones = a->m->nb; }
     if (blend && a->from) { getpose(a, pose[0]); memcpy(a->from, pose, a->m->nb * 24); }
     a->anim = anim; a->pos = 0; a->blend = a->blen = blend;
 }
@@ -157,6 +163,16 @@ void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col
     GFX_COLOR = COL5(col); GFX_BEGIN = GL_QUADS;
     GFX_TEX_COORD = TEXTURE_PACK(u0 << 4, v1 << 4); e_vtx(-2048, -2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u1 << 4, v1 << 4); e_vtx(2048, -2048, 0);
     GFX_TEX_COORD = TEXTURE_PACK(u1 << 4, v0 << 4); e_vtx(2048, 2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u0 << 4, v0 << 4); e_vtx(-2048, 2048, 0);
+}
+// ------------------------------------------------------------------ shadows: a drum round the floor; the DS darkens what lies inside it, so ledges, slopes and steps all come out right
+static void drum(void) {
+    static const s16 C[9][2] = { { 4096, 0 }, { 2896, 2896 }, { 0, 4096 }, { -2896, 2896 }, { -4096, 0 }, { -2896, -2896 }, { 0, -4096 }, { 2896, -2896 }, { 4096, 0 } };
+    GFX_COLOR = 0; GFX_BEGIN = GL_QUAD_STRIP; for (int i = 0; i < 9; i++) { e_vtx(C[i][0], -4096, C[i][1]); e_vtx(C[i][0], 4096, C[i][1]); }
+    GFX_BEGIN = GL_QUADS; for (int i = 1; i < 7; i += 2) { const s16 *a = C[0], *b = C[i], *c = C[i + 1], *d = C[i + 2]; if (i == 7) d = C[0]; e_vtx(a[0], 4096, a[1]); e_vtx(d[0], 4096, d[1]); e_vtx(c[0], 4096, c[1]); e_vtx(b[0], 4096, b[1]); e_vtx(b[0], -4096, b[1]); e_vtx(c[0], -4096, c[1]); e_vtx(d[0], -4096, d[1]); e_vtx(a[0], -4096, a[1]); }
+}
+void e_shadow(V3 p, int r, int h, int alpha, int id) {    // r: how wide, h: how far above and below p; id: of the one who casts it, he stays bright
+    Mtx m = { { r, 0, 0, 0, h, 0, 0, 0, r, p.x, p.y, p.z } }; e_bind(-1); e_world(&m); 
+    GFX_POLY_FORMAT = 3 << 4 | POLY_CULL_FRONT | POLY_ALPHA(alpha) | POLY_ID(0); drum(); GFX_POLY_FORMAT = 3 << 4 | POLY_CULL_BACK | POLY_ALPHA(alpha) | POLY_ID(id); drum(); e_polys += 14;
 }
 // ------------------------------------------------------------------ the machine
 void (*e_hook)(void);

@@ -188,7 +188,7 @@ static void inair(void) {
         int pole = hitpole;
         if (pole >= 0 && a == A_AIR && g.tm > 5 && s) { const Cyl *c = CY + pole; g.pole = pole; g.x = x; g.z = z; g.y = CL(y, c->y0, c->y1 - U(.5)); g.vx = g.vy = g.vz = 0; g.face = at2(c->x - x, c->z - z); act(A_POLE); sfx(S_WALL); return; }
         const Poly *p; int o = -1, f = floor_at(x, g.y + U(.3), z, &p), b = boxfloor(x, g.y + U(.3), z, &o); if (b > f) f = b, p = 0; else o = -1; g.floory = f;
-        if (g.vy > 0) { int c = ceil_at(x, g.y + U(.6), z); if (y + TALL > c) { y = c - TALL; g.vy = -60; sfx(S_BUMP); for (Bx *q = bx; q < bx + nbx; q++) if (x > q->x0 && x < q->x1 && z > q->z0 && z < q->z1 && ABS_(q->y0 - c) < 200) ob[q->o].on = 2; } }
+        if (g.vy > 0) { int c = ceil_at(x, g.y + U(.6), z); if (y + TALL > c) { y = c - TALL; g.vy = -60; sfx(S_BUMP); for (Bx *q = bx; q < bx + nbx; q++) if (x > q->x0 && x < q->x1 && z > q->z0 && z < q->z1 && ABS_(q->y0 - c) < 200 && q->o >= 0) ob[q->o].on = 2; } }
         if (y <= f && g.vy <= 0) {
             g.x = x; g.z = z; g.y = f; g.fl = p; g.rideo = o; if (o >= 0 && g.act == A_POUND) ob[o].on = 3;
             if (g.act == A_POUND) { act(A_POUNDL); g.ground = 1; g.landt = 0; g.vx = g.vz = g.vy = g.spd = 0; g.shake = 8; sfx(S_BOOM); spark(P_RING, g.x, g.y + U(.1), g.z, 1, 0); spark(P_DUST, g.x, g.y + U(.1), g.z, 6, 0); smash(U(1.7)); return; }
@@ -290,7 +290,8 @@ static void things(void) {
             if (t == O_CRUMB) { if (g.rideo == i && !o->st) o->st = 1, sfx(S_CRACK); if (o->st) o->tm++; if (o->tm > 22) { o->vy -= G_; o->y += o->vy; if (o->tm > 100) o->st = o->tm = 0, o->vy = 0, o->y = o->hy; if (o->tm > 26) continue; } addbx(o->x, o->y - U(.4), o->z, U(1), U(.4), U(1), i); continue; }
             addbx(o->x, o->y, o->z, U(.55), U(1.1), U(.55), i);
             if (t == O_CRATE && ((g.swipe > 3 && d < U(1.6) && ABS_(dy) < U(1.3)) || o->on == 3 || o->on == 2 || (g.act == A_DIVE && d < U(1.3) && ABS_(dy) < U(1.1)) || (g.mega && d < U(2.4) && ABS_(dy) < U(2)))) breakit(o), nbx--;
-            if (t == O_BOX && o->on >= 2) { o->t = O_USED; o->on = 0; sfx(S_ITEM); if (o->b == 2) newobj(O_MILK, o->x, o->y + U(1.1), o->z); else if (o->b == 3) newobj(O_TUNA, o->x, o->y + U(1.1), o->z); else if (o->b == 1) appear(1, o->x, o->y + U(2.3), o->z); else pop(o); } continue;
+            if (t == O_USED && o->tm) o->tm--;
+            if (t == O_BOX && o->on >= 2) { o->t = O_USED; o->tm = 8; o->on = 0; spark(P_STAR, o->x, o->y + U(.6), o->z, 5, 0); sfx(S_ITEM); if (o->b == 2) newobj(O_MILK, o->x, o->y + U(1.1), o->z); else if (o->b == 3) newobj(O_TUNA, o->x, o->y + U(1.1), o->z); else if (o->b == 1) appear(1, o->x, o->y + U(2.3), o->z); else pop(o); } continue;
         }
         if (t == O_POP) { o->tm++; o->vy -= G_; o->x += o->a; o->z += o->b; int f = floor_at(o->x, o->y + U(.6), o->z, 0); o->y += o->vy; if (o->y < f + U(.4) && o->vy < 0) o->y = f + U(.4), o->vy = -o->vy / 2, o->a /= 2, o->b /= 2; if ((o->tm > 12 && d < U(1.3) && ABS_(dy) < U(1.7)) || o->tm > 240) { if (o->tm <= 240) { fishy(1); if (g.hp < 5 && !(g.fish % 5)) g.hp++; sfx(S_FISH); spark(P_STAR, o->x, o->y, o->z, 2, 0); } o->t = O_NONE; } continue; }
         int touch = d < U(.95) + (g.mega ? U(.8) : 0) && dy < U(1.5) + (g.mega ? U(1.2) : 0) && dy > -U(.9);

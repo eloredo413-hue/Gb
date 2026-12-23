@@ -61,18 +61,63 @@ def face(at):
     import shaggy; m=Model(at); g=lambda f,s=.62:(lambda u,v:(f(u,v)-shaggy.HC)*s)
     m.surf(g(shaggy.headf),12,8,lambda P,N,A,B:shaggy.headpaint(P/.62+shaggy.HC,N,A,B),(32,32)); m.surf(g(limb([(.215,1.20,.42),(.245,1.36,.42),(.285,1.53,.40)],[(.145,.075),(.095,.05),(.008,.008)],ref=(-.15,0,1))),5,2,plain('3b3868'),(8,8),twin=True)
     m.surf(g(lambda u,v:shaggy.HC+(shaggy.headf(u,v)-shaggy.HC)*1.012),2,3,lambda P,N,A,B:shaggy.eyepaint('open')(P/.62+shaggy.HC,N,A,B),(24,24),sym=False,twin=True,cols=np.linspace(.018,.158,3),rows=np.linspace(.36,.70,4)); return m
-def crate(at): m=Model(at); m.box((0,.5,0),(1,1,1),framed(when(planks('d89048','a86028',4,nail=False),lambda P,N,A,B:np.abs(A-B)<.10,'f0b060'),'f0b060',.13),(24,24)); return m
-def boxq(at,used=0):
-    m=Model(at); a,b,l=('ffc028','fff098','b86008') if not used else ('b08060','c89878','684038')
-    def paw(P,N,A,B):
-        c=np.broadcast_to(rgb(a),P.shape).copy(); e=np.maximum(np.abs(A-.5),np.abs(B-.5)); c=over(c,e>.42,rgb(l)); c=over(c,(e>.42)&((A+B)>1.06)==0,c) if 0 else c; c=over(c,(np.abs(np.abs(A-.5)-.36)<.03)&(np.abs(np.abs(B-.5)-.36)<.03),rgb(l))
-        if not used:
-            q=((A-.5)/.17)**2+((B-.38)/.14)**2<1
-            for x,y in((.27,.54),(.41,.68),(.59,.68),(.73,.54)): q|=((A-x)/.075)**2+((B-y)/.09)**2<1
-            c=over(c,q,rgb('903810'))
+def crates(at): return crate(at,1)
+def crate(at,small=0):
+    """boards in a nailed frame with a brace across"""
+    a,b,ln,hi,fr=[rgb(x) for x in('d08840','a86428','4c2410','f0b468','e8a450')]
+    def p(P,N,A,B):
+        if small:
+            k=np.floor(A*4); c=a+(b-a)*(hash2(k,k*0,3)*.5)[...,None]; c=over(c,(A*4%1)<.25,mix(b,ln,.3)); d=np.abs(A-B); c=over(c,d<.17,ln); c=over(c,d<.105,hi); e=np.maximum(np.abs(A-.5),np.abs(B-.5)); up=(B-.5>=np.abs(A-.5))|(.5-A>=np.abs(B-.5)); c=over(c,e>.315,ln); c=over(c,e>.376,fr); return over(over(c,(e>.43)&up,mix(hi,(1,1,1),.3)),(e>.43)&~up,b)
+        k=np.floor(A*5); g=A*5%1; c=a+(b-a)*(hash2(k,k*0,3)*.6)[...,None]; c=over(c,strokes(B,A,5,26,.86,2),b); c=over(c,g<.09,ln); c=over(c,(g>.09)&(g<.20),hi)
+        d=np.abs(A-B); c=over(c,d<.135,ln); c=over(c,d<.105,fr); c=over(c,(A-B>-.105)&(A-B<-.07),hi); c=over(c,(A-B<.105)&(A-B>.06),b)
+        e=np.maximum(np.abs(A-.5),np.abs(B-.5)); c=over(c,e>.325,ln); c=over(c,e>.355,fr); c=over(c,(e>.355)&strokes(A+B,A-B,9,22,.88,4),mix(fr,b,.6)); up=(B-.5>=np.abs(A-.5)); lf=(.5-A>=np.abs(B-.5)); c=over(c,(e>.455)&(up|lf),mix(hi,(1,1,1),.35)); c=over(c,(e>.455)&~(up|lf),b)
+        for x in(.09,.91):
+            for y in(.09,.91): r=np.hypot(A-x,B-y); c=over(c,r<.040,ln); c=over(c,np.hypot(A-x+.01,B-y-.01)<.017,rgb('e8e0f0'))
         return c
-    m.box((0,.5,0),(1,1,1),paw,(24,24),paints={'t':flat(b)}); return m
+    m=Model(at); m.box((0,.5,0),(1,1,1),p,(16,16) if small else (32,32)); return m
+def boxq(at,used=0,small=0):
+    """a gold block with bevelled edges, a sunken panel with a raised paw, and a stud in every corner; used: dull bronze, empty and dented"""
+    m=Model(at); G=[rgb(x) for x in(('ffc020','ffe878','e08808','8c4808','fff8c8') if not used else ('a87c58','c8a07c','80583c','4c3024','d8b898'))]; a,hi,lo,ink,wh=G
+    def front(P,N,A,B):
+        t=np.clip(B,0,1)[...,None]; c=a+(hi-a)*np.clip(t*1.3-.55,0,1)+(lo-a)*np.clip(.42-t,0,1); x,y=np.abs(A-.5),np.abs(B-.5); e=np.maximum(x,y); r=np.maximum(np.maximum(x,y),(x+y)*.80)
+        c=over(c,(r>.335)&(r<.375),ink); c=over(c,(r>.300)&(r<=.335)&(A-B<0.0),lo); c=over(c,(r>.300)&(r<=.335)&(A-B>=0.0),hi)       # the rim of the panel: shade above, light below
+        for sx in(.085,.915):
+            for sy in(.085,.915): d=np.hypot(A-sx,B-sy); c=over(c,d<.052,ink); c=over(c,d<.036,hi); c=over(c,np.hypot(A-sx+.012,B-sy-.012)<.016,wh)
+        def paw(ox,oy,k=1.):
+            q=((A-.5-ox)/(.155*k))**2+((B-.40-oy)/(.120*k))**2<1; q|=(((A-.5-ox)/(.10*k))**2+((B-.345-oy)/(.09*k))**2<1)
+            for x_,y_ in((.315,.535),(.430,.640),(.570,.640),(.685,.535)): q|=((A-x_-ox)/(.058*k))**2+((B-y_-oy)/(.076*k))**2<1
+            return q
+        if not used: c=over(c,paw(.016,-.022,1.16),ink); c=over(c,paw(0,0,1.10),rgb('a03c08')); c=over(c,paw(0,0,.92),rgb('ffffff')); c=over(c,paw(0,0,.92)&(B<.42),rgb('ffe0a8')); c=over(c,paw(0,0,.92)&(B<.32),rgb('f8b868'))
+        else: c=over(c,paw(0,0,1.0),lo); c=over(c,paw(.012,-.016,.86),mix(a,lo,.5)); c=over(c,(np.abs(A-.74-.05*sin(B*30))<.012)&(B>.66)&(B<.86),ink)
+        return c
+    def front_s(P,N,A,B):                                                    # for the 2.5D game, where a block is 16 dots wide: few bold shapes
+        t=np.clip(B,0,1)[...,None]; c=a+(hi-a)*np.clip(t*1.5-.7,0,1)+(lo-a)*np.clip(.36-t,0,1); x,y=np.abs(A-.5),np.abs(B-.5); c=over(c,(np.abs(x-.43)<.036)&(np.abs(y-.43)<.036),ink)
+        def paw(k,oy=0):
+            q=((A-.5)/(.205*k))**2+((B-.33-oy)/(.165*k))**2<1
+            for x_,y_ in((.215,.55),(.395,.735),(.605,.735),(.785,.55)): q|=((A-x_)/(.075*k*(1.12 if k>1 else 1)))**2+((B-y_-oy)/(.100*k*(1.05 if k>1 else 1)))**2<1
+            return q
+        if used: return over(c,paw(1.),lo)
+        c=over(c,paw(1.38),rgb('a84408')); c=over(c,paw(1.),rgb('ffffff')); return over(c,paw(1.)&(B<.27),rgb('ffd890'))
+    def side_(P,N,A,B): c=a+(lo-a)*np.clip(.9-B*.9,0,1)[...,None]; x,y=np.abs(A-.5),np.abs(B-.5); r=np.maximum(np.maximum(x,y),(x+y)*.80); c=over(c,(r>.335)&(r<.375),ink); return over(c,r<.30,mix(a,lo,.6))
+    def top(P,N,A,B): x,y=np.abs(A-.5),np.abs(B-.5); r=np.maximum(np.maximum(x,y),(x+y)*.80); c=np.broadcast_to(hi,P.shape).copy(); c=over(c,(r>.335)&(r<.375),mix(ink,a,.4)); return over(c,r<.30,mix(hi,a,.5))
+    d=.065; i=.5-d; sh={}; FR=dict(f=((1,0,0),(0,1,0),(0,0,1)),r=((0,0,-1),(0,1,0),(1,0,0)),b=((-1,0,0),(0,1,0),(0,0,-1)),l=((0,0,1),(0,1,0),(-1,0,0)),t=((1,0,0),(0,0,-1),(0,1,0)),d=((1,0,0),(0,0,1),(0,-1,0)))
+    for k,(X,Y,Z) in FR.items():
+        X,Y,Z=V(*X),V(*Y),V(*Z); o=V(0,.5,0)+Z*.5; q=[o+X*i*u+Y*i*v for u,v in((-1,-1),(1,-1),(1,1),(-1,1))]; g=k if k in 'ft' else 's'; sh[g]=m.face(q,dict(f=front_s if small else front,t=top).get(g,side_),((14,14) if small else (36,36)) if g=='f' else (12,12),share=sh.get(g))
+    bev=lambda c:(lambda P,N,A,B:over(np.broadcast_to(rgb(c),P.shape).copy(),(A<.0),ink)); C_=V(0,.5,0); LT,MD,DK=mix(hi,wh,.6),a,mix(lo,ink,.35)
+    for z in(1,-1):
+        for s_ in(1,-1):
+            for ax in range(3 if z>0 else 3):                               # twelve edges
+                if ax==0: q=[(-i*s_,s_*i,z*.5),(i*s_,s_*i,z*.5),(i*s_,s_*.5,z*i),(-i*s_,s_*.5,z*i)]; col=LT if s_>0 else DK
+                elif ax==1: q=[(s_*i,-i*s_,z*.5),(s_*.5,-i*s_,z*i),(s_*.5,i*s_,z*i),(s_*i,i*s_,z*.5)]; col=LT if s_<0 else DK
+                else: q=[(z*.5,s_*i,i*s_*z),(z*.5,s_*i,-i*s_*z),(z*i,s_*.5,-i*s_*z),(z*i,s_*.5,i*s_*z)]; col=LT if s_>0 else DK
+                P=[np.array(p) for p in q]; n=np.cross(P[1]-P[0],P[2]-P[0]); P=P if n@sum(P)>0 else P[::-1]; key='LT' if col is LT else 'DK'; sh[key]=m.face([p+C_ for p in P],(lambda c:lambda P,N,A,B:np.broadcast_to(c,P.shape).copy())(col),(4,4),share=sh.get(key))
+    for x in(1,-1):
+        for y in(1,-1):
+            for z in(1,-1): P=[np.array(p,float) for p in((x*i,y*i,z*.5),(x*.5,y*i,z*i),(x*i,y*.5,z*i))]; P=P if np.cross(P[1]-P[0],P[2]-P[0])@sum(P)>0 else P[::-1]; m.face([P[0]+C_,P[1]+C_,P[2]+C_,P[2]+C_],None,(4,4),share=sh['LT' if y>0 else 'DK'])
+    return m
 def used(at): return boxq(at,1)
+def boxs(at): return boxq(at,0,1)
+def useds(at): return boxq(at,1,1)
 def carton(at):
     m=Model(at); p=when(coat('c89058','dca870','946038',10,3,.9),lambda P,N,A,B:np.abs(A-.5)<.07,'e8c890'); m.box((0,.42,0),(1.36,.84,1.0),p,(32,24),skip='td'); m.surf(lambda u,v:np.stack(np.broadcast_arrays((np.asarray(u)-.5)*1.36,.84-.42*np.asarray(v),.5-1.0*np.asarray(v)),-1),1,1,flat('4a2c20'),(8,8),sym=False,hard=True)
     q=coat('dca870','ecc088','a87040',8,3,.9); sh=None
@@ -98,7 +143,7 @@ def board(at): m=Model(at); m.box((0,-.13,0),(2,.26,1.5),planks('e0a058','b06c30
 def crumb(at): m=Model(at); m.box((0,-.11,0),(1,.22,1.5),planks('c08858','885030',1),(16,8),paints={'t':when(planks('d8a470','a06c40',3),lambda P,N,A,B:(np.abs(A-.5-.18*sin(B*9))<.05),'4a2818')}); return m
 def cloudp(at): m=Model(at); [m.surf(ball(c,r),8,5,plain('ffffff','c8dcf8'),(8,8)) for c,r in(((0,0,0),(.6,.34,.4)),((-.55,-.08,0),(.4,.24,.32)),((.55,-.08,0),(.42,.26,.32)))]; return m
 def key(at): return fish(at)
-ITEMS='fish gold milk yarn tuna bell basket face crate boxq used carton post spring cheese spikes board crumb'.split()
+ITEMS='fish gold milk yarn tuna bell basket face crate boxq used carton post spring cheese spikes board crumb'.split(); SMALL='boxs useds crates'.split()
 # ------------------------------------------------------------------ scenery. World 0: the house
 def sofa(at):
     m=Model(at); p=coat('4878c8','78a8f0','2c4888',24,5,.88); c=coat('6090e0','90c0ff','3858a0',16,4,.88); m.box((0,.55,-.1),(3.6,.7,1.5),p,(32,16),skip='d'); m.box((0,1.35,-.70),(3.6,1.5,.5),p,(32,16),skip='d',top=.96); sh=None
@@ -131,9 +176,13 @@ def sunflower(at):
     q=lambda P,N,A,B:(lambda r,a:over(over(np.broadcast_to(rgb('ffc820'),P.shape).copy(),(a%1)<.14,rgb('d88810')),r<.30,rgb('784018')))(np.hypot(P[...,0],P[...,1]-1.85),np.arctan2(P[...,0],P[...,1]-1.85)/(2*pi)*11+5)
     m.surf(moved(lathe([(.01,.10),(.28,.12),(.56,.04),(.56,-.02),(.01,-.06)]),rot(84),(0,1.85,.10)),11,4,q,(40,40),sym=False); return m
 def fence(at): m=Model(at); w=plain('fff8f0','c0c0e0'); [m.box((x,.55,0),(.24,1.1,.10),w,(8,16),skip='d') for x in(-.75,-.25,.25,.75)]; [m.box((0,y,-.07),(2.0,.13,.06),w,(16,4),skip='d') for y in(.35,.8)]; return m
+def snowroof(P,N,A,B):
+    """tiles along the eaves, thick snow above them with a scalloped edge and soft drifts"""
+    e=.20+.055*sin(A*31)+.035*sin(A*13+1); c=tiles('b04838','d87058','702030')(P,N,A,B); t=np.clip((B-e)/(1-e),0,1); s=rgb('c8dcf8')+(rgb('ffffff')-rgb('c8dcf8'))*np.clip(t*2.2+.15*sin(A*19+B*9),0,1)[...,None]
+    s=over(s,(np.abs(B-.52-.05*sin(A*17+2))<.022)&(sin(A*23)>-.1),rgb('dce8fc')); s=over(s,(np.abs(B-.76-.04*sin(A*14))<.020)&(sin(A*17+1)>.1),rgb('dce8fc')); c=over(c,B>e-.05,rgb('6c2c48')); return over(over(c,B>e,s),(B>e)&(B<e+.05),rgb('9cb8e8'))
 def cottage(at,wall='fff0d0',roof=('e04838','ff8860','901c30'),snow=False):
     m=Model(at); W=coat(wall,'ffffff',mix(rgb(wall),rgb('8060a0'),.25),14,6,.92); f=when(panes(W,((.12,.38,.36,.72),(.64,.38,.88,.72)),lit='ffe078' if snow else None),lambda P,N,A,B:(np.abs(A-.5)<.09)&(B<.62),'8c4828'); m.box((0,1.4,0),(4,2.8,3),W,(24,24),paints={'f':f,'r':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None),'l':panes(W,((.3,.4,.7,.72),),lit='ffe078' if snow else None)},skip='td')
-    R=plain('ffffff','b8c8f0') if snow else tiles(*roof); Q=[(-2.4,2.6,1.9),(2.4,2.6,1.9),(2.4,4.5,0),(-2.4,4.5,0)]; sh=m.face(Q,R,(48,32)); m.face([(-a,b,-c) for a,b,c in Q],R,(48,32),share=sh); 
+    R=snowroof if snow else tiles(*roof); Q=[(-2.4,2.6,1.9),(2.4,2.6,1.9),(2.4,4.5,0),(-2.4,4.5,0)]; sh=m.face(Q,R,(48,32)); m.face([(-a,b,-c) for a,b,c in Q],R,(48,32),share=sh); 
     for s in(1,-1): m.face([(s*2.0,2.8,1.7*s),(s*2.0,2.8,-1.7*s),(s*2.0,4.4,0),(s*2.0,4.4,0)],W,(16,16))
     m.box((1.2,4.3,-.6),(.55,1.5,.55),bricks('c86850','e08868','703040',2,5),(16,24),skip='d'); return m
 def shroom(at): m=Model(at); m.surf(limb([(0,0,0),(0,.3,0),(0,.62,0)],[.24,.17,.20]),7,3,plain('fff0d8','d0b0b0'),(12,12)); m.surf(lathe([(.16,.52),(.62,.56),(.58,.78),(.36,1.0),(.01,1.08)]),10,4,when(when(plain('f04058','a02048'),lambda P,N,A,B:(noise(P,4.2,2)>.66)&(P[...,1]>.58),'fff8f0'),lambda P,N,A,B:B<.24,'f0d8c0'),(32,24)); return m
@@ -186,5 +235,6 @@ def rock(at,c=('90a0c8','c8d8f0','586898')): m=Model(at); m.surf(lambda u,v:ball
 def lamppost(at): m=Model(at); cyl(m,0,0,.3,0,.2,plain('404870'),(8,8),6); cyl(m,0,.3,2.7,0,.06,plain('505888'),(4,8),5,cap=False); m.surf(lathe([(.10,2.7),(.26,3.2)]),6,1,flat('ffe890'),(8,8)); m.surf(lathe([(.36,3.18),(.02,3.5)]),6,1,plain('ffffff','a8b8e8'),(8,8)); return m
 SCENE=[('sofa','shelf','lamp','table','plant','tv'),('tree','bush','sunflower','fence','cottage','shroom'),('chimney','tank','antenna','acunit','tower','plant'),('light','boat','barrel','shack','umbrella','bollard'),('rack','lantern','pillar','pipes','bottles','barrel'),('pine','snowman','cabin','igloo','rock','lamppost')]
 def get(n):
+    if n in SMALL: return globals()[n],'small',64,64
     if n in ITEMS: return globals()[n],'items',128,256
     t=[i for i,s in enumerate(SCENE) if n in s][0]; return globals()[n],f'scene{t}',256,128

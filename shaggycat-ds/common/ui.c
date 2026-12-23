@@ -10,8 +10,11 @@ static void glyphs(void) {
     memset(fidx, 0, 128); for (int i = 0; fstr[i]; i++) fidx[(int)fstr[i]] = i + 1;
     for (int c = 0; c < 128; c++) { fw[c] = 5; fl[c] = 0; if (!fidx[c]) continue; int a = 8, b = 0; const u8 *g = fbits + fidx[c] * 64; for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) if (g[y * 8 + x] > 1) { if (x < a) a = x; if (x > b) b = x; } if (a < 8) fl[c] = a, fw[c] = b - a + 2; }
 }
-static void vb(void) { REG_MASTER_BRIGHT = REG_MASTER_BRIGHT_SUB = fadev ? (fadev > 0 ? 1 << 14 | fadev : 2 << 14 | -fadev) : 0; if (hudf) { DC_FlushRange(oamMain.oamMemory, 1024); dmaCopyHalfWords(3, oamMain.oamMemory, OAM, 1024); dmaCopyHalfWords(3, oamSub.oamMemory, OAM_SUB, 1024); hudf = 0; }
-    DMA_CR(1) = 0; BG_PALETTE[0] = skyc[0]; DMA_SRC(1) = (u32)(skyc + 1); DMA_DEST(1) = (u32)BG_PALETTE; DMA_CR(1) = DMA_ENABLE | DMA_REPEAT | DMA_START_HBL | DMA_16_BIT | DMA_SRC_INC | DMA_DST_FIX | 1; }
+// no DMA in interrupts: the main program may be in the middle of setting one up
+ITCM_CODE static void objects(const u32 *s, vu32 *d) { for (int i = 0; i < 256; i += 4) { d[i] = s[i]; d[i + 1] = s[i + 1]; d[i + 2] = s[i + 2]; d[i + 3] = s[i + 3]; } }
+static void vb(void) { REG_MASTER_BRIGHT = REG_MASTER_BRIGHT_SUB = fadev ? (fadev > 0 ? 1 << 14 | fadev : 2 << 14 | -fadev) : 0; if (hudf) { objects((const u32 *)oamMain.oamMemory, (vu32 *)OAM); objects((const u32 *)oamSub.oamMemory, (vu32 *)OAM_SUB); hudf = 0; } BG_PALETTE[0] = skyc[0]; }
+// the sky changes its colour line by line. By interrupt: a second DMA next to the one that feeds the 3D chip can hang a real DS
+ITCM_CODE static void hb(void) { int l = REG_VCOUNT; if (l < 191) *(vu16 *)BG_PALETTE = skyc[l + 1]; }
 extern void (*e_hook)(void);
 void ui_init(const u16 *icop, const void *icot, int nico, const char *font, const u8 *bits) {
     videoSetMode(MODE_0_3D | DISPLAY_SPR_ACTIVE | DISPLAY_SPR_1D | DISPLAY_SPR_1D_SIZE_32); videoSetModeSub(MODE_5_2D | DISPLAY_BG3_ACTIVE | DISPLAY_SPR_ACTIVE | DISPLAY_SPR_1D | DISPLAY_SPR_1D_SIZE_32);
@@ -27,7 +30,7 @@ void ui_init(const u16 *icop, const void *icot, int nico, const char *font, cons
     oamInit(&oamMain, SpriteMapping_1D_32, false); oamInit(&oamSub, SpriteMapping_1D_32, false); hud_begin(); hud_end(); e_hook = vb;
 }
 // ------------------------------------------------------------------ the lower screen
-static void show(int x, int y, int w, int h) { DC_FlushRange(base, 256 * 384); for (int i = y; i < y + h; i++) dmaCopyHalfWords(3, base + i * 256 + x, sub + i * 256 + x, w * 2); }
+static void show(int x, int y, int w, int h) { gx_wait(); DC_FlushRange(base, 256 * 384); for (int i = y; i < y + h; i++) dmaCopyHalfWords(3, base + i * 256 + x, sub + i * 256 + x, w * 2); }
 void ui_panel(const void *lz) { u8 *b = malloc(lzsize(lz) + 4); unlz(lz, b); u16 *p = (u16 *)b; for (int i = 0; i < 256 * 192; i++) base[i] = p[b[512 + i]] | BIT(15); free(b); show(0, 0, 256, 192); }
 void ui_photo(const void *lz) { unlz(lz, base); show(0, 0, 256, 192); }
 void ui_clear(int x, int y, int w, int h) { show(x, y, w, h); }
@@ -57,13 +60,13 @@ void sub_icon(int i, int x, int y) { obj(&oamSub, &nsub, x, y, 1, i * 4, i); }
 void hud_text(int x, int y, const char *s, int pal) { for (int c; (c = *s & 127); s++) { if (fidx[c]) obj(&oamMain, &nobj, x - fl[c], y, 0, 255 + fidx[c], 12 + pal); x += fw[c]; } }
 void hud_end(void) { hudf = 1; }
 // ------------------------------------------------------------------ painted backgrounds: maps in the first 16 KB, then the tiles
-static int lzv(const void *s, u16 *d) { int n = lzsize(s); u16 *b = malloc(n + 4); unlz(s, b); DC_FlushRange(b, n); dmaCopyHalfWords(3, b, d, n); free(b); return n; }
+static int lzv(const void *s, u16 *d) { int n = lzsize(s); u16 *b = malloc(n + 4); unlz(s, b); DC_FlushRange(b, n); gx_wait(); dmaCopyHalfWords(3, b, d, n); free(b); return n; }
 void bg_load(const void *ft, const void *fm, const u16 *pal, const void *nt, const void *nm, const u16 *unused, const u16 *sky) {
     int nb = 1 + (lzv(ft, BG_TILE_RAM(1)) + 16383) / 16384; (void)unused; lzv(fm, BG_MAP_RAM(0)); lzv(nt, BG_TILE_RAM(nb)); lzv(nm, BG_MAP_RAM(1)); dmaCopyHalfWords(3, pal + 1, BG_PALETTE + 1, 510); bg_sky(sky);
     REG_BG3CNT = BG_TILE_BASE(1) | BG_MAP_BASE(0) | BG_COLOR_256 | BG_32x32 | BG_PRIORITY(3); REG_BG2CNT = BG_TILE_BASE(nb) | BG_MAP_BASE(1) | BG_COLOR_256 | BG_32x32 | BG_PRIORITY(2); videoBgEnable(2); videoBgEnable(3);
 }
 void bg_move(int fx, int fy, int nx, int ny) { REG_BG3HOFS = fx & 511; REG_BG3VOFS = fy; REG_BG2HOFS = nx & 511; REG_BG2VOFS = ny; }
-void bg_sky(const u16 *s) { for (int i = 0; i < 192; i++) skyc[i] = s ? s[i] : 0; skyc[192] = skyc[0]; DC_FlushRange(skyc, sizeof skyc); }
+void bg_sky(const u16 *s) { for (int i = 0; i < 192; i++) skyc[i] = s ? s[i] : 0; skyc[192] = skyc[0]; int same = 1; for (int i = 1; i < 192; i++) same &= skyc[i] == skyc[0]; irqSet(IRQ_HBLANK, hb); if (same) irqDisable(IRQ_HBLANK); else irqEnable(IRQ_HBLANK); }
 void bg_off(void) { videoBgDisable(2); videoBgDisable(3); }
 void fade(int v) { fadev = v; }
 // ------------------------------------------------------------------ saves: a file on flashcards with an SD card, otherwise the cartridge's own memory

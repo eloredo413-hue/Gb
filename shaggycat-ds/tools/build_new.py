@@ -2,7 +2,7 @@
 import sys
 from kit import *
 from lib2d import *
-import shaggy,foes,props,newstages,random
+import shaggy,foes,props,newstages,random,sprites
 O=Out(os.path.join(H,'../new/gen'))
 CK=os.path.join(H,'../build'); os.makedirs(CK,exist_ok=True)
 def cached(n,f,*src):
@@ -10,7 +10,7 @@ def cached(n,f,*src):
     if not os.path.exists(p) or os.path.getmtime(p)<t: pickle.dump(f(),open(p,'wb'))
     return pickle.load(open(p,'rb'))
 # ------------------------------------------------------------------ models
-GR=[('cat',['cat'],128,256),('foes','mouse crow robo spider dog crab puffer frog bat'.split(),256,256),('king',['king'],256,128),('items',props.ITEMS,128,256)]+[(f'scene{i}',list(s),256,128) for i,s in enumerate(props.SCENE)]
+GR=[('cat',['cat'],128,256),('foes','mouse crow robo spider dog crab puffer frog bat'.split(),256,256),('king',['king'],256,128),('items',props.ITEMS,128,256),('small',props.SMALL,64,64)]+[(f'scene{i}',list(s),256,128) for i,s in enumerate(props.SCENE)]
 def models(g):
     k,L,w,h=g; at,ms=build([shaggy.cat if n=='cat' else getattr(foes,n) if hasattr(foes,n) and k in('foes','king') else getattr(props,n) for n in L],w,h); return [(n,m.pack()) for n,m in zip(L,ms)],texture(at)
 def allmodels():
@@ -22,9 +22,13 @@ def softland(C,T):
 if __name__=='__main__':
     R=cached('models',allmodels,'kit.py','props.py','foes.py','shaggy.py'); seen=set()
     for (k,L,_,_),(ms,t) in zip(GR,R):
+        if k=='foes': continue                                            # these are drawn as sprites
         O.lz('T_'+k,t)
         for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
-    O.raw('#define NPROP 6\nstatic const u32 *const PROPS[6][6]={'+','.join('{'+','.join('M_'+(n if f'scene{i}'==[g[0] for g in GR if n in g[1]][0] else n+f'_scene{i}') for n in s)+'}' for i,s in enumerate(props.SCENE))+'};\nstatic const u8 *const T_scene[6]={'+','.join(f'T_scene{i}' for i in range(6))+'};\nstatic const u32 *const M_foe[10]={0,M_mouse,M_crow,M_robo,M_spider,M_dog,M_crab,M_puffer,M_frog,M_bat};')
+    O.raw('#define NPROP 6\nstatic const u32 *const PROPS[6][6]={'+','.join('{'+','.join('M_'+(n if f'scene{i}'==[g[0] for g in GR if n in g[1]][0] else n+f'_scene{i}') for n in s)+'}' for i,s in enumerate(props.SCENE))+'};\nstatic const u8 *const T_scene[6]={'+','.join(f'T_scene{i}' for i in range(6))+'};')
+    SP=cached('sprites',sprites.allofthem,'sprites.py','raster.c','foes.py','kit.py','shaggy.py'); rows=[]
+    for r in SP: t,(w,h,per,foot,acts,N),_=sprites.sheet(r); O.bin('SP_'+r[0],t); acts=(acts*2)[:2]; rows.append(f'{{{w},{h},{per},{foot},{N if r[0] not in("spider","crab") else 0},{{'+','.join('{%d,%d,%d}'%a for a in acts)+'}}')
+    O.raw('typedef struct { u8 w, h, per, foot, n; struct { u8 at, n, len; } a[2]; } Sheet;      // n: pictures in all, the last two are for turning round; 0: he always looks at us\nstatic const Sheet SHEET[10]={{0},'+','.join(rows)+'};\nstatic const u8 *const T_spr[10]={0,'+','.join('SP_'+r[0] for r in SP)+'};')
     # -------------------------------------------------------------- the ground of the six worlds
     import soft
     def paint():

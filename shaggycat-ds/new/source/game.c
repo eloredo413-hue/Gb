@@ -18,12 +18,15 @@ static Ent *spawn(int t, int x, int y) { for (Ent *e = g.ent; e < g.ent + NE; e+
 static void earn(int n, int x, int y) { score += n; if (n >= 5) for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, n, -10, P_NUM, 44, 44 }; return; } }
 static void oneup(void) { if (lives < 99) lives++; sfx(S_LIFE); }
 static void getfish(void) { fishes++; score++; sfx(S_FISH); if (fishes >= 50) { fishes -= 50; oneup(); } }
+static void beaten(Ent *e, int by);
 static int strike(int x, int y, int giant) {                            // a paw, a head or a pounce meets a block
     if (!in(x, y)) return 0;
     int c = x >> 4, r = y >> 4, b = *cellp(x, y), k = KINDS[b]; Ent *e;
-    if (k & BREAKS || (giant && k & HARD)) { put(c, r, B_EMPTY); burst(P_SHARD, c * 16 + 4, r * 16 + 4); sfx(S_CRACK); score++; return 1; }
+    if (k & BREAKS || (giant && k & HARD)) { put(c, r, B_EMPTY); burst(P_SHARD, c * 16 + 4, r * 16 + 4); spark(P_DUST, c * 16, r * 16 + 6, -8, -3, 20); spark(P_DUST, c * 16 + 8, r * 16 + 6, 8, -3, 20); sfx(S_CRACK); score++; return 1; }
     if (k & BOX) {
-        put(c, r, B_USED);
+        put(c, r, B_USED); for (int i = 0; i < 4; i++) if (!g.bump[i].t || i == 3) { g.bump[i].t = 14; g.bump[i].c = c; g.bump[i].r = r; break; }
+        for (int i = 0; i < 4; i++) spark(P_STAR, c * 16 + (i & 1 ? 15 : -7), r * 16 + (i & 2 ? 10 : -3), i & 1 ? 14 : -14, i & 2 ? 6 : -12, 16);
+        for (Ent *q = g.ent; q < g.ent + NE; q++) if (q->t && q->t <= E_BAT && abs(q->x - c * 16) < 14 && abs(q->y + 16 - r * 16) < 4) beaten(q, 1);        // whoever stands on it
         if (b == B_BOX) { spawn(E_POP, c << 4, (r << 4) - 16); getfish(); }
         else { int t = b == B_MILK ? E_MILK : b == B_LIFE ? E_LIFE : b == B_YARN ? E_YARN : E_TUNA; if (giant) t = E_POP; e = spawn(t, c << 4, r << 4); if (e) e->d = g.X < e->x ? -1 : 1; sfx(S_ITEM); }
         return 2;
@@ -163,6 +166,7 @@ static void warp(void) {                                                 // into
 }
 // ------------------------------------------------------------------ everybody else
 static int solidfor(Ent *e) { int x = e->d < 0 ? e->x : e->x + 15; return x < 0 || x >> 4 >= width || (kind(x, e->y + 8) & SOLID) || !(kind(x, e->y + 16) & (SOLID | THIN)); }
+static void walk(Ent *e) { if (solidfor(e)) { e->d = -e->d; if (solidfor(e)) { e->d = g.X < e->x ? -1 : 1; return; } } e->x += e->d; }      // no room either way: stands and looks
 static void beaten(Ent *e, int by) {
     int n = e->t == E_DOG || e->t == E_ROBO ? 10 : 5; if (by == 0) { g.stomps++; n *= MIN_(g.stomps, 8); if (g.stomps == 6) oneup(); }
     earn(n, e->x, e->y - 12); e->was = e->t; e->t = E_GONE; e->tm = 0; e->vy = by ? -36 : -44; e->d = g.X < e->x ? 1 : -1; e->st = 0; ring(e->x + 4, e->y + 4); sfx(S_HIT);
@@ -176,8 +180,8 @@ static void entities(void) {
         dx = e->x - X; if (dx < -220 || dx > 310 || e->y > 300) { e->t = 0; continue; }
         e->tm++; e->age++; near = dx < 96 && dx > -96;
         switch (t) {
-            case E_MOUSE: case E_ROBO: if (e->tm & 1) { if (solidfor(e)) e->d = -e->d; e->x += e->d; } break;
-            case E_CRAB: if (e->tm & 64) { if (solidfor(e)) e->d = -e->d; e->x += e->d; } break;
+            case E_MOUSE: case E_ROBO: if (e->tm & 1) walk(e); break;
+            case E_CRAB: if (e->tm & 64) walk(e); break;
             case E_PUFFER:
                 if (e->tm & 64) { e->y = 290; e->st = 0; continue; }
                 dy = e->tm & 63; if (dy == 1) { sfx(S_SPLASH); spark(P_DROP, e->x, DEEP, -16, -40, 30); spark(P_DROP, e->x + 10, DEEP, 16, -40, 30); }
@@ -281,6 +285,7 @@ void step(void) {
     int i; g.tick++; chn = 0;
     for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; if (b->t == P_RING) continue; if (b->t != P_NUM) b->x += b->vx; b->y += b->vy; if (b->t == P_SHARD || b->t == P_DROP) b->vy += 3; }
     if (g.shake) g.shake--;
+    for (i = 0; i < 4; i++) if (g.bump[i].t) g.bump[i].t--;
     if (g.warpt) { warp(); if (g.warpt == 34) camera(1); return; }
     if (g.won) {                                                          // down the post, then he is proud of himself
         if (stage == BOSS) { if (!g.ground) cat(); g.won++; return; }

@@ -14,6 +14,7 @@ if __name__=='__main__':
     from multiprocessing import Pool
     R=pickle.load(open(BN.CK+'/models.pkl','rb')); seen=set()
     for (k,L,_,_),(ms,t) in zip(BN.GR,R):
+        if k=='small': continue
         if k=='cat':                                                      # seen from behind most of the time: the black coat a little lighter, so its shape shows
             n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').astype(int); c=np.stack([q&31,q>>5&31,q>>10&31],-1).astype(float); l=c.mean(-1,keepdims=True); w_=np.clip((13-l)/9,0,1); c=c*(1+.22*w_)+w_*np.array([1.7,1.7,2.0]); m_=c.mean(-1,keepdims=True); c=c+(m_-c)*.45*w_; c=np.clip(np.round(c),0,31).astype(int); t=t[:12]+(c[:,0]|c[:,1]<<5|c[:,2]<<10).astype('<u2').tobytes()+t[12+n*2:]
         O.lz('T_'+k,t)
