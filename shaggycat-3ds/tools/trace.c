@@ -40,3 +40,11 @@ void cast(void *v, const float *O, const float *D, int n, int *id, float *uv) {
                 c[0] = s[1] * e1[2] - s[2] * e1[1]; c[1] = s[2] * e1[0] - s[0] * e1[2]; c[2] = s[0] * e1[1] - s[1] * e1[0]; float w = f * (d[0] * c[0] + d[1] * c[1] + d[2] * c[2]); if (w < 0 || u + w > 1) continue; float h = f * (e2[0] * c[0] + e2[1] * c[1] + e2[2] * c[2]); if (h > 1e-5f && h < max) max = h, hit = T->ix[k], hu = u, hv = w; } }
         id[i] = hit; uv[i * 2] = hu; uv[i * 2 + 1] = hv; }
 }
+
+// light of lamps: L: place, colour, reach, how wide (8 numbers each); o: colour that arrives at each point (3 numbers), softened by several rays to a ball of that width
+void lamps(void *T, const float *P, const float *N, int n, const float *L, int m, int rays, float bias, float *o) {
+    for (int i = 0; i < n; i++) { const float *p = P + i * 3, *u = N + i * 3; float q[3]; for (int j = 0; j < 3; j++) q[j] = p[j] + u[j] * bias, o[i * 3 + j] = 0;
+        for (int k = 0; k < m; k++) { const float *l = L + k * 8; float d[3] = { l[0] - q[0], l[1] - q[1], l[2] - q[2] }, r = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (r > l[6]) continue; float c = (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / (r + 1e-6f); c = c * .7f + .3f; if (c <= 0) continue; float f = 1 - r / l[6]; f = f * f * c; float v = 0;
+            for (int s = 0; s < rays; s++) { float z = 1 - 2 * (s + .5f) / rays, w = sqrtf(1 - z * z), t = s * 2.39996323f; float e[3] = { d[0] + w * cosf(t) * l[7], d[1] + z * l[7], d[2] + w * sinf(t) * l[7] }, h = sqrtf(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]); for (int j = 0; j < 3; j++) e[j] /= h; if (e[0] * u[0] + e[1] * u[1] + e[2] * u[2] < 0) { v += .3f; continue; } v += shoot(T, q, e, h, 1) >= h - .02f; }
+            for (int j = 0; j < 3; j++) o[i * 3 + j] += l[3 + j] * f * v / rays; } }
+}

@@ -14,7 +14,8 @@ def light(T,P,N,rays=48,length=1.,sun=None,sr=0,soft=.05,bias=.004):
     L=clib(); T=np.ascontiguousarray(T,np.float32); P=np.ascontiguousarray(P,np.float32); N=np.ascontiguousarray(N,np.float32); o=np.zeros(len(P),np.float32); s=np.zeros(len(P),np.float32); u=np.array(sun if sun is not None else (0,1,0),np.float32); t=L.tree(T.ctypes.data,len(T))
     L.open_(t,P.ctypes.data,N.ctypes.data,len(P),rays,length,u.ctypes.data,sr,soft,bias,o.ctypes.data,s.ctypes.data); L.untree(t); return o,s
 def finer(a,k): a=np.asarray(a,float); return np.concatenate([np.linspace(p,q,k,endpoint=False) for p,q in zip(a[:-1],a[1:])]+[a[-1:]])
-class Hd(kit.Model):
+K0=kit.Model
+class Hd(K0):
     sub=None; tiny=.46; thin=0
     def surf(s,f,nu,nv,paint,tex=(32,32),bones=None,sym=True,twin=False,rows=None,cols=None,hard=False,wrap=True,flip=False,lift=0,share=None,key=False,fine=None):
         k=1 if hard else fine or s.sub or SUB; us=np.linspace(0,1,nu+1) if cols is None else np.array(cols,float); vs=np.linspace(0,1,nv+1) if rows is None else np.array(rows,float); nv=len(vs)-1; U,W=np.meshgrid(finer(us,k),finer(vs,k)); P=f(U,W); small=0 if hard or fine or k<2 else np.ptp(P.reshape(-1,3),axis=0).max()
@@ -48,8 +49,8 @@ class Hd(kit.Model):
         return share
     def box(s,c,sz,paint,tex=(16,16),bone=None,skip='',M=None,top=1.,share=None,paints={}):
         """the same box, with round edges"""
-        if s.at.dry: return kit.Model.box(s,c,sz,paint,tex,bone,skip,M,top,share,paints)
-        L=s.lists.setdefault(s.cur,[]); n0=len(L); sh=kit.Model.box(s,c,sz,paint,tex,bone,skip,M,top,share,paints); new=L[n0:]; r=min(.055,min(abs(v) for v in sz)*.24); M=np.eye(3) if M is None else M; c=np.array(c,float); hs=np.array(sz,float)/2
+        if s.at.dry: return K0.box(s,c,sz,paint,tex,bone,skip,M,top,share,paints)
+        L=s.lists.setdefault(s.cur,[]); n0=len(L); sh=K0.box(s,c,sz,paint,tex,bone,skip,M,top,share,paints); new=L[n0:]; r=min(.055,min(abs(v) for v in sz)*.24); M=np.eye(3) if M is None else M; c=np.array(c,float); hs=np.array(sz,float)/2
         if r<.004: return sh
         for q in new:
             P=q['P']; back=lambda p:(p-c)@M; C=np.array([back(P[0,0]),back(P[0,1]),back(P[1,1]),back(P[1,0])]); n=norm(np.cross(C[1]-C[0],C[3]-C[0])); a=np.linalg.norm(C[1]-C[0]); b=np.linalg.norm(C[3]-C[0]); ru,rv=min(.45,r/max(a,1e-6)),min(.45,r/max(b,1e-6)); us=np.array([0,ru,1-ru,1]); vs=np.array([0,rv,1-rv,1])
