@@ -11,21 +11,21 @@ def turn(ox,oy,r=0,k=1.0,f=1,ky=1.0):
     """places a drawing: local point -> picture"""
     a=np.radians(r); c,s=np.cos(a),np.sin(a); return lambda x,y:(ox+(x*k*f)*c-(y*k*ky)*s,oy+(x*k*f)*s+(y*k*ky)*c)
 class Clay:
-    def __init__(s,w,h,line=(0,0,0),S=S,wrap=False):
-        s.w,s.h,s.S,s.wrap=w,h,S,wrap; s.C=np.full((h*S,w*S),-1,int); s.pal=[line]; s.line=line
+    def __init__(s,w,h,line=(0,0,0),S=S,wrap=False,m=0):   # m: spare room all round, so that nothing is cut off while drawing
+        s.w,s.h,s.S,s.wrap,s.m=w,h,S,wrap,m; s.C=np.full(((h+2*m)*S,(w+2*m)*S),-1,int); s.pal=[line]; s.line=line
     @property
-    def x(s): return np.broadcast_to((np.arange(s.w*s.S)+.5)/s.S,s.C.shape)
+    def x(s): return np.broadcast_to((np.arange(s.C.shape[1])+.5)/s.S-s.m,s.C.shape)
     @property
-    def y(s): return np.broadcast_to(((np.arange(s.h*s.S)+.5)/s.S)[:,None],s.C.shape)
+    def y(s): return np.broadcast_to(((np.arange(s.C.shape[0])+.5)/s.S-s.m)[:,None],s.C.shape)
     def col(s,c):
         c=tuple(int(v) for v in c)
         if c not in s.pal: s.pal.append(c)
         return s.pal.index(c)
     def win(s,x0,y0,x1,y1):
         """the part of the picture round a shape: slices and coordinates"""
-        a,b=max(0,int(y0*s.S)-1),min(s.C.shape[0],int(y1*s.S)+2); c,d=max(0,int(x0*s.S)-1),min(s.C.shape[1],int(x1*s.S)+2)
+        x0,x1,y0,y1=x0+s.m,x1+s.m,y0+s.m,y1+s.m; a,b=max(0,int(y0*s.S)-1),min(s.C.shape[0],int(y1*s.S)+2); c,d=max(0,int(x0*s.S)-1),min(s.C.shape[1],int(x1*s.S)+2)
         if a>=b or c>=d: return None
-        y,x=np.mgrid[a:b,c:d]; return (slice(a,b),slice(c,d)),(x+.5)/s.S,(y+.5)/s.S
+        y,x=np.mgrid[a:b,c:d]; return (slice(a,b),slice(c,d)),(x+.5)/s.S-s.m,(y+.5)/s.S-s.m
     def again(s,f,x0,x1):                              # a picture that joins up with itself: what sticks out on one side comes in on the other
         if s.wrap and not getattr(s,'_in',0) and (x0<0 or x1>s.w):
             s._in=1
@@ -69,7 +69,7 @@ class Clay:
         from PIL import Image,ImageDraw
         xs=[p[0] for p in P]; ys=[p[1] for p in P]; q=edge+1; s.again(lambda d:s.poly([(x+d,y) for x,y in P],ramp,edge,g,lo,hi,clip),min(xs)-q,max(xs)+q); W=s.win(min(xs)-q,min(ys)-q,max(xs)+q,max(ys)+q)
         if W is None: return
-        W,x,y=W; ox,oy=W[1].start,W[0].start; C=s.C[W]; im=Image.new('L',(x.shape[1],x.shape[0]),0); d=ImageDraw.Draw(im); q=[(a*s.S-ox,b*s.S-oy) for a,b in P]; d.polygon(q,fill=255); m=np.asarray(im)>0
+        W,x,y=W; ox,oy=W[1].start,W[0].start; C=s.C[W]; im=Image.new('L',(x.shape[1],x.shape[0]),0); d=ImageDraw.Draw(im); q=[((a+s.m)*s.S-ox,(b+s.m)*s.S-oy) for a,b in P]; d.polygon(q,fill=255); m=np.asarray(im)>0
         if clip is not None: m=m&clip[W]
         if edge: d.line(q+[q[0],q[1]],fill=255,width=int(edge*2*s.S),joint='curve'); C[(np.asarray(im)>0)&~m]=0
         if g==(0,0): l=np.full(m.shape,.6)
@@ -87,11 +87,11 @@ class Clay:
         return o
     def mask(s,P,T=None):
         from PIL import Image,ImageDraw
-        im=Image.new('L',(s.w*s.S,s.h*s.S),0); ImageDraw.Draw(im).polygon([(float(x)*s.S,float(y)*s.S) for x,y in s.curve(P,T)],fill=255); return np.asarray(im)>0
+        im=Image.new('L',s.C.shape[::-1],0); ImageDraw.Draw(im).polygon([(float(x+s.m)*s.S,float(y+s.m)*s.S) for x,y in s.curve(P,T)],fill=255); return np.asarray(im)>0
     def limb(s,P,R,T=None):
         """mask of a tapering limb through points P with half widths R"""
         if T: P=[T(*p) for p in P]
-        k=Clay(s.w,s.h,S=s.S); k.tube(P,R,[(1,1,1)]); return k.C>=0
+        k=Clay(s.w,s.h,S=s.S,m=s.m); k.tube(P,R,[(1,1,1)]); return k.C>=0
     def paint(s,m,ramp,k=1.5,edge=0,clip=None,light=1,line=0,tex=None):
         """fills a whole outline: shadow bands follow its lower right side, a streak of light its upper left"""
         def sh(a,x,y):
@@ -118,10 +118,23 @@ class Clay:
         """a drawn line: folds, fur, whiskers"""
         if T: P=[T(*p) for p in P]
         s.tube(P,w,[c or getattr(s,'inner',s.line)])
-    def dot(s,x,y,c,w=1,h=1): s.C[max(0,int(y*s.S)):int((y+h)*s.S),max(0,int(x*s.S)):int((x+w)*s.S)]=s.col(c)
+    def dot(s,x,y,c,w=1,h=1): x+=s.m; y+=s.m; s.C[max(0,int(y*s.S)):int((y+h)*s.S),max(0,int(x*s.S)):int((x+w)*s.S)]=s.col(c)
     def done(s,outline=True,fix=()):
+        """the finished picture. One with spare room is fitted into its frame whole: moved by a dot or two, or made a little smaller, but its outline is never cut"""
+        if not s.m: return s.raw(outline,fix)
+        m=s.m; fix=[(x+m,y+m,c) for x,y,c in fix]
+        for _ in range(5):
+            o,p=s.raw(outline,fix); ys,xs=np.nonzero(o)
+            if not len(ys): return o[m:-m,m:-m],p
+            a,b,c,d=xs.min(),xs.max()+1,ys.min(),ys.max()+1
+            if b-a<=s.w and d-c<=s.h: break
+            fx,fy=min(1,(s.w-.3)/(b-a)),min(1,(s.h-.3)/(d-c)); X0,Y0=(a+b)/2,d                  # shrink towards the feet
+            H,W=s.C.shape; yi=np.round(((np.arange(H)+.5)/s.S-Y0)/fy*s.S+Y0*s.S-.5).astype(int); xi=np.round(((np.arange(W)+.5)/s.S-X0)/fx*s.S+X0*s.S-.5).astype(int)
+            N=s.C[np.clip(yi,0,H-1)][:,np.clip(xi,0,W-1)].copy(); N[(yi<0)|(yi>=H)]=-1; N[:,(xi<0)|(xi>=W)]=-1; s.C=N; fix=[(int(round((x+.5-X0)*fx+X0-.5)),int(round((y+.5-Y0)*fy+Y0-.5)),q) for x,y,q in fix]
+        x=min(max(m,b-s.w),a); y=min(max(m,d-s.h),c); return o[y:y+s.h,x:x+s.w],p
+    def raw(s,outline=True,fix=()):
         """-> index picture (0 = see-through, 1 = line, 2.. = colours) and palette"""
-        S=s.S; B=s.C.reshape(s.h,S,s.w,S).swapaxes(1,2).reshape(s.h,s.w,S*S); n=len(s.pal); cnt=np.stack([(B==i).sum(-1) for i in range(n)],-1); cov=cnt.sum(-1)/(S*S)
+        S=s.S; H,W=s.h+2*s.m,s.w+2*s.m; B=s.C.reshape(H,S,W,S).swapaxes(1,2).reshape(H,W,S*S); n=len(s.pal); cnt=np.stack([(B==i).sum(-1) for i in range(n)],-1); cov=cnt.sum(-1)/(S*S)
         w=np.ones(n); w[0]=1.15; o=(cnt*w).argmax(-1)+1; o[cov<.5]=0
         if not outline:                                # thin lines in the scenery stay whole: where a line is thinner than a dot, the dot it covers most is taken
             q=cnt[...,0]/(S*S); p=np.pad(q,1); a=(q>=p[1:-1,:-2])&(q>p[1:-1,2:]); b=(q>=p[:-2,1:-1])&(q>p[2:,1:-1]); o[(q>.22)&(a|b)&(cov>=.4)]=1

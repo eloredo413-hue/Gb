@@ -6,7 +6,7 @@ LINE=(0,0,0)
 WP=[WH[0],WH[1],WH[2],WH[2],WH[2]]
 def shaggy(W=32,H=32,k=1.0,ox=0,oy=0,bx=13.5,by=21,br=0,brx=7.6,bry=5.2,hx=21.2,hy=14.6,hr=0,legs=None,tail=None,eye='open',ear=0,mouth=0,squash=1,belly=0,look=0,paw=None):
     """legs: (hip x, foot x, foot y) for far front, far back, near front, near back; the body sits at bx,by"""
-    c=Clay(W,H,LINE); c.tex='fur'; c.texk=max(1,k*.62); q=lambda x,y:(ox+x*k,oy+y*k); LT=FUR[4]
+    c=Clay(W,H,LINE,m=6); c.tex='fur'; c.texk=max(1,k*.62); q=lambda x,y:(ox+x*k,oy+y*k); LT=FUR[4]
     legs=legs or [(18,18.5,30.4),(9,8.5,30.4),(17,17,30.4),(8,7,30.4)]; tail=tail or [(6.5,20),(3,18),(2.2,13),(4,9)]
     z=1.5*min(k,1.6)
     def leg(h,fx,fy,near):
@@ -16,6 +16,7 @@ def shaggy(W=32,H=32,k=1.0,ox=0,oy=0,bx=13.5,by=21,br=0,brx=7.6,bry=5.2,hx=21.2,
         T=turn(*q(fx,fy),0,k*1.14); c.draw([(-1.5,-2.5),(.6,-2.6),(2.5,-1.6),(2.9,-.2),(1.8,.55),(-1.2,.55),(-1.9,-.6)],WP if near else WH[:1]*3+WH[1:2]*2,T,k=.8*k,edge=.45*k if near else .3*k,light=0)
         if near and k>1.4: [c.ink([(a,-.9),(a+.1,.3)],WH[0],.2*k,T) for a in(.6,1.7)]
     D=[FUR[0],FUR[0],FUR[1],FUR[1],FUR[1]]
+    tail=[(max(p[0],2.9),p[1]) for p in tail]                                              # the tail keeps room for its line
     t=c.limb([q(*p) for p in tail],[1.6*k]+[1.95*k]*(len(tail)-2)+[1.0*k]); c.paint(t,FUR,k=z*.8)
     for l in legs[:2]: c.paint(leg(*l,0),D,light=0); foot(l[1],l[2],0)
     a=np.radians(br); ca,sa=np.cos(a),np.sin(a); R=lambda x,y:q(bx+x*ca-y*sa,by+x*sa+y*ca); u,v=brx/7.6,bry/5.2
@@ -64,7 +65,7 @@ COAT=[tuple(int((sum(q)/3*.62+v*.38)*.80) for v in q) for q in FUR]      # his c
 def portrait(sway=0,eye='open'):
     """the cat of the title, 128 x 64 (two sprites): the real Shaggy as in the photo, sitting side on and looking round. The points are read off the photo;
     the picture is mirrored, and the head is drawn larger"""
-    c=Clay(128,64,LINE); c.tex='fur'; c.texk=1.5; W5=[WH[0],WH[1],WH[2],WH[2],WH[2]]; z=.0595
+    c=Clay(128,64,LINE,m=6); c.tex='fur'; c.texk=1.5; W5=[WH[0],WH[1],WH[2],WH[2],WH[2]]; z=.0595
     B=lambda x,y:(18+(1640-x)*z,63.2-(1020-y)*z); HS=1.47; H=lambda x,y:B(650+(x-640)*HS,432+(y-392)*HS)
     t=sway*26
     c.paint(c.limb([B(1130,930),B(1300,890),B(1450,820),B(1560+t*.4,730),B(1592+t,640),B(1572+t*1.8,560)],[3.4,3.3,3.0,2.9,2.9,2.1]),COAT,k=1.8)
