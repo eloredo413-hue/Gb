@@ -22,6 +22,7 @@ class Big(Model):
         for side in((1,-1) if twin else (1,)):
             bb=b if side==1 else np.array([s.bi(s.names[i][:-1]+'R' if s.names[i].endswith('L') else s.names[i]) for i in b]) if s.names else b; s.parts.append((P*np.array([side,1,1]),C,bb[j],bb[j+1],k,(side<0)^flip))
         return share
+draw_ink=1
 def draw(m,anim,frame,yaw,scale,lib,box=(64,64),foot=8,shear=.125):
     """one pose, seen from the front with the camera a little above; scale: dots for one unit -> rgba 0..1"""
     w,h=box[0]*SS,box[1]*SS; F=m.anims[anim][1][frame] if m.anims else np.tile(np.eye(4,3),(max(1,len(m.names)),1,1)); out=np.zeros((h,w,7),np.float32); z=np.full((h,w),-1e9,np.float32); R=rot(0,yaw,0); q=scale*SS
@@ -38,15 +39,16 @@ def draw(m,anim,frame,yaw,scale,lib,box=(64,64),foot=8,shear=.125):
     zz=np.where(a,z,-1e3); near=gaussian_filter(np.where(a,z,0),SS*1.3)/np.maximum(gaussian_filter(a.astype(float),SS*1.3),1e-3); ao=np.clip((near-zz-SS*.8)/(SS*5),0,1)*a
     s=np.clip((d-.12)/.62,0,1); s=s*s*(3-2*s)*(1-.55*ao); s=s[...,None]; lit=c+(255-c)*.10+6; sh=soft.deep(c)*.55+c*.33; q_=sh+(lit-sh)*s; rim=np.clip((1-N[...,2])*1.6-.75,0,1)*np.clip(N[...,1]*1.4,0,1); q_=q_+(soft.lite(c)-q_)*(rim*.45)[...,None]
     # the outline: a dark run of the colour next to it, round the figure and between its parts
-    dist,(iy,ix)=edt(~a,return_indices=True); line=(dist>0)&(dist<SS*.5); ink=soft.deep(c[iy,ix])*.5; q_=np.where(line[...,None],ink,q_)
-    gap=(np.roll(z,SS//4,0)-z>SS*2.2)|(np.roll(z,-SS//4,0)-z>SS*2.2)|(np.roll(z,SS//4,1)-z>SS*2.2)|(np.roll(z,-SS//4,1)-z>SS*2.2); q_=np.where((gap&a)[...,None],soft.deep(c)*.6,q_); al=(a|line).astype(float)
+    dist,(iy,ix)=edt(~a,return_indices=True); line=(dist>0)&(dist<SS*.5)&bool(draw_ink); ink=soft.deep(c[iy,ix])*.5; q_=np.where(line[...,None],ink,q_)
+    gap=(np.roll(z,SS//4,0)-z>SS*2.2)|(np.roll(z,-SS//4,0)-z>SS*2.2)|(np.roll(z,SS//4,1)-z>SS*2.2)|(np.roll(z,-SS//4,1)-z>SS*2.2); q_=np.where((gap&a&bool(draw_ink))[...,None],soft.deep(c)*.6,q_); al=(a|line).astype(float)
     k=lambda v:v.reshape(box[1],SS,box[0],SS,-1).mean((1,3)); A=k(al[...,None]); return np.concatenate([np.clip(k(q_*al[...,None])/np.maximum(A,1e-3),0,255)/255,A],-1)
 # who, size, which pictures: (action, how many) one after another; side: how far he is turned; the last two are for turning round
-FOES=[('mouse',4200,[('walk',8)],1),('crow',4000,[('fly',8)],1),('robo',4700,[('roll',4)],1),('spider',4300,[('',8)],0),('dog',4300,[('',6),('',8)],1),('crab',4300,[('',8)],0),('puffer',4600,[('',6)],1),('frog',4900,[('',4),('',6)],1),('bat',3700,[('',4),('',8)],1)]
+FOES=[('mouse',4200,[('walk',8)],1),('crow',4000,[('fly',8)],1),('robo',4700,[('roll',4)],1),('spider',4300,[('',8)],0),('dog',4300,[('',6),('',8),('ko',1)],1),('crab',4300,[('',8)],0),('puffer',4600,[('',6)],1),('frog',4900,[('',4),('',6)],1),('bat',3700,[('',4),('',8)],1)]
 YAW=dict(mouse=58,bat=10,crow=62,robo=50)
 def one(i):
     n,s,L,turn=FOES[i]; lib=clib(); keep=foes.Model; foes.Model=Big; m=getattr(foes,n)(Atlas(8,8)); foes.Model=keep; q=s/4096*16; P=[]; acts=[]
     for k,(_,c) in enumerate(L):
+        if _=='ko': foes.KO=1; foes.Model=Big; o=getattr(foes,n)(Atlas(8,8)); foes.Model=keep; foes.KO=0; acts.append((len(P),1,8)); P.append(draw(o,len(o.anims)-1,0,YAW.get(n,64),q,lib)); continue
         a=k; F=len(m.anims[a][1]); loop=m.anims[a][2]; acts.append((len(P),c,F)); P+=[draw(m,a,int(round(j*F/c)) if loop else int(round(j*(F-1)/max(1,c-1))),YAW.get(n,64) if turn else 0,q,lib) for j in range(c)]
     if turn: P+=[draw(m,0,0,30,q,lib),draw(m,0,0,0,q,lib)]
     P=np.stack(P); al=P[...,3].max(0)>.08; ys,xs=np.where(al); half=int(max(32-xs.min(),xs.max()+1-32))+1;      # one empty dot on every side: the next picture on the sheet must never show at the edge

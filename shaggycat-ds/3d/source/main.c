@@ -10,12 +10,18 @@ volatile int dbg[8] __attribute__((used)), dbg_state __attribute__((used)), dbg_
 typedef struct { u32 magic; u8 bits[8], best[8], crown, seen, pad[2]; u32 sum; } Save; static Save sv;
 #define MODEL(m) ((const Model *)(m))
 #define THEME (W->theme)
-static int tcat, tfoe, titem, tblue, tking, tscene, tfx, tmore, mat_[24], mat1[24], mat2[24], paused, lure[128], twater, twood, tplankw, mark0, frameno, inside_;
+static int tcat, tfoe[10], titem, tblue, tking, tscene, tfx, tsign, tdoor, tflat[26], water1, water2, mat_[24], mat1[24], mat2[24], paused, twater, twood, mark0, frameno, inside_;
 static Actor cat_, fish_, bell_, spr_, king_, foe_[NO]; static int squashy, blinkt, catyaw, catpitch;
 static const Piece *PC; static const List *LS; static const Prop *PR; static const u32 *DL; static const Cyl *CYL;
 static u32 sum(void) { const u8 *p = (u8 *)&sv; u32 h = 2166136261u; for (unsigned i = 0; i < sizeof sv - 4; i++) h = (h ^ p[i]) * 16777619u; return h; }
 static void store(void) { sv.sum = sum(); sv_save(&sv, sizeof sv); }
 static int count_(void) { int n = 0; for (int i = 0; i < 8; i++) for (int k = 0; k < 6; k++) n += goldbits[i] >> k & 1; return n; }
+static void flat_(int f, int x, int y, int z, int s, int sx, int id, int al, int fl);
+static void corner16(int u, int v, int x, int y, int z) { GFX_TEX_COORD = TEXTURE_PACK(u, v); e_vtx(x, y, z); }
+static void flat_(int f, int x, int y, int z, int s, int sx, int id, int al, int fl) {
+    const short *d = FLATS[f]; Mtx w; m_yaw(&w, v3(x, y, z), cam.yaw, s); if (sx != ONE) m_scale(&w, sx, ONE, ONE); e_poly(al, id, F_FLAT | F_TWO | fl); e_bind(tflat[f]); e_world(&w); GFX_COLOR = THEME == 4 ? RGB15(25, 25, 29) : 0x7fff; GFX_BEGIN = GL_QUADS;
+    int U_ = FLATWH[f][0] * 16, V_ = FLATWH[f][1] * 16, hw = d[0] * 4, y0 = d[2] * 8, y1 = y0 + d[1] * 8; corner16(0, V_, -hw, y0, 0); corner16(U_, V_, hw, y0, 0); corner16(U_, 0, hw, y1, 0); corner16(0, 0, -hw, y1, 0); e_polys++;
+}
 static void picture(void) { e_end(); dbg[3] = MAX(dbg[3], e_usep); dbg[4] = MAX(dbg[4], e_usev); hud_end(); e_vsync(2); frameno += 2; }
 static void fadeto(int a, int b) { for (int i = a; i != b; i += b > a ? 1 : -1) { fade(i); e_vsync(1); } fade(b); e_vsync(1); }
 static int angdiff(int a, int b) { return (s16)((b - a) * 2) / 2; }
@@ -25,7 +31,10 @@ static const u8 TUNE[9] = { M_HUB, M_GARDEN, M_HOUSE, M_HARBOR, M_ROOF, M_SNOW, 
 static int nameof(const char *a) { (void)a; return 0; }
 static void enter_(int n) {
     course(COURSE[n].d, n); memcpy(need, NEED, sizeof need); golds_ = count_(); const u8 *b = (const u8 *)(W + 1); PC = (void *)(b + W->off[4]); LS = (void *)(b + W->off[5]); CYL = (void *)(b + W->off[6]); PR = (void *)(b + W->off[7]); DL = (void *)(b + W->off[9]); (void)nameof;
-    e_texreset(mark0); tscene = e_tex(T_scene[THEME], 0); e_lim = 2300; for (int i = 0; i < 128; i++) lure[i] = 31; for (int i = 0; i < COURSE[n].nmat; i++) { int m = COURSE[n].mat[i], w = MSIZE[m] & 255, h = MSIZE[m] >> 8; mat_[i] = e_tex(X_[m], 3); mat1[i] = e_small(Y_[m], w > 8, h > 8); mat2[i] = e_small(Z_[m], (w > 8) + (w > 16), (h > 8) + (h > 16)); if (mat1[i] < 0) mat1[i] = mat_[i]; if (mat2[i] < 0) mat2[i] = mat1[i]; } twater = e_tex(X_water, 3); twood = e_tex(X_wood, 3); tplankw = e_tex(X_paper, 3); tfoe = e_tex(T_foes, 0); tking = tblue = -1; if (n == 7) tking = e_tex(T_king, 0); else if (n) tblue = e_tex(T_blue, 0); tmore = THEME < 2 && n != 2 ? e_tex(THEME ? T_more1 : T_more0, 0) : -1;
+    e_texreset(mark0); tscene = e_tex(T_scene[THEME], 0); for (int i = 0; i < COURSE[n].nmat; i++) { int m = COURSE[n].mat[i], w = MSIZE[m] & 255, h = MSIZE[m] >> 8; mat_[i] = e_tex(X_[m], 3); mat1[i] = e_small(Y_[m], w > 8, h > 8); mat2[i] = e_small(Z_[m], (w > 8) + (w > 16), (h > 8) + (h > 16)); if (mat1[i] < 0) mat1[i] = mat_[i]; if (mat2[i] < 0) mat2[i] = mat1[i]; } twater = e_tex(X_water, 3); twood = e_tex(X_wood, 3); tking = tblue = -1; if (W->water > -400 * ONE) water1 = e_small(Y_water, 1, 1), water2 = e_small(Z_water, 2, 2); tsign = e_tex(T_sign, 0); tdoor = !n || n == 8 ? e_tex(T_doors, 0) : -1;
+    for (int k = 0; k < 10; k++) tfoe[k] = -1; for (int i = 0; i < nob; i++) { int k = ob[i].t == O_BIG ? 1 + ob[i].a : ob[i].t >= O_MOUSE && ob[i].t <= O_BAT ? ob[i].t - O_MOUSE + 1 : 0; if (k && tfoe[k] < 0) tfoe[k] = e_tex(T_foe[k], 0); }      // only what lives here
+    for (int k = 0; k < 26; k++) tflat[k] = -1; tflat[15] = e_tex(FLATT[15], 0); tflat[16] = e_tex(FLATT[16], 0); for (int k = 1; k < 10; k++) if (tfoe[k] >= 0) tflat[16 + k] = e_tex(FLATT[16 + k], 0); for (int i = 0; i < W->nprop; i++) { int f = SCF[THEME][PR[i].m]; if (f >= 0 && tflat[f] < 0) tflat[f] = e_tex(FLATT[f], 0); }
+     if (n == 7) tking = e_tex(T_king, 0); else if (n) tblue = e_tex(T_blue, 0);
     inside_ = THEME == 0 || THEME == 4; if (inside_) { bg_off(); static u16 s[192]; for (int i = 0; i < 192; i++) s[i] = COL5(FOG[THEME]); bg_sky(s); } else bg_load(BG_far[THEME], BG_farm[THEME], BG_farp[THEME], BG_near[THEME], BG_nearm[THEME], 0, BG_sky[THEME]);
     a_reset(foe_, NO); a_reset(&cat_, 1); cat_.m = MODEL(M_cat); catyaw = g.face; squashy = 0;
 }
@@ -51,16 +60,16 @@ static void shadow(int x, int y, int z, int w) {
 }
 static void thing(const u32 *m, int t, int x, int y, int z, int yw, int s, int id, int al, int fl) { Mtx w; m_yaw(&w, v3(x, y, z), yw, s); static Actor a; if (MODEL(m)->nb > 1) { if (a.m != MODEL(m)) a.m = MODEL(m), a.anim = a.pos = a.blend = 0; if (id < 10) a.pos = frameno * 64 % MAX(1, (((const u32 *)m)[8 + MODEL(m)->nlists * 2 + 1] & 0xffff) << 8); e_actor(&a, t, &w, id, al, fl | F_FOG); return; } e_model(MODEL(m), t, &w, id, al, fl | F_FOG); }      // a model with joints brings its own: without them it would hang on the cat's
 static void drawcat(int run) {
-    static const s16 AN[19] = { 0, 3, 20, 20, 12, 12, 19, 19, 21, 21, 21, 18, 17, 16, 8, 9, 15, 5, 0 };
+    static const s16 AN[19] = { 0, 3, 20, 20, 12, 12, 19, 19, 21, 21, 21, 18, 17, 16, 8, 9, 15, 5, 0 }; static int blow_;
     Actor *a = &cat_; int an = AN[g.act], bl = 4, sp = 256, s = 2700, y = g.y, v = ABS(g.spd), pt = 0;
     switch (g.act) {
-        case A_STAND: if (g.swipe) an = 22, bl = 1, sp = 256; else if (g.skid) an = 10, bl = 2; else if (v > 560) an = 2, sp = 120 + v / 4; else if (v > 40) an = 1, sp = 60 + v / 2; else if (g.still > 300) an = 14, bl = 16; else if (g.still > 130) an = 13, bl = 12; break;
+        case A_STAND: if (g.swipe) { an = 22 + g.swn; bl = 2; sp = 256; if (blow_ != g.swt) { blow_ = g.swt; if (a->anim == an) a_play(a, 0, 0); } } else if (g.skid) an = 10, bl = 2; else if (v > 560) an = 2, sp = 120 + v / 4; else if (v > 40) an = 1, sp = 60 + v / 2; else if (g.still > 300) an = 14, bl = 16; else if (g.still > 130) an = 13, bl = 12; break;
         case A_AIR: if (g.kind == J_3 || g.kind == J_BACK || g.kind == J_SIDE || g.kind == J_ROLL) an = g.tm < (g.kind == J_ROLL ? 15 : 24) ? 5 : 4, bl = 2, sp = g.kind == J_BACK || g.kind == J_SIDE ? 200 : g.kind == J_ROLL ? -210 : -230; else if (g.kind == J_LONG) an = 7; else an = g.vy > 0 ? 3 : 4; if (g.kind == J_SPRING && g.tm < 20) an = 5; break;
         case A_POUND0: bl = 3, sp = 210; break; case A_POUND: sp = 700; break;
         case A_CROUCH: if (v > 40) an = 12; break;
         case A_POLE: case A_CLIMB: sp = g.vy > 0 ? 330 : g.vy < 0 ? -330 : g.vx ? 280 : 0; bl = 3; break; case A_WALL: sp = 0; break;
         case A_SWIM: sp = 100 + v / 3; if (g.swipe > 5) an = 19, bl = 3; pt = CLAMP(-g.vy * 9, -5000, 5600); break;
-        case A_WIN: an = g.tm < 24 ? 5 : 15; break;
+        case A_WIN: an = g.tm < 24 ? 5 : 15; break; case A_ENTER: if (g.hopy == -1) an = 1, sp = 300; break;
         case A_DEAD: bl = 2; break;
     }
     a_play(a, an, bl); if (run) a_tick(a, sp);
@@ -73,15 +82,20 @@ static void drawcat(int run) {
     if (g.act == A_POUND) for (int i = 0; i < 5; i++) { int h = U(.9) + ((i * 7 + frameno / 2) % 5) * 500; e_bind(-1); e_quad(v3(g.x + sinq(i * 6553) / 3, y + U(1.1) + h / 2, g.z + cosq(i * 6553) / 3), 180, h, 0, 0, 1, 1, 0, 0xffffff, 13, 49); }
     if (g.inv && g.act != A_HURT && g.act != A_WIN && g.inv & 2) return;
     Mtx m; if (catpitch > 100 || catpitch < -100) m_euler(&m, v3(g.x, y, g.z), catpitch, catyaw, 0, s); else m_yaw(&m, v3(g.x, y, g.z), catyaw, s); m_scale(&m, sx, sy, sx);
-    if (g.act == A_CLIMB || g.act == A_WALL || g.act == A_POLE) { int k = U(.40); m.m[9] += mulq(sinq(g.face), k); m.m[10] += U(.34); m.m[11] += mulq(cosq(g.face), k); } else if (g.act == A_HANG) { m.m[9] -= g.wn[0] / 12; m.m[11] -= g.wn[2] / 12; }
+    if (g.act == A_CLIMB || g.act == A_WALL || g.act == A_POLE) { int k = U(.53); m.m[9] += mulq(sinq(g.face), k); m.m[10] += U(.34); m.m[11] += mulq(cosq(g.face), k); } else if (g.act == A_HANG) { m.m[9] -= g.wn[0] / 12; m.m[11] -= g.wn[2] / 12; }
     e_amb(0xc8c8c8, 0x707078); e_actor(a, tcat, &m, 20, 31, 0); if (run && ++blinkt > 95) blinkt = 0; int eye = an == 9 || an == 8 ? 5 : an == 14 ? 3 : an == 15 ? 4 : blinkt < 2 ? 2 : blinkt < 4 ? 3 : 1; e_part(a->m, eye); lights();
 }
-// the path of the claws: a pale crescent that sweeps past in front of him
+// the path of the claws: a bright crescent, thick at its head and thin at its tail, that sweeps past in front of him
 static void slash(void) {
-    int t = 14 - g.swipe; if (g.act != A_STAND || t < 2 || t > 10) return; int left = t > 5, k = left ? t - 6 : t - 2; Mtx m; m_yaw(&m, v3(g.x, g.y + U(.62), g.z), g.face, ONE); e_bind(-1);
-    for (int i = 0; i < 7; i++) { int a = -9000 + i * 2571, al = 26 - ABS((left ? 6 - i : i) - k * 2) * 7; if (al < 3) continue; e_poly(al, 50 + left, F_FLAT | F_TWO); e_world(&m); GFX_COLOR = RGB15(31, 31, 28); GFX_BEGIN = GL_QUADS; for (int j = 0; j < 4; j++) { int e = a + (j == 1 || j == 2 ? 2571 : 0), w = 3 * ONE / 4 - (int)((s64)e * e / 36000), r = U(1.5) + (j > 1 ? -w / 2 : w / 5); e_vtx(mulq(sinq(e), r), (left ? -e : e) / 9 + (j > 1 ? 160 : 0), mulq(cosq(e), r)); } }
+    int t = 14 - g.swipe, whirl = g.swn == 2, d = g.swn == 1 ? -1 : 1; if (g.act != A_STAND || !g.swipe || t < 1 || t > (whirl ? 11 : 9)) return;
+    enum { N = 8 }; int k = t - 1, len = whirl ? 21000 : 15000, head_ = whirl ? -4000 + k * 4600 : -3000 + MIN(k, 3) * 4400, tail = head_ - len + (k > 4 ? (k - 4) * (whirl ? 2800 : 3600) : 0); if (!whirl && tail < -10500) tail = k > 4 ? -10500 + (k - 4) * 4600 : -10500; if (tail >= head_) return;
+    Mtx m; m_yaw(&m, v3(g.x, g.y + (whirl ? U(.75) : U(.72)), g.z), g.face, ONE); e_bind(-1);
+    for (int pass = 0; pass < 2; pass++) { e_poly(31, 50, F_FLAT | F_TWO); e_world(&m); GFX_COLOR = pass ? RGB15(31, 31, 31) : RGB15(31, 27, 10); GFX_BEGIN = GL_QUAD_STRIP;
+        for (int i = 0; i <= N; i++) { int e = tail + (head_ - tail) * i / N, w = i == N ? 60 : i * U(.70) / (N - 1), r = U(1.55) - (pass ? w / 4 : 0), in = r - (pass ? w / 2 : w), y = whirl ? sinq(e) / 6 : -d * e * (d > 0 ? 1 : -1) / 5, x = d * sinq(e), z = cosq(e), up = pass ? 60 : 0; e_vtx(mulq(x, r), y + up, mulq(z, r)); e_vtx(mulq(x, in), y + up + 200, mulq(z, in)); } }
+    e_polys += 4 * N;
 }
 static void drawfoe(int i, int run, int far) {
+    if (far > U(20) && ob[i].t >= O_MOUSE && ob[i].t <= O_BAT) { static const short SC[10] = { 0, 3700, 3500, 4100, 3800, 4200, 3800, 4000, 4300, 3300 }; Obj *o = ob + i; int k = o->t - O_MOUSE + 1; flat_(16 + k, o->x, o->y, o->z, SC[k], angdiff(cam.yaw, o->yaw) < 0 ? -ONE : ONE, 24 + (i & 7), 31, 0); return; }      // so small that a picture does
     Obj *o = ob + i; int t = o->t, gone = t == O_USED + 100, big = 0; if (gone) t = o->was; if (t == O_BIG) big = 1, t = O_MOUSE + o->a; if (t < O_MOUSE || t > O_BAT) return; int k = t - O_MOUSE + 1, an = 0, sp = 256; Actor *a = &foe_[i];
     static const short SC[10] = { 0, 3700, 3500, 4100, 3800, 4200, 3800, 4000, 4300, 3300 }; int s = SC[k] * (big ? 11 : 4) / 4;
     if (t == O_DOG || t == O_FROG) an = o->st ? 1 : 0; if (t == O_BAT) an = 1, sp = 360; if (t == O_CROW) sp = 300; if (big) an = t == O_FROG && o->vy ? 1 : 0, sp = 200; if (gone) sp = 0;
@@ -89,16 +103,16 @@ static void drawfoe(int i, int run, int far) {
     int y = o->y; if (t == O_SPIDER && !big) { e_poly(31, 24, F_FLAT | F_TWO); e_bind(-1); Mtx q; m_yaw(&q, v3(o->x, y + U(.6), o->z), g.cy, ONE); e_world(&q); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int h = MIN(o->hy + U(4) - y, U(7)); e_vtx(-60, 0, 0); e_vtx(60, 0, 0); e_vtx(60, h, 0); e_vtx(-60, h, 0); }
     if (!gone && t != O_PUFFER) shadow(o->x, y, o->z, big ? 7000 : 2000);
     Mtx w; m_yaw(&w, v3(o->x, y, o->z), o->yaw, s); if (gone) m_scale(&w, ONE, o->st ? -ONE : 900, ONE); if (big && o->st == 9) { int q = o->tm < 12 ? o->tm * 230 : 2760; m_scale(&w, ONE + 900, MAX(1400, ONE - q), ONE + 900); }
-    e_actor(a, tfoe, &w, 24 + (i & 7), 31, gone && o->st ? F_MIRROR : 0);
+    e_actor(a, tfoe[k], &w, 24 + (i & 7), 31, gone && o->st ? F_MIRROR : 0);
 }
 static void drawthings(int run) {
     int spin = frameno * 260; if (run) a_tick(&fish_, 128); u32 t0 = 0; (void)t0;
     for (int i = 0; i < nob; i++) {
-        Obj *o = ob + i; int t = o->t; if (!t) continue; V3 p = v3(o->x, o->y, o->z); int far = e_seen(p, t == O_LIFT || t == O_BIG || t == O_KING || t == O_PORTAL ? U(3.5) : U(1)); if (!far || far > U(38) || (far > U(26) && (t == O_FISH || t >= O_MOUSE))) continue; if (far < U(1.5) && far < g.dist - U(.6) && t != O_PORTAL && t != O_LIFT && t != O_CRUMB) continue;
+        Obj *o = ob + i; int t = o->t; if (!t) continue; V3 p = v3(o->x, o->y, o->z); int far = e_seen(p, t == O_LIFT || t == O_BIG || t == O_KING || t == O_PORTAL ? U(3.5) : U(1)); if (!far || far > U(46) || (far > U(34) && (t == O_FISH || t >= O_MOUSE))) continue; if (far < U(1.5) && far < g.dist - U(.6) && t != O_PORTAL && t != O_LIFT && t != O_CRUMB) continue;
         Mtx w; int id = 6 + (i & 3);
         switch (t) {
-            case O_FISH: case O_POP: thing(M_fish, titem, p.x, p.y + (sinq(frameno * 300 + i * 4000) >> 5), p.z, spin + i * 2000, 4700, id, 31, 0); break;
-            case O_BLUE: m_yaw(&w, p, spin, 6800); fish_.m = MODEL(M_fish); e_actor(&fish_, tblue, &w, id, 31, 0); if (run && !(rnd() & 15)) spark(P_STAR, p.x, p.y, p.z, 1, 1); break;
+            case O_FISH: case O_POP: if (far > U(11)) { flat_(15, p.x, p.y + (sinq(frameno * 300 + i * 4000) >> 5), p.z, 4700, cosq(spin + i * 2000 - cam.yaw + 8192), id, 31, 0); break; } thing(M_fish, titem, p.x, p.y + (sinq(frameno * 300 + i * 4000) >> 5), p.z, spin + i * 2000, 4700, id, 31, 0); break;
+            case O_BLUE: if (far > U(14)) { flat_(16, p.x, p.y, p.z, 6800, cosq(spin - cam.yaw + 8192), id, 31, 0); break; } m_yaw(&w, p, spin, 6800); fish_.m = MODEL(M_fish); e_actor(&fish_, tblue, &w, id, 31, 0); if (run && !(rnd() & 15)) spark(P_STAR, p.x, p.y, p.z, 1, 1); break;
             case O_GOLD: if (!o->on) break; fish_.m = MODEL(M_gold); m_yaw(&w, v3(p.x, p.y + (sinq(frameno * 220) >> 4), p.z), spin, 9000); e_actor(&fish_, o->was ? tblue : titem, &w, 11, o->was ? 17 : 31, 0); if (run && !(rnd() & 7)) spark(P_STAR, p.x, p.y, p.z, 1, 0); if (!o->was) sprite(6, p, 9000 + (sinq(frameno * 500) >> 1), 0xfff0a0, 12, 44, 0); break;
             case O_BOX: thing(M_boxq, titem, p.x, p.y, p.z, 0, 4500, id, 31, 0); break; case O_USED: { int u = o->tm ? sinq((8 - o->tm) * 2048) : 0; m_yaw(&w, v3(p.x, p.y + u / 2, p.z), 0, 4500 + u / 7); if (u) m_scale(&w, ONE - u / 12, ONE + u / 9, ONE - u / 12); e_model(MODEL(o->tm > 4 ? M_boxq : M_used), titem, &w, id, 31, F_FOG); break; }
             case O_CRATE: shadow(p.x, p.y, p.z, 3200); thing(M_crate, titem, p.x, p.y, p.z, 0, 4500, id, 31, 0); break;
@@ -106,16 +120,15 @@ static void drawthings(int run) {
             case O_LIFT: { e_poly(31, 5, F_FLAT | F_FOG); slab(p.x, p.y - U(.4), p.z, U(1.5), U(.4), U(1.5), twood, 0, 0xffffff); shadow(p.x, p.y - U(1), p.z, 5600); break; }
             case O_CRUMB: { if (o->tm > 26 && o->y < o->hy - U(20)) break; int j = o->st ? (frameno & 2 ? 120 : -120) : 0; e_poly(31, 5, F_FLAT | F_FOG); slab(p.x + j, p.y - U(.4), p.z, U(1), U(.4), U(1), twood, 0, 0xf0a870); break; }
             case O_BELL: m_yaw(&w, p, 0, 6200); a_play(&bell_, 0, 0); if (o->tm || (frameno & 63) < 2) { if (run) a_tick(&bell_, 256); } e_actor(&bell_, titem, &w, id, 31, 0); break;
-            case O_SIGN: e_poly(31, 5, F_FLAT | F_FOG); slab(p.x, p.y, p.z, 330, U(.9), 330, twood, 0, 0xc09060); slab(p.x, p.y + U(.7), p.z + 100, U(.75), U(.8), 420, twood, 0, 0xffffff); slab(p.x, p.y + U(.82), p.z + 520, U(.6), U(.55), 60, tplankw, 0, 0xffffff); sprite(1, v3(p.x, p.y + U(2.1) + (sinq(frameno * 400) >> 4), p.z), 1800, 0xffd848, 31, 43, 0); break;
-            case O_PORTAL: { int ok = golds_ >= need[o->a]; shadow(p.x, p.y, p.z, 7000); thing(M_carton, titem, p.x, p.y, p.z, 0, 8192, 7, 31, 0); if (!ok) { e_poly(31, 7, F_FLAT | F_FOG); slab(p.x, p.y + U(1.6), p.z, U(1.36), 260, U(1), twood, 0, 0xf0c890); slab(p.x, p.y + U(1.61), p.z, 520, 280, U(1.02), tplankw, 0, 0xfff0d0); } if (ok && run && !(rnd() & 3)) spark(P_STAR, p.x, p.y + U(1), p.z, 1, rnd() & 1); break; }
-            case O_DOOR: { if (far < U(1.3)) break; int s = o->a ? 1 : -1, z = p.z - s * U(.10); u32 c = o->a ? 0xfff0b8 : 0xc8ecff; e_poly(31, 7, F_FLAT | F_TWO); e_bind(-1); Mtx q; m_yaw(&q, v3(p.x, p.y, z), 0, ONE); e_world(&q); GFX_BEGIN = GL_QUADS; GFX_COLOR = COL5(c); e_vtx(-U(1), 0, 0); e_vtx(U(1), 0, 0); GFX_COLOR = o->a ? COL5(0xf0a850) : COL5(0x80c8f8); e_vtx(U(1), U(2.9), 0); e_vtx(-U(1), U(2.9), 0);
-                e_poly(31, 5, F_FLAT); slab(p.x - U(1.1), p.y, z, 400, U(3), 520, tplankw, 0, 0xffffff); slab(p.x + U(1.1), p.y, z, 400, U(3), 520, tplankw, 0, 0xffffff); slab(p.x, p.y + U(3), z, U(1.2), 700, 560, tplankw, 0, 0xffffff); slab(p.x + s * U(1.75), p.y + 60, z + s * U(.75), U(.95), U(2.8), 200, tplankw, -s * 5200, 0x4890e8); if (far > U(3)) sprite(7, v3(p.x, p.y + U(3.8) + (sinq(frameno * 400) >> 3), z + s * 600), 3000, 0xffd848, 31, 43, 0); break; }
+            case O_SIGN: thing(M_sign3, tsign, p.x, p.y, p.z, 0, ONE, id, 31, 0); break;
+            case O_PORTAL: { int ok = golds_ >= need[o->a]; shadow(p.x, p.y, p.z, 7000); thing(ok ? M_carton3 : M_cartonc, tdoor, p.x, p.y, p.z, 0, 8192, 7, 31, 0); if (ok && run && !(rnd() & 3)) spark(P_STAR, p.x, p.y + U(1), p.z, 1, rnd() & 1); break; }
+            case O_DOOR: if (far < U(1.3)) break; thing(o->a ? M_doorout : M_doorin, tdoor, p.x, p.y, p.z - (o->a ? U(.10) : -U(.10)), o->a ? 0 : 16384, ONE, id, 31, 0); if (far > U(4) && o->a) sprite(7, v3(p.x, p.y + U(3.8) + (sinq(frameno * 400) >> 3), p.z + 600), 2600, 0xffd848, 31, 43, 0); break;
             case O_BED: thing(M_basket, titem, p.x, p.y, p.z, 0, 7800, id, 31, 0); break;
             case O_TROPHY: { int n = 0, all = COURSE[o->a].ngold; for (int j = 0; j < 6; j++) n += goldbits[o->a] >> j & 1; e_poly(31, 5, F_FLAT); slab(p.x, p.y, p.z, 900, 700, 900, twood, 0, 0xffffff); if (n) thing(M_gold, titem, p.x, p.y + U(.62), p.z, n == all ? spin : 8192, n == all ? 5200 : 3600, 11, 31, 0); break; }
             case O_MILK: thing(M_milk, titem, p.x, p.y, p.z, spin / 2, 6000, id, 31, 0); break; case O_TUNA: thing(M_tuna, titem, p.x, p.y, p.z, spin / 2, 7600, id, 31, 0); break;
             case O_SPIKES: thing(M_spikes, titem, p.x, p.y, p.z, 0, 5600, id, 31, 0); break; case O_CHEESE: thing(M_cheese, titem, p.x, p.y, p.z, spin * 3, 6000, id, 31, 0); break;
             case O_KING: { if (g.kst == 6) { if (run) spark(P_STAR, p.x, p.y + U(2), p.z, 1, 0); } int an = g.kst == 6 ? 6 : g.kst == 5 ? 5 : g.kst == 4 ? 4 : g.kst == 2 ? 2 : g.kst == 3 ? 0 : 0; a_play(&king_, an, 4); if (run) a_tick(&king_, g.kst == 3 ? 520 : 256); shadow(p.x, p.y, p.z, 7800); m_yaw(&w, p, o->yaw, 4200); if (g.kst == 6) m_scale(&w, ONE - g.ktm * 40, ONE - g.ktm * 40, ONE - g.ktm * 40); if (g.kst == 5 && g.ktm < 14) m_scale(&w, 4900, 2300, 4900); e_actor(&king_, tking, &w, 22, 31, 0); if (g.kst == 4) for (int k = 0; k < 3; k++) sprite(0, v3(p.x + sinq(frameno * 500 + k * 10923), p.y + U(4.2), p.z + cosq(frameno * 500 + k * 10923)), 2400, 0xffe858, 31, 44, 0); break; }
-            default: if (e_polys < e_lim) drawfoe(i, run, far);
+            default: drawfoe(i, run, far);
         }
     }
 }
@@ -128,17 +141,22 @@ static void drawworld(int run) {
     int np = W->npiece; static u8 vis[128]; int nv = 0; for (int i = 0; i < np && i < 128; i++) { const Piece *p = PC + i; if (e_seen(v3(p->x, p->y, p->z), p->r)) vis[nv++] = i; }
     for (int k = 0; k < nv; k++) { const Piece *p = PC + vis[k]; int ex = MAX(0, ABS(cam.eye.x - p->x) - U(8)), ez = MAX(0, ABS(cam.eye.z - p->z) - U(8)), near_ = MAX(ex, ez); Mtx m; m_yaw(&m, v3(p->x, p->y, p->z), 0, SEAM); for (int j = 0; j < p->n; j++) { const List *l = LS + p->first + j; if (l->mat == 255) continue; e_poly(31, 1, F_FLAT | F_FOG); e_bind(near_ < U(7) ? mat_[l->mat] : near_ < U(20) ? mat1[l->mat] : mat2[l->mat]); e_world(&m); e_list(DL + l->at, l->len); e_polys += l->n; } }
     lights(); drawcat(run); slash(); drawthings(run);
-    // scenery, near things first
-    static u8 ord[128]; static int dist[128]; int no = 0; for (int i = 0; i < W->nprop && i < 128; i++) { const Prop *q = PR + i; int z = e_seen(v3(q->x, q->y + q->s, q->z), q->s * 2 + ONE); if (!z || z > 48 * ONE) continue; int j = no++; while (j && dist[j - 1] > z) ord[j] = ord[j - 1], dist[j] = dist[j - 1], j--; ord[j] = i; dist[j] = z; }
-    for (int o = 0; o < no; o++) { const Prop *q = PR + ord[o]; const u32 *m = q->m < 6 ? PROPS[THEME][q->m] : MORE[THEME][q->m - 6]; int *al = &lure[ord[o]]; if (e_polys + MODEL(m)->polys > e_lim + (*al > 0 ? 260 : 60)) { *al = MAX(0, *al - 5); if (!*al || e_polys > e_lim + 260) { *al = 0; continue; } } else { int to = dist[o] < g.dist && ABS(q->x - g.x) + ABS(q->z - g.z) < U(9) && q->big ? 13 : 31; *al += CLAMP(to - *al, -3, 3); } Mtx w; m_yaw(&w, v3(q->x, q->y, q->z), q->yaw, q->s); e_model(MODEL(m), q->m < 6 ? tscene : tmore, &w, 12 + (ord[o] & 3), MAX(1, *al), F_FOG); }
+    // scenery: everything that can be seen, always. Plants are flat pictures that turn to the lens
+    for (int i = 0; i < W->nprop; i++) {
+        const Prop *q = PR + i; int f = SCF[THEME][q->m], z = e_seen(v3(q->x, q->y + q->s, q->z), q->s * 2 + ONE); if (!z) continue;
+        if (z < g.dist - U(.7)) { int dx = q->x - cam.eye.x, dz = q->z - cam.eye.z; if (hyp(dx, dz) < (q->big ? U(2.6) : U(2.2)) && q->y < cam.eye.y) continue; }      // the lens stands in it
+        if (f < 0) { Mtx w; m_yaw(&w, v3(q->x, q->y, q->z), q->yaw, q->s); e_model(MODEL(SCN[THEME][q->m]), tscene, &w, 12 + (i & 3), 31, F_FOG); continue; }
+        int al = 31; if (q->big && z < g.dist) { int dx = q->x - cam.eye.x, dz = q->z - cam.eye.z, side = ABS(mulq(dx, cosq(cam.yaw)) - mulq(dz, sinq(cam.yaw))); if (side < U(1.7)) al = 14; }      // only a crown right between him and the lens lets him show through
+        flat_(f, q->x, q->y, q->z, q->s, ONE, al < 31 ? 32 : 12 + (i & 3), al, F_FOG);
+    }
     for (int k = 0; k < nv; k++) { const Piece *p = PC + vis[k]; const List *l = LS + p->first + p->n - 1; if (l->mat != 255) continue; Mtx m; V3 e = cam.eye; enum { K = 4014 }; m_yaw(&m, v3(e.x + mulq(p->x - e.x, K), e.y + mulq(p->y - e.y, K), e.z + mulq(p->z - e.z, K)), 0, 4 * K);      /* two hundredths nearer to the eye: same place in the picture, but never sunk into the ground */ e_poly(11, 41, F_FLAT | F_FOG); e_bind(tfx); e_world(&m); e_list(DL + l->at, l->len); e_polys += l->n; }
     // water, a sheet that goes with the cat
-    if (W->water > -400 * ONE) { int bxx = (g.x >> 15) * 8 * ONE, bz = (g.z >> 15) * 8 * ONE, o = frameno / 3 & 63, R = THEME == 3 ? 5 : 4; e_poly(THEME == 4 ? 20 : 19, 42, F_FLAT | F_TWO | F_FOG); e_bind(twater); for (int i = -R; i < R; i++) for (int j = -R; j < R; j++) { V3 c = v3(bxx + (i * 8 + 4) * ONE, W->water + (sinq(frameno * 130) >> 5), bz + (j * 8 + 4) * ONE); if (!e_seen(c, 6 * ONE)) continue; Mtx m; m_yaw(&m, c, 0, ONE); e_world(&m); GFX_COLOR = COL5(WCOL[THEME]); GFX_BEGIN = GL_QUADS; int a = -4 * ONE, b = 4 * ONE; corner(o, o / 2 * 0 + 128, a, 0, b); corner(o + 128, 128, b, 0, b); corner(o + 128, 0, b, 0, a); corner(o, 0, a, 0, a); e_polys++; } }
+    if (W->water > -400 * ONE) { int bxx = (g.x >> 15) * 8 * ONE, bz = (g.z >> 15) * 8 * ONE, o = frameno * 5 & 2047, R = THEME == 3 ? 5 : 4; e_poly(THEME == 4 ? 20 : 19, 42, F_FLAT | F_TWO | F_FOG); for (int i = -R; i < R; i++) for (int j = -R; j < R; j++) { V3 c = v3(bxx + (i * 8 + 4) * ONE, W->water, bz + (j * 8 + 4) * ONE); if (!e_seen(c, 6 * ONE)) continue; int far = MAX(ABS(cam.eye.x - c.x), ABS(cam.eye.z - c.z)); e_bind(far < U(6) ? twater : far < U(11) ? water1 : water2); Mtx m; m_yaw(&m, c, 0, ONE); e_world(&m); GFX_COLOR = COL5(WCOL[THEME]); GFX_BEGIN = GL_QUADS; int a = -4 * ONE, b = 4 * ONE; corner16(o, o / 2 + 2048, a, 0, b); corner16(o + 2048, o / 2 + 2048, b, 0, b); corner16(o + 2048, o / 2, b, 0, a); corner16(o, o / 2, a, 0, a); e_polys++; } }
     if (wet && !inside_) { int s = sinq(cam.yaw), c = cosq(cam.yaw), cp_ = cosq(cam.pitch), D = 60 * ONE; e_bind(-1); e_quad(v3(cam.eye.x - mulq(mulq(s, cp_), D), cam.eye.y - mulq(sinq(cam.pitch), D), cam.eye.z - mulq(mulq(c, cp_), D)), 100 * ONE, 70 * ONE, 0, 0, 1, 1, 0, 0x2870c8, 31, 40); }      // below the surface no sky shows
     // sparks
     static const u32 SH[6] = { 0xd88840, 0xd88840, 0xe06848, 0xd88840, 0x9088c0, 0xa0e0ff };
     for (Bit *b = bit; b < bit + NB; b++) if (b->life) { int L = b->life, k = b->max, al = L < 4 ? L * 8 - 1 : 31; V3 p = v3(b->x, b->y, b->z);
-        switch (b->t) { case P_DUST: sprite(1, p, 1200 + (k - L) * 260, 0xffffff, MIN(al, 20), 43, 0); break; case P_STAR: sprite(0, p, 900 + MIN(L, k - L) * 380, b->col ? 0x70d0ff : 0xffe858, 31, 44, L * 1500); break; case P_SHARD: sprite(2, p, 2000, SH[THEME], 31, 45, L * 2700); break; case P_DROP: sprite(3, p, 1700, 0xa0d8ff, 31, 46, 0); break; case P_BUB: sprite(6, p, 700 + (k - L) * 24, 0xe8f8ff, MIN(al, 24), 46, 0); break; case P_ZED: sprite(4, p, 1500 + (k - L) * 40, 0xffffff, al, 47, 0); break;
+        switch (b->t) { case P_DUST: sprite(1, p, 1200 + (k - L) * 260, 0xffffff, MIN(al, 20), 43, 0); break; case P_STAR: sprite(0, p, 500 + MIN(L, k - L) * 170, b->col ? 0x70d0ff : 0xffe858, 31, 44, L * 1500); break; case P_SHARD: sprite(2, p, 2000, SH[THEME], 31, 45, L * 2700); break; case P_DROP: sprite(3, p, 1700, 0xa0d8ff, 31, 46, 0); break; case P_BUB: sprite(6, p, 700 + (k - L) * 24, 0xe8f8ff, MIN(al, 24), 46, 0); break; case P_ZED: sprite(4, p, 1500 + (k - L) * 40, 0xffffff, al, 47, 0); break;
             case P_RING: { Mtx m; m_yaw(&m, v3(p.x, p.y + 100, p.z), 0, ONE); e_poly(L * 2 + 4, 48, F_FLAT); e_bind(tfx); e_world(&m); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int w = U(.6) + (k - L) * 700; corner(32, 32, -w, 0, w); corner(48, 32, w, 0, w); corner(48, 16, w, 0, -w); corner(32, 16, -w, 0, -w); } } }
 }
 // ------------------------------------------------------------------ counters above, map and words below
@@ -178,7 +196,7 @@ static int play(int n) {                                                      //
         e_input(); keys = held; KD_ = down; if (intro) { intro--; keys = 0; KD_ = 0; { int k = intro * intro * 2600 / 3600; g.cy = base + k; } if (down & (KEY_A | KEY_B) && intro < 45) intro = 0, g.cy = base; }
         if (down & KEY_START && !intro && g.act != A_DEAD && g.act != A_WIN && g.act != A_ENTER && !dead) { int k = pausemenu(); if (k == 1) res = n ? n : -2; if (k == 2) from_ = n, res = 0; if (k) dead = 1; continue; }
         if (down & KEY_SELECT) { tab = (tab + 1) % 3; wmsg = -1; ui_hold(30, 162); ui_clear(14, 32, 228, 126); page(); foot(FOOT); ui_show(); sfx(S_COUNT); }
-        if (dbg_cmd) { int c = dbg_cmd; dbg_cmd = 0; if (c > 999) { int i = c - 1000; if (i < 200 && i < nob) { place(ob[i].x, ob[i].y, ob[i].z + U(1.5), 16384); g.ground = 0; g.act = A_AIR; } } else if (c == 94) g.hp = 0, g.act = A_DEAD, g.tm = 0; else if (c == 93) lives = 0; else if (c == 95) g.khp = 0, g.kst = 6, g.ktm = 0; else if (c == 96) memset(goldbits, 63, 7), golds_ = count_(); else if (c == 97) g.mega = 360; else if (c >= 80 && c < 89) { res = c - 80; dead = 1; } else if (c >= 100 && c < 200) g.cy = (c - 100) * 328, g.cman = 90; else if (c >= 60 && c < 68) { for (int i = 0; i < nob; i++) if (ob[i].t == O_GOLD && ob[i].a == c - 60) { ob[i].on = 1; place(ob[i].x, ob[i].y - U(1), ob[i].z + U(1.4), 16384); } } }
+        if (dbg_cmd) { int c = dbg_cmd; dbg_cmd = 0; if (c >= 10000) { int x = U(c / 100 % 100 - 50), z = U(c % 100 - 50), y = (c / 10000 - 1) * U(4); y = floor_at(x, y > 0 ? y : U(60), z, 0); place(x, y, z, 16384); g.inv = 0; } else if (c > 999) { int i = c - 1000; if (i < 200 && i < nob) { place(ob[i].x, ob[i].y, ob[i].z + U(1.5), 16384); g.ground = 0; g.act = A_AIR; } } else if (c == 94) g.hp = 0, g.act = A_DEAD, g.tm = 0; else if (c == 93) lives = 0; else if (c == 95) g.khp = 0, g.kst = 6, g.ktm = 0; else if (c == 96) memset(goldbits, 63, 7), golds_ = count_(); else if (c == 97) g.mega = 360; else if (c >= 80 && c < 89) { res = c - 80; dead = 1; } else if (c >= 100 && c < 200) g.cy = (c - 100) * 328, g.cman = 90; else if (c >= 60 && c < 68) { for (int i = 0; i < nob; i++) if (ob[i].t == O_GOLD && ob[i].a == c - 60) { ob[i].on = 1; place(ob[i].x, ob[i].y - U(1), ob[i].z + U(1.4), 16384); } } }
         int v0 = vbl; if (!intro) step(); else g.tick++, camera(0);
         if (g.shown < 0) { g.shown = 0; music(TUNE[n]); } if (n == 5 && g.timer && !g.timed) g.timed = 1, music(M_SLIDE); if (g.timed && !g.timer && g.act != A_WIN) g.timed = 0, music(TUNE[n]);
         if (g.act == A_WIN && !won) { won = 1; golds_ = count_(); memcpy(sv.bits, goldbits, 8); if (g.fish > sv.best[n]) sv.best[n] = MIN(g.fish, 255); store(); page(); if (n == 7) music(M_CLEAR); } else if (g.act != A_WIN && won) { won = 0; if (n == 7) dead = 1, res = -3; }
@@ -194,11 +212,11 @@ static int play(int n) {                                                      //
 }
 // ------------------------------------------------------------------ title and cards
 static int title(void) {
-    enter_(0); place(U(2), 0, U(9), 5000); int tlogo = e_tex(T_logo, 0); ui_panel(S_title); music(M_TITLE); int fd = -16, out = 0, any = count_() > 0 || sv.seen, sel = any, dr = -1, wipe = 0; board = 2;
+    enter_(0); place(U(2), 0, U(9), 5000); int tlogo = e_tex(T_logo, 0); dbg[7] = tlogo; ui_panel(S_title); music(M_TITLE); int fd = -16, out = 0, any = count_() > 0 || sv.seen, sel = any, dr = -1, wipe = 0; board = 2;
     for (int a = 0;; a += 26) {
         e_input(); if (dr != sel) { dr = sel; ui_hold(0, 192); ui_clear(0, 0, 256, 192); if (any) { ui_center(128, 72, "CONTINUE", 2, sel ? 0 : 0xa0a0c0); ui_center(128, 104, "NEW GAME", 2, !sel ? 0 : 0xa0a0c0); } else ui_center(128, 88, "TOUCH TO START", 2, 0); ui_center(128, 168, "SHAGGY CAT 3D", 1, 0xd0e8ff); ui_show(); }
         g.tick++; int r = U(11); g.tx = U(0); g.ty = U(4); g.tz = U(5); g.cy = (sinq(a) * 3 / 4) & 32767; g.ex = g.tx + mq(sn(g.cy), r); g.ez = g.tz + mq(cs(g.cy), r); g.ey = g.ty + U(1.2); g.act = A_STAND; g.spd = 0; g.still = 160; hud_begin(); drawworld(1);
-        { e_bind(tlogo); int cy = cosq(cam.yaw), sy = sinq(cam.yaw), cp = cosq(cam.pitch), sp = sinq(cam.pitch), D = 6 * ONE, uy = 4300 + (sinq(frameno * 200) >> 5); V3 f = v3(-mulq(sy, cp), -sp, -mulq(cy, cp)), u = v3(-mulq(sy, sp), cp, -mulq(cy, sp)); V3 p = v3(cam.eye.x + mulq(f.x, D) + mulq(u.x, uy), cam.eye.y + mulq(f.y, D) + mulq(u.y, uy), cam.eye.z + mulq(f.z, D) + mulq(u.z, uy)); e_quad(p, 25600, 12800, 0, 0, 256, 128, 0, 0xffffff, 31, 50); }
+        { e_bind(tlogo); int cy = cosq(cam.yaw), sy = sinq(cam.yaw), cp = cosq(cam.pitch), sp = sinq(cam.pitch), D = ONE, uy = 760 + (sinq(frameno * 200) >> 8); V3 f = v3(-mulq(sy, cp), -sp, -mulq(cy, cp)), u = v3(-mulq(sy, sp), cp, -mulq(cy, sp)); V3 p = v3(cam.eye.x + mulq(f.x, D) + mulq(u.x, uy), cam.eye.y + mulq(f.y, D) + mulq(u.y, uy), cam.eye.z + mulq(f.z, D) + mulq(u.z, uy)); e_quad(p, 4267, 2133, 0, 0, 256, 128, 0, 0xffffff, 31, 50); }
         if (out) fd--; else { if (fd < 0) fd++; if (any && down & (KEY_UP | KEY_DOWN)) sel ^= 1, sfx(S_COUNT); if (tdown && any) { int s = ty < 98; if (s == sel) out = 1; else sel = s, sfx(S_COUNT); } else if (tdown) out = 1; if (down & (KEY_A | KEY_START)) out = 1; if (out) { if (!sel && any && !wipe) { out = 0; wipe = 1; ui_clear(0, 0, 256, 192); ui_center(128, 72, "ERASE THE OLD GAME?", 1, 0xffd848); ui_center(128, 96, "NEW GAME AGAIN: YES", 1, 0); } else sfx(S_MEOW); } if (wipe && sel) wipe = 0; }
         fade(MAX(-16, fd)); if (fd < -17) break; picture();
     }

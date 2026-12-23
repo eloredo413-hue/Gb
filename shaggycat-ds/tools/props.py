@@ -121,13 +121,15 @@ def carton(at):
     paw=lambda P,N,A,B:(np.hypot((A-.5)*1.5,B-.36)<.13)|np.any([np.hypot((A-.5-x)*1.5,B-y)<.055 for x,y in((-.15,.52),(-.055,.61),(.055,.61),(.15,.52))],0)
     front=when(when(card,lambda P,N,A,B:(np.abs(A-.5)<.05)&(B>.78),tape),paw,'8c5c30'); m.box((0,Y/2,0),(2*X,Y,2*Z),front,(24,16),skip='td',paints={'l':when(card,lambda P,N,A,B:(np.abs(A-.5)<.07)&(B>.7),tape),'r':when(card,lambda P,N,A,B:(np.abs(A-.5)<.07)&(B>.7),tape)})
     ins=lambda P,N,A,B:rgb('a87444')*(.45+.55*np.asarray(B)[...,None]); x,z=X-.02,Z-.02; q=m.face([(x,.03,z),(-x,.03,z),(-x,Y,z),(x,Y,z)],ins,(8,8)); [m.face(F,ins,(8,8),share=q) for F in([(-x,.03,-z),(x,.03,-z),(x,Y,-z),(-x,Y,-z)],[(-x,.03,z),(-x,.03,-z),(-x,Y,-z),(-x,Y,z)],[(x,.03,-z),(x,.03,z),(x,Y,z),(x,Y,-z)])]
-    m.face([(-x,.03,z),(x,.03,z),(x,.03,-z),(-x,.03,-z)],flat('5c3c24'),(4,4)); fl=when(card,lambda P,N,A,B:B>.93,'b07c48'); sh=None
-    for s,dn in((1,.34),(-1,.30)): F=[(s*X,Y,s*Z),(s*X,Y,-s*Z),(s*(X+.11),Y+dn,-s*Z),(s*(X+.11),Y+dn,s*Z)]; sh=m.face(F,fl,(16,8),double=True) if sh is None else m.face(F,fl,(24,14),share=sh,double=True)
-    m.face([(X,Y,-Z),(-X,Y,-Z),(-X,Y+.30,-Z-.24),(X,Y+.30,-Z-.24)],fl,(16,8),share=sh,double=True); m.face([(-X,Y,Z),(X,Y,Z),(X,Y-.26,Z+.24),(-X,Y-.26,Z+.24)],fl,(24,14),share=sh,double=True); return m
+    m.face([(-x,.03,z),(x,.03,z),(x,.03,-z),(-x,.03,-z)],flat('5c3c24'),(4,4)); fl=when(card,lambda P,N,A,B:B>.90,'ecc48c'); sh=None; o,d=.17,-.13      # all four flaps the same length, all folded out to the same angle
+    for F in([(-X,Y,Z),(X,Y,Z),(X,Y+d,Z+o),(-X,Y+d,Z+o)],[(X,Y,-Z),(-X,Y,-Z),(-X,Y+d,-Z-o),(X,Y+d,-Z-o)],[(X,Y,Z),(X,Y,-Z),(X+o,Y+d,-Z),(X+o,Y+d,Z)],[(-X,Y,-Z),(-X,Y,Z),(-X-o,Y+d,Z),(-X-o,Y+d,-Z)]): sh=m.face(F,fl,(24,8),share=sh,double=True)
+    return m
 def post(at):
     """the end of a stage: a scratching post"""
     m=Model(at,dict(base=(None,(0,0,0)),flag=(None,(0,6.6,0)))); rope=lambda P,N,A,B:np.where((((B*24+A*2)%1)<.26)[...,None],rgb('b07838'),rgb('e8c080')); car=coat('4878d8','78a8f8','2c4898',12,4,.8)
-    m.box((0,.10,0),(1.5,.2,1.5),car,(24,16),'base',skip='d'); m.surf(lathe([(.15,.2),(.15,6.4)]),7,1,rope,(16,64),sym=False,bones='base'); m.surf(lathe([(.02,6.38),(.42,6.40),(.42,6.56),(.02,6.58)]),10,3,car,(24,8),bones='base',sym=False)
+    bf=lambda c,hi,lo:(lambda P,N,A,B:over(over(over(np.broadcast_to(rgb(c),P.shape).copy(),B>.70,rgb(hi)),B<.24,rgb(lo)),(np.abs(A-.5)>.478),rgb(lo)))
+    for y,h,x,z,(c,hi,lo) in((.13,.26,1.7,1.5,('3c70d0','88b8ff','20408c')),(.35,.18,1.15,1.0,('e8b84c','ffe898','a87020'))): m.box((0,y,0),(x,h,z),bf(c,hi,lo),(24,8),'base',skip='td'); m.box((0,y,0),(x,h,z),flat(hi),(8,8),'base',skip='frbld')
+    m.surf(lathe([(.15,.2),(.15,6.4)]),7,1,rope,(16,64),sym=False,bones='base'); m.surf(lathe([(.02,6.38),(.42,6.40),(.42,6.56),(.02,6.58)]),10,3,car,(24,8),bones='base',sym=False)
     m.surf(limb([(0,6.55,0),(0,6.95,0)],[.03,.03]),4,1,plain('fff0c0'),(4,8),bones='flag'); m.surf(ball((0,7.12,0),.20),8,6,lambda P,N,A,B:np.where((((P[...,0]+P[...,1])*12)%1<.3)[...,None],rgb('a82860'),rgb('f05888')),(16,16),bones='flag',sym=False)
     m.anim('sway',20,lambda t:{'flag':(0,0,10*S(t))}); return m
 def spring(at):

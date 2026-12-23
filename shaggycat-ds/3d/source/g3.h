@@ -29,7 +29,7 @@ typedef struct { int x0, y0, z0, x1, y1, z1, dx, dy, dz, o; } Bx;
 #define NB 40
 typedef struct {
     int x, y, z, vx, vy, vz, spd, face, act, kind, tm;                    // the cat. spd: along face, on the ground
-    int combo, landt, skid, swipe, crouch, jumpb, inv, hp, mega, still, ground, floory, water, fast;
+    int combo, landt, skid, swipe, swn, swt, crouch, jumpb, inv, hp, mega, still, ground, floory, water, fast;
     const Poly *fl; int rideo, wn[3]; const Poly *wp; int pole, wallt, lastx, lasty, lastz, safet, poundy;
     int cy, cp, dist, ex, ey, ez, tx, ty, tz, cman, cbehind;              // camera: heading from the cat to the lens, tilt, distance
     int fish, blue, nblue, timer, timed, won, wong, msg, msgt, enter, shake, tick, shown, under;

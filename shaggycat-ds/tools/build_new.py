@@ -27,8 +27,8 @@ if __name__=='__main__':
         for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
     O.raw('static const u32 *const MORE[6][3]={'+','.join('{'+','.join('M_'+n for n in s)+'}' for s in props.MORE)+'};\nstatic const u8 *const T_more[6]={'+','.join(f'T_more{i}' for i in range(6))+'};\nstatic const u32 *const PROPS[6][6]={'+','.join('{'+','.join('M_'+(n if f'scene{i}'==[g[0] for g in GR if n in g[1]][0] else n+f'_scene{i}') for n in s)+'}' for i,s in enumerate(props.SCENE))+'};\nstatic const u8 *const T_scene[6]={'+','.join(f'T_scene{i}' for i in range(6))+'};')
     SP=cached('sprites',sprites.allofthem,'sprites.py','raster.c','foes.py','kit.py','shaggy.py'); rows=[]
-    for r in SP: t,(w,h,per,foot,acts,N),_=sprites.sheet(r); O.bin('SP_'+r[0],t); acts=(acts*2)[:2]; rows.append(f'{{{w},{h},{per},{foot},{N if r[0] not in("spider","crab") else 0},{{'+','.join('{%d,%d,%d}'%a for a in acts)+'}}')
-    O.raw('typedef struct { u8 w, h, per, foot, n; struct { u8 at, n, len; } a[2]; } Sheet;      // n: pictures in all, the last two are for turning round; 0: he always looks at us\nstatic const Sheet SHEET[10]={{0},'+','.join(rows)+'};\nstatic const u8 *const T_spr[10]={0,'+','.join('SP_'+r[0] for r in SP)+'};')
+    for r in SP: t,(w,h,per,foot,acts,N),_=sprites.sheet(r); O.bin('SP_'+r[0],t); acts=(acts*3)[:3]; rows.append(f'{{{w},{h},{per},{foot},{N if r[0] not in("spider","crab") else 0},{{'+','.join('{%d,%d,%d}'%a for a in acts)+'}}')
+    O.raw('typedef struct { u8 w, h, per, foot, n; struct { u8 at, n, len; } a[3]; } Sheet;      // n: pictures in all, the last two are for turning round; 0: he always looks at us\nstatic const Sheet SHEET[10]={{0},'+','.join(rows)+'};\nstatic const u8 *const T_spr[10]={0,'+','.join('SP_'+r[0] for r in SP)+'};')
     # -------------------------------------------------------------- the ground of the six worlds
     import soft
     def paint():

@@ -21,7 +21,11 @@ static void fadeout(void) { for (int i = 0; i > -17; i -= 2) { fade(i); e_vsync(
 static u32 *chl[NCH][NL]; static short chn_[NCH][NL]; static u32 buf[6000]; static int bn, bk; static u32 *bcmd;
 static void cb(void) { bn = 0; bk = 4; }
 static void c1(int c, u32 v) { if (bk == 4) { bcmd = &buf[bn++]; *bcmd = 0; bk = 0; } *bcmd |= c << 8 * bk++; buf[bn++] = v; }
-static void vx_(int x, int y, int z, int u, int v) { c1(0x22, (u16)((u << 4) + 8) | ((v << 4) + 8) << 16); if (bk == 4) { bcmd = &buf[bn++]; *bcmd = 0; bk = 0; } *bcmd |= 0x23 << 8 * bk++; buf[bn++] = (u16)x | y << 16; buf[bn++] = (u16)z; }
+#ifndef UO
+#define UO 14                                                           // read well inside every dot of the picture: at its edge a tile would jump by one while the picture scrolls
+#define VO 8
+#endif
+static void vx_(int x, int y, int z, int u, int v) { c1(0x22, (u16)((u << 4) + UO) | ((v << 4) + VO) << 16); if (bk == 4) { bcmd = &buf[bn++]; *bcmd = 0; bk = 0; } *bcmd |= 0x23 << 8 * bk++; buf[bn++] = (u16)x | y << 16; buf[bn++] = (u16)z; }
 static int G_(int x, int y) { if (x < 0 || x >= width) return 1; if (y >= ROWS) return map[x * ROWS + ROWS - 1] == B_GROUND; return y >= 0 && map[x * ROWS + y] == B_GROUND; }
 static int Q_(int x, int y) { if (x < 0 || x >= width || y < 0 || y >= ROWS) return 0; int b = map[x * ROWS + y]; return b == B_BRICK ? 1 : b == B_IRON ? 2 : 0; }
 static int END(int x, int y) { return (!G_(x - 1, y) && !Q_(x - 1, y)) | (!G_(x + 1, y) && !Q_(x + 1, y)) << 1; }          // the top layer stops here: 1 at the left, 2 at the right
@@ -132,11 +136,13 @@ static void drawfoe(int i, int run) {                                       // p
     int gone = t == E_GONE; if (gone) t = e->was; if (t < 1 || t > 9) { if (gone && t == E_CHEESE) cheap(M_cheese, x, y - 6, 1200, frameno * 1500, 5600, 24 + i); return; }
     const Sheet *q = &SHEET[t]; Pose *p = &pose_[i]; if (tspr[t] < 0) return;
     switch (t) { case E_DOG: an = e->st ? 1 : 0; sp = e->st && e->tm < 18 ? 256 : 160; break; case E_FROG: an = e->st; break; case E_BAT: an = e->st ? 0 : 1; sp = 180; break; case E_CRAB: if (!(e->tm & 64)) sp = 0; break; case E_BIRD: sp = 150; break; }
-    if (e->age < 2 || p->t != t) p->t = t, p->an = an, p->pos = 0, p->yaw = yw; if (p->an != an) p->an = an, p->pos = 0; if (run && !gone) p->pos += sp; p->yaw += (yw - p->yaw) / 5;
+    if (gone) an = t == E_DOG ? 2 : p->an;                              // beaten: he keeps looking where he looked, and turns over in the air
+    if (e->age < 2 || p->t != t) p->t = t, p->an = an, p->pos = 0, p->yaw = yw; if (p->an != an) p->an = an, p->pos = 0; if (run && !gone) p->pos += sp; if (!gone) p->yaw += (yw - p->yaw) / 5;
     int len = q->a[an].len << 8; if (p->pos >= len) p->pos = t == E_FROG && an ? len - 1 : p->pos % len; int f = q->a[an].at + (p->pos * q->a[an].n) / len, left = p->yaw < 0;
     if (q->n && !gone && ABS(p->yaw) < 5200) f = q->n - (ABS(p->yaw) < 2400 ? 1 : 2);                   // turning round: from the side, half, from the front
     if (t == E_SPID && !gone) { e_poly(31, 24 + i, F_FLAT | F_TWO); e_bind(-1); Mtx w; m_yaw(&w, v3(WX(x), WY(y - 12), 0), 0, ONE); e_world(&w); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int h = MIN((y - 128) << 8, 7 * ONE); e_vtx(-70, 0, 0); e_vtx(70, 0, 0); e_vtx(70, h, 0); e_vtx(-70, h, 0); }
-    int u = f % q->per * q->w, v = f / q->per * q->h, cy = gone ? y - q->h / 2 : y - q->foot + q->h / 2; e_bind(tspr[t]); e_quad(v3(WX(x), WY(cy), 0), q->w << 8, q->h << 8, left ? u + q->w : u, gone ? v + q->h : v, left ? u : u + q->w, gone ? v : v + q->h, 0, 0xffffff, 31, 24 + i);
+    int u = f % q->per * q->w, v = f / q->per * q->h, cy = y - q->foot + q->h / 2, rot = 0, sx = ONE, sy = ONE; e_bind(tspr[t]);
+    if (gone) { int k = e->tm; rot = -e->d * (k < 4 ? 0 : k < 22 ? sinq((k - 4) * 8192 / 18) * 4 : 16384); if (k < 8) { int s = sinq(k * 2048) / 3; sx += s; sy -= s; cy += (q->h * (s / 2)) >> 12; } } e_quad(v3(WX(x), WY(cy), 0), mulq(q->w << 8, sx), mulq(q->h << 8, sy), left ? u + q->w : u, v, left ? u : u + q->w, v + q->h, rot, 0xffffff, 31, 24 + i);
 }
 static void drawworld(int run) {
     int cx = g.cam + 128, cy = g.camy + 96, sh = g.shake ? (g.tick & 1 ? g.shake : -g.shake) * 10 : 0; tilted = 0;
@@ -161,7 +167,7 @@ static void drawworld(int run) {
             case B_FISH: case B_GOLD: { Mtx w; m_yaw(&w, v3(WX(X), WY(Y - 8) + (sinq(frameno * 300 + x * 4000) >> 5), 0), b == B_GOLD ? frameno * 260 : fyaw, b == B_GOLD ? 8600 : 5600); fish_.m = MODEL(b == B_GOLD ? M_gold : M_fish); e_actor(&fish_, titem, &w, 10 + (x + y & 1), 31, F_TOON); if (b == B_GOLD && !(frameno & 15) && run) spark(P_STAR, X - 8 + (rnd() & 15), Y - 16 + (rnd() & 15), 0, 0, 16); break; }
             case B_SPRING: { int on = 0; for (Bit *q = bit; q < bit + NB; q++) if (q->life && q->t == P_RING && q->x >> 4 == x && q->y >> 4 == y) on = 25 - q->life; int u = on ? sinq(on * 2600) * (25 - on) / 25 : 0; flat(tbox, 48, 16, 16, 16, X * 16, Y * 16, K_TILE, ONE - u / 6, ONE + u / 2, 7, 0); break; }
             case B_BELL: { Mtx w; m_yaw(&w, v3(WX(X + 8), foot(Y, -1000), -1000), 0, 5000); e_actor(&bell_, titem, &w, 7, 31, F_TOON); break; }
-            case B_POST: { Mtx w; m_yaw(&w, v3(WX(X), foot(Y, -5200), -5200), 0, 5000); a_tick(&post_, 90); e_actor(&post_, titem, &w, 7, 31, F_TOON); break; }
+            case B_POST: { Mtx w; m_yaw(&w, v3(WX(X), foot(Y, -2600), -2600), 0, 5000); m_scale(&w, ONE, ONE, 1500);      /* seen level, like the ground he stands on */ a_tick(&post_, 90); e_actor(&post_, titem, &w, 7, 31, F_TOON); break; }
             case B_SPIKES: flat(tbox, 32, 16, 16, 16, X * 16, Y * 16, K_TILE, ONE, ONE, 7, 0); break;
             case B_CIN: case B_COUT: case B_CEND: { Mtx w; m_yaw(&w, v3(WX(X), WY(Y), 0), 0, ONE); m_scale(&w, 3010, 4870, 3300); int k = g.warpt && ABS(g.X + 8 - X) < 14 ? sinq(g.warpt * 2200) / 6 : 0; if (k) m_scale(&w, ONE + k, ONE - k, ONE); e_model(MODEL(M_carton), titem, &w, 7, 31, F_TOON | F_TWO); break; }
         }

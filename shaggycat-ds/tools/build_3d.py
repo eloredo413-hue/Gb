@@ -4,7 +4,7 @@ from kit import *
 from PIL import Image
 from lib2d import *
 import props,soft,softui,mats,courses
-import build_new as BN
+import build_new as BN,scenery3d as S3
 O=Out(os.path.join(H,'../3d/gen')); NG=os.path.join(H,'../new/gen')
 TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22)
 MEAN={}
@@ -20,13 +20,18 @@ if __name__=='__main__':
     from multiprocessing import Pool
     R=pickle.load(open(BN.CK+'/models.pkl','rb')); seen=set()
     for (k,L,_,_),(ms,t) in zip(BN.GR,R):
-        if k.startswith('more') and k not in('more0','more1'): continue
+        if k.startswith('more') or k.startswith('scene') or k=='foes': continue
         if k=='cat':                                                      # seen from behind most of the time: the black coat a little lighter, so its shape shows
             n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').astype(int); c=np.stack([q&31,q>>5&31,q>>10&31],-1).astype(float); l=c.mean(-1,keepdims=True); w_=np.clip((13-l)/9,0,1); c=c*(1+.22*w_)+w_*np.array([1.7,1.7,2.0]); m_=c.mean(-1,keepdims=True); c=c+(m_-c)*.45*w_; c=np.clip(np.round(c),0,31).astype(int); t=t[:12]+(c[:,0]|c[:,1]<<5|c[:,2]<<10).astype('<u2').tobytes()+t[12+n*2:]
         O.lz('T_'+k,t)
         if k=='items': n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').copy(); q=(q&0x3e0)|(q>>10&31)|(q&31)<<10; O.lz('T_blue',t[:12]+q.astype('<u2').tobytes()+t[12+n*2:])
         for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
-    O.raw('static const u32 *const MORE[2][3]={'+','.join('{'+','.join('M_'+n for n in s)+'}' for s in props.MORE[:2])+'};\nstatic const u32 *const PROPS[6][6]={'+','.join('{'+','.join('M_'+(n if f'scene{i}'==[g[0] for g in BN.GR if n in g[1]][0] else n+f'_scene{i}') for n in s)+'}' for i,s in enumerate(props.SCENE))+'};\nstatic const u8 *const T_scene[6]={'+','.join(f'T_scene{i}' for i in range(6))+'};\nstatic const u32 *const M_foe[10]={0,M_mouse,M_crow,M_robo,M_spider,M_dog,M_crab,M_puffer,M_frog,M_bat};')
+    SO,FL=BN.cached('scenery3d',S3.make,'scenery3d.py','kit.py','props.py','foes.py','sprites.py','raster.c'); FN=[f[0] for f in FL]
+    for k,ms,t,_ in SO: O.lz('T_'+k,t); [O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32') or seen.add(n) for n,b in ms]
+    for n,t,_,_ in FL: O.lz('F_'+n,t)
+    O.raw('static const u8 *const FLATT[]={'+','.join('F_'+n for n in FN)+'};\nstatic const short FLATS[][3]={'+','.join('{%d,%d,%d}'%tuple(round(v*512) for v in d) for _,_,d,_ in FL)+'};\nstatic const u8 FLATWH[][2]={'+','.join('{%d,%d}'%(w,h) for _,w,h in S3.FLAT)+'};')
+    P9=[list(w)+[None]*(9-len(w)) for w in S3.WORLD]; O.raw('static const u32 *const SCN[6][9]={'+','.join('{'+','.join('0' if n is None or n in FN else 'M_'+(n if n!='barrel' or i==3 else 'barrel_s4') for n in w)+'}' for i,w in enumerate(P9))+'};\nstatic const signed char SCF[6][9]={'+','.join('{'+','.join(str(FN.index(n)) if n in FN else '-1' for n in w)+'}' for w in P9)+'};')
+    O.raw('static const u8 *const T_scene[6]={'+','.join(f'T_s{i}' for i in range(6))+'};\nstatic const u32 *const M_foe[10]={0,M_mouse,M_crow,M_robo,M_spider,M_dog,M_crab,M_puffer,M_frog,M_bat};\nstatic const u8 *const T_foe[10]={0,T_f_mouse,T_f_crow,T_f_robo,T_f_spider,T_f_dog,T_f_crab,T_f_puffer,T_f_frog,T_f_bat};')
     for n,t in(('T_fx','u8'),('FONTB','u8'),('ICOT','u8'),('ICOP','u16'),('BIGICO','u8'),('S_photo','u8')): O.bin(n,open(f'{NG}/{n}.bin','rb').read(),t)
     h=open(NG+'/data.h').read(); O.raw('\n'.join(re.findall(r'#define (?:FONTSTR|NICO) .*',h)))
     FAR,NEAR,GRD=pickle.load(open(BN.CK+'/paint.pkl','rb')); M=BN.cached('mats',mats.make,'mats.py','soft.py'); T=dict(M)

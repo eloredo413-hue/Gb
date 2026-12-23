@@ -41,6 +41,11 @@ def make():
     p=P_(64,64,'7ccc74'); r=np.random.RandomState(8)
     for i in range(46): x,y,s=r.rand()*64,r.rand()*64,4+r.rand()*3; p.fill(both(p,lambda d:p.oval(x,y+d,s,s*.85)),'9ce48c','74c46c',rim=.3,dark=.2,soft=1.2)
     o('hedge',p); specks(p,'ffc4dc',9,1.8,4,.95,1,1); o('ivy',p)
+    p=P_(64,64,'8c6848','7c5a3c'); r=np.random.RandomState(4)
+    for x in range(0,64,16): p.fill(p.rect(x+5,-9,x+11,73,1),'e8bc84','c8935c',rim=.35,dark=.25,soft=1.2)
+    for y in range(0,64,16): p.fill(p.rect(-9,y+5,73,y+11,1),'f4cc94','d49f66',rim=.35,dark=.25,soft=1.2)
+    for i in range(20): x,y,s=(8,40)[i%2]+r.randn()*4.5,r.rand()*64,3.6+r.rand()*2; p.fill(both(p,lambda d:p.oval(x,y+d,s,s*.8)),'84d870','4ca850',rim=.35,dark=.25,soft=1.2)
+    specks(p,'ffb8d4',7,1.9,4,1,1,1); o('trellis',p)
     p=P_(64,64,'c89470'); [p.fill(p.rect(x+.6,-9,x+w-.6,73,2),C('d09c78')+k,C('c08c68')+k,rim=.3,dark=.2,soft=1.4) for x,w,k in((0,9,4),(9,12,-6),(21,8,6),(29,13,-3),(42,9,5),(51,13,-5))]; o('bark',p)
     p=P_(64,64,'f8c0a8'); [p.fill(p.rect(x+1,y+1,x+31,y+31,4),c,C(c)*.92,rim=.4,dark=.2,soft=1.5) for x,y,c in((0,0,'f8a4a0'),(32,0,'a0c8f8'),(0,32,'fce09c'),(32,32,'acE0a8'))]; [p.fill(p.oval(x+16,y+18,6,5)|p.oval(x+8,y+11,2.2,3)|p.oval(x+13,y+8,2.2,3)|p.oval(x+19,y+8,2.2,3)|p.oval(x+24,y+11,2.2,3),'ffffff',al=.9) for x in(0,32) for y in(0,32)]; o('toy',p)
     p=P_(64,64,'7cc8f8'); r=np.random.RandomState(2); 

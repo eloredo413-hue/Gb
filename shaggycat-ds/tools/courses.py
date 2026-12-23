@@ -13,6 +13,17 @@ def house(w,x0,z0,x1,z1,h,rh,wall,win,roof,axis='x',door=None,y=0,plain=None):
             yy=y
             while yy<y+h-.01: t=min(4,y+h-yy); w.wall(p,q,yy,yy+t,m if yy==y or m!='door' else win,solid=False,uv=[(0,64),(64,64),(64,64-t*16),(0,64-t*16)],ks=(.86,1)); yy+=t
     w.gable(x0,z0,x1,z1,y+h,rh,roof,plain or wall,axis)
+def carpet(w,x0,z0,x1,z1,a,b,c,d,floor,rug,y=.05):
+    """a floor with a hole in it, and the carpet lying in the hole: never two surfaces in the same place, so nothing flickers"""
+    w.quad([(x0,0,z1),(x1,0,z1),(x1,0,z0),(x0,0,z0)],floor,vis=False)
+    for p,q,r,s in((x0,z0,x1,b),(x0,d,x1,z1),(x0,b,a,d),(c,b,x1,d)): w.quad([(p,0,s),(r,0,s),(r,0,q),(p,0,q)],floor,cut=8.7,solid=False)
+    w.quad([(a,y,d),(c,y,d),(c,y,b),(a,y,b)],rug,cut=8.7,uv=[(0,(d-b)*16),((c-a)*16,(d-b)*16),((c-a)*16,0),(0,0)])
+    for p,q in(((a,d),(c,d)),((c,d),(c,b)),((c,b),(a,b)),((a,b),(a,d))): w.quad([(p[0],0,p[1]),(q[0],0,q[1]),(q[0],y,q[1]),(p[0],y,p[1])],rug,solid=False,k=.8,uv=[(0,2),(16,2),(16,1),(0,1)])
+def basket(w,x,z,y=0):
+    """the shape of his basket for the paws: round, a rim to step over, a cushion inside"""
+    p=lambda r,i,h:(x+sin(i*pi/5)*r,y+h,z+cos(i*pi/5)*r)
+    for i in range(10): w.quad([p(1.44,i,-.1),p(1.44,i+1,-.1),p(1.44,i+1,.80),p(1.44,i,.80)],w.mats[0],vis=False); w.quad([p(1.16,i,.80),p(1.44,i,.80),p(1.44,i+1,.80),p(1.16,i+1,.80)],w.mats[0],vis=False); w.quad([(x,y+.42,z),p(1.2,i,.42),p(1.2,i+1,.42)],w.mats[0],vis=False)
+    w.shade(x,z,y+.03,1.6)
 def stairs(w,x,z,dx,dz,n,y,rise,wide,top,side,deep=1.2,base=None):
     for i in range(n): a=x+dx*i*deep; b=z+dz*i*deep; hx=wide/2 if dz else deep/2; hz=wide/2 if dx else deep/2; w.box(a-hx,(y-.4) if base is None else base,b-hz,a+hx,y+rise*(i+1),b+hz,top,side)
 def fence(w,x0,z0,x1,z1,h,mat,t=1.5):
@@ -25,7 +36,7 @@ def yard():
     def f(x,z): r=np.hypot(x-17,z-8); return .9*sm(20,27,max(abs(x),abs(z)))+(-2.6*(1-sm(3.4,7,r)))
     w.terrain(f,-28,-28,28,28,4,lambda x,z,y:'path' if (abs(x)<2.1 and z>-6) or (abs(z-2)<2.1 and x<0 and x>-18) else 'sand' if np.hypot(x-17,z-8)<8 else 'grass',steep=None); fence(w,-28,-28,28,28,4.2,'hedge')
     house(w,-10,-22,10,-9,8,5,'plaster','win','roofr',door=2); w.box(-5,0,-9,5,.6,-5.6,'floor','wood'); w.box(-5.3,4.2,-9,5.3,4.6,-5.2,'roofb','plaster',bot=True)
-    for x in(-4.8,4.8): w.drum(x,-5.6,.25,.6,4.2,6,'plaster','plaster',cap=False); w.cyl.append((x,-5.6,.3,.6,4.2,1))
+    for x in(-4.4,4.4): w.box(x-.34,.6,-6.74,x+.34,.8,-6.06,'plaster','plaster'); w.drum(x,-6.4,.25,.8,4.2,6,'plaster','plaster',cap=False); w.cyl.append((x,-6.4,.3,.6,4.2,1))      # well inside the deck and under the roof
     w.box(5.4,0,-9,8.4,2.2,-6.6,'wood','wood'); w.box(8.5,0,-9,10,3.6,-7,'toy','toy')
     w.box(-22,0,-24,-15,3,-17,'stone','stone'); w.box(-20.5,3,-22.5,-16.5,3.4,-18.5,'cobble','cobble')                                                # an old well house base
     w.ramp(-15,-22.5,-10.6,-18.5,3,0,'x','path','stone')
@@ -53,7 +64,13 @@ def garden():
     w.ramp(-2.6,5,2.6,18,4,-.05,'z','path','fill1',base=-.2,land=1.5); w.spiral(0,-12,12.1,16.2,50,122,4,9,'path','fill1',4); w.spiral(0,-12,8.3,11.9,-40,-122,9,14,'path','fill1',9)
     w.box(-3.4,14,-19,3.4,14.5,-15,'path','cobble')
     # the ivy tower and its bridge
-    w.box(-31,-.5,-31,-25,13,-25,'grass','hedge','lip1',sfl=NOGRAB); w.box(-25,-.5,-30.2,-24.6,12.4,-25.8,'ivy','ivy',sfl=CLIMB,skip='t'); w.quad([(-25,12.4,-25.8),(-24.6,12.4,-25.8),(-24.6,12.4,-30.2),(-25,12.4,-30.2)],'hedge')
+    w.box(-31,-.5,-31,-25,12,-25,'grass','cobble','lip1',sfl=NOGRAB,skip='rf')                  # a stone tower; trellises on the two sides that face the garden, flush with the top, so that he climbs straight up over the edge
+    for a,b in(((-25,-25),(-25,-31)),((-31,-25),(-25,-25))):
+        p=lambda t:(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)
+        for t0,t1,mt,fl_ in((0,1/6,'cobble',NOGRAB),(1/6,5/6,'trellis',CLIMB),(5/6,1,'cobble',NOGRAB)): L=6*16; w.wall(p(t0),p(t1),-.5,11 if mt=='cobble' else 12,mt,fl_,uv=[(t0*L,(11.5 if mt=='cobble' else 12.5)*16),(t1*L,(11.5 if mt=='cobble' else 12.5)*16),(t1*L,0),(t0*L,0)],ks=(.86,1))
+        for t0,t1 in((0,1/6),(5/6,1)): w.wall(p(t0),p(t1),11,12,'lip1',CLIMB,uv=[(t0*96,16),(t1*96,16),(t1*96,0),(t0*96,0)])
+    for q in((-25.0,-26.0),(-25.0,-30.0)): w.box(q[0],0,q[1]-.12,q[0]+.16,12.1,q[1]+.12,'wood','wood',sfl=CLIMB)
+    for q in(-30.,-26.): w.box(q-.12,0,-25.,q+.12,12.1,-24.84,'wood','wood',sfl=CLIMB)
     w.box(-18,-.2,20,-10,3.6,26,'grass','fill1','lip1'); w.box(-16,3.6,20.6,-12,6.6,24,'grass','fill1','lip1')
     house(w,18,-32,28,-24,5,4,'plaster','win','roofb',door=1); w.box(28,-.2,-30,31,2.4,-26,'wood','wood'); w.box(14.6,-.2,-28,17.4,2.0,-25,'plank1','wood')
     w.drum(22,20,2.6,-4,-.2,8,'grass','fill1'); w.put('crate',22,20,b=1); w.golden('THE CRATE ON THE ISLAND',22,20,kind='crate')
@@ -61,7 +78,7 @@ def garden():
     tree(w,-8,-27,1.2); tree(w,-13.2,-3.6,1.05,top=5); tree(w,-14.,-20.,1.1,top=5)
     for m,x,z,s in((1,5,20,1.2),(1,-5,19,1.1),(5,12,22,1.4),(5,-26,16,1.6),(5,-23,19,1.2),(2,16,-22.6,1.2),(2,29,-22.8,1.2),(2,-14,27.4,1.2),(1,31,-19,1.3),(2,14,12,1.2),(1,-30,-10,1.2),(5,30,28,1.3),(1,-33,0,1.3)): w.prop(m,x,z,yaw=x*41,size=s)
     w.prop(5,0,-21,size=1.7,top=10); w.prop(1,7.4,-4.4,size=.9,top=10); w.prop(7,-15.2,-12.,size=1.1,top=5,yaw=70); w.prop(6,5.6,3.6,size=1.2,top=5,yaw=20); w.prop(6,-5.6,3.6,size=1.2,top=5,yaw=-20); w.prop(8,17,25,size=1.3,yaw=35); w.prop(3,24,-22.6,size=1.2,yaw=0); w.prop(7,-20,30,size=1.4)
-    P=w.put; P("big",0,-10.5,a=0,d=4); w.golden('KING OF THE HILL',0,-10,kind='boss'); P('spring',-16,-24,a=44); w.golden('ABOVE THE IVY',-28,-28); P('lift',-19,-27,y=9.4,a=5,b=-2,c=2,d=4)
+    P=w.put; P("big",0,-10.5,a=0,d=4); w.golden('KING OF THE HILL',0,-10,kind='boss'); P('spring',-16,-24,a=44); w.golden('ABOVE THE IVY',-28,-28); P('lift',-19,-27,y=8.6,a=5,b=-2,c=2,d=4)
     P('bell',-14,22); w.obj[-1]=('bell',-14,w.floor(-14,22),22,0,32,0,0,0); w.golden('RING THE BELL, RUN TO THE ROOF',23,-28,kind='time',dy=1.); w.golden('EIGHT BLUE FISH',0,14,kind='blue',dy=2.6); w.golden('FIFTY FISH',0,20,kind='fifty')
     for x,z,d in((0,3,1),(15,-12,1),(-14.6,-12,1),(-13.8,25,1),(28,-28,1),(22,14.6,.6),(-28,8,5.),(0,-17,1)): P('blue',x,z,dy=d)
     w.ring(0,24,3,8); w.ring(22,20,4.6,6,y=-.7,dy=.5); w.ring(22,20,4.2,5,y=-3.6,dy=.7); w.fish((0,15),(0,12),(0,9),(13.5,-6),(13.5,-9),(13.5,-15),(-8.8,-7),(-8.8,-11),(-8.8,-15)); w.ring(0,-12,15.2,14); w.fish((-12,22.4),(-16,25),(20,-28),(26,-28),(-20,14),(-24,10),(30,12),(-28,-22),(-24,-18),(8,-32),(0,-33),(-8,-32),(16,29),(30,-6)); w.ring(0,-12,5.4,5,y=14)
@@ -70,7 +87,7 @@ def garden():
 # ------------------------------------------------------------------ 2: a small cat in a big house
 def bighouse():
     w=World('THE BIG HOUSE',0,['floor','rug'],inside=True); w.lim=(-25.5, -19.5, 25.5, 17.5); w.low=-13; w.start=(0,0,17); X,Z,H=26,20,18; w.glow=[(0,12,0,20,(.16,.12,.05)),(24,3,-2,11,(.40,.18,.05))]; w.maptop=17
-    w.quad([(-X,0,Z),(X,0,Z),(X,0,-Z),(-X,0,-Z)],'floor',cut=8.7); w.box(-9,0,-5,9,.12,9,'clothr','clothr'); w.quad([(-X,H,-Z),(X,H,-Z),(X,H,Z),(-X,H,Z)],'plaster',fl=32,cut=13)
+    carpet(w,-X,-Z,X,Z,-9,-5,9,9,'floor','clothr'); w.quad([(-X,H,-Z),(X,H,-Z),(X,H,Z),(-X,H,Z)],'plaster',fl=32,cut=13)
     for a,b in(((X,-Z),(-X,-Z)),((-X,Z),(X,Z)),((X,Z),(X,-Z)),((-X,-Z),(-X,Z))):
         b,a=(a,b); w.wall(a,b,0,H,'paper',NOGRAB,vis=False); w.wall(a,b,0,4,'panel',solid=False,ks=(.8,1)); w.wall(a,b,4,H,'paper',solid=False)
     # windows and curtains on the far wall
@@ -225,7 +242,7 @@ def cellar():
 # ------------------------------------------------------------------ 8: inside the house
 def home():
     w=World('AT HOME',0,['floor','rug'],inside=True); w.lim=(-11.5,-7.5,11.5,12.5); w.low=-13; w.start=(0,0,5.6); X,Z,H=12,8,8.6; w.glow=[(8.4,3,-6.2,8,(.34,.20,.08)),(-6.5,4,-5.5,7,(.22,.16,.06))]; w.maptop=7
-    F=13; w.quad([(-X,0,F),(X,0,F),(X,0,-Z),(-X,0,-Z)],'floor',cut=8.7); w.box(-4,0,-3.4,4,.08,3,'rug','rug'); w.quad([(-X,H,-Z),(X,H,-Z),(X,H,F),(-X,H,F)],'plaster',fl=32,cut=13)
+    F=13; carpet(w,-X,-Z,X,F,-4,-3.4,4,3,'floor','rug'); w.quad([(-X,H,-Z),(X,H,-Z),(X,H,F),(-X,H,F)],'plaster',fl=32,cut=13)
     for a,b in(((-X,-Z),(X,-Z)),((X,F),(-X,F)),((X,-Z),(X,F)),((-X,F),(-X,-Z))): w.wall(a,b,0,H,'paper',NOGRAB,vis=False); w.wall(a,b,0,3,'panel',solid=False,ks=(.8,1),uv=None); w.wall(a,b,3,H,'paper',solid=False)
     for cx in(-7,0,7):                                                         # windows on the far wall, a sill below each
         w.wall((cx-1.7,-Z+.05),(cx+1.7,-Z+.05),3.4,6.8,'win',solid=False,uv=[(14,54),(50,54),(50,10),(14,10)]); w.box(cx-2,3.,-Z,cx+2,3.3,-Z+.8,'wood','wood',bot=True); [w.box(cx+q*2.1-.45,3.1,-Z,cx+q*2.1+.45,7.2,-Z+.3,'curtain','curtain',sfl=CLIMB,skip='b') for q in(-1,1)]; w.box(cx-2.8,7.2,-Z,cx+2.8,7.5,-Z+.5,'wood','wood',bot=True)
@@ -236,7 +253,7 @@ def home():
     # the shelf of golden fish along the right wall
     w.box(11,1.1,-4.6,12,1.35,5.4,'wood','wood',bot=True); w.box(11,2.9,-4.6,12,3.15,5.4,'wood','wood',bot=True)
     for m,x,z,s,r in((0,3.2,-5.8,1.15,0),(1,-3.6,-7.2,1.05,0),(8,-9.6,-6.4,1.1,20),(6,-5.2,8.6,1.1,150),(7,5.4,-7.2,1.05,0),(4,10.6,11.6,1.2,0),(4,-11,3.6,1.1,0),(2,.3,-6.8,1.1,0),(5,-9.8,-1.4,1.0,90)): w.prop(m,x,z,yaw=r,size=s,top=3 if (x,z)==(-9.6,-6.4) else 9)
-    P=w.put; P('door',0,12.7,a=0,yaw=180); P('bed',4.6,8.4); P('milk',7.2,8.4); [P('trophy',11.4,-4+i*1.42,y=1.35 if i%2 else 3.15,a=i+1) for i in range(7)]; w.ring(0,0,2.,6); w.fish((-9.6,-4),(-9.6,0),(9,-4.8),(-3.6,-7.2),(3.2,-5.8)); return w
+    P=w.put; P('door',0,12.7,a=0,yaw=180); P('bed',4.6,8.4,y=0); basket(w,4.6,8.4); P('milk',7.2,8.4); [P('trophy',11.4,-4+i*1.42,y=1.35 if i%2 else 3.15,a=i+1) for i in range(7)]; w.ring(0,0,2.,6); w.fish((-9.6,-4),(-9.6,0),(9,-4.8),(-3.6,-7.2),(3.2,-5.8)); return w
 # ------------------------------------------------------------------ 7
 def throne():
     w=World('THE RAT KING',4,['cave','stone'],water=-3.2); w.lim=(-33.5, -25.5, 33.5, 37.5); w.start=(0,0,31); w.low=-13; w.glow=[(sin(a)*9,3,cos(a)*9,9,(.5,.3,.1)) for a in(pi/4,3*pi/4,5*pi/4,7*pi/4)]

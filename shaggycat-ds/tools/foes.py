@@ -71,6 +71,7 @@ def spider(at):
         z=.20-.13*i; q=lambda P,N,A,B:over(U(P,N,A,B),(B*5%1)<.32,rgb('ffb838')); sh=m.surf(limb([(.14,.42,z),(.32,.62,z*1.5),(.50,.66,z*2),(.66,.36,z*2.7),(.74,.02,z*3)],[.035,.04,.042,.034,.01]),4,4,q,(8,32),bones=[f'a{i}L']*2+[f'b{i}L']*3,twin=True,share=sh)
     m.anim('hang',16,lambda t:{**{f'a{i}{s}':(0,8*S(t,i*.2)*q,16*S(t,i*.17)*q) for i in range(4) for s,q in(('L',1),('R',-1))},**{f'b{i}{s}':(0,0,-14*S(t,i*.17+.1)*q) for i in range(4) for s,q in(('L',1),('R',-1))},'ab':(5*S(t),0,0)})
     m.anim('walk',12,lambda t:{'':((0,0,0),(0,.02*S(2*t),0)),**{f'a{i}{s}':(0,22*S(t,(i%2)*.5+(0 if s=='L' else .5))*q,14*max(0,C(t,(i%2)*.5+(0 if s=='L' else .5)))*q) for i in range(4) for s,q in(('L',1),('R',-1))}}); return m
+KO=0
 def dog(at):
     J=dict(body=(None,(0,.52,0)),head=('body',(0,.78,.36)),jaw=('head',(0,.76,.60)),earL=('head',(.16,1.12,.38)),earR=('head',(-.16,1.12,.38)),t1=('body',(0,.66,-.40)),t2=('t1',(0,.90,-.50)))
     for n,z in(('f',.24),('h',-.28)):
@@ -82,7 +83,7 @@ def dog(at):
     face=when(when(O,lambda P,N,A,B:(P[...,1]<.86+.10*smooth(.10,.24,np.abs(P[...,0])))&(P[...,2]>.44),'fff4e0'),lambda P,N,A,B:(np.abs(np.abs(P[...,0])-.12)<.045)&(P[...,1]>1.06)&(P[...,1]<1.11)&(P[...,2]>.4),'fff4e0')
     m.surf(hf,12,8,face,(48,40),bones='head'); m.surf(ball((0,.885,.915),(.075,.058,.06)),6,4,plain('201018'),(8,8),bones='head')
     m.surf(limb([(0,.735,.56),(0,.72,.72),(0,.735,.84)],[(.11,.03),(.09,.03),.01],ref=(0,1,0)),6,3,when(plain('fff4e0'),lambda P,N,A,B:(N[...,1]>.2)&(np.abs(P[...,0])<.06),'f07090'),(12,16),bones='jaw')
-    m.surf(ball((.125,.985,.645),(.062,.08,.05),ref=(.45,.1,1)),6,4,eyeball((0,0),lid=(.5,'c05c18'),size=.62,ang=.4),(16,16),bones='head',twin=True,sym=False)
+    m.surf(ball((.125,.985,.645),(.062,.08,.05),ref=(.45,.1,1)),6,4,when(plain('f8a040'),lambda P,N,A,B:np.abs(P[...,1]-.965-.9*np.abs(np.abs(P[...,0])-.125))<.022,'401808') if KO else eyeball((0,0),lid=(.5,'c05c18'),size=.62,ang=.4),(16,16),bones='head',twin=True,sym=False)
     m.surf(limb([(.17,1.08,.38),(.20,1.24,.40),(.21,1.40,.42)],[(.10,.05),(.065,.035),.006],ref=(0,0,1)),6,3,when(O,lambda P,N,A,B:(cos(A*2*pi)>.5)&(B<.7),'f8a0a0'),(16,16),bones='earL',twin=True)
     lg=when(O,lambda P,N,A,B:P[...,1]<.13,'fff4e0'); sh=None
     for n,z,r in(('f',.24,.10),('h',-.28,.14)): m.surf(limb([(.13,.54,z),(.155,.36,z+.01),(.165,.20,z),(.165,.07,z+.01)],[(.09,r),(.09,r),.065,.065]),6,5,lg,(16,24),bones=[n+'uL']*3+[n+'dL']*3,twin=True); sh=m.surf(ball((.165,.065,z+.05),(.085,.065,.115)),6,3,plain('fff4e0','d8c0b0'),(12,12),bones=n+'dL',twin=True,share=sh)
@@ -90,7 +91,9 @@ def dog(at):
     def sit(t): return {'':((-34,0,0),(0,-.16,.05)),'head':(34+2*S(t),4*S(t,.2),0),'fuL':(28,0,0),'fuR':(28,0,0),'huL':(-46,0,14),'huR':(-46,0,-14),'hdL':(84,0,0),'hdR':(84,0,0),'t1':(24,24*S(2*t),0),'jaw':(6+6*S(2*t),0,0)}
     m.anim('sit',24,sit)
     def run(t): g=C(t); h=S(t); return {'':((7*h,0,0),(0,.07*abs(h),0)),'fuL':(-50*g,0,0),'fuR':(-50*C(t,-.08),0,0),'fdL':(60*max(0,-h),0,0),'fdR':(60*max(0,-h),0,0),'huL':(50*g,0,0),'huR':(50*C(t,-.08),0,0),'hdL':(50*max(0,h),0,0),'hdR':(50*max(0,h),0,0),'head':(-8*h,0,0),'jaw':(18,0,0),'earL':(-36,0,0),'earR':(-36,0,0),'t1':(-20,14*S(2*t),0)}
-    m.anim('run',12,run); m.anim('stand',20,lambda t:{'head':(3*S(t),0,0),'t1':(0,26*S(2*t),0),'jaw':(6+6*S(2*t),0,0)}); return m
+    m.anim('run',12,run); m.anim('stand',20,lambda t:{'head':(3*S(t),0,0),'t1':(0,26*S(2*t),0),'jaw':(6+6*S(2*t),0,0)})
+    if KO: m.anim('ko',8,lambda t:{'fuL':(-58,0,0),'fuR':(-34,0,0),'fdL':(24,0,0),'fdR':(40,0,0),'huL':(52,0,0),'huR':(30,0,0),'hdL':(26,0,0),'hdR':(44,0,0),'head':(-16,0,0),'jaw':(26,0,0),'earL':(-30,0,0),'earR':(-30,0,0),'t1':(-30,0,0)})      # knocked out: eyes shut, legs in the air
+    return m
 def crab(at):
     J=dict(body=(None,(0,.30,0)),cL=('body',(.36,.36,.16)),cR=('body',(-.36,.36,.16)),kL=('cL',(.56,.62,.24)),kR=('cR',(-.56,.62,.24)))
     for i in range(3):

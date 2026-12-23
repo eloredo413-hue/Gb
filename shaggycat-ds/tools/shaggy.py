@@ -111,7 +111,15 @@ def anims(m):
     def grip(t):                                                               # flat against a trunk or a wall: one front paw and the hind paw across from it reach at a time
         g=S(t); k=C(t); return {'':((-88,0,4*g),(0,0,0)),'hip':(-6,0,-7*g),'chest':(4,0,7*g),'head':(38,0,-4*g),'fuL':(-34-34*g,0,14),'fuR':(-34+34*g,0,-14),'fdL':(16+20*max(0,k),0,0),'fdR':(16+20*max(0,-k),0,0),'huL':(8+32*g,0,16),'huR':(8-32*g,0,-16),'hdL':(20+34*max(0,-k),0,0),'hdR':(20+34*max(0,k),0,0),'earL':(-14,0,0),'earR':(-14,0,0),**tail(46,10,16*g)}
     m.anim('grip',16,grip)
-    def claw(t):                                                               # rears up, right paw across, then the left one
-        up=smooth(0,.16,t)*(1-smooth(.78,1,t)); a=smooth(.12,.34,t); b=smooth(.44,.66,t); tw=(-1+2*a-1.9*b)*up; r=smooth(0,.12,t)*(1-smooth(.40,.52,t)); l=smooth(.36,.48,t)*(1-smooth(.74,.95,t))
-        return {'':((-30*up,-30*tw,0),(0,.05*up,.16*up*max(a,b))),'chest':(-8*up,-16*tw,0),'head':(26*up,22*tw,0),'fuR':(-108*r+10*l,52*(1-2*a)*r*-1,-26*(1-a)*r),'fdR':(-22*r*a,0,0),'fuL':(-108*l+10*r,52*(1-2*b)*l,26*(1-b)*l),'fdL':(-22*l*b,0,0),'huL':(26*up,0,8*up),'huR':(26*up,0,-8*up),'hdL':(10*up,0,0),'hdR':(10*up,0,0),'earL':(-28*up,0,0),'earR':(-28*up,0,0),**tail(-6*up,8*up,-30*tw)}
-    m.anim('claw',14,claw,False)
+    # three blows, one after another: a leap up with the right paw, the left paw back across, and a whirl on the hind legs with tail and claws out
+    def blow(sd):
+        a_,b_=('R','L') if sd>0 else ('L','R')
+        def f(t):
+            w=smooth(0,.14,t)*(1-smooth(.14,.30,t)); up=smooth(0,.18,t)*(1-smooth(.68,1,t)); k=smooth(.14,.36,t); tw=(-.55*w+(-1+2*k)*up)*sd; hop=np.sin(np.clip(t/.62,0,1)*pi)
+            return {'':((-46*up+20*k*up,-44*tw,-10*tw),(0,.26*hop,-.10*w+.34*k*up)),'chest':(-6*up,-20*tw,0),'head':(30*up-8*k*up,30*tw,0),'fu'+a_:(-128*up*(1-k)-70*up*k,sd*(-34+92*k)*up,sd*-40*(1-k)*up),'fd'+a_:(-18*up,0,0),'fu'+b_:(-34*up,0,sd*26*up),'fd'+b_:(52*up,0,0),'huL':(34*up-10*hop,0,12*up),'huR':(34*up-10*hop,0,-12*up),'hdL':(14*hop,0,0),'hdR':(14*hop,0,0),'earL':(-30*up,0,0),'earR':(-30*up,0,0),**tail(-26*up,-14*up,46*tw)}
+        return f
+    m.anim('claw',13,blow(1),False); m.anim('claw2',13,blow(-1),False)
+    def whirl(t):
+        e=smooth(.06,.70,t); up=smooth(0,.16,t)*(1-smooth(.74,1,t)); hop=np.sin(np.clip(t/.80,0,1)*pi)
+        return {'':((-30*up,-380*e+20*smooth(.7,1,t),0),(0,.46*hop,.06*up)),'head':(22*up,-14*up,0),'fuL':(-84*up,0,54*up),'fuR':(-84*up,0,-54*up),'huL':(30*up,0,24*up),'huR':(-46*up,0,-20*up),'hdL':(20*up,0,0),'earL':(-34*up,0,0),'earR':(-34*up,0,0),**tail(-52*up,-14*up,34*up)}
+    m.anim('whirl',15,whirl,False)
