@@ -1,10 +1,9 @@
 #include "game.h"
 typedef struct { const u8 *p, *start; u8 left; } Ch;
-static Ch ch[4]; static u8 playing = 255, tempo, cnt, once;
-static const u8 *const SONG[NSONG][4] = {
-#define X(n) { SONG##n##_0, SONG##n##_1, SONG##n##_2, SONG##n##_3 }
+static Ch ch[3]; static u8 playing = 255, tempo, cnt, once;
+static const u8 *const SONG[NSONG][3] = {
+#define X(n) { SONG##n##_0, SONG##n##_1, SONG##n##_2 }
     X(0), X(1), X(2), X(3), X(4), X(5), X(6), X(7), X(8), X(9), X(10) };
-static const u8 WAVE[16] = { 0x01, 0x35, 0x79, 0xbd, 0xef, 0xfe, 0xdb, 0x97, 0x53, 0x10, 0x01, 0x23, 0x45, 0x43, 0x21, 0x00 };
 // effects: tones slide, noises just ring
 typedef struct { u8 len, duty, env; u16 f; s8 slide; u8 nenv, npoly; } Fx;
 static const Fx FX[] = {
@@ -23,18 +22,16 @@ static const Fx FX[] = {
     { 0, 0, 0, 0, 0, 0xc4, 0x54 } };          // splash
 static const Fx *fx; static u8 ft, nt; static u16 ff;
 void snd_init(void) {
-    u8 i;
     NR52_REG = 0x80; NR50_REG = 0x77; NR51_REG = 0xff; NR30_REG = 0; NR10_REG = 0;
-    for (i = 0; i < 16; i++) ((volatile u8 *)0xFF30)[i] = WAVE[i];
 }
 void music(u8 n) {
     u8 i, b;
     if (n == playing && n != 255 && !once) return;
     CRITICAL {
-        playing = 255; NR12_REG = 0; NR22_REG = 0; NR30_REG = 0; NR42_REG = 0;
+        playing = 255; NR12_REG = 0; NR22_REG = 0; NR42_REG = 0;
         if (n != 255) {
             b = CURRENT_BANK; SWITCH_ROM(3);
-            for (i = 0; i < 4; i++) { ch[i].start = SONG[n][i]; if (!i) { tempo = ch[0].start[0]; once = ch[0].start[1]; ch[0].start += 2; } ch[i].p = ch[i].start; ch[i].left = 1; }
+            for (i = 0; i < 3; i++) { ch[i].start = SONG[n][i]; if (!i) { tempo = ch[0].start[0]; once = ch[0].start[1]; ch[0].start += 2; } ch[i].p = ch[i].start; ch[i].left = 1; }
             SWITCH_ROM(b);
             cnt = 1; playing = n;
         }
@@ -61,24 +58,22 @@ void snd_tick(void) {
     if (playing == 255 || --cnt) return;
     cnt = tempo;
     b = CURRENT_BANK; SWITCH_ROM(3);
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 3; i++) {
         Ch *c = &ch[i];
         if (--c->left) continue;
         n = *c->p;
         if (n == 255) {
-            if (once) { playing = 255; NR30_REG = 0; NR22_REG = 0; break; }
+            if (once) { playing = 255; NR22_REG = 0; break; }
             c->p = c->start; n = *c->p;
         }
         c->left = c->p[1]; c->p += 2;
-        if (i == 3) {
+        if (i == 2) {
             if (n && !nt) { NR42_REG = n == 1 ? 0xa1 : n == 2 ? 0x82 : 0x41; NR43_REG = n == 1 ? 0x64 : n == 2 ? 0x41 : 0x10; NR44_REG = 0x80; }
             continue;
         }
         f = NOTE[n];
         if (i == 0) { if (!ft) { if (n) { NR11_REG = 0x80; NR12_REG = 0xa4; NR13_REG = (u8)f; NR14_REG = 0x80 | (f >> 8); } else NR12_REG = 0; } }
-        else if (i == 1) { if (n) { NR21_REG = 0x40; NR22_REG = 0x63; NR23_REG = (u8)f; NR24_REG = 0x80 | (f >> 8); } else NR22_REG = 0; }
-        else if (n) { NR30_REG = 0x80; NR32_REG = 0x20; NR33_REG = (u8)f; NR34_REG = 0x80 | (f >> 8); }
-        else NR32_REG = 0;
+        else { if (n) { NR21_REG = 0x40; NR22_REG = 0x63; NR23_REG = (u8)f; NR24_REG = 0x80 | (f >> 8); } else NR22_REG = 0; }
     }
     SWITCH_ROM(b);
 }

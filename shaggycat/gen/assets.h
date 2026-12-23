@@ -119,90 +119,68 @@ extern const uint8_t SONG0_0[55];
 #define SONG0_0_N 55
 extern const uint8_t SONG0_1[33];
 #define SONG0_1_N 33
-extern const uint8_t SONG0_2[33];
-#define SONG0_2_N 33
-extern const uint8_t SONG0_3[129];
-#define SONG0_3_N 129
+extern const uint8_t SONG0_2[129];
+#define SONG0_2_N 129
 extern const uint8_t SONG1_0[111];
 #define SONG1_0_N 111
 extern const uint8_t SONG1_1[129];
 #define SONG1_1_N 129
 extern const uint8_t SONG1_2[129];
 #define SONG1_2_N 129
-extern const uint8_t SONG1_3[129];
-#define SONG1_3_N 129
 extern const uint8_t SONG2_0[99];
 #define SONG2_0_N 99
 extern const uint8_t SONG2_1[129];
 #define SONG2_1_N 129
 extern const uint8_t SONG2_2[129];
 #define SONG2_2_N 129
-extern const uint8_t SONG2_3[129];
-#define SONG2_3_N 129
 extern const uint8_t SONG3_0[103];
 #define SONG3_0_N 103
 extern const uint8_t SONG3_1[129];
 #define SONG3_1_N 129
 extern const uint8_t SONG3_2[129];
 #define SONG3_2_N 129
-extern const uint8_t SONG3_3[129];
-#define SONG3_3_N 129
 extern const uint8_t SONG4_0[99];
 #define SONG4_0_N 99
 extern const uint8_t SONG4_1[129];
 #define SONG4_1_N 129
 extern const uint8_t SONG4_2[129];
 #define SONG4_2_N 129
-extern const uint8_t SONG4_3[129];
-#define SONG4_3_N 129
 extern const uint8_t SONG5_0[103];
 #define SONG5_0_N 103
 extern const uint8_t SONG5_1[129];
 #define SONG5_1_N 129
 extern const uint8_t SONG5_2[129];
 #define SONG5_2_N 129
-extern const uint8_t SONG5_3[129];
-#define SONG5_3_N 129
 extern const uint8_t SONG6_0[77];
 #define SONG6_0_N 77
 extern const uint8_t SONG6_1[129];
 #define SONG6_1_N 129
 extern const uint8_t SONG6_2[129];
 #define SONG6_2_N 129
-extern const uint8_t SONG6_3[129];
-#define SONG6_3_N 129
 extern const uint8_t SONG7_0[119];
 #define SONG7_0_N 119
 extern const uint8_t SONG7_1[129];
 #define SONG7_1_N 129
 extern const uint8_t SONG7_2[129];
 #define SONG7_2_N 129
-extern const uint8_t SONG7_3[129];
-#define SONG7_3_N 129
 extern const uint8_t SONG8_0[21];
 #define SONG8_0_N 21
 extern const uint8_t SONG8_1[33];
 #define SONG8_1_N 33
 extern const uint8_t SONG8_2[33];
 #define SONG8_2_N 33
-extern const uint8_t SONG8_3[33];
-#define SONG8_3_N 33
 extern const uint8_t SONG9_0[15];
 #define SONG9_0_N 15
 extern const uint8_t SONG9_1[9];
 #define SONG9_1_N 9
-extern const uint8_t SONG9_2[9];
-#define SONG9_2_N 9
-extern const uint8_t SONG9_3[33];
-#define SONG9_3_N 33
+extern const uint8_t SONG9_2[33];
+#define SONG9_2_N 33
 extern const uint8_t SONG10_0[51];
 #define SONG10_0_N 51
 extern const uint8_t SONG10_1[129];
 #define SONG10_1_N 129
-extern const uint8_t SONG10_2[33];
-#define SONG10_2_N 33
-extern const uint8_t SONG10_3[129];
-#define SONG10_3_N 129
+extern const uint8_t SONG10_2[129];
+#define SONG10_2_N 129
 extern const uint16_t NOTE[61];
 #define NOTE_N 61
 extern const uint8_t TITLE[5760];
