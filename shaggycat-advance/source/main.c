@@ -10,6 +10,8 @@ vu32 vbl; int on, obase; u16 pal[512] EW; static u16 shp[512] EW; static vu8 pal
 static OBJATTR oam[128]; int iris = -1, irisx, irisy;
 u16 hbuf[2][162]; u16 skyt[176]; static u16 skys[176]; const u16 *hline; u16 *hdest; static const u16 *vhline; static u16 *vhdest; int skyon, skyv; static int vskyv, vskyon;
 static s32 a_reg[6] = { 256, 0, 0, 256, 0, 0 }, v_reg[6] = { 256, 0, 0, 256, 0, 0 };                                         // the turning layer: matrix and start
+int skyat;                                                            // the colour that the sky is written to, line by line
+static struct { u16 dc, in, out, cnt, alpha, v; } screen; static vu8 newscreen;      // the layers, the window and the blending change together, in the blank
 static int turning, cs, sn;                                           // the world is turned: cosine and sine, 1/4096
 static u16 r_hofs[4], r_vofs[4], v_hofs[4], v_vofs[4];
 static const u32 *catp, *bigp, *kingp, *wavep; static int catat, bigat, kingat, waveat;
@@ -25,11 +27,12 @@ static void vblank(void) {
         if (bigp) { DMA3COPY(bigp, 0x06010000 + bigat * 32, 1024 | DMA32); bigp = 0; }
         if (kingp) { DMA3COPY(kingp, 0x06010000 + kingat * 32, 512 | DMA32); kingp = 0; }
         if (wavep) { DMA3COPY(wavep, 0x06000000 + waveat * 32, 16 | DMA32); wavep = 0; }
+        if (newscreen) { newscreen = 0; REG_WIN0V = screen.v; REG_WININ = screen.in; REG_WINOUT = screen.out; REG_BLDCNT = screen.cnt; REG_BLDALPHA = screen.alpha; REG_DISPCNT = screen.dc; }
         memcpy(v_hofs, r_hofs, 8); memcpy(v_vofs, r_vofs, 8); memcpy(v_reg, a_reg, sizeof a_reg); vhline = hline; vhdest = hdest; vskyv = skyv; vskyon = skyon;
     }
     for (int i = 0; i < 4; i++) { ((vu16 *)0x04000010)[i * 2] = v_hofs[i]; ((vu16 *)0x04000012)[i * 2] = v_vofs[i]; }
     { REG_BG2PA = v_reg[0]; REG_BG2PB = v_reg[1]; REG_BG2PC = v_reg[2]; REG_BG2PD = v_reg[3]; REG_BG2X = v_reg[4]; REG_BG2Y = v_reg[5]; }
-    if (vskyon) { BG_COLORS[0] = skys[vskyv]; REG_DMA0SAD = (u32)(skys + vskyv + 1); REG_DMA0DAD = (u32)BG_COLORS; REG_DMA0CNT = 1 | DMA_ENABLE | DMA_HBLANK | DMA_REPEAT | DMA16 | DMA_DST_FIXED; }
+    if (vskyon) { BG_COLORS[skyat] = skys[vskyv]; REG_DMA0SAD = (u32)(skys + vskyv + 1); REG_DMA0DAD = (u32)(BG_COLORS + skyat); REG_DMA0CNT = 1 | DMA_ENABLE | DMA_HBLANK | DMA_REPEAT | DMA16 | DMA_DST_FIXED; }
     if (vhline) { *vhdest = vhline[0]; REG_DMA3SAD = (u32)(vhline + 1); REG_DMA3DAD = (u32)vhdest; REG_DMA3CNT = 1 | DMA_ENABLE | DMA_HBLANK | DMA_REPEAT | DMA16 | DMA_DST_FIXED; }
 }
 void copy32(void *d, const void *s, int n) { CpuFastSet(s, d, (n + 31) / 32 * 8); }
@@ -109,7 +112,7 @@ void scenery(int th, int withground) {
     for (int r = 0; r < 21; r++) { for (int c = 0; c < 64; c++) *cellat(29, c, r) = w->nearm[r * 64 + c]; for (int c = 0; c < 32; c++) *cellat(31, c, r) = w->farm[r * 32 + c]; }
     memcpy(pal, w->pal, 512); memcpy(skyt, w->sky, 168 * 2); for (int i = 168; i < 176; i++) skyt[i] = skyt[167];
     REG_BG0CNT = 0 | 0 << 2 | 25 << 8 | 1 << 14; REG_BG1CNT = 1 | 0 << 2 | 27 << 8 | 1 << 14; REG_BG2CNT = 2 | w->nb << 2 | 29 << 8 | 1 << 14; REG_BG3CNT = 3 | w->fb << 2 | 31 << 8;
-    waveat = w->wt; skyon = 1; hdest = (u16 *)&REG_BG3HOFS;
+    waveat = w->wt; skyon = 1; skyat = 8 * 16 + 15; hdest = (u16 *)&REG_BG3HOFS;
 }
 void lines(int x, int y, int th) {                                    // far scenery line by line: clouds drift, water ripples
     static int b; b ^= 1; u16 *p = hbuf[b]; int base = x >> 2, v = y >> 2, split = th == 1 ? 64 : th == 5 ? 56 : 0, cl = (x >> 3) + (vbl >> 3);
@@ -263,19 +266,24 @@ static void view(int catf, int fl) {                                  // everyth
     if (theme == 0 || theme == 2) wavep = 0;
 }
 static const u16 BLA[] = { 0x0010, 0x070b, 0x1010, 0x070a, 0x1010, 0x1010 };
-static void glass(int o) { REG_BLDCNT = o ? 0x3e41 : 0; REG_BLDALPHA = BLA[theme]; }
+#define LAYERS (stage == BOSS ? MODE_1 | BG0_ON | BG1_ON | BG2_ON | OBJ_ON | OBJ_1D_MAP : MODE_0 | BG0_ON | BG1_ON | BG2_ON | BG3_ON | OBJ_ON | OBJ_1D_MAP)
+static void layers(int dc) { screen.dc = dc; screen.v = 160; screen.in = 0x3f; screen.out = 0; screen.cnt = 0x3e41; screen.alpha = BLA[theme]; newscreen = 1; }
+// The circle opens or closes. Outside it no layer is shown, which leaves the black backdrop; inside it light and water stay see-through all the time.
 static void doiris(int out) {
-    REG_WININ = 0x3f; REG_WINOUT = 0x20; REG_WIN0V = 160; REG_WIN0H = 0; REG_BLDCNT = 0x00ff; REG_BLDY = 16; REG_WINOUT = 0x20;
-    u16 dc = REG_DISPCNT; skyon = 1;
-    for (int i = 0; i <= 26; i++) { iris = (out ? 26 - i : i) * 10; if (dead) tick++; REG_WININ = 0x1f; if (i == 1) REG_DISPCNT = dc | WIN0_ON; view(dead ? -1 : catframe(), 0); frame(); }      // a beaten cat has fallen away: only the circle closes
-    if (out) { bright(0); skyon = 0; frame(); frame(); REG_DISPCNT = 0; } else { REG_DISPCNT = dc & ~WIN0_ON; glass(1); }
+    skyon = 1;
+    for (int i = 0; i <= 26; i++) { iris = (out ? 26 - i : i) * 10; if (dead) tick++; view(dead ? -1 : catframe(), 0); if (!i) layers(LAYERS | WIN0_ON); frame(); }      // a beaten cat has fallen away: only the circle closes
     iris = -1;
+    if (out) { layers(0); frame(); bright(0); skyon = 0; hline = 0; frame(); } else { view(catframe(), 0); layers(LAYERS); frame(); }
 }
 static int hudon(void) { static const u8 G[] = { GR_FISH, GR_STUFF, GR_BITS, GR_PUFF }; int ok = 1; for (int i = 0; i < 4; i++) ok &= loadgroup(G[i]); return ok; }
+static void fillsky(const World *w) {                                 // the boss: with one layer less, the near scenery carries the sky where it is empty
+    vu32 *p = (vu32 *)(0x06000000 + w->na * 32); for (int i = 0; i < w->nn * 8; i++) { u32 a = p[i], m = a | a >> 1; m |= m >> 2; p[i] = a | (~m & 0x11111111) * 15; }
+    skyat = 7 * 16 + 15;
+}
 static void load(void) {
     load_stage(stage); blank(); W = &WORLDS[theme]; scenery(theme, 1); loadfont(); hudon(); loadgroup(GR_SPRING); loadgroup(GR_BASKET); loadgroup(MOVG[theme]);
     if (stage == BOSS) {                                              // mode 1: the platform is the layer that can turn; the scenery moves to layer 1
-        loadgroup(GR_KING); loadgroup(GR_PUFF); copy32((void *)0x06008000, ARENAT, ARENAT_N * 64); copy32((void *)0x0600c000, ARENAM, 1024); memcpy(pal + 16, ARENAP, 192);
+        loadgroup(GR_KING); loadgroup(GR_PUFF); fillsky(W); copy32((void *)0x06008000, ARENAT, ARENAT_N * 64); copy32((void *)0x0600c000, ARENAM, 1024); memcpy(pal + 16, ARENAP, 192);
         REG_BG1CNT = 2 | W->nb << 2 | 29 << 8 | 1 << 14; REG_BG2CNT = 1 | 2 << 2 | 1 << 7 | 24 << 8 | 1 << 14; turning = 0;
     }
     for (const u8 *p = STAGES[stage].foes; *p != 255; p += 3) if (p[2] < 20) loadgroup(foeg(p[2]));
@@ -284,7 +292,6 @@ static void load(void) {
 static void drift(void) { for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; if (b->t != P_NUM) b->x += b->vx; b->y += b->vy; if (b->t == P_SHARD || b->t == P_DROP) b->vy += 3; } tilt -= tilt / 8; }     // what flies about goes on flying
 int playstage(void) {                                                 // 1 won, 0 lost a life
     load(); begin(); bright(16); columns(); view(F_STAND, 0); frame();
-    REG_DISPCNT = stage == BOSS ? MODE_1 | BG0_ON | BG1_ON | BG2_ON | OBJ_ON | OBJ_1D_MAP : MODE_0 | BG0_ON | BG1_ON | BG2_ON | BG3_ON | OBJ_ON | OBJ_1D_MAP;
     music(stage == BOSS ? M_BOSS : (u8[]){ M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW }[theme]);
     doiris(0);
     while (1) {

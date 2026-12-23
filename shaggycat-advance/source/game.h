@@ -25,7 +25,7 @@ enum { E_NONE, E_MOUSE, E_BIRD, E_ROBO, E_SPID, E_DOG, E_CRAB, E_PUFFER, E_FROG,
 enum { K_A = 1, K_B = 2, K_SEL = 4, K_START = 8, K_RIGHT = 16, K_LEFT = 32, K_UP = 64, K_DOWN = 128, K_R = 256, K_L = 512 };
 typedef struct { s16 x, y; s16 vy; u8 t, was, st, hp; s8 d; u8 tm; } Ent;
 typedef struct { s16 x, y; s8 d; u8 t, n; } Mover;                    // t: 20 across, 21 up and down
-typedef struct { s16 x, y, vx, vy; u8 t, life; } Bit;                 // 1/16 dots
+typedef struct { int x, y; s16 vx, vy; u8 t, life; } Bit;             // 1/16 dots: too many for 16 bits in a long stage
 #define NE 14
 #define NB 24
 enum { P_DUST, P_STAR, P_SHARD, P_DROP, P_LEAF, P_ZED, P_NUM };

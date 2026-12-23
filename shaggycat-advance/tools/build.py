@@ -38,7 +38,14 @@ for i,n in enumerate(FUNC): D('B_'+n.upper(),i)
 B_GR=16; B_BR=48; B_PL=64; B_DE=68   # ground 16 x 2, brick, plank, decorations
 KI=[KIND[n] for n in FUNC]+[0]*2+[1]*32+[1]*16+[2]*4+[0]*60; emit('KINDS',KI,'u8'); L4=[(l,r,t,b) for b in(0,1) for t in(0,1) for r in(0,1) for l in(0,1)]
 LIQ=[None,((24,96,208),(72,168,248),(200,240,255)),None,((16,80,200),(64,152,248),(208,240,255)),((32,120,40),(96,208,72),(216,255,160)),((40,96,200),(120,184,248),(240,250,255))]
-lay=WO.layers(); Wt=[]; prev=[]
+lay=WO.layers()
+def less(l):                                   # two layers give up a colour: number 15 stands for the sky
+    (a,),p=l; p=[tuple(c) for c in p]; a=np.asarray(a).copy()
+    while len(p)>14:
+        n=np.bincount(a.reshape(-1),minlength=len(p)+1)[1:]; q=np.array(p,float); d=((q[:,None]-q[None])**2).sum(-1)*np.minimum(n[:,None],n[None]); d[np.diag_indices(len(p))]=1e18; i,j=sorted(np.unravel_index(d.argmin(),d.shape),key=lambda k:-n[k])
+        a[a==j+1]=i+1; a[a>j+1]-=1; del p[j]
+    return (a,),p
+lay=[(less(f),less(n) if t==4 else n) for t,(f,n) in enumerate(lay)]; Wt=[]; prev=[]
 def art(th): return [GD.ground(th,*q,v) for v in(0,1) for q in L4],[GD.brick(th,*q) for q in L4]+[GD.plank(th,l,r) for r in(0,1) for l in(0,1)],GD.deco(th)
 from multiprocessing import Pool
 with Pool(4) as p_: ART=p_.map(art,range(6),1)
@@ -47,7 +54,7 @@ for th in range(6):
     gr,gp=limit(*merge(ART[th][0])); br,bp=limit(*merge(ART[th][1])); bx,xp=limit(*merge([GD.box(k) for k in(0,1,3)])); ms,mp=limit(*merge([GD.box(k) for k in(2,4,5,6)]))
     de=ART[th][2]; half=[limit(*merge([d[2] for d in de[i::2]])) for i in(0,1)]
     pals[1]=pal16(gp); pals[2]=pal16(bp); pals[3]=pal16(xp); pals[4]=pal16(mp); pals[5]=pal16(half[0][1]); pals[6]=pal16(half[1][1]); pals[7]=pal16(lay[th][1][1],sat=1.25,con=.15,tint=.4); pals[8]=pal16(lay[th][0][1],sat=1.2,con=.1,tint=.2); pals[0]=pal16([(16,12,40),(255,255,255),(176,212,255)])
-    MT=np.zeros((128,4),int)
+    MT=np.zeros((128,4),int); assert pals[8][15]==0 and (th!=4 or pals[7][15]==0)          # number 15 is the sky
     def blk(i,a,p): MT[i]=S.map(a,p).reshape(-1)
     for k,(n,q) in enumerate((('box',0),('milk',1),('life',2))): blk(FUNC.index(n),bx[k],3)
     for k,n in enumerate(('used','crate','crumb','spikes')): blk(FUNC.index(n),ms[k],4)
@@ -78,7 +85,7 @@ for th in range(6):
     for k,((a,),_) in ((7,lay[th][1]),(8,lay[th][0])):
         base=0 if first<512 and k==7 else 1 if k==7 else 2
         if k==8 : base=min(2,first//512)
-        first=max(first,base*512); s=Set(first-base*512); m=s.map(a,k); q.append((base,first,len(s.t))); emit(f'{"NEAR" if k==7 else "FAR"}T{th}',s.data(),'u32'); emit(f'{"NEAR" if k==7 else "FAR"}M{th}',m); assert first-base*512+len(s.t)<=1024; first+=len(s.t)
+        first=max(first,base*512); s=Set(first-base*512); a=np.where(a==0,15,a) if k==8 else a; m=s.map(a,k); q.append((base,first,len(s.t))); emit(f'{"NEAR" if k==7 else "FAR"}T{th}',s.data(),'u32'); emit(f'{"NEAR" if k==7 else "FAR"}M{th}',m); assert first-base*512+len(s.t)<=1024; first+=len(s.t)
     assert first<=1600,(th,first); emit(f'BGPAL{th}',pals); emit(f'SKY{th}',c15(WO.sky(th)))
     print('world',th,'tiles',np_,q[0][2],q[1][2],'of 1600:',first); Wt.append(f'{{TILES{th},NEART{th},FART{th},BLOCKS{th},FBLOCKS{th},NEARM{th},FARM{th},BGPAL{th},SKY{th},WAVE{th},{np_},{q[0][2]},{q[1][2]},{q[0][0]},{q[1][0]},{q[0][1]},{q[1][1]},{wt}}}'); prev.append((MT,S,pals,dl))
 hdr.append('typedef struct { const u32 *tiles, *neart, *fart; const u16 *blocks, *fblocks, *nearm, *farm, *pal, *sky; const u32 *wave; u16 nt, nn, nf, nb, fb, na, fa, wt; } World;\n#ifdef TABLES\nconst World WORLDS[] = { '+', '.join(Wt)+' };\n#endif\nextern const World WORLDS[];\n')
