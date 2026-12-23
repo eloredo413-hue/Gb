@@ -88,6 +88,7 @@ for th in range(6):
         first=max(first,base*512); s=Set(first-base*512); a=np.where(a==0,15,a) if k==8 else a; m=s.map(a,k); q.append((base,first,len(s.t))); emit(f'{"NEAR" if k==7 else "FAR"}T{th}',s.data(),'u32'); emit(f'{"NEAR" if k==7 else "FAR"}M{th}',m); assert first-base*512+len(s.t)<=1024; first+=len(s.t)
     assert first<=1600,(th,first); emit(f'BGPAL{th}',pals); emit(f'SKY{th}',c15(WO.sky(th)))
     print('world',th,'tiles',np_,q[0][2],q[1][2],'of 1600:',first); Wt.append(f'{{TILES{th},NEART{th},FART{th},BLOCKS{th},FBLOCKS{th},NEARM{th},FARM{th},BGPAL{th},SKY{th},WAVE{th},{np_},{q[0][2]},{q[1][2]},{q[0][0]},{q[1][0]},{q[0][1]},{q[1][1]},{wt}}}'); prev.append((MT,S,pals,dl))
+hdr.append('#ifdef TABLES\nconst u16 CHIMNEYS[6][5][2] = { '+', '.join('{'+','.join('{%d,%d}'%q for q in __import__('worlds').CHIMNEYS.get(t,[])+[(0,0)])+'}' for t in range(6))+' };\n#endif\nextern const u16 CHIMNEYS[6][5][2];\n')
 hdr.append('typedef struct { const u32 *tiles, *neart, *fart; const u16 *blocks, *fblocks, *nearm, *farm, *pal, *sky; const u32 *wave; u16 nt, nn, nf, nb, fb, na, fa, wt; } World;\n#ifdef TABLES\nconst World WORLDS[] = { '+', '.join(Wt)+' };\n#endif\nextern const World WORLDS[];\n')
 # ---------------------------------------------------------------- the Rat King's platform: one picture that the hardware can turn, 256 colours
 def arena():

@@ -17,7 +17,7 @@ static void put(int c, int r, int v) { map[c * ROWS + r] = v; if (chn < 8) chx[c
 void spark(int t, int x, int y, int ax, int ay, int life) { for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, ax, ay, t, life }; return; } }
 static void burst(int t, int x, int y) { for (int i = 0; i < 4; i++) spark(t, x + (i & 1) * 6, y + (i & 2) * 3, (i & 1 ? 20 : -20) + (int)(rnd() & 7), i & 2 ? -28 : -44, 34); }
 static Ent *spawn(int t, int x, int y) {
-    for (Ent *e = ent; e < ent + NE; e++) if (!e->t) { memset(e, 0, sizeof *e); e->t = t; e->x = x; e->y = y; e->d = -1; e->hp = t == E_DOG ? 2 : 1; return e; }
+    for (Ent *e = ent; e < ent + NE; e++) if (!e->t) { memset(e, 0, sizeof *e); e->t = t; e->x = x + (t == E_PUFFER ? 8 : 0); e->y = y; e->d = -1; e->hp = t == E_DOG ? 2 : 1; return e; } // a puffer fish jumps in the middle of its gap, two blocks wide
     return 0;
 }
 static void earn(int n, int x, int y) { score += n; if (n >= 5) { for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, n, -10, P_NUM, 40 }; return; } } }

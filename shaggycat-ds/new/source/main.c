@@ -249,15 +249,23 @@ static int worldmap(void) {
     e_texreset(mark0); int tm[8], ts[6] = { 0 }; for (int i = 0; i < 8; i++) tm[i] = e_tex(MP_[i], 0); int tsea = e_tex(T_sea, 3); ts[1] = e_tex(T_scene[1], 0); ts[3] = e_tex(T_scene[3], 0); ts[5] = e_tex(T_scene[5], 0); tking = e_tex(T_king, 0);
     bg_off(); static u16 s[192]; for (int i = 0; i < 192; i++) s[i] = RGB15(7 + (i >> 4), 17 + (i >> 4), 31); bg_sky(s); ui_panel(S_map); music(M_MAP);
     int at = NODEAT[node], go = node, fd = -16, sel = -1, ex = roadat(at, 0).x, ez = roadat(at, 0).z, res = -1; cat_.anim = 0; yaw = 0; static const char *const NM[13] = { "HOUSE 1", "HOUSE 2", "GARDEN 1", "GARDEN 2", "ROOFTOPS 1", "ROOFTOPS 2", "HARBOR 1", "HARBOR 2", "SNOWY HILL 1", "SNOWY HILL 2", "CELLAR 1", "CELLAR 2", "THE RAT KING" };
+    u32 want_ = 0;
     for (int out = 0;;) {
         e_input(); int mv = at != NODEAT[go]; if (dbg_cmd == 77) { dbg_cmd = 0; sv.open = 12; } if (dbg_cmd > 0 && dbg_cmd < 14) { node = go = dbg_cmd - 1; at = NODEAT[go]; dbg_cmd = 0; }
         if (!mv && !out) {
             node = go; int f = 0; V3 a = roadat(at, 0), b = roadat(MIN(at + 14, NROAD - 1), 0), c = roadat(MAX(at - 14, 0), 0); static const int KX[4] = { 1, -1, 0, 0 }, KZ[4] = { 0, 0, -1, 1 }; static const u32 K[4] = { KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN };
-            for (int i = 0; i < 4; i++) if (held & K[i]) { int p = (b.x - a.x) * KX[i] + (b.z - a.z) * KZ[i], q = (c.x - a.x) * KX[i] + (c.z - a.z) * KZ[i]; if (node < 12 && p > 0 && p >= q) f = 1; else if (node && q > 0) f = -1; else if (node < 12 && p > q) f = 1; }
+            u32 press = held | want_; want_ = 0;
+            if (press & (KEY_R | KEY_RIGHT)) f = 1; else if (press & (KEY_L | KEY_LEFT)) f = -1;      // right is always the next stage and left the one before, whichever way the road bends; up and down follow the road
+            else for (int i = 2; i < 4; i++) if (press & K[i]) { int p = (b.x - a.x) * KX[i] + (b.z - a.z) * KZ[i], q = (c.x - a.x) * KX[i] + (c.z - a.z) * KZ[i]; if (node < 12 && p > 0 && p >= q) f = 1; else if (node && q > 0) f = -1; else if (node < 12 && p > q) f = 1; }
             if (f > 0 && node < sv.open) go = node + 1, sfx(S_COUNT); else if (f < 0 && node) go = node - 1, sfx(S_COUNT); else if (f > 0 && !(frameno & 15)) sfx(S_BUMP);
             if (tdown && ty > 150) down |= KEY_A;
             if (down & (KEY_A | KEY_START) && f == 0) { out = 1; res = node; sfx(S_MEOW); }
-        } else if (mv) at += go > node ? MIN(2, NODEAT[go] - at) : -MIN(2, at - NODEAT[go]);
+        } else if (mv) {
+            int s = go > node ? 1 : -1, dz = roadat(CLAMP(at + s * 6, 0, NROAD - 1), 0).z - roadat(at, 0).z;      // a key that points back turns the cat round; any other one is kept for the next stage
+            int back = down & (s > 0 ? KEY_L | KEY_LEFT : KEY_R | KEY_RIGHT); if (ABS(dz) > 200) back |= down & (dz > 0 ? KEY_UP : KEY_DOWN);
+            if (back) { int t = node; node = go; go = t; s = -s; want_ = 0; } else if (down & (KEY_RIGHT | KEY_LEFT | KEY_UP | KEY_DOWN | KEY_L | KEY_R)) want_ = down & (KEY_RIGHT | KEY_LEFT | KEY_UP | KEY_DOWN | KEY_L | KEY_R);
+            at += s > 0 ? MIN(3, NODEAT[go] - at) : -MIN(3, at - NODEAT[go]);
+        }
         if (sel != node) { sel = node; ui_hold(0, 192); ui_clear(0, 0, 256, 192); ui_center(128, 18, NM[node], 2, 0); char b[32]; if (node < 12) { ui_ink(24, 58, "GOLDEN FISH", 0xb85010); if (!bigico) { bigico = malloc(19200); unlz(BIGICO, bigico); } for (int i = 0; i < 3; i++) { static u16 q[1600]; for (int j = 0; j < 1600; j++) { q[j] = bigico[1600 + j]; if (q[j] & BIT(15) && !(sv.gold[node] >> i & 1)) q[j] = RGB15(22, 20, 19) | BIT(15); } ui_pic(q, 40, 40, 24 + i * 44, 66); } } else ui_ink(24, 76, "HE STOLE EVERY FISH!", 0xc82030); sprintf(b, "ALL TOGETHER %d/36", golds()); ui_ink(24, 112, b, 0x384880); sprintf(b, "LIVES %d   FISH %d", lives, fishes); ui_ink(24, 126, b, 0x384880); ui_center(128, 164, "A OR TOUCH: PLAY", 1, 0); ui_show(); }
         V3 p = roadat(at, 0); ex += (p.x - ex) / 10; ez += (p.z - ez) / 10; hud_begin(); 
         cam.eye = v3(CLAMP(ex, 6 * ONE, 26 * ONE), 9 * ONE, ez + 9 * ONE); cam.yaw = 0; cam.pitch = 4000; cam.tanv = FX(.42f); cam.shiftx = cam.shifty = 0; cam.near = 800; cam.far = 60 * ONE; e_begin(); lights(); 

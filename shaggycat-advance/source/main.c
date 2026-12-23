@@ -11,6 +11,8 @@ static OBJATTR oam[128]; int iris = -1, irisx, irisy;
 u16 hbuf[2][162]; u16 skyt[176]; static u16 skys[176]; const u16 *hline; u16 *hdest; static const u16 *vhline; static u16 *vhdest; int skyon, skyv; static int vskyv, vskyon;
 static s32 a_reg[6] = { 256, 0, 0, 256, 0, 0 }, v_reg[6] = { 256, 0, 0, 256, 0, 0 };                                         // the turning layer: matrix and start
 int skyat;                                                            // the colour that the sky is written to, line by line
+static const u16 *sline, *vsline;                                     // while the circle needs the line by line copying, an interrupt moves the far scenery instead
+IWRAM_CODE static void hblank(void) { int l = REG_VCOUNT + 1; if (l < 161 && vsline) REG_BG3HOFS = vsline[l]; }
 static struct { u16 dc, in, out, cnt, alpha, v; } screen; static vu8 newscreen;      // the layers, the window and the blending change together, in the blank
 static int turning, cs, sn;                                           // the world is turned: cosine and sine, 1/4096
 static u16 r_hofs[4], r_vofs[4], v_hofs[4], v_vofs[4];
@@ -28,10 +30,12 @@ static void vblank(void) {
         if (kingp) { DMA3COPY(kingp, 0x06010000 + kingat * 32, 512 | DMA32); kingp = 0; }
         if (wavep) { DMA3COPY(wavep, 0x06000000 + waveat * 32, 16 | DMA32); wavep = 0; }
         if (newscreen) { newscreen = 0; REG_WIN0V = screen.v; REG_WININ = screen.in; REG_WINOUT = screen.out; REG_BLDCNT = screen.cnt; REG_BLDALPHA = screen.alpha; REG_DISPCNT = screen.dc; }
-        memcpy(v_hofs, r_hofs, 8); memcpy(v_vofs, r_vofs, 8); memcpy(v_reg, a_reg, sizeof a_reg); vhline = hline; vhdest = hdest; vskyv = skyv; vskyon = skyon;
+        memcpy(v_hofs, r_hofs, 8); memcpy(v_vofs, r_vofs, 8); memcpy(v_reg, a_reg, sizeof a_reg); vhline = hline; vhdest = hdest; vskyv = skyv; vskyon = skyon; vsline = sline;
+        if (vsline) { REG_DISPSTAT |= LCDC_HBL; REG_IE |= IRQ_HBLANK; } else { REG_DISPSTAT &= ~LCDC_HBL; REG_IE &= ~IRQ_HBLANK; }
     }
     for (int i = 0; i < 4; i++) { ((vu16 *)0x04000010)[i * 2] = v_hofs[i]; ((vu16 *)0x04000012)[i * 2] = v_vofs[i]; }
     { REG_BG2PA = v_reg[0]; REG_BG2PB = v_reg[1]; REG_BG2PC = v_reg[2]; REG_BG2PD = v_reg[3]; REG_BG2X = v_reg[4]; REG_BG2Y = v_reg[5]; }
+    if (vsline) REG_BG3HOFS = vsline[0];
     if (vskyon) { BG_COLORS[skyat] = skys[vskyv]; REG_DMA0SAD = (u32)(skys + vskyv + 1); REG_DMA0DAD = (u32)(BG_COLORS + skyat); REG_DMA0CNT = 1 | DMA_ENABLE | DMA_HBLANK | DMA_REPEAT | DMA16 | DMA_DST_FIXED; }
     if (vhline) { *vhdest = vhline[0]; REG_DMA3SAD = (u32)(vhline + 1); REG_DMA3DAD = (u32)vhdest; REG_DMA3CNT = 1 | DMA_ENABLE | DMA_HBLANK | DMA_REPEAT | DMA16 | DMA_DST_FIXED; }
 }
@@ -205,6 +209,14 @@ static void weather(void) {
         else { fx[i] -= d * 16; fy[i] += 36; if (fy[i] > 2050 && fy[i] < 5000) { fy[i] = 5000; } if (fy[i] > 9000) { fy[i] = 0; fx[i] = rnd() % 3800; } if (fy[i] < 2050) spr(GR_BITS, 6, fx[i] / 16, fy[i] / 16, 0, 1); }
     }
 }
+static void smoke(void) {                                             // out of the chimneys: it stands with the near scenery, behind the ground
+    if (stage == BOSS || theme > 5) return;
+    int g = theme == 1 ? GR_SMOKE1 : theme == 2 ? GR_SMOKE2 : theme == 5 ? GR_SMOKE5 : -1; if (g < 0) return;
+    for (int i = 0; CHIMNEYS[theme][i][1]; i++) {
+        int x = ((CHIMNEYS[theme][i][0] - (sx >> 1) + 40) & 511) - 40, y = CHIMNEYS[theme][i][1] - (sy >> 1); if (x > 260) continue;
+        for (int k = 0; k < 4; k++) { int a = (vbl / 2 + k * 32 + i * 19) & 127; spr(g, a * 6 >> 7, x - 8 + (a >> 3) + (SINT[(a * 3 + i * 50) & 255] * (a >> 2) >> 13), y - 11 - (a * 34 >> 7), GLASS, 2); }
+    }
+}
 static void draw_foes(void) {
     static const s8 DY[] = { 0, -15, -8, -15, -10, -15, -15, -8, -15, -4 };
     for (Ent *e = ent; e < ent + NE; e++) {
@@ -226,7 +238,7 @@ static void draw_foes(void) {
             case E_PUFF: spr(GR_PUFF, e->tm >> 2, x - 8, y - 8, 0, 1); continue;
             case E_GONE: if (e->was == E_CHEESE) spr(GR_FISH, 11, x, y, VF, 1); else turned(foeg(e->was), 0, x - 8, y + DY[e->was], e->tm * (e->d > 0 ? 7 : -7)); continue;
         }
-        spr(foeg(t), f, x - 8, y + DY[t] + (t == E_DOG && e->st && e->tm <= 18 ? -(e->tm & 2) : 0), fl, 1);
+        spr(foeg(t), f, x - 8, y + DY[t] + (t == E_PUFFER ? 3 : 0) + (t == E_DOG && e->st && e->tm <= 18 ? -(e->tm & 2) : 0), fl, t == E_PUFFER ? 2 : 1);      // the puffer fish comes up behind the edge of the ground
     }
 }
 static int SINTF(int a) { a &= 1023; int i = a >> 2, f = a & 3; return (SINT[i] * (4 - f) + SINT[i + 1] * f) * 4; }     // sine of 1/1024 turns, 1/4096
@@ -258,8 +270,8 @@ static void view(int catf, int fl) {                                  // everyth
     }
     if (catf >= 0) draw_cat(catf, fl); draw_bits(); if (stage == BOSS) draw_king(); draw_foes();
     for (int i = 0; i < 2; i++) if (mov[i].t) spr(MOVG[theme], 0, mov[i].x - sx, mov[i].y - sy - 1, 0, 1);
-    objects(); turning = 0; weather(); hide();
-    if (iris >= 0) { irisx = X + 8 - sx; irisy = Y - sy; lines(sx, sy, theme); circle(iris); } else lines(sx, sy, theme);
+    objects(); turning = 0; weather(); smoke(); hide();
+    if (iris >= 0) { irisx = X + 8 - sx; irisy = Y - sy; lines(sx, sy, theme); sline = hline; circle(iris); } else { lines(sx, sy, theme); sline = 0; }
     r_hofs[0] = r_hofs[1] = sx; r_vofs[0] = r_vofs[1] = sy;
     if (stage == BOSS) { if (iris < 0) hline = 0; r_hofs[1] = sx >> 1; r_vofs[1] = sy >> 1; }
     if (!(tick & 7)) wavep = WORLDS[theme].wave ? WORLDS[theme].wave + (tick >> 3 & 3) * 16 : 0;
@@ -273,7 +285,7 @@ static void doiris(int out) {
     skyon = 1;
     for (int i = 0; i <= 26; i++) { iris = (out ? 26 - i : i) * 10; if (dead) tick++; view(dead ? -1 : catframe(), 0); if (!i) layers(LAYERS | WIN0_ON); frame(); }      // a beaten cat has fallen away: only the circle closes
     iris = -1;
-    if (out) { layers(0); frame(); bright(0); skyon = 0; hline = 0; frame(); } else { view(catframe(), 0); layers(LAYERS); frame(); }
+    if (out) { layers(0); frame(); bright(0); skyon = 0; hline = 0; sline = 0; frame(); } else { view(catframe(), 0); layers(LAYERS); frame(); }
 }
 static int hudon(void) { static const u8 G[] = { GR_FISH, GR_STUFF, GR_BITS, GR_PUFF }; int ok = 1; for (int i = 0; i < 4; i++) ok &= loadgroup(G[i]); return ok; }
 static void fillsky(const World *w) {                                 // the boss: with one layer less, the near scenery carries the sky where it is empty
@@ -287,6 +299,7 @@ static void load(void) {
         REG_BG1CNT = 2 | W->nb << 2 | 29 << 8 | 1 << 14; REG_BG2CNT = 1 | 2 << 2 | 1 << 7 | 24 << 8 | 1 << 14; turning = 0;
     }
     for (const u8 *p = STAGES[stage].foes; *p != 255; p += 3) if (p[2] < 20) loadgroup(foeg(p[2]));
+    if (stage != BOSS && (theme == 1 || theme == 2 || theme == 5)) loadgroup(theme == 1 ? GR_SMOKE1 : theme == 2 ? GR_SMOKE2 : GR_SMOKE5);
     lastcat = -1; coll = 1000; colr = -1000; tick = 0;
 }
 static void drift(void) { for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; if (b->t != P_NUM) b->x += b->vx; b->y += b->vy; if (b->t == P_SHARD || b->t == P_DROP) b->vy += 3; } tilt -= tilt / 8; }     // what flies about goes on flying
@@ -327,7 +340,7 @@ void sfx(int n) { mmEffect(SX[n]); }
 void music(int n) { static int cur = -1; if (n == M_NONE) { mmStop(); cur = -1; return; } if (n == cur && n != M_CLEAR) return; cur = n; mmStart(MX[n], n == M_CLEAR || n == M_OVER ? MM_PLAY_ONCE : MM_PLAY_LOOP); }
 int main(void) {
     irqInit(); save_load();
-    mmInitDefault((mm_addr)soundbank_bin, 14); mmSetVBlankHandler(vblank); irqSet(IRQ_VBLANK, mmVBlank); irqEnable(IRQ_VBLANK);
+    mmInitDefault((mm_addr)soundbank_bin, 14); mmSetVBlankHandler(vblank); irqSet(IRQ_HBLANK, hblank); irqSet(IRQ_VBLANK, mmVBlank); irqEnable(IRQ_VBLANK);
     mmSetEffectsVolume(900); stage = -1;
     while (1) {
         title(); lives = 5; score = 0; fishes = 0;
