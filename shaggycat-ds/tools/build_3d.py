@@ -10,11 +10,12 @@ TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=
 MEAN={}
 class R_: pass
 def one(i): w=courses.ALL[i](); b=w.pack(TY); r=R_(); r.mats=list(w.mats); r.name=w.name; r.gold=[(g[0],) for g in w.gold]; r.count=w.count; r.pic=w.map(MEAN,216,112); return r,b
+FLOORS=('floor','clothr')                                      # indoors the ground is boards and carpets seen from low down: one more step, and all of them sooner
 def levels(c,m):
     """the surface, and two smaller ones for pieces further away: without them fine lines glitter as the view turns. Dark lines are a little paler than in the flat game"""
     from scipy.ndimage import gaussian_filter as G
-    c=np.asarray(c,float); s=np.stack([G(c[...,i],7,mode='wrap') for i in range(3)],-1); d=c-s; k=.85 if m in('win','winv','wins','door','books','toy','metal') else .62; c=np.clip(s+np.where(d<0,d*k,d*.85),0,255); o=[c]
-    for _ in range(2): h,w=c.shape[:2]; a,b=2 if h>8 else 1,2 if w>8 else 1; c=c.reshape(h//a,a,w//b,b,3).mean((1,3)); f=c.mean((0,1)); o.append(f+(c-f)*(.85 if _ else .95))
+    c=np.asarray(c,float); s=np.stack([G(c[...,i],7,mode='wrap') for i in range(3)],-1); d=c-s; k=.85 if m in('win','winv','wins','door','books','toy','metal') else .34 if m in FLOORS else .62; c=np.clip(s+np.where(d<0,d*k,d*.85),0,255); o=[c]
+    for _ in range(3 if m in FLOORS else 2): h,w=c.shape[:2]; a,b=2 if h>8 else 1,2 if w>8 else 1; c=c.reshape(h//a,a,w//b,b,3).mean((1,3)); f=c.mean((0,1)); o.append(f+(c-f)*((.9,.62,.4) if m in FLOORS else (.95,.85))[_])
     return o
 if __name__=='__main__':
     from multiprocessing import Pool
@@ -39,7 +40,7 @@ if __name__=='__main__':
         for n,c in zip('fill lip top brick plank'.split(),GRD[t]): T[n+str(t)]=c
     MEAN.update({m:np.asarray(v,float).reshape(-1,3).mean(0) for m,v in T.items()})
     with Pool(4) as p: A=p.map(one,range(len(courses.ALL)),1)
-    used=sorted({m for w,_ in A for m in w.mats}|{'water'}); [O.bin(f'{k}_{m}',rgbtex(c,None,16)) for m in used for k,c in zip('XYZ',levels(T[m],m))]; [O.raw(f'static const u8 *const {k}_[]={{'+','.join(f'{k}_{m}' for m in used)+'};') for k in 'XYZ']; O.raw('static const u16 MSIZE[]={'+','.join(str(np.asarray(T[m]).shape[1]|np.asarray(T[m]).shape[0]<<8) for m in used)+'};')
+    used=sorted({m for w,_ in A for m in w.mats}|{'water'}); [O.bin(f'{k}_{m}',rgbtex(c,None,16)) for m in used for k,c in zip('XYZV',levels(T[m],m))]; [O.raw(f'static const u8 *const {k}_[]={{'+','.join(f'{k}_{m}' for m in used)+'};') for k in 'XYZ']; O.raw('static const u8 *const V_[]={'+','.join(f'V_{m}' if m in FLOORS else '0' for m in used)+'};'); O.raw('static const u16 MSIZE[]={'+','.join(str(np.asarray(T[m]).shape[1]|np.asarray(T[m]).shape[0]<<8) for m in used)+'};')
     # pictures behind: only outdoors
     def small(c,a):
         c=np.asarray(c,float); im=Image.fromarray(np.uint8(np.clip(c,0,255))).resize((128,128),1); al=np.asarray(Image.fromarray(np.uint8(np.asarray(a,bool)*255)).resize((128,128),1))>127; q=np.zeros((256,256,3)); m=np.zeros((256,256),bool); im=np.asarray(im,float); q[:128,:128]=q[:128,128:]=im; m[:128,:128]=m[:128,128:]=al; q[128:]=im[-1].mean(0); m[128:]=True; return q,m

@@ -123,3 +123,13 @@ def anims(m):
         e=smooth(.06,.70,t); up=smooth(0,.16,t)*(1-smooth(.74,1,t)); hop=np.sin(np.clip(t/.80,0,1)*pi)
         return {'':((-30*up,-380*e+20*smooth(.7,1,t),0),(0,.46*hop,.06*up)),'head':(22*up,-14*up,0),'fuL':(-84*up,0,54*up),'fuR':(-84*up,0,-54*up),'huL':(30*up,0,24*up),'huR':(-46*up,0,-20*up),'hdL':(20*up,0,0),'earL':(-34*up,0,0),'earR':(-34*up,0,0),**tail(-52*up,-14*up,34*up)}
     m.anim('whirl',15,whirl,False)
+    def crawl(t):                                                              # on the belly: crouched, each paw planted while the body goes over it, then lifted forward; opposite corners together
+        d={}; R=np.radians; q=lambda n:np.array(m.J[n][1],float)
+        for n,ph,a0,b0 in(('fuL',0,-66,88),('fuR',.5,-66,88),('huL',.5,-52,74),('huR',0,-52,74)):
+            lo=n[0]+'d'+n[2]; l1=np.linalg.norm(q(n)-q(lo)); l2=l1*.95; p=(t+ph)%1
+            z=-(l1*np.sin(R(a0))+l2*np.sin(R(a0+b0))); y=-(l1*np.cos(R(a0))+l2*np.cos(R(a0+b0))); A=(l1+l2)*.36
+            z+=A*(1-4*p) if p<.5 else A*(-1+2*smooth(.5,1,p)); y+=0 if p<.5 else (l1+l2)*.17*np.sin((p-.5)*2*pi)
+            r=min(np.hypot(z,y),(l1+l2)*.985); b=np.arccos(np.clip((r*r-l1*l1-l2*l2)/(2*l1*l2),-1,1)); a=np.arctan2(-z,-y)-np.arctan2(l2*np.sin(b),l1+l2*np.cos(b))
+            d[n]=(np.degrees(a),0,(6 if n[0]=='f' else 10)*(1 if n[2]=='L' else -1)); d[lo]=(np.degrees(b),0,0)
+        g=C(t); return {'':((2,0,0),(0,-.19+.012*S(2*t),0)),'hip':(0,5*g,3*g),'chest':(8,-6*g,-4*g),'head':(-8+2*S(2*t),3*g,2*g),**d,'earL':(-12,0,0),'earR':(-12,0,0),**tail(-22,-6,26*S(t,.15))}
+    m.anim('crawl',16,crawl)

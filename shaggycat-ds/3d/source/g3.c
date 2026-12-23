@@ -155,7 +155,7 @@ static int movesub(int dx, int dz) {                                       // on
     g.y = f; g.fl = p; g.rideo = o; g.floory = f; return 1;
 }
 static void onground(void) {
-    int jb = KD_ & K_B || g.jumpb, h, s = stick(&h), max = keys & K_R ? 260 : RUN + (g.mega ? 200 : 0); g.landt++; 
+    int jb = KD_ & K_B || g.jumpb, h, s = stick(&h), max = keys & K_R ? 225 : RUN + (g.mega ? 200 : 0); g.landt++; 
     if (g.rideo >= 0) for (Bx *b = bx; b < bx + nbx; b++) if (b->o == g.rideo) { g.x += b->dx; g.z += b->dz; g.y = b->y1; }
     g.crouch = !!(keys & K_R);
     if (g.fl && (g.fl->fl & SLIDE || g.fl->n[1] < 2500) && g.act != A_BELLY) { act(A_BELLY); g.vx = mq(sn(g.face), g.spd); g.vz = mq(cs(g.face), g.spd); }
