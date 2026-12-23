@@ -66,7 +66,8 @@ static void scenery(void) {
         int y; for (y = 5; y < 15; y++) if (G_(x, y)) break; if (y > 14) continue;
         int best = -1, bs = 0; r = r * 1103515245u + 12345u;                  // of all that fit here, one that has not been seen for long
         for (int k = 0; k < KINDS_; k++) {
-            int w = wide[theme][k], h = high[theme][k], ok = age[k] > 3; for (int i = x - (w > 1); i <= x + w && ok; i++) { if (!G_(i, y) || G_(i, y - 1)) ok = 0; for (int j = y - h; j < y && ok; j++) if (j >= 0 && i >= 0 && i < width) { int b = map[i * ROWS + j]; if (b == B_GROUND || b == B_BRICK || b == B_IRON || b == B_POST || b == B_CIN || b == B_BELL) ok = 0; } }
+            int w = wide[theme][k], h = high[theme][k], ok = age[k] > 3; for (int i = x - (w > 1); i <= x + w && ok; i++) { if (!G_(i, y) || G_(i, y - 1)) ok = 0; for (int j = y - h; j < y && ok; j++) if (j >= 0 && i >= 0 && i < width) { int b = map[i * ROWS + j]; if (b != B_EMPTY && b != B_FISH && b != B_GOLD) ok = 0; } }      // nothing may hang in front of it or go through it
+            for (int i = x - 2; i <= x + w + 1 && ok; i++) if (i >= 0 && i < width) for (int j = 0; j < y; j++) { int b = map[i * ROWS + j]; if (b == B_POST || b == B_BELL || b == B_CIN) ok = 0; }
             if (!ok) continue; r = r * 1103515245u + 12345u; int s = age[k] * 40 + (r >> 16) % 170; if (s > bs) bs = s, best = k;
         }
         if (best < 0) continue; int w = wide[theme][best]; r = r * 1103515245u + 12345u; for (int k = 0; k < KINDS_; k++) if (age[k] < 9) age[k]++; age[best] = 0;

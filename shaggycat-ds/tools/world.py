@@ -47,7 +47,7 @@ class World:
         if 't' not in skip: s.quad([V(x0,y1,z1),V(x1,y1,z1),V(x1,y1,z0),V(x0,y1,z0)],top,fl,k=k)
         for f,(a,b) in dict(f=((x0,z1),(x1,z1)),r=((x1,z1),(x1,z0)),b=((x1,z0),(x0,z0)),l=((x0,z0),(x0,z1))).items():
             if f in skip: continue
-            yl=y1-ltop if lip and y1-y0>ltop+.05 else y1; dk=.80 if y1-y0>1.5 else .90
+            yl=y1-ltop if lip and y1-y0>ltop+.05 else y0 if lip else y1; dk=.80 if y1-y0>1.5 else .90
             s.wall(a,b,y0,y1,side,sfl,vis=False)
             if yl>y0: s.wall(a,b,y0,yl,side,sfl,solid=False,ks=(k*dk,k))
             if lip: 
@@ -138,10 +138,8 @@ class World:
         y=s.at(x,z,y,0,top); s.props.append((m,x,y,z,yaw,size,big))
         if r: s.cyl.append((x,z,r,y,y+h,1 if climb else 0))
         else: s.hard(m,x,z,y,yaw,size)
-        q=s.HARD.get(s.theme,{}).get(m); fence=s.theme==1 and m==3
-        if fence: s.dark.append((x,y+.03,z,1.0*size,.30*size,yaw,.3))            # a narrow band right below the boards: neighbours join up into one line
-        elif isinstance(q,tuple) and q[0]>0: s.dark.append((x,y+.03,z,q[0]*size*1.2,(q[2]*1.3+.12)*size,yaw,1))
-        else: s.shade(x,z,y+.03,max(r*1.6,.9*size))
+        q=s.HARD.get(s.theme,{}).get(m)                                        # only round things (trees, plants, posts) have a shadow: none under boxes, furniture and fences
+        if not (isinstance(q,tuple) and q[0]>0): s.shade(x,z,y+.03,max(r*1.6,.9*size))
     HARD={0:{0:(1.9,1.0,.85),1:(1.35,4.2,.45),2:.3,3:(1.7,1.65,.95),4:.45,5:(1.2,2.4,.55),6:(1.0,3.5,.75),7:(.65,4.,.4),8:(1.05,2.45,.5)},1:{2:.2,3:(1.05,1.1,.14),4:(2.,2.8,1.5),5:(-.5,1.05),6:(1.1,.45,.4),7:.2,8:(1.15,.84,.42)},2:{0:(.55,2.,.5),1:(-1.2,3.4),2:.15,3:(.7,1.1,.45),5:.45,6:0,7:(-.5,1.3),8:(1.1,.8,.7)},
           3:{0:1.1,1:(1.5,.8,.5),2:(-.45,1.05),4:.12,5:(-.34,.9),6:(.9,1.,.2),7:(1.1,.9,.55),8:.24},4:{0:(1.5,2.2,.5),2:(.5,5.,.5),4:(1.0,1.0,.35),5:(-.45,1.05),6:(.9,1.3,.55),7:(-.8,1.3),8:(1.2,3.,.5)},5:{1:(-.6,2.3),2:(2.,2.8,1.5),3:(-1.4,1.4),4:(-.75,.9),5:.2,6:(1.2,.62,.5),7:(1.,1.,.55),8:(-.7,1.2)}}
     def hard(s,m,x,z,y,yaw,k):
@@ -171,6 +169,57 @@ class World:
             if len(P)<3 or max(p[1] for p in P)<y-r*.8-.2 or min(p[1] for p in P)>y+r*.8: continue
             P=[p+np.array([0,.02,0]) for p in P]; o+=[P] if len(P)==4 else [[P[0],P[i],P[i+1]] for i in range(1,len(P)-1)]
         return [[p for p in q] for q in o if np.linalg.norm(np.cross(q[1]-q[0],q[2]-q[0]))+(np.linalg.norm(np.cross(q[2]-q[0],q[3]-q[0])) if len(q)>3 else 0)>2e-3]
+    def clean(s):
+        """no two surfaces in the same place, no gaps between neighbours, no dots from the other rim of a picture"""
+        L=[]
+        for m,P,U,c in s.R:
+            P=np.array(P,float); n=sum(np.cross(P[k]-P[0],P[k+1]-P[0]) for k in range(1,len(P)-1)); l=np.linalg.norm(n)
+            if l>1e-7: L.append([m,np.hstack([P,np.array(U,float),np.array(c,float)]),n/l])
+        N=np.array([a[2] for a in L]); lo=np.array([a[1][:,:3].min(0) for a in L]); hi=np.array([a[1][:,:3].max(0) for a in L]); mid=(lo+hi)/2; out=[]
+        def cut(R,nn,c):
+            a,b=[],[]
+            for i,p in enumerate(R):
+                q=R[(i+1)%len(R)]; u=p[:3]@nn-c; v=q[:3]@nn-c
+                (a if u>=0 else b).append(p)
+                if (u<0)!=(v<0): x=p+(q-p)*u/(u-v); a.append(x); b.append(x)
+            return a,b
+        area=lambda R:0 if len(R)<3 else np.linalg.norm(sum(np.cross(R[k][:3]-R[0][:3],R[k+1][:3]-R[0][:3]) for k in range(1,len(R)-1)))/2
+        for i,(m,Q,n) in enumerate(L):
+            o=Q[:,:3].mean(0)@n; near=np.where((N@n>.9985)&(lo<hi[i]+.1).all(1)&(hi>lo[i]-.1).all(1))[0]; parts=[[q for q in Q]]
+            for j in near:
+                if j==i or m==L[j][0] and np.allclose(mid[i],mid[j]) and j<i: continue
+                T=L[j][1][:,:3]; gap=T.mean(0)@n-o
+                if not(-.004<gap<.10) or (abs(gap)<=.004 and j<i): continue                      # the other one lies on top of this one
+                new=[]
+                for R in parts:
+                    keep=[]; rest=R
+                    for k in range(len(T)):
+                        e=T[(k+1)%len(T)]-T[k]; nn=np.cross(n,e); l=np.linalg.norm(nn)
+                        if l<1e-6: continue
+                        nn/=l; rest,b=cut(rest,nn,T[k]@nn+.10)
+                        if area(b)>1e-3: keep.append(b)
+                        if len(rest)<3: break
+                    new+=keep if len(rest)>=3 and area(rest)>.06 else [R]
+                parts=new
+            for R in parts:
+                if len(parts)==1 and len(R)<=4: out.append((m,np.array(R),n)); continue
+                k=1
+                while k<len(R)-1: t=[R[0]]+R[k:k+3]; out.append((m,np.array(t),n)); k+=2
+        s.R=[]; N=np.array([a[2] for a in out]); lo=np.array([a[1][:,:3].min(0) for a in out]); hi=np.array([a[1][:,:3].max(0) for a in out])
+        def goes_on(x,n):                                                       # does the same wall continue here
+            for j in np.where((N@n>.97)&(lo<x+.03).all(1)&(hi>x-.03).all(1))[0]:
+                T=out[j][1][:,:3]
+                if abs((x-T[0])@N[j])<.03 and all(np.cross(N[j],T[(k+1)%len(T)]-T[k])@(x-T[k])>=-1e-6 for k in range(len(T))): return 1
+            return 0
+        for m,Q,n in out:
+            P=Q[:,:3]; U=Q[:,3:5]; u0=U.mean(0); U=U-np.sign(U-u0)*np.minimum(.22,np.abs(U-u0)*.2); D=np.zeros_like(P); k=len(P)
+            E=[np.cross(P[(i+1)%k]-P[i],n) for i in range(k)]; E=[e/max(1e-9,np.linalg.norm(e)) for e in E]
+            G=[.035 if n[1]>.3 or goes_on((P[i]+P[(i+1)%k])/2+E[i]*.02,n) else 0 for i in range(k)]      # floors reach a hair over their walls; a wall never over a floor
+            for i in range(k):
+                a,b=E[i-1],E[i]; a=b if np.linalg.norm(a)<.5 else a; b=a if np.linalg.norm(b)<.5 else b; d=(a+b)/max(.35,1+a@b); ga,gb=G[i-1],G[i]; w=1+a@b
+                if w>1.95: D[i]=a*max(ga,gb)
+                else: t=np.linalg.solve(np.array([[1,a@b],[a@b,1]]),[ga,gb]) if w>.06 else np.zeros(2); t=t[0]*a+t[1]*b; D[i]=t*min(1,.1/max(1e-9,np.linalg.norm(t)))
+            s.R.append((m,list(P+D),list(U),list(Q[:,5:])))
     def fish(s,*P,dy=.8,**k): [s.put('fish',x,z,dy=dy,**k) for x,z in P]
     def ring(s,x,z,r,n,y=None,dy=.8): [s.put('fish',x+np.sin(i*2*np.pi/n)*r,z+np.cos(i*2*np.pi/n)*r,y,dy=dy) for i in range(n)]
     def golden(s,name,x,z,y=None,kind='open',dy=1.2,arg=0,top=1e9): i=len(s.gold); y=s.at(x,z,y,dy,top); s.gold.append((name,x,y,z,kind)); s.obj.append(('gold',x,y,z,0,i,{'open':0,'crate':1,'boss':2,'blue':3,'time':4,'fifty':5}[kind],arg,0))
@@ -197,11 +246,11 @@ class World:
         gi=[0];gl=[]
         for g in grid: g.sort(key=lambda i:(0 if s.S[i][1][1]>.05 else 2 if s.S[i][1][1]<-.05 else 1)); gl+=g; gi.append(len(gl))
         assert len(gl)<65536 and len(vl)<65536
-        # pictures, 16 x 16 blocks to a piece
-        ch={}
-        for m,P,U,c in s.R: q=np.mean(P,0); ch.setdefault((int(q[0]//CH),int(q[2]//CH)),{}).setdefault(m,[]).append((P,U,c))
-        for x,y,z,rx,rz,yaw,flat in s.dark: a_=np.radians(yaw); ca,sa=np.cos(a_),np.sin(a_); ch.setdefault((int(x//CH),int(z//CH)),{}).setdefault(255,[]).extend((q,[(24+((p[0]-x)*ca-(p[2]-z)*sa)/rx*7.9*flat,24+((p[0]-x)*sa+(p[2]-z)*ca)/rz*7.9) for p in q],[np.zeros(3)]*len(q)) for q in s.drape(x,y,z,rx,rz,yaw))
-        body=b''; head=[]; total=0
+        # pictures, 16 x 16 blocks to a piece; every shadow is a piece of its own
+        s.clean(); ch={}
+        for m,P,U,c in s.R: q=np.mean(P,0); ch.setdefault((int(q[0]//CH),int(q[2]//CH),-1),{}).setdefault(m,[]).append((P,U,c))
+        for di,(x,y,z,rx,rz,yaw,flat) in enumerate(s.dark): a_=np.radians(yaw); ca,sa=np.cos(a_),np.sin(a_); ch.setdefault((int(x//CH),int(z//CH),di),{}).setdefault(255,[]).extend((q,[(24+((p[0]-x)*ca-(p[2]-z)*sa)/rx*7.9*flat,24+((p[0]-x)*sa+(p[2]-z)*ca)/rz*7.9) for p in q],[np.zeros(3)]*len(q)) for q in s.drape(x,y,z,rx,rz,yaw))
+        ch={k:q for k,q in((k,{m:L for m,L in ms.items() if L}) for k,ms in ch.items()) if q}; body=b''; head=[]; total=0
         for key,ms in sorted(ch.items()):
             P=np.array([p for L in ms.values() for q in L for p in q[0]]); lo,hi=P.min(0),P.max(0); ce=(lo+hi)/2; rad=np.linalg.norm(P-ce,axis=1).max(); assert np.abs(P-ce).max()<31.9,(s.name,'piece too wide',key,lo,hi); lists=[]
             for m,L in sorted(ms.items()):

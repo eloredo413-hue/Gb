@@ -335,6 +335,7 @@ static void load(void) {
     pcopy(b, 0, PALS[theme], 28);
     SWITCH_ROM(b); memcpy(META, MET[theme], 160); memcpy(MATT, MAT[theme], 160); memcpy(ROW, ROWS[theme], 48);
     plxbank = b; nearp = NEARS[theme]; farp = FARS[theme];
+    if (stage == 1) { plxbank = NEAR6_B; nearp = NEAR6; farp = FAR6; }             // the kitchen
     SWITCH_ROM(2); memset(KD, 0, sizeof KD); memcpy(KD, KINDS, KINDS_N);
     SWITCH_ROM(3);
     p = FOE[stage]; for (n = 0; ; ) { v = list[n] = p[n]; n++; if (v == 255) break; list[n] = p[n]; n++; list[n] = p[n]; n++; }

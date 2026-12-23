@@ -53,9 +53,7 @@ VAR={};NV=len(FUNC)
 for n in('top','inner','plank','spikes'):
     for l,r in((1,0),(0,1),(1,1)): VAR[FUNC.index(n),l,r]=NV; FUNC.append(n); NV+=1
 TUFT=NV; FUNC+=['tuft','tuft']; NB=len(FUNC); emit(2,'KINDS',[KIND[n] for n in FUNC])
-E_=None; prev=[]
-for th in range(6):
-    b=(4,5,6,7,8,12)[th]; Fa,Ne,rw=SC.bands(th)
+def bandtiles(Fa,Ne):
     near=[];far=[]                             # eight copies, each a pixel further along: (columns of four tiles)
     for s in range(8):
         n_=np.roll(Ne,-s,1); f_=np.roll(Fa,-s,1)
@@ -63,6 +61,11 @@ for th in range(6):
             for r in range(4): near+=enc(n_[r*8:r*8+8,c*8:c*8+8])
         for c in range(8):
             for r in range(4): far+=enc(f_[r*8:r*8+8,c*8:c*8+8])
+    return near,far
+E_=None; prev=[]
+for th in range(6):
+    b=(4,5,6,7,8,12)[th]; Fa,Ne,rw=SC.bands(th)
+    near,far=bandtiles(Fa,Ne)
     emit(b,f'NEAR{th}',near); emit(b,f'FAR{th}',far)
     a,bb=SC.ground(th); q=BK.pawbox(); tf=SC.tufts(th)
     def full(t,p): return [(t[:8],p),(t[8:],p)]
@@ -104,6 +107,7 @@ for th in range(6):
     emit(b,f'TILES{th}',sum(tl,[])); emit(b,f'META{th}',mt+[0]*(160-len(mt))); emit(b,f'MATT{th}',ma+[0]*(160-len(ma))); emit(b,f'ROWS{th}',base+mask+at); emit(b,f'PAL{th}',c15(SC.PAL[th]),'uint16_t')
     prev.append((B,rw,Fa,Ne)); print(SC.WORLD[th],len(tl),'tiles',sum(n for _,n in banks[b]),'bytes')
 assert len(mt)<=160
+n_,f_=bandtiles(*SC.bands(0,1)[:2]); emit(13,'NEAR6',n_); emit(13,'FAR6',f_)      # the kitchen: the second stage in the house
 w=np.zeros((4,8,8),int)
 for k in range(4): w[k]=np.roll(SC.bands(3)[2][12][0],k*2,1)
 emit(2,'WAVES',sum((enc(t) for t in w),[]))

@@ -217,6 +217,12 @@ extern const uint8_t ROWS5[48];
 extern const uint16_t PAL5[28];
 #define PAL5_N 28
 #define PAL5_B 12
+extern const uint8_t NEAR6[8192];
+#define NEAR6_N 8192
+#define NEAR6_B 13
+extern const uint8_t FAR6[4096];
+#define FAR6_N 4096
+#define FAR6_B 13
 extern const uint8_t WAVES[64];
 #define WAVES_N 64
 #define WAVES_B 2
