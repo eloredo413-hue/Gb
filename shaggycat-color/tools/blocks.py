@@ -1,0 +1,323 @@
+"""The scenery: 16 x 16 blocks of four shades (0 white - 3 black), and the background decorations."""
+import numpy as np
+Z=lambda v=0,h=16,w=16:np.full((h,w),v)
+def A(s):                                     # drawing: space . + #
+    r=[l[1:-1] for l in s.strip('\n').split('\n')]; w=len(r[0]); assert all(len(l)==w for l in r),[len(l) for l in r]
+    return np.array([[' .+#'.index(c) for c in l] for l in r])
+def frame(v=1):                               # a solid block: black outline, light from the top left
+    t=Z(v); t[0]=t[15]=3; t[:,0]=t[:,15]=3; t[1,1:14]=0; t[1:14,1]=0; t[14,2:15]=2; t[2:15,14]=2; return t
+def rivets(t,v=3):
+    for y in(3,12):
+        for x in(3,12): t[y,x]=v
+    return t
+def pawbox():
+    t=rivets(frame())
+    for(y,x,h,w) in((3,5,3,2),(3,9,3,2),(6,3,2,2),(6,11,2,2),(8,6,1,4),(9,5,3,6)): t[y,x:x+w]=3; t[y:y+h,x:x+w]=3
+    t[3,3]=t[3,12]=1; return t
+def used(): t=frame(2); t[1,1:14]=1; t[1:14,1]=1; t[14,2:15]=3; t[2:15,14]=3; return rivets(t)
+def crate():
+    t=frame(); t[3:13,3:13]=2; t[3,3:13]=t[12,3:13]=3; t[3:13,3]=t[3:13,12]=3
+    for i in range(4,12):
+        for a in(i,15-i):
+            t[i,a]=1
+            for b in(a-1,a+1):
+                if 4<=b<=11 and t[i,b]!=1: t[i,b]=3
+    for i in range(4,12): t[i,i]=t[i,15-i]=1
+    return t
+def spikes(l=0,r=0):
+    t=Z()
+    for k in(0,8):
+        for y in range(2,13):
+            h=1 if y<4 else 2 if y<7 else 3 if y<10 else 4
+            for x in range(4-h,4+h): t[y,k+x]=3 if x in(4-h,3+h) else 1 if x<4 else 2
+    t[13]=3; t[14]=1; t[15]=3
+    if l: t[13:,0]=3
+    if r: t[13:,15]=3
+    return t
+SPRING=A('''
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+| ############## |
+|#..............#|
+|#++++++++++++++#|
+| ############## |
+|   ##      ##   |
+|     ##  ##     |
+|       ##       |
+|   ##      ##   |
+| ############## |
+''')
+SPRING[12]=A('|    ##    ##    |')[0]; SPRING[13]=A('|      ####      |')[0]; SPRING[14]=A('|    ##    ##    |')[0]; SPRING[11]=A('|    ##    ##    |')[0]
+FISH=A('''
+|                |
+|                |
+|                |
+|                |
+|    #####     ##|
+|  ##+++++##  #+#|
+| #+++++++++##++#|
+|#+ #+.++.++++++#|
+|#++++.++.+++++# |
+| #+++.++.+##++# |
+| #+++++++# #+++#|
+|  ##+++##   #++#|
+|    ###      ###|
+|                |
+|                |
+|                |
+''')
+def bell():
+    t=Z()
+    for y in range(3,12):
+        w=[2,3,4,4,4,5,5,6,7][y-3]; t[y,8-w:8+w]=2; t[y,8-w]=t[y,7+w]=3; t[y,8-w+1:8-w+1+(1 if w<4 else 2)]=0
+    t[2,6:10]=3; t[1,7:9]=3; t[11,1:15]=3; t[12:14,7:9]=3; return t
+def basket():
+    t=Z(0,16,32)
+    for y in range(8,15):
+        for x in range(2,30): t[y,x]=1 if (x//2+y//2)%2 else 2
+    t[6]=3; t[6,0]=t[6,31]=0; t[7]=1; t[7,0]=t[7,31]=3; t[8,1:31]=3; t[15,3:29]=3; t[8:15,2]=3; t[8:15,29]=3
+    t[2,7:25]=3; t[3,5:7]=3; t[3,25:27]=3; t[3,7:25]=0; t[4:6,5:27]=1; t[4,6:26]=0; t[4:6,4]=t[4:6,27]=3; return t
+def cap(t,l,r,rows=slice(0,16)):              # close the ends with an outline
+    t=t.copy()
+    if l: t[rows,0]=3
+    if r: t[rows,15]=3
+    return t
+def plank(th,l=0,r=0):
+    t=Z(); t[0]=3; t[1]=0; t[2:4]=1; t[4]=2; t[5]=3
+    if th==0: t[3,2:6]=2; t[2,9:13]=2
+    if th==1: t[1]=1; t[1,::4]=0; t[1,1::4]=0; t[2:5]=2; t[3,3:6]=1; t[3,11:14]=1
+    if th==2: t[1:5,7]=3; t[1:5,15]=3; t[1:4,6]=2; t[1:4,14]=2
+    if th==3: t[2:5]=2; t[2,3:5]=0; t[2,11:13]=0; t[3,3:5]=3; t[3,11:13]=3
+    t=cap(t,l,r,slice(0,6))
+    for on,xs in((l,(2,3,4)),(r,(13,12,11))):  # a bracket under each end
+        if on: t[6,list(xs)]=3; t[7,list(xs[:2])]=3; t[8,xs[0]]=3
+    return t
+CRUMB=A('''
+|################|
+|#   .  #    .  #|
+|#. ... # ... ..#|
+|#...+.#. ..+...#|
+|#++++#.+++++#++#|
+| ## ### ## ##.# |
+|   #  #   #  #  |
+|                |
+|    +      .    |
+|          +     |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+''')
+def ground(th):
+    if th==0:                                 # floorboards
+        a=Z(1); a[0]=3; a[1]=0; a[7]=2; a[8]=3; a[9]=0; a[14]=2; a[15]=3; a[1:8,5]=3; a[9:15,12]=3
+        for y,x,n in((3,8,5),(5,0,3),(11,3,6),(13,7,4)): a[y,x:x+n]=2
+        b=Z(2); b[7]=3; b[15]=3; b[0:7,9]=3; b[8:15,3]=3; b[0,:9]=1; b[0,10:]=1; b[8,:3]=1; b[8,4:]=1
+        for y,x,n in((3,2,5),(5,11,4),(11,6,6)): b[y,x:x+n]=1
+    elif th==1:                               # grass over earth
+        d=[3,4,5,4,3,4,6,5,3,4,5,6,4,3,5,4]; a=Z(2); a[0]=3; a[1]=0
+        for x in range(16): a[2:d[x],x]=1; a[d[x],x]=3
+        b=Z(2)
+        for t,P in((a,((9,3),(12,10))),(b,((2,11),(6,4),(10,12),(13,6)))):
+            for y,x in P: t[y,x:x+3]=1; t[y+1,x:x+3]=3
+    elif th==2:                               # tiles over brick
+        a=Z(1); a[0]=3
+        for r in range(3):
+            y=1+r*4
+            for x in range(16):
+                k=(x+(r%2)*4)%8; a[y:y+3,x]=1; a[y,x]=0
+                if k==0: a[y:y+3,x]=3
+                if k==7: a[y:y+3,x]=2
+                a[y+3,x]=3
+        a[13]=2; a[14]=2; a[15]=3
+        b=Z(1)
+        for i,y in enumerate(range(0,16,4)): b[y+3]=2; b[y:y+3,3 if i%2==0 else 11]=2
+    else:                                     # big stones
+        a=Z(2)
+        for y in(0,8): a[y]=3; a[y+1]=1
+        a[1:8,7]=3; a[1:8,8]=1; a[9:16,15]=3; a[9:16,0]=1
+        b=a.copy(); b[a==1]=2
+    return a,b
+def block(th):
+    if th==0:                                 # a shelf of books
+        t=Z(3)
+        for x,w,top,s in((1,3,3,1),(5,2,4,2),(8,3,2,1),(12,3,3,2)):
+            t[top:13,x:x+w]=s; t[top:13,x]=0 if s==1 else 1; t[top+2,x:x+w]=3; t[10,x:x+w]=3
+        t[14,1:15]=1; return t
+    if th==1:
+        t=frame()
+        for y,x in((4,4),(4,10),(8,7),(11,3),(11,11)): t[y,x:x+2]=2; t[y+1,x+1]=2
+        return t
+    if th==2:
+        t=Z(2)
+        for y in(0,5,10,15): t[y]=3
+        for y,x in((1,4),(1,12),(6,0),(6,8),(11,4),(11,12)): t[y:y+4,x]=3
+        for y in(1,6,11):
+            for x in range(16):
+                if t[y,x]!=3: t[y,x]=1
+        return t
+    t=frame(2); t[1,1:14]=1; t[1:14,1]=1; t[14,2:15]=2; t[2:15,14]=2
+    for y in(3,11):
+        for x in(3,11): t[y,x:x+2]=0; t[y+1,x:x+2]=3
+    return t
+# ---------------------------------------------------------------- the background: one light grey on white
+def cloud():
+    y,x=np.mgrid[-1:17,-1:33]; m=(((x-8)/7.2)**2+((y-10)/4.4)**2<1)|(((x-16)/7.5)**2+((y-7.5)/6)**2<1)|(((x-24.5)/6)**2+((y-10.5)/4)**2<1)
+    e=m&~(np.roll(m,1,0)&np.roll(m,-1,0)&np.roll(m,1,1)&np.roll(m,-1,1)); sh=m&(~np.roll(m,-2,0)|~np.roll(m,-3,0)); return (e|sh)[1:17,1:33].astype(int)
+def window():
+    w=Z(0,32,32); w[1:29,3:29]=1; w[3:14,5:15]=0; w[3:14,17:27]=0; w[16:27,5:15]=0; w[16:27,17:27]=0; w[29:31,1:31]=1
+    for y0,x0 in((4,6),(17,18)):
+        for i in range(5): w[y0+4-i,x0+i]=1
+        for i in range(3): w[y0+6-i,x0+2+i]=1
+    return w
+LAMP=np.vstack([A('''
+|                |
+|     ......     |
+|     .    .     |
+|    .      .    |
+|    .      .    |
+|   .        .   |
+|   .        .   |
+|  ............  |
+|       ..       |
+|       ..       |
+|       ..       |
+|       ..       |
+|       ..       |
+|       ..       |
+|       ..       |
+|       ..       |
+'''),A('\n'.join(['|       ..       |']*12+['|      ....      |','|    ........    |','|   ..........   |','|   ..........   |']))])
+PICTURE=A('''
+|                |
+| .............. |
+| .            . |
+| . .......... . |
+| . .        . . |
+| . .   ..   . . |
+| . .  .... .. . |
+| . . ........ . |
+| . . ........ . |
+| . .  .... .. . |
+| . .   ..   . . |
+| . .        . . |
+| . .......... . |
+| .            . |
+| .............. |
+|                |
+''')
+FENCE=A('''
+|   .       .    |
+|  ...     ...   |
+| .....   .....  |
+| .   .   .   .  |
+| .   .   .   .  |
+|..   .....   ...|
+|..   .....   ...|
+| .   .   .   .  |
+| .   .   .   .  |
+| .   .   .   .  |
+| .   .   .   .  |
+|..   .....   ...|
+|..   .....   ...|
+| .   .   .   .  |
+| .   .   .   .  |
+| .....   .....  |
+''')
+FLOWER=A('''
+|                |
+|   .. ..        |
+|  .......       |
+|  ...  ..       |
+|  ..  ...       |
+|  .......       |
+|   .. ..   . .  |
+|     .    ..... |
+|     .    ..... |
+|  .  .     ...  |
+|  .. .      .   |
+|   ...  .   .   |
+|     . ..   .   |
+|     ...  . .   |
+|     .     ..   |
+|     .      .   |
+''')
+def moon():
+    y,x=np.mgrid[0:32,0:32]; return ((((x-15)**2+(y-16)**2<170)&((x-20.5)**2+(y-13)**2>=125))).astype(int)
+STAR=A('''
+|                |
+|                |
+|        .       |
+|        .       |
+|       . .      |
+|     ..   ..    |
+|       . .      |
+|        .       |
+|        .       |
+|                |
+|                |
+|                |
+|  .             |
+| ...            |
+|  .             |
+|                |
+''')
+def town():
+    t=Z(0,32,32); t[5:,1:15]=1; t[3:5,3:6]=1; t[13:,15:31]=1; t[13:,15]=0
+    for y in range(8,29,6):
+        for x in(4,9): t[y:y+3,x:x+3]=0
+    for y in range(16,29,6):
+        for x in(18,22,26): t[y:y+3,x:x+2]=0
+    return t
+def pipe():                                   # from the ceiling to the floor
+    p=Z(); p[:,4]=p[:,11]=1; p[:,8:10]=1; j=p.copy(); j[5:10,2:14]=1; j[6:9,3:13]=0; j[7,4:12]=1
+    return np.vstack([p,j,p,p,j,p])
+CRACK=A('''
+|                |
+|  ............  |
+|  .     .    .  |
+|  .     .    .  |
+|  .     .    .  |
+|................|
+|.    .      .  .|
+|.    .      .  .|
+|.    .      .  .|
+|................|
+|   .     .   .  |
+|   .     .   .  |
+|   .     .   .  |
+|   ...........  |
+|                |
+|                |
+''')
+VENT=A('''
+|                |
+|                |
+| .............. |
+| .            . |
+| . .......... . |
+| .            . |
+| . .......... . |
+| .            . |
+| . .......... . |
+| .            . |
+| . .......... . |
+| .            . |
+| .............. |
+|                |
+|                |
+|                |
+''')
+def back(th):
+    e=Z()
+    if th==0: e[4,4]=e[12,12]=1; return e,dict(window=window(),lamp=LAMP,frame=PICTURE)
+    if th==1: return e,dict(cloud=cloud(),fence=np.hstack([FENCE,FENCE]),flower=FLOWER)
+    if th==2: return e,dict(moon=moon(),star=STAR,town=town())
+    e[3,2:7]=1; e[11,9:14]=1; return e,dict(pipe=pipe(),crack=CRACK,vent=VENT)

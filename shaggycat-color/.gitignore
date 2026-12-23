@@ -1,0 +1,6 @@
+build/
+__pycache__/
+gen/*.pkl
+*.ihx
+*.map
+*.noi

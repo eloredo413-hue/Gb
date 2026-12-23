@@ -1,0 +1,238 @@
+"""The five worlds in colour. Each has eight palettes of four colours, blocks in front, and two bands of scenery that scroll slower.
+Rows of 8 pixels: 0-1 and 6 plain sky, 2-5 the far band (64 wide), 7-10 the near band (128 wide), 11 the strip behind the grass, 12-15 inside pits."""
+import numpy as np
+from PIL import Image,ImageDraw
+import blocks as BK
+Z=BK.Z
+def L(w,h): im=Image.new('L',(w,h),0); return im,ImageDraw.Draw(im)
+def wrap(w,h,f):                              # draw something so that it joins up with itself
+    W,_=L(w*3,h); a=np.zeros((h,w*3),int); im=Image.new('L',(w*3,h),0); d=ImageDraw.Draw(im)
+    for k in(0,1,2): f(d,k*w)
+    return np.asarray(im)[:,w:2*w].astype(int)
+WORLD=['house','garden','roof','harbor','cellar']
+# palettes: 0 ground, 1 blocks and planks, 2 boxes, 3 spikes and strip 11, 4 sky and far band, 5 near band top, 6 near band bottom
+PAL=[
+ [[(255,224,160),(232,168,96),(176,104,64),(72,32,48)],[(255,240,200),(224,88,80),(72,120,176),(56,32,64)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(208,152,104),(240,240,248),(144,144,176),(64,40,56)],
+  [(255,236,192),(244,208,152),(136,208,248),(176,112,80)],[(255,236,192),(104,184,96),(248,184,72),(136,80,72)],[(255,236,192),(224,96,96),(160,56,88),(96,56,72)]],
+ [[(184,240,96),(80,192,80),(168,104,64),(64,40,56)],[(248,240,216),(200,184,168),(136,120,136),(56,48,72)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(88,176,88),(240,248,255),(152,160,184),(32,72,72)],
+  [(96,176,248),(160,224,255),(255,255,255),(208,232,248)],[(160,224,255),(184,232,136),(104,192,112),(40,128,104)],[(184,232,136),(104,192,112),(40,128,104),(255,152,184)]],
+ [[(255,184,144),(224,104,96),(152,56,88),(64,24,64)],[(240,216,208),(200,136,144),(136,80,120),(56,24,64)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(136,96,168),(248,240,255),(176,160,208),(48,24,72)],
+  [(120,104,200),(232,136,184),(255,184,152),(255,232,192)],[(255,184,152),(184,120,184),(136,96,168),(255,240,144)],[(184,120,184),(136,96,168),(104,72,144),(255,240,144)]],
+ [[(255,224,168),(224,160,104),(160,96,72),(48,40,80)],[(255,240,216),(240,112,80),(176,56,72),(48,32,72)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(48,144,208),(248,248,255),(152,176,200),(24,48,104)],
+  [(80,192,240),(168,232,248),(255,255,255),(224,240,248)],[(168,232,248),(255,255,255),(240,96,80),(64,88,152)],[(80,176,232),(168,232,248),(192,112,80),(48,144,208)]],
+ [[(184,208,216),(120,152,176),(80,104,136),(32,32,64)],[(232,232,224),(152,168,176),(96,112,144),(32,32,64)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(112,120,152),(240,240,248),(168,168,200),(40,32,64)],
+  [(152,184,192),(128,160,176),(184,208,208),(104,136,160)],[(152,184,192),(248,208,96),(184,120,80),(80,56,80)],[(152,184,192),(248,208,96),(184,120,80),(80,56,80)]]]
+HUD=[(224,56,72),(24,24,72),(248,192,64),(255,255,255)]
+def dith(a,b,n):                              # a row that turns from a into b
+    t=np.full((8,8),a); B=np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])/16
+    for y in range(8):
+        for x in range(8):
+            if B[y%4,x%4]<(y+.5)/8*n: t[y,x]=b
+    return t
+def cloud(d,x,y,s,w,sh):
+    for dx,dy,r in((0,4,5),(7,1,7),(15,0,8),(23,3,6)): d.ellipse((x+dx*s-r*s,y+dy*s-r*s+2,x+dx*s+r*s,y+dy*s+r*s+2),fill=sh)
+    for dx,dy,r in((0,4,5),(7,1,7),(15,0,8),(23,3,6)): d.ellipse((x+dx*s-r*s,y+dy*s-r*s,x+dx*s+r*s,y+dy*s+r*s),fill=w)
+def bands(th):
+    """far 32x64, near 32x128, and the plain rows {row:(tile, palette)}"""
+    F=np.full((8,8),0)
+    if th==0:
+        def far(d,x):
+            d.rectangle((x+12,0,x+51,31),fill=3); d.rectangle((x+15,3,x+48,28),fill=2); d.rectangle((x+31,3,x+32,28),fill=3); d.rectangle((x+15,14,x+48,15),fill=3)
+            for a,b in((19,9),(37,20)):
+                for k in range(3): d.line((x+a+k,b+3,x+a+5+k,b-2),fill=0)
+            d.polygon([(x+12,2),(x+24,2),(x+18,14),(x+16,29),(x+12,29)],fill=1); d.polygon([(x+51,2),(x+39,2),(x+45,14),(x+47,29),(x+51,29)],fill=1)
+            for a in(13,16,19): d.line((x+a,4,x+a-(a-13)//2,27),fill=0)
+            for a in(50,47,44): d.line((x+a,4,x+a+(50-a)//2,27),fill=0)
+            d.rectangle((x+10,0,x+53,2),fill=3); d.rectangle((x+10,29,x+53,31),fill=3); d.line((x+10,29,x+53,29),fill=1)
+        def near(d,x):                        # plant, sofa, lamp, television
+            for a,b,c,e in((14,14,4,4),(14,14,8,1),(14,14,14,0),(14,14,20,1),(14,14,24,5)): d.line((x+a,b,x+c,e),fill=1,width=3)
+            d.polygon([(x+76,12),(x+80,2),(x+90,2),(x+94,12)],fill=2); d.line((x+76,12,x+94,12),fill=3); d.rectangle((x+84,13,x+86,31),fill=3); d.rectangle((x+79,29,x+91,31),fill=3)
+            d.rectangle((x+102,2,x+122,15),fill=3); d.rectangle((x+104,4,x+120,14),fill=1); d.line((x+107,11,x+112,6),fill=0); d.line((x+110,11,x+113,8),fill=0)
+            d.polygon([(x+8,16),(x+20,16),(x+18,31),(x+10,31)],fill=1); d.rectangle((x+7,16,x+21,18),fill=2)
+            d.rounded_rectangle((x+28,16,x+68,30),3,fill=1); d.rectangle((x+30,24,x+66,25),fill=2); d.line((x+48,17,x+48,24),fill=2); d.rounded_rectangle((x+25,20,x+32,31),2,fill=2); d.rounded_rectangle((x+64,20,x+71,31),2,fill=2); d.rectangle((x+33,30,x+63,31),fill=3)
+            d.rectangle((x+99,16,x+125,31),fill=3); d.rectangle((x+101,19,x+111,29),fill=2); d.rectangle((x+113,19,x+123,29),fill=2); d.point((x+109,24),fill=0); d.point((x+115,24),fill=0)
+        top=F.copy(); top[0:2]=3; top[2]=1; top[4]=3; top[5]=1
+        strip=F.copy(); strip[0]=3; strip[1]=2; strip[7]=2
+        rows={0:(top,4),1:(F,4),6:(F,4),11:(strip,3)}
+    elif th==1:
+        far=lambda d,x:(cloud(d,x+12,12,1,2,3),cloud(d,x+44,24,.6,2,3))
+        def near(d,x):
+            for a,r in((20,34),(70,40),(112,30)): d.ellipse((x+a-r,30-r*.75,x+a+r,30+r*.75),fill=1)
+            for a,b in((6,10),(36,8),(52,12),(88,7),(104,11),(120,9)): d.ellipse((x+a-5,b-6,x+a+5,b+6),fill=2); d.ellipse((x+a-1,b-2,x+a+5,b+6),fill=3); d.ellipse((x+a-4,b-5,x+a+2,b+1),fill=2)
+        rows={0:(F,4),1:(dith(0,1,1),4),6:(F+1,4),11:(None,3)}
+    elif th==2:
+        far=lambda d,x:(d.ellipse((x+6,14,x+46,18),fill=2),d.ellipse((x+14,11,x+34,17),fill=3),d.ellipse((x+38,24,x+62,27),fill=2),d.ellipse((x+0,3,x+18,5),fill=0),d.ellipse((x+30,2,x+58,4),fill=0))
+        def near(d,x):
+            for a,w,t in((0,14,12),(16,10,5),(28,16,14),(46,12,8),(60,14,3),(76,12,11),(90,16,6),(108,10,13),(118,8,9)): d.rectangle((x+a,t,x+a+w,31),fill=1)
+            for a,w,t in((6,14,15),(24,10,10),(40,14,13),(56,12,15),(70,10,9),(84,14,14),(100,12,10),(114,12,15)):
+                d.rectangle((x+a,t,x+a+w,31),fill=2)
+                for yy in range(t+3,31,4):
+                    for xx in range(x+a+2,x+a+w-1,4):
+                        if (xx*7+yy*3-x*7)%5<3: d.rectangle((xx,yy,xx+1,yy+1),fill=3)
+        rows={0:(F,4),1:(dith(0,1,1),4),6:(dith(1,2,1.1),4),11:(None,3)}
+    elif th==3:
+        def far(d,x):
+            cloud(d,x+30,18,1,2,3)
+            for a,b in((8,8),(16,4)): d.line((x+a-3,b-2,x+a,b),fill=2); d.line((x+a,b,x+a+3,b-2),fill=2)
+        def near(d,x):
+            d.rectangle((x+20,2,x+26,15),fill=1); d.rectangle((x+20,5,x+26,7),fill=2); d.rectangle((x+20,11,x+26,13),fill=2); d.rectangle((x+19,0,x+27,2),fill=3)
+            d.polygon([(x+70,1),(x+70,14),(x+56,14)],fill=1); d.polygon([(x+73,3),(x+73,14),(x+84,14)],fill=2); d.line((x+71,0,x+71,15),fill=3)
+            d.polygon([(x+110,8),(x+110,14),(x+104,14)],fill=2)
+        rows={0:(F,4),1:(dith(0,1,1),4),6:(F+1,4),11:(None,3)}
+    else:
+        def far(d,x):
+            for y in range(0,32,8):
+                for k in range(4):
+                    a=x+k*16+(y//8%2)*8; d.line((a,y,a+15,y),fill=3); d.line((a,y,a,y+7),fill=3); d.line((a+1,y+1,a+14,y+1),fill=2)
+                    if (k*3+y//8)%5==0: d.rectangle((a+1,y+2,a+15,y+7),fill=1)
+            d.rectangle((x+24,0,x+31,31),fill=1); d.rectangle((x+26,0,x+27,31),fill=2); d.rectangle((x+30,0,x+31,31),fill=3); d.rectangle((x+22,10,x+33,14),fill=1); d.rectangle((x+22,14,x+33,15),fill=3); d.line((x+22,10,x+33,10),fill=2)
+        def near(d,x):
+            for a in(6,28):                     # barrels
+                d.rounded_rectangle((x+a,8,x+a+18,31),4,fill=2); d.rectangle((x+a,13,x+a+18,14),fill=3); d.rectangle((x+a,25,x+a+18,26),fill=3)
+                for k in(5,10,14): d.line((x+a+k,9,x+a+k,30),fill=3)
+            d.rectangle((x+58,2,x+96,4),fill=3); d.rectangle((x+58,16,x+96,18),fill=3); d.rectangle((x+58,2,x+60,31),fill=3); d.rectangle((x+94,2,x+96,31),fill=3); d.rectangle((x+58,29,x+96,31),fill=3)
+            for a,b in((64,15),(80,15),(70,28)): d.polygon([(x+a,b),(x+a+12,b),(x+a+12,b-7)],fill=1); d.line((x+a+4,b-1,x+a+12,b-1),fill=2)
+            d.rectangle((x+66,8,x+69,8),fill=0)
+            d.rectangle((x+106,14,x+122,31),fill=2); d.rectangle((x+106,14,x+122,15),fill=1); d.line((x+106,16,x+122,31),fill=3); d.line((x+122,16,x+106,31),fill=3); d.rectangle((x+106,14,x+122,31),outline=3)
+        top=F.copy(); top[0:3]=3; top[3]=1
+        rows={0:(top,4),1:(F,4),6:(F,4),11:(None,3)}
+    Fa=wrap(64,32,far); Ne=wrap(128,32,near)
+    if th in(1,2,3): Fa=np.where(Fa==0,1,Fa) if th!=2 else np.where(wrap(64,32,far)==0,1,Fa)
+    if th==1:                                  # bottom half uses another palette: bushes and flowers on the hills
+        b=wrap(128,16,lambda d,x:[d.ellipse((x+a-r,17-r,x+a+r,17+r),fill=1) for a,r in((10,10),(30,8),(58,12),(80,9),(104,12),(122,8))]+[d.ellipse((x+a-r,21-r,x+a+r,21+r),fill=2) for a,r in((20,9),(44,11),(70,9),(92,12),(116,10))]+[d.point((x+a,b),fill=3) for a,b in((6,10),(12,9),(28,12),(56,8),(62,10),(82,11),(102,8),(108,10))])
+        Ne[16:]=b
+    if th==2: Ne[16:]=np.where(Ne[16:]==0,0,np.where(Ne[16:]==1,0,np.where(Ne[16:]==2,1,3))); Ne[24:]=np.where(np.add.outer(np.arange(8),np.arange(128))%2&(np.arange(8)[:,None]>3)&(Ne[24:]!=3),np.minimum(Ne[24:]+0,1),Ne[24:])
+    if th==3:
+        s=np.zeros((16,128),int); s[0]=1
+        for y in range(2,16):
+            for x in range(128):
+                if (x*3+y*37)%29<2+(y<6)*2: s[y,x]=1
+        im=Image.fromarray(s.astype(np.uint8)); d=ImageDraw.Draw(im); d.polygon([(54,0),(88,0),(84,6),(58,6)],fill=2); d.line((56,6,86,6),fill=3); d.polygon([(102,0),(116,0),(113,4),(105,4)],fill=2); d.rectangle((14,0,32,2),fill=2); s=np.asarray(im).astype(int).copy()
+        for y in range(8,16):
+            for x in range(128):
+                if s[y,x]==0 and dith(0,1,1)[y-8,x%8]: s[y,x]=3
+        Ne[16:]=s
+    t=np.zeros((8,8),int); rows[11]=(t if rows[11][0] is None else rows[11][0],3)
+    d1=dith(0,3,.7); d1[0:]=d1
+    if th==3:
+        w=np.zeros((8,8),int); w[1,0:4]=1; w[0,4:8]=1; w2=np.zeros((8,8),int); w2[3,2:5]=2
+        rows.update({12:(w,3),13:(w2,3),14:(dith(0,3,.6),3),15:(np.full((8,8),3),3)})
+    else: rows.update({12:(dith(0,3,1),3),13:(np.full((8,8),3),3),14:(np.full((8,8),3),3),15:(np.full((8,8),3),3)})
+    return Fa,Ne,rows
+# ---------------------------------------------------------------- blocks in front
+def ground(th):
+    if th==1:
+        d=[4,5,6,5,4,5,7,6,4,5,6,7,5,4,6,5]; a=Z(2); a[0]=0
+        for x in range(16): a[1:d[x],x]=1; a[d[x],x]=3; a[1,x]=0 if x%3 else 1; a[2,x]=0 if x%5==1 else 1
+        b=Z(2)
+        for t,P in((a,((10,3),(13,10))),(b,((2,11),(6,4),(10,12),(13,6)))):
+            for y,x in P: t[y,x:x+3]=3; t[y+1,x+1:x+3]=3
+        return a,b
+    if th==3:
+        a=Z(1); a[0]=0; a[7]=3; a[1:7,7]=2; a[1:7,15]=2; a[6]=2; a[3,1:5]=2; a[4,10:13]=2; a[8:]=3; a[8:,2:7]=1; a[8:,2]=0; a[8:,6]=2; a[8:,10:15]=1; a[8:,10]=0; a[8:,14]=2; a[9:11]=np.where(a[9:11]==3,2,a[9:11])
+        b=a.copy(); b[:8]=a[8:]; b[1:3]=a[15]; b[8:]=a[8:]; b[9:11]=a[15]; b[4,:]=np.where(b[4]==3,2,b[4]); return a,b
+    if th==4: return BK.ground(3)
+    return BK.ground(th)
+def block(th): return BK.block({3:3,4:3}.get(th,th)) if th!=3 else crateblock()
+def crateblock():                             # a shipping crate
+    t=BK.frame(1); t[2:14,2:14]=1
+    for x in(4,7,10): t[2:14,x]=2; t[2:14,x+1]=0
+    t[2,2:14]=3; t[13,2:14]=3; return t
+def plank(th,l=0,r=0):
+    t=Z(); t[0]=3; t[1]=0; t[2:5]=1; t[5]=2; t[6]=3; t[7]=3
+    if th in(0,3): t[3,2:6]=2; t[4,9:13]=2
+    if th==1: t[2:5]=1; t[2,::4]=0; t[4,2::4]=2
+    if th==2: t[1:6,7]=3; t[1:6,15]=3
+    if th==4: t[3,3:5]=3; t[3,11:13]=3; t[2,3:5]=0; t[2,11:13]=0
+    if l: t[0:8,0]=3
+    if r: t[0:8,15]=3
+    return t
+def crumb():
+    t=BK.CRUMB.copy(); t[:8]=np.where(BK.CRUMB[:8]==0,0,BK.CRUMB[:8]); t[0]=3; t[1:6,0]=3; t[1:6,15]=3; t[5]=[3,2,2,3,2,2,2,3,3,2,2,2,3,2,2,3]; t[6]=3; t[7]=[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]; t[8:]=0; return t
+def spikes(l=0,r=0):                          # the lower half only, on the strip's colour
+    t=Z()
+    for k in(0,8):
+        for y in range(8,14):
+            h=(1,2,2,3,4,4)[y-8]
+            for x in range(4-h,4+h): t[y,k+x]=3 if x in(4-h,3+h) else 1 if x<4 else 2
+    t[14]=2; t[15]=3
+    if l: t[14:,0]=3
+    if r: t[14:,15]=3
+    return t
+def tufts(th):                                # plants and things that the cat walks behind
+    A=BK.A; e='|                |\n'*8
+    if th==0: return [A(e+'''|                |
+|                |
+|                |
+|                |
+|  .+.+.+.+.+.   |
+| .............  |
+| +++++++++++++  |
+| #############  |'''),A(e+'''|                |
+|                |
+|                |
+|       ###      |
+|      #..+#     |
+|      #.++#  ## |
+|      #+++###   |
+|       ###      |''')]
+    if th==1: return [A(e+'''|                |
+|   .            |
+|  ...     .     |
+|   .     ...    |
+|   #   #  .  #  |
+| # #  ##  #  #  |
+| ## # #  ## ##  |
+|  ### ## ## # # |'''),A(e+'''|                |
+|                |
+|     #    #     |
+|  #  #   ##   # |
+|  ## ##  ##  ## |
+|# ## ## ###  ## |
+|#### ###### ### |
+|################|''')]
+    if th==2: return [A(e+'''|     ######     |
+|    #......#    |
+|     ######     |
+|     #+..+#     |
+|     #+..+#     |
+|     #+..+#     |
+|     #+..+#     |
+|     #+..+#     |'''),A(e+'''|                |
+|   ##########   |
+|   #........#   |
+|   #.######.#   |
+|   #.#++++#.#   |
+|   #.######.#   |
+|   #........#   |
+|   ##########   |''')]
+    if th==3: return [A(e+'''|     ######     |
+|    #......#    |
+|     ######     |
+|      #.+#      |
+|      #.+#      |
+|    ###.+###    |
+|    #......#    |
+|    ########    |'''),A(e+'''|                |
+|                |
+|    ########    |
+|   #........#   |
+|  #++++++++++#  |
+|  #..........#  |
+|  #++++++++++#  |
+|   ##########   |''')]
+    return [A(e+'''|                |
+|                |
+|                |
+|       ##       |
+|      #..#  ##  |
+|     ##++###..# |
+|       ##  #++# |
+|       ##   ##  |'''),A(e+'''|                |
+|                |
+|                |
+|                |
+|    ####        |
+|   #..++#  ###  |
+|  #..+++###.+## |
+|  ############# |''')]
