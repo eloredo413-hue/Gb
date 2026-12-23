@@ -7,7 +7,22 @@ static V3 eye; static int tanh_;
 void gx_wait(void) { while (DMA_CR(0) & DMA_BUSY); }
 #ifdef COUNT                                              // tests: how much of the picture memory one picture asks for
 int e_nv, e_np; static struct { const u32 *p; u16 v, q; } seen_[512]; static const u8 AR[128] = { [0x10] = 1, [0x11] = 0, [0x12] = 1, [0x13] = 1, [0x14] = 1, [0x15] = 0, [0x16] = 16, [0x17] = 12, [0x18] = 16, [0x19] = 12, [0x1a] = 9, [0x1b] = 3, [0x1c] = 3, [0x20] = 1, [0x21] = 1, [0x22] = 1, [0x23] = 2, [0x24] = 1, [0x25] = 1, [0x26] = 1, [0x27] = 1, [0x28] = 1, [0x29] = 1, [0x2a] = 1, [0x2b] = 1, [0x30] = 1, [0x31] = 1, [0x32] = 1, [0x33] = 1, [0x40] = 1 };
-static void count(const u32 *p, int n, int again) { int h = ((u32)p >> 2) % 512; if (seen_[h].p != p || again) { int v = 0, q = 0, m = 0, k = 0; const u32 *e = p + n; while (p < e) { u32 c = *p++; for (int i = 0; i < 4; i++, c >>= 8) { int o = c & 127; if (o == 0x40) { m = *p & 3; k = 0; } if (o >= 0x23 && o <= 0x28) { k++; v++; q += m == 0 ? k % 3 == 0 : m == 1 ? k % 4 == 0 : m == 2 ? k > 2 : k > 3 && !(k & 1); } p += AR[o]; } } seen_[h].p = e - n; seen_[h].v = v; seen_[h].q = q; } e_nv += seen_[h].v; e_np += seen_[h].q; }
+// counts what the DS would really keep: faces turned to the lens and inside the picture
+static void count(const u32 *p, int n, int again) {
+    (void)again; (void)seen_; const u32 *e = p + n; int m[16], mode = 0, k = 0; s64 V[4][3]; u8 O[4]; int x = 0, y = 0, z = 0;
+    while (GFX_STATUS & BIT(27)); for (int i = 0; i < 16; i++) m[i] = ((vint32 *)0x04000640)[i];
+    while (p < e) { u32 c = *p++; for (int i = 0; i < 4; i++, c >>= 8) { int o = c & 127;
+        if (o == 0x40) { mode = *p & 3; k = 0; } if (o == 0x14) { MATRIX_RESTORE = *p; while (GFX_STATUS & BIT(27)); for (int j = 0; j < 16; j++) m[j] = ((vint32 *)0x04000640)[j]; }
+        if (o == 0x23) x = (s16)p[0], y = (s16)(p[0] >> 16), z = (s16)p[1]; if (o == 0x24) x = (s16)(p[0] << 6), y = (s16)(p[0] >> 10 << 6), z = (s16)(p[0] >> 20 << 6);
+        if (o >= 0x23 && o <= 0x28) {
+            int per = mode & 1 ? 4 : 3, q = mode < 2 ? k % per : k < per ? k : per - 1; if (mode > 1 && k >= per) { if (mode == 2) { int a = k & 1; memcpy(V[a ? 0 : 0], V[1], sizeof V[0]); O[0] = O[1]; memcpy(V[1], V[2], sizeof V[0]); O[1] = O[2]; } else if (!(k & 1)) { memcpy(V[0], V[2], sizeof V[0]); O[0] = O[2]; memcpy(V[1], V[3], sizeof V[0]); O[1] = O[3]; } if (mode == 3) q = 2 + (k & 1); }
+            s64 X = ((s64)x * m[0] + (s64)y * m[4] + (s64)z * m[8] >> 12) + m[12], Y = ((s64)x * m[1] + (s64)y * m[5] + (s64)z * m[9] >> 12) + m[13], Z = ((s64)x * m[2] + (s64)y * m[6] + (s64)z * m[10] >> 12) + m[14], H = ((s64)x * m[3] + (s64)y * m[7] + (s64)z * m[11] >> 12) + m[15];
+            V[q][0] = X >> 4; V[q][1] = Y >> 4; V[q][2] = H >> 4; O[q] = (X < -H) | (X > H) << 1 | (Y < -H) << 2 | (Y > H) << 3 | (Z < -H) << 4 | (Z > H) << 5; k++;
+            int full = mode < 2 ? k % per == 0 : mode == 2 ? k > 2 : k > 3 && !(k & 1);
+            if (full) { int out = O[0] & O[1] & O[2]; if (per == 4) out &= O[3]; s64 d = V[0][0] * (V[1][1] * V[2][2] - V[2][1] * V[1][2] >> 12) - V[1][0] * (V[0][1] * V[2][2] - V[2][1] * V[0][2] >> 12) + V[2][0] * (V[0][1] * V[1][2] - V[1][1] * V[0][2] >> 12); if (mode == 2 && !(k & 1)) d = -d; int f = GFX_STATUS >= 0 ? 1 : 1; (void)f; if (!out && d > 0) { e_np++; e_nv += mode < 2 ? per : per - 2; int cl = O[0] | O[1] | O[2] | (per == 4 ? O[3] : 0); e_nv += (cl != 0); } }
+        }
+        p += AR[o]; } }
+}
 #else
 #define count(p, n, a)
 #endif

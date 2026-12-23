@@ -15,7 +15,7 @@ typedef struct { uint16_t mat, n; uint32_t at, len; } List;
 typedef struct { int x, z, r, y0, y1, climb; } Cyl;
 typedef struct { int x, y, z; int16_t m, yaw; int s, big; } Prop;
 typedef struct { int x, y, z; int16_t t, yaw, a, b, c, d; } Thing;
-typedef struct { int x0, z0, water, low; uint16_t gw, gh, npiece, ncyl, nprop, nthing, theme, npoly; int sx, sy, sz, pad; uint32_t off[10]; } Course;
+typedef struct { int x0, z0, water, low; uint16_t gw, gh, npiece, ncyl, nprop, nthing, theme, npoly; int sx, sy, sz, pad; uint32_t off[10]; int lim[4]; } Course;   // lim: x0 z0 x1 z1, nobody gets past
 enum { SLIDE = 1, HURT = 2, CLIMB = 4, NOGRAB = 8 };
 enum { O_NONE, O_FISH, O_BLUE, O_GOLD, O_BOX, O_CRATE, O_SPRING, O_LIFT, O_BELL, O_SIGN, O_PORTAL, O_MILK, O_TUNA, O_BIG, O_KING, O_CRUMB, O_SPIKES, O_USED, O_CHEESE, O_POP, O_MOUSE = 24, O_CROW, O_ROBO, O_SPIDER, O_DOG, O_CRAB, O_PUFFER, O_FROG, O_BAT };
 enum { A_STAND, A_AIR, A_POUND0, A_POUND, A_POUNDL, A_CROUCH, A_DIVE, A_BELLY, A_WALL, A_POLE, A_CLIMB, A_HANG, A_PULL, A_SWIM, A_HURT, A_DEAD, A_WIN, A_ENTER, A_TALK };
@@ -36,7 +36,7 @@ typedef struct {
     int khp, kst, ktm, kobj, dizzy;                                       // the Rat King
     unsigned seed;
 } Game;
-extern Game g; extern Obj ob[NO]; extern Bit bit[NB]; extern Bx bx[32]; extern int nob, nbx; extern const Course *W; extern uint32_t keys, down; extern int lives, need[8], golds_, crs; extern uint8_t goldbits[8];
+extern Game g; extern Obj ob[NO]; extern Bit bit[NB]; extern Bx bx[32]; extern int nob, nbx; extern const Course *W; extern uint32_t keys, KD_; extern int lives, need[8], golds_, crs; extern uint8_t goldbits[8];
 extern const int16_t SIN[1024];
 static inline int sn(int a) { return SIN[(a >> 5) & 1023]; }
 static inline int cs(int a) { return SIN[((a >> 5) + 256) & 1023]; }

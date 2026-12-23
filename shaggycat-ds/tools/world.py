@@ -186,8 +186,8 @@ class World:
         for ce,rad,L in head: pc+=struct.pack('<4i2hI',*[int(round(v*F)) for v in ce],int(rad*F)+1,nl,len(L),0); nl+=len(L); ls+=b''.join(struct.pack('<HHII',m,n,a,b) for m,a,b,n in L)
         add(pc); add(ls); add(b''.join(struct.pack('<6i',*[int(v*F) for v in q[:5]],q[5]) for q in s.cyl)); add(b''.join(struct.pack('<3i2hii',int(x*F),int(y*F),int(z*F),m,int(yaw/360*32768)&32767,int(sz*F),big) for m,x,y,z,yaw,sz,big in s.props))
         add(b''.join(struct.pack('<3i2h4h',int(x*F),int(y*F),int(z*F),types[t],int(yaw/360*32768)&32767,*[int(v) for v in q]) for t,x,y,z,yaw,*q in s.obj)); add(body)
-        lo=A.min(0); hi=A.max(0); s.bounds=(lo,hi); hd=struct.pack('<4i4H',int(x0*F),int(z0*F),int((s.water if s.water is not None else -500)*F),int(s.low*F),gw,gh,len(head),len(s.cyl))+struct.pack('<4H',len(s.props),len(s.obj),s.theme,len(s.S))+struct.pack('<4i',*[int(v*F) for v in s.start],0 if len(s.start)<4 else 0)
-        hd+=np.array([a for a,_ in o],'<u4').tobytes(); return hd+blob
+        lo=A.min(0); hi=A.max(0); s.bounds=(lo,hi); hd=struct.pack('<4i4H',int(x0*F),int(z0*F),int((s.water if s.water is not None else -500)*F),int(s.low*F),gw,gh,len(head),len(s.cyl))+struct.pack('<4H',len(s.props),len(s.obj),s.theme,len(s.S))+struct.pack('<4i',*[int(v*F) for v in s.start[:3]],s.start[3] if len(s.start)>3 else 16384)
+        hd+=np.array([a for a,_ in o],'<u4').tobytes()+struct.pack('<4i',*[int(v*F) for v in getattr(s,'lim',(-200,-200,200,200))]); return hd+blob
     def touch(s,T,n,kind,x,z,w):
         """does the piece reach into this square"""
         P=np.array([(p[0],p[2]) for p in T]); 

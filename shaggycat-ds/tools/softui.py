@@ -8,6 +8,7 @@ FT='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 class LG:
     def word(c,hh):
         """a fat round letter, hh high"""
+        if c==" ": return np.zeros((hh,int(hh*.28)),bool)
         f=ImageFont.truetype(FT,int(hh*1.18)); x0,y0,x1,y1=f.getbbox(c); r=int(hh*.045); w,h=x1-x0,y1-y0; im=Image.new('L',(w+6*r,hh+6*r)); ImageDraw.Draw(im).text((3*r-x0,3*r-f.getbbox('H')[1]),c,font=f,fill=255); a=np.asarray(im)>127; d=edt(~a); a=d<=r*1.6; a=edt(a)>r*.6; a=a[2*r:-2*r+1]; x=np.where(a.any(0))[0]; return a[:,x[0]:x[-1]+1]
 def logo(small,big=('SHAGGY','CAT'),w=256,h=128):
     p=Pic(w,h); cs=['e82028','f88808','f8c800','28b030','1878e8','8838d0']; M=[]
@@ -25,7 +26,11 @@ def logo(small,big=('SHAGGY','CAT'),w=256,h=128):
     d=edt(~A)/Z; o=d<3.4; sh=np.zeros_like(o); 
     for k in range(1,5*Z): sh[k:]|=o[:-k]
     p.fill(sh,'101848','080c30'); p.fill(o,'2848a8','182c78',rim=.35); p.fill(d<1.5,'ffffff'); 
-    for j,(m,c,i) in enumerate(M): q=C('f82830' if j<len(small) else cs[(i+(3 if j>=n0 else 0))%6]); p.fill(edt(m)>0,deep(q)); p.fill(edt(m)>.7*Z,lite(q),q*.8+deep(q)*.2,rim=.45,soft=1.3,dark=.2); h_=m&(edt(m)>1.6*Z); ys=np.where(m.any(1))[0]; h_&=(np.arange(m.shape[0])<ys[0]+(ys[-1]-ys[0])*.42)[:,None]; p.fill(h_,'ffffff',lite(q),al=.62)
+    M=[t for t in M if t[0].any()]
+    for m,c,i in M:                                      # polished gold: bright above, a dark line across the middle, warm below
+        ys=np.where(m.any(1))[0]; a,b=ys[0]/Z,(ys[-1]+1)/Z; k=a+(b-a)*.52; e=edt(m)/Z; p.fill(m,'6c3404'); f=e>.75
+        p.fill(f&(p.Y<k),'fff6b0','ffc818',a,k); p.fill(f&(p.Y>=k),'e08c08','ffdc48',k,b); f2=f&(e<1.9)
+        p.fill(f2&(p.Y<k),'fffce0','ffe470',a,k); p.fill(f2&(p.Y>=k),'ffc020','b86408',k,b)
     return p.done()
 def card(p,x0,y0,x1,y1,c,r=9):
     c=C(c); p.fill(p.rect(x0,y0+3,x1,y1+3,r),deep(c)*.7); p.fill(p.rect(x0,y0,x1,y1,r),deep(c)); p.fill(p.rect(x0+1.2,y0+1.2,x1-1.2,y1-1.6,r-1),lite(lite(c)),lite(c)); p.fill(p.rect(x0+3,y0+3,x1-3,y1-3.2,r-2.6),lite(c)*.55+c*.45,c)
