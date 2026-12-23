@@ -50,7 +50,8 @@ void cells(u8 x, u8 y, u8 n) {                                   // line[] onto 
 void text(u8 x, u8 y, const char *s) { u8 n = 0; while (*s && n < 20) line[n++] = code(*s++); cells(x, y, n); }
 void digits(u8 *o, u16 v, u8 n) { while (n--) { o[n] = 27 + v % 10; v /= 10; } }
 void vcopy(u8 bank, u8 *to, const u8 *from, u16 n) { u8 b = CURRENT_BANK; SWITCH_ROM(bank); vmemcpy(to, from, n); SWITCH_ROM(b); }
-static void off(void) { if (LCDC_REG & 0x80) { vsync(); display_off(); } plx = 0; scx = scy = 0; SCX_REG = SCY_REG = 0; hide(0); }
+// The scenery copy takes most of the blank, and display_off waits for one certain line of it: stop the copy first or it waits for ever.
+static void off(void) { plx = 0; if (LCDC_REG & 0x80) { vsync(); display_off(); } scx = scy = 0; SCX_REG = SCY_REG = 0; hide(0); }
 static void common(void) {                                       // letters, sprites and their colours; the window is all blank
     VBK_REG = 1; vcopy(FONTT_B, (u8 *)0x8800, FONTT, FONTT_N); vcopy(SPR1_B, (u8 *)0x8000, SPR1, SPR1_N); fill_win_rect(0, 0, 32, 32, 0x8f);
     VBK_REG = 0; vcopy(SPR0_B, (u8 *)0x8000, SPR0, SPR0_N); fill_win_rect(0, 0, 32, 32, 128);

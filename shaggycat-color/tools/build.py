@@ -65,6 +65,8 @@ for th in range(5):
     def full(t,p): return [(t[:8],p),(t[8:],p)]
     B=[]
     def blk(t,pt,pb): B.append([(t[y:y+8,x:x+8],p) for x in(0,8) for y,p in((0,pt),(8,pb))])
+    def floor(t):                              # things that stand on the strip of floor are drawn onto its own pattern
+        t=np.array(t); s=np.hstack([rw[11][0]]*2); t[8:]=np.where(t[8:]==0,s,t[8:]); return t
     N=None; e=Z=np.zeros((16,16),int)
     for i,n in enumerate(FUNC):
         v=next((k for k,x in VAR.items() if x==i),(0,0,0)); l,r=v[1],v[2]
@@ -75,9 +77,9 @@ for th in range(5):
         elif n=='crate': blk(BK.crate(),2,2)
         elif n in('box','milk','life'): blk(q,2,2)
         elif n=='used': blk(BK.used(),2,2)
-        elif n=='spikes': blk(SC.spikes(l,r),N,3)
+        elif n=='spikes': blk(floor(SC.spikes(l,r)),N,3)
         elif n=='crumb': blk(SC.crumb(),1,N)
-        elif n=='tuft': blk(tf[i-TUFT],N,0x83)
+        elif n=='tuft': blk(floor(tf[i-TUFT]),N,3)
         else: blk(e,N,N)
     tl=[];mt=[];ma=[]
     def tid(t):

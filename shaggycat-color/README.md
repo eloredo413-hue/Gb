@@ -19,4 +19,4 @@ Needs GBDK-2020, and Python with numpy and Pillow:
 
 `tools/` draws the art and lays out the stages into `gen/`; `source/` is the game: `main.c` (engine), `foes.c` (animals, ferries, the king), `ui.c` (title, map, saving), `sound.c`.
 
-Tested in an emulator (PyBoy), not on real hardware.
+Tested in two emulators (PyBoy and mGBA), not on real hardware.
