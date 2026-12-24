@@ -1,7 +1,7 @@
 """Songs and effects -> assets and gen/sounds.h: python3 tools/build_sound.py new|3d|m|m3 [names]. m and m3: the modern versions"""
 import sys,os,time
 from multiprocessing import Pool
-import songs as Q,songs_m,fx,fx_m
+import songs as Q,songs_m,songs_m3,fx,fx_m
 H=os.path.dirname(os.path.abspath(__file__)); LISTS=dict(new='title house garden roof harbor cellar snow boss clear over end map mega bonus'.split())
 LISTS['3d']='title house garden roof harbor cellar snow boss clear over end map mega slide hub'.split(); LISTS['m']=LISTS['new']; LISTS['m3']=LISTS['3d']; PLACE=dict(m=('modern/new','modern/gen_new'),m3=('modern/3d','modern/gen_3d'))
 if __name__=='__main__':

@@ -32,11 +32,11 @@ def marked(path,rough,thru=0.): b=bytearray(open(path,'rb').read()); b[14:16]=st
 # ------------------------------------------------------------------ of what things are made
 OWN=('sunflower','tulips')      # flowers of our own: flora.py
 HAIRY={'cat','king','mouse','dog','bat','spider','crow'}
-WOODY={'crate','boxq','post','lift3','table','shelf','clock','barrel','rack','chest','sled','tank','door3','cask','bigtable','boat','boat0','boat1','log3','fence','birdhouse3','bollard','pillar','sofa','stool','doorin','doorout','turned','OAK','NUT'}
+WOODY={'basket','crate','boxq','post','lift3','table','shelf','clock','barrel','rack','chest','sled','tank','door3','cask','bigtable','boat','boat0','boat1','log3','fence','birdhouse3','bollard','pillar','sofa','stool','doorin','doorout','turned','OAK','NUT'}
 METALLY={'coil','spring','tuna','antenna','dish','acunit','pipes','anchor','lamppost','torchpost','torch3','lantern','robo','node0','node1','node2','node3','spikes','stove','fridge','bell'}
 STONY={'chimney','castle','house0','house1','house2','house3','house4','tower','igloo','rocks','rock','boulder','light','cottage','cottage2','shack','cabin','peak0','peak1','peak2','jar','crumb3'}
 LEAFY={'tree','treeg','treeo','treep','bush','bushp','bushy','sunflower','tulips','plant','pine','palm','leaf','frond','sprig','sprigs','petals','tuft'}
-CLOTHY={'sofa','cattree','cloth3','cloth4','cush','umbrella','washing','nets','bigsofa','bigchair','mat','basket','flag'}
+CLOTHY={'sofa','cattree','cloth3','cloth4','cush','umbrella','washing','nets','bigsofa','bigchair','mat','flag'}
 def of(n,part,bone,c,P):
     k,f=of_(n,part,bone,c,P); return k,(np.ones(P.shape[:-1]) if k==GLASS and not(n=='cat' and part!='main') else f)
 def of_(n,part,bone,c,P):
