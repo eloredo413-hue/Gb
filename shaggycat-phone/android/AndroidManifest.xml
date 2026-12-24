@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@ID@" android:versionCode="@V@" android:versionName="1.@V@" android:installLocation="auto">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@ID@" android:versionCode="@V@" android:versionName="1.@V@" android:installLocation="internalOnly">
   <uses-sdk android:minSdkVersion="@MIN@" android:targetSdkVersion="35"/>
   <uses-feature android:glEsVersion="@GL@" android:required="true"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>

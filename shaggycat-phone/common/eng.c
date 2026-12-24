@@ -50,10 +50,10 @@ int e_texmark(void) { marks[nmark] = ntex; return nmark++; }
 void e_texreset(int m) { flushed(); while (ntex > marks[m]) texout(&tex[--ntex]); nmark = m + 1; bound = -1; }
 void e_bind(int t) { bound = t >= ntex ? -1 : t; }
 // ------------------------------------------------------------------ models and pieces of ground in the chip's memory
-typedef struct { const Model *m; GLuint vb, ib; int size; } Gm; static Gm gm[256];
+typedef struct { const Model *m; GLuint vb, ib; int size, two; } Gm; static Gm gm[256];
 static void upm(Gm *g) { const Model *m = g->m; int i0 = g->size; for (int i = 0; i < m->nlists * 4; i++) i0 = MIN(i0, (int)m->tab[i * 2]); glGenBuffers(1, &g->vb); glBindBuffer(GL_ARRAY_BUFFER, g->vb); glBufferData(GL_ARRAY_BUFFER, m->nv * 28, (const u8 *)m + m->vofs, GL_STATIC_DRAW); glGenBuffers(1, &g->ib); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ib); glBufferData(GL_ELEMENT_ARRAY_BUFFER, m->vofs, m, GL_STATIC_DRAW); }      // the lists lie before the corners: their places in the file are their places in the buffer
 static Gm *find(const Model *m) { static int last; if (gm[last].m == m) return gm + last; for (int i = 0; i < 256; i++) if (gm[i].m == m) { last = i; return gm + i; } return 0; }
-const Model *e_mdl(const char *n) { int z; Model *m = e_file(n, &z); if (!m) { e_missing++; return 0; } for (int i = 0; i < 256; i++) if (!gm[i].m) { gm[i].m = m; gm[i].size = z; upm(gm + i); return m; } free(m); return 0; }
+const Model *e_mdl(const char *n) { int z; Model *m = e_file(n, &z); if (!m) { e_missing++; return 0; } for (int i = 0; i < 256; i++) if (!gm[i].m) { gm[i].m = m; gm[i].size = z; static const char *const TWO[] = { "frog.", "fish.", "gold.", "spring", "aquarium", "bigtable" }; gm[i].two = 0; for (int j = 0; j < 6; j++) if (!strncmp(n, TWO[j], strlen(TWO[j]))) gm[i].two = F_TWO;      /* thin or hollow: both sides are drawn */ upm(gm + i); return m; } free(m); return 0; }
 void e_mdlfree(const Model *m) { Gm *g = m ? find(m) : 0; if (!g) return; flushed(); glDeleteBuffers(1, &g->vb); glDeleteBuffers(1, &g->ib); g->m = 0; free((void *)m); }
 typedef struct { GLuint vb, ib; Wv *v; u16 *ix; int nv, ni; } Mesh; static Mesh ms[128];
 static void upg(Mesh *g) { glGenBuffers(1, &g->vb); glBindBuffer(GL_ARRAY_BUFFER, g->vb); glBufferData(GL_ARRAY_BUFFER, g->nv * sizeof(Wv), g->v, GL_STATIC_DRAW); glGenBuffers(1, &g->ib); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ib); glBufferData(GL_ELEMENT_ARRAY_BUFFER, g->ni * 2, g->ix, GL_STATIC_DRAW); }
@@ -107,7 +107,7 @@ static void part(const Model *m, int k) { Cmd *c = add(2); *c = lastc; k += coar
 static void model(const Model *m, int t, const s16 (*pose)[12], const Mtx *w, int al, int fl) {
     Gm *g = m ? find(m) : 0; int n = pose ? MIN(m->nb, NBONE) : 1; if (!g || nbf + n * 3 > NBF || ncmd >= NCMD - 4) { lastc.n = 0; lastc.type = 9; return; } F4 *b = bf + nbf; nbf += n * 3; for (int i = 0; i < n; i++) rows(b + i * 3, w, pose ? pose[i] : 0);
     { V3 p = { w->m[9] - eye.x, w->m[10] - eye.y, w->m[11] - eye.z }; float X = qf(p.x), Y = qf(p.y), Z = qf(p.z), s = MAX(ABS(qf(w->m[0])), ABS(qf(w->m[4]))), f = s * qf(m->radius) * e_detail * 2.4f / tany_ * .42f, d = X * X + Y * Y + Z * Z; f *= f; coarse = e_far_ > 90 ? 0 : d < f * 60 ? 0 : d < f * 500 ? 1 : d < f * 3000 ? 2 : 3; }      // by its size on the screen
-    pol.al = al; pol.fl = fl; bound = t; Cmd *c = add(2); c->h = g - gm; c->b = b; c->nb = n; c->lamp = lamp(); lastc = *c; ncmd--; part(m, 0);
+    pol.al = al; pol.fl = fl | g->two; bound = t; Cmd *c = add(2); c->h = g - gm; c->b = b; c->nb = n; c->lamp = lamp(); lastc = *c; ncmd--; part(m, 0);
 }
 void e_part(const Model *m, int n) { if (lastc.type == 2 && ncmd < NCMD - 1 && n < m->nlists) part(m, n); }
 void e_model(const Model *m, int t, const Mtx *w, int id, int al, int fl) { (void)id; model(m, t, 0, w, al, fl); }
@@ -185,7 +185,11 @@ static const char FS[] =
 "#ifdef MODEL\n vec3 n = normalize(vn), e = normalize(ve); float ao = vc.x, q = shade(); vec3 l = mix(gnd, sky.rgb, n.y * .5 + .5) * ao; float d = max(0., dot(sun, n) * .75 + .25) * (.5 + .5 * ao) * q; l += d * sunc + max(0., dot(fil, n)) * filc; float r = 1. - max(0., dot(e, n)); r *= r; float r2 = r; r *= r; l += r * sky.w * ao * sky.rgb;\n"
 " vec3 o = c.rgb * T.rgb * l; if (gloss > 0.) { vec3 m = normalize(sun + e); float g = max(0., dot(m, n)); g *= g; g *= g; g *= g; g *= g; g *= g; float f = fract(gloss); o += f * q * (g * .9 + r * .35) * sunc + r2 * (gloss - f) * .1 * (n.y * .4 + .6) * sunc; }\n vec4 o4 = vec4(o, c.a * T.a);\n"
 "#else\n vec4 o4 = c * vc * T;\n#ifdef LIGHT\n vec3 k = texture2D(s2, vl).rgb * 2.; o4.rgb *= k; vec3 h = max(o4.rgb - .68, 0.); o4.rgb = min(o4.rgb, .68) + h / (1. + h * 2.1);\n#endif\n#ifdef SHADOW\n float q = shade();\n#ifdef LIGHT\n q = mix(1., q, clamp((k.g - .50) * 2.4, 0., 1.));\n#endif\n o4.rgb *= mix(vec3(.42, .40, .62), vec3(1.), q);\n#endif\n#endif\n"
-"#ifdef FOG\n o4.rgb = mix(o4.rgb, fogc, clamp((vf - fog.x) * fog.y, 0., 1.) * fog.z);\n#endif\n gl_FragColor = o4;\n#endif\n}\n";
+"#ifdef FOG\n o4.rgb = mix(o4.rgb, fogc, clamp((vf - fog.x) * fog.y, 0., 1.) * fog.z);\n#endif\n "
+#ifdef PINK      // for tests: whatever shows its back
+"#if defined(MODEL)\n if (gl_FrontFacing == false) o4 = vec4(1., 0., 1., 1.);\n#endif\n"
+#endif
+" gl_FragColor = o4;\n#endif\n}\n";
 static GLuint piece(GLenum k, const char *a, const char *b) { const char *s[2] = { a, b }; GLuint g = glCreateShader(k); glShaderSource(g, 2, s, 0); glCompileShader(g); GLint ok; glGetShaderiv(g, GL_COMPILE_STATUS, &ok); if (!ok) { char l[1500]; glGetShaderInfoLog(g, sizeof l, 0, l); SAY("shader: %s\n%s\n", l, a); } return g; }
 static Prog *use(int key) {
     static Prog *cur; if (key < 0) { cur = 0; return 0; } if (cur && cur->key == key) return cur; for (int i = 0; i < nprog; i++) if (prog[i].key == key) { cur = prog + i; glUseProgram(cur->p); return cur; }

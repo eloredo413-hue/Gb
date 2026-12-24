@@ -443,8 +443,23 @@ static void ending(void) {
     sv.crown = 1; store(); home_(); int all = 0, have = count_(); for (int i = 0; i < 8; i++) all += COURSE[i].ngold; all = have >= all; words("YOU DID IT!", "THE FISH ARE HOME AGAIN", 420, M_END); words(all ? "EVERY GOLDEN FISH!" : "GOLDEN FISH", all ? "NOTHING ESCAPES THIS CAT" : "ARE THERE MORE TO FIND?", 360, M_END);
     int t = e_tex("photo.tx", 0); fresh_(); for (int i = 0; i < 1800; i += e_rate) { e_input(); hud_begin(); scene_(13, 1, i, .8f); float w = 112, h = 84, x = ui_r - w - 14, y = 58; hud_plate(x - 5, y - 5, w + 10, h + 24, 3, 0xffffff, 255); hud_pic(t, x, y, w, h, 255); hud_ink(x + w / 2, y + h + 6, "THE REAL SHAGGY", 8, 0x384880, MID); hud_word(ui_w / 2, 16, "THANKS FOR PLAYING", 22, 0xffd848, i); fade(i < 16 ? i - 16 : 0); picture(); if (i > 90 && OK_) break; } fadeout();
 }
+#ifdef PINK      // for tests: every model from ten sides, backs in pink
+static void pinks(void) {
+    int from = atoi(getenv("FROM")); for (int k = from; k < NMDL; k++) { need_(k); const Model *o = mdl[k]; if (!o) continue; char b[80]; int an = o->nanim ? o->nanim : 1; Actor a = { 0 }; a.m = o; for (int f = 0; f < 2; f++) {
+        e_input(); fade(0); hud_begin(); cam.eye = v3(0, 0, U(20)); cam.yaw = 0; cam.pitch = 0; cam.tanv = FX(.2f); cam.shiftx = cam.shifty = 0; cam.near = 500; cam.far = 60 * ONE; e_begin(); e_fog(0x5078a0, 900 * ONE, 1000 * ONE, 1); e_tint(0xffffff); e_gloss(0); lit_ = -1; e_poly(31, 0, F_FLAT); float r = o->radius / 4096.f, s = 1.75f / r;
+        for (int i = 0; i < 10; i++) { lights(256); static const s16 V[10][2] = { { 0, 6 }, { 45, 6 }, { 90, 6 }, { 135, 6 }, { 180, 6 }, { 225, 6 }, { 270, 6 }, { 315, 6 }, { 30, 45 }, { 210, 45 } }; float ya = V[i][0] * .0174533f, p = V[i][1] * .0174533f, S = s; float R[3][3] = { { cosf(ya), sinf(ya) * sinf(p), sinf(ya) * cosf(p) * 1 }, { 0, cosf(p), -sinf(p) * -1 }, { -sinf(ya), cosf(ya) * sinf(p), cosf(ya) * cosf(p) } }; R[1][2] = sinf(p); R[0][1] = -sinf(ya) * -sinf(p); Mtx w; (void)R; m_yaw(&w, v3(0, 0, 0), 0, ONE);
+            float cy = cosf(ya), sy = sinf(ya), cp = cosf(p), sp = sinf(p); float C[3][3] = { { cy, sy * sp, -sy * cp }, { 0, cp, sp }, { sy, -cy * sp, cy * cp } }; for (int c = 0; c < 3; c++) for (int d = 0; d < 3; d++) w.m[c * 3 + d] = C[c][d] * S * 4096; float X = (i % 5 - 2) * 2.85f, Y = i < 5 ? 1.95f : -1.95f; float h = r * .55f; w.m[9] = FX(X - C[1][0] * S * h); w.m[10] = FX(Y - C[1][1] * S * h); w.m[11] = FX(-C[1][2] * S * h);
+            if (o->nanim) { a.anim = (i + f * 5) % an; a.pos = (i * 700 + f * 1300) % 2500; a.blend = 0; e_actor(&a, mtx[k], &w, 20, 31, F_TWO); e_actor(&a, mtx[k], &w, 20, 31, 0); } else e_model(o, mtx[k], &w, 0, 31, F_TWO), e_model(o, mtx[k], &w, 0, 31, 0); }
+        snprintf(b, sizeof b, "%s", MDL[k]); hud_text(4, 4, b, 9, 0xffffff, LEFT); e_end(); e_vsync(1); if (!o->nanim) break; } if (!stay[k]) e_mdlfree(mdl[k]), mdl[k] = 0; }
+    exit(0);
+}
+#endif
 int game_main(void) {
     e_init(); view_w = CLAMP((int)ui_w, 256, 440); ui_init(); fade(-16); mcat = e_mdl("cat.mdl"); tcat = e_tex("cat.tx", 0); tfx = e_tex("fx.tx", 0); tblue = e_tex("fishb.tx", 0); for (int i = 0; i <= X_mouse; i++) if (i != X_king) need_(i), stay[i] = 1; mark0 = e_texmark();
+    
+#ifdef PINK
+    lights(256); pinks();
+#endif
     cat_.m = mcat; bell_.m = mdl[X_bell]; fish_.m = mdl[X_fish]; spr_.m = mdl[X_spring];
     save_init("shaggy3d.sav"); if (!sv_load(&sv, sizeof sv) || sv.magic != MAGIC || sv.sum != sum()) { memset(&sv, 0, sizeof sv); sv.magic = MAGIC; } memcpy(goldbits, sv.bits, 8); snd_init();
     for (;;) { int n = title(); lives = 5; for (;;) { int r = play(n); if (r == -1) { home_(); words("GAME OVER", "SHAGGY NEEDS A NAP", 340, M_OVER); break; } if (r == -2) { store(); break; } if (r == -3) { ending(); break; } n = r; } }
