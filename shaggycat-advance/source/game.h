@@ -33,7 +33,9 @@ extern Ent ent[NE]; extern Mover mov[2]; extern Bit bit[NB];
 extern u8 map[256 * ROWS];
 extern int stage, theme, width, lives, hearts, fishes, inv, gold, shake, score, timer, tick, check;
 extern int px, py, vx, vy, X, Y, face, ground, dead, won, swipe, pounce, still, anim, ride, cam, camy, skid;
-extern int khp, kx, ky, kv, kd, kt, kinv, kjump, kthrow;
+extern int khp, kx, ky, kv, kd, kt, kinv, kmode, kmt;                   // the Rat King: hits left, place, speed, side, what he is doing and since when
+enum { K_COME, K_ROAR, K_WALK, K_CROUCH, K_LEAP, K_LAND, K_WIND, K_THROW, K_OUCH, K_DIZZY, K_OFF };
+extern int boing, spx, spy;
 extern int tilt, squash;                                               // the boss's platform: 1/16 of 1/4096 turn; how flat the king has just been pressed
 extern u32 keys, down;
 extern int chx[8], chn;                                               // blocks that changed: the screen must follow
@@ -41,7 +43,7 @@ void load_stage(int n); void begin(void); void step(void); int kind(int x, int y
 int goldbit(int c); void spark(int t, int x, int y, int vx, int vy, int life); u32 rnd(void);
 // sound
 enum { M_TITLE, M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW, M_BOSS, M_CLEAR, M_OVER, M_END, M_MAP, M_NONE = 255 };
-enum { S_JUMP, S_FISH, S_SWIPE, S_HIT, S_HURT, S_BUMP, S_POWER, S_LIFE, S_SPRING, S_BELL, S_CLANK, S_BOOM, S_GOLD, S_SPLASH, S_TYPE, S_POUNCE, S_ROAR, S_CRACK, S_COUNT };
+enum { S_JUMP, S_FISH, S_SWIPE, S_HIT, S_HURT, S_BUMP, S_POWER, S_LIFE, S_SPRING, S_BELL, S_CLANK, S_BOOM, S_GOLD, S_SPLASH, S_TYPE, S_POUNCE, S_ROAR, S_CRACK, S_COUNT, S_DIE };
 void sfx(int n); void music(int n);
 // save.c
 typedef struct { u32 magic; u8 open, crown, gold[14]; u32 best, sum; } Save;

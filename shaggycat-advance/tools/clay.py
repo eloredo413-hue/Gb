@@ -150,6 +150,34 @@ class Clay:
                 p=np.pad(o==0,1); n=p[2:,1:-1]|p[:-2,1:-1]|p[1:-1,2:]|p[1:-1,:-2]; o[((o==1)|np.isin(o,dark))&n]=0
             m=o>0; e=np.zeros_like(m); e[1:]|=m[:-1]; e[:-1]|=m[1:]; e[:,1:]|=m[:,:-1]; e[:,:-1]|=m[:,1:]; o[e&~m]=1
         return o,list(s.pal)
+class Toon(Clay):
+    """every part remembers its place in the pile: a line is drawn where one part ends on top of another, one dot wide, never two"""
+    def __init__(s,w,h,line=(0,0,0)): Clay.__init__(s,w,h,line,m=6); s.tex='flat'; s.I=np.zeros_like(s.C); s.part=0; s.soft=set()
+    def paint(s,m,ramp,k=1.5,edge=0,clip=None,light=1,line=0,tex=None):
+        """edge 1: a line round this part; 0: it lies flat on what is under it"""
+        if clip is not None: m=m&clip
+        s.part+=1; o=Clay.paint(s,m,ramp,k,0,None,light,0,tex)
+        if edge: s.I[m]=s.part
+        else: s.I[m&(s.I==0)]=s.part
+        return o
+    def oval(s,x,y,a,b,ramp,rot=0,**k): r=np.radians(rot); return s.draw([(x+a*np.cos(t)*np.cos(r)-b*np.sin(t)*np.sin(r),y+a*np.cos(t)*np.sin(r)+b*np.sin(t)*np.cos(r)) for t in np.linspace(0,2*np.pi,14,endpoint=False)],ramp,**k)
+    def low(s):
+        """-> the picture in dots with its margin (0 clear, 1 line, 2.. colours)"""
+        s.I[s.C<0]=0; s.I[(s.C>=0)&(s.I==0)]=1; q=s.S; H,W=s.C.shape; h,w=H//q,W//q; B=s.C.reshape(h,q,w,q).swapaxes(1,2).reshape(h,w,q*q); J=s.I.reshape(h,q,w,q).swapaxes(1,2).reshape(h,w,q*q); n=len(s.pal); cnt=np.stack([(B==i).sum(-1) for i in range(n)],-1); o=cnt.argmax(-1)+1; o[cnt.sum(-1)<q*q/2]=0
+        for _ in range(2):                             # no stray dots: a lone one takes the colour most of its neighbours have
+            p=np.pad(o,1); N8=np.stack([p[1+j:p.shape[0]-1+j,1+i:p.shape[1]-1+i] for j in(-1,0,1) for i in(-1,0,1) if i or j]); lone=(o>1)&((N8==o).sum(0)==0)
+            for y,x in zip(*np.nonzero(lone)):
+                if o[y,x]-1 in s.soft: continue
+                v=N8[:,y,x]; v=v[v>0]; o[y,x]=np.bincount(v).argmax() if len(v) else 0
+        P=np.stack([(J==i).sum(-1) for i in range(s.part+2)],-1); P[...,0]=0; j=np.where(o>0,P.argmax(-1),0)
+        p=np.pad(j,1); N4=np.stack([p[2:,1:-1],p[:-2,1:-1],p[1:-1,2:],p[1:-1,:-2]]); ln=(o>0)&(N4>j).any(0); out=(o==0)&(N4>0).any(0); o[ln|out]=1; return o
+    def done(s,fit=0):
+        o=s.low(); ys,xs=np.nonzero(o); m=s.m
+        if fit:                                        # a sprite: moved by a dot or two so that nothing is cut off
+            x=min(max(m,xs.max()+1-s.w),xs.min()); y=min(max(m,ys.max()+1-s.h),ys.min()); return o[y:y+s.h,x:x+s.w],list(s.pal)
+        y1=max(ys.max()+1,m+s.h); a=max(0,m-xs.min(),xs.max()+1-m-s.w); a=(a+7)//8*8; t=max(0,m-ys.min()); t=(t+7)//8*8; F=np.zeros((s.h+t,s.w+2*a),int); dy=y1-(m+s.h)
+        for y,x in zip(ys,xs): F[y-m-dy+t if y-m-dy+t>=0 else 0,x-m+a]=o[y,x]
+        return F,list(s.pal)
 def merge(frames,order=None):
     """one palette for several pictures"""
     pal=[]; out=[]

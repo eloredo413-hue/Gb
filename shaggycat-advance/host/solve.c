@@ -3,7 +3,7 @@
 #include "../source/game.c"
 Save sv; void sfx(int n) {} void music(int n) {}
 typedef struct { Ent e[NE]; Mover m[2]; u8 map[256*ROWS]; int v[64]; const u8 *nx; u32 seed; char crb[sizeof cr]; } Snap;
-#define VARS X_(px)X_(py)X_(vx)X_(vy)X_(X)X_(Y)X_(face)X_(ground)X_(dead)X_(won)X_(swipe)X_(pounce)X_(still)X_(anim)X_(ride)X_(cam)X_(camy)X_(inv)X_(hearts)X_(coyote)X_(buffer)X_(sprung)X_(tsub)X_(wasair)X_(look)X_(timer)X_(tick)X_(check)X_(gold)X_(fishes)X_(khp)X_(kx)X_(ky)X_(kv)X_(kd)X_(kt)X_(kinv)X_(kjump)X_(kthrow)X_(shake)X_(score)X_(lives)X_(tilt)X_(squash)X_(tiltv)
+#define VARS X_(px)X_(py)X_(vx)X_(vy)X_(X)X_(Y)X_(face)X_(ground)X_(dead)X_(won)X_(swipe)X_(pounce)X_(still)X_(anim)X_(ride)X_(cam)X_(camy)X_(inv)X_(hearts)X_(coyote)X_(buffer)X_(sprung)X_(tsub)X_(wasair)X_(look)X_(timer)X_(tick)X_(check)X_(gold)X_(fishes)X_(khp)X_(kx)X_(ky)X_(kv)X_(kd)X_(kt)X_(kinv)X_(kmode)X_(kmt)X_(rage)X_(boing)X_(spx)X_(spy)X_(shake)X_(score)X_(lives)X_(tilt)X_(squash)X_(tiltv)
 static void take(Snap *s) { int i = 0; memcpy(s->e, ent, sizeof ent); memcpy(s->m, mov, sizeof mov); memcpy(s->map, map, sizeof map); memcpy(s->crb, cr, sizeof cr); s->nx = next; s->seed = seed;
 #define X_(q) s->v[i++] = q;
 VARS }
@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
             cur[f] = k; keys = k; down = k & ~prev; prev = k; step(); total++;
             for (int i = 0; i < chn; i++) for (int j = 0; j < ROWS; j++) if (map[chx[i] * ROWS + j] != orig[chx[i] * ROWS + j]) got[chx[i] * ROWS + j] = 1;
             if (dead || (hearts < 2 && stage != BOSS)) break; if (won) { if (!wonat) { wonat = time(0) - t0 + 1; if (argc > 3) { FILE *o = fopen(argv[3], "wb"); fwrite(path[a], 2, n0, o); fwrite(cur, 2, f + 1, o); fclose(o); return 0; } } break; }
-            if (ground && !inv && Y >= 0 && Y < 176) { int q = (X + 7 >> 4) * ROWS + (Y >> 4); if (stage == BOSS) q = (8 - khp) * 24 + hearts * 8 + (X >> 5); if (!cell[q]) { cell[q] = malloc(sizeof(Snap)); take(cell[q]); if (argc < 4) cell[q]->v[25] = 300; path[q] = malloc((n0 + f + 1) * 2); memcpy(path[q], path[a], n0 * 2); memcpy(path[q] + n0, cur, (f + 1) * 2); plen[q] = n0 + f + 1; list[nl++] = q; if (X > far) far = X; } }
+            if (ground && (!inv || (stage == BOSS && !khp)) && Y >= 0 && Y < 176) { int q = (X + 7 >> 4) * ROWS + (Y >> 4); if (stage == BOSS) q = (8 - khp) * 24 + hearts * 8 + (X >> 5); if (!cell[q]) { cell[q] = malloc(sizeof(Snap)); take(cell[q]); if (argc < 4) cell[q]->v[25] = 300; path[q] = malloc((n0 + f + 1) * 2); memcpy(path[q], path[a], n0 * 2); memcpy(path[q] + n0, cur, (f + 1) * 2); plen[q] = n0 + f + 1; list[nl++] = q; if (X > far) far = X; } }
         }
     }
     int miss = 0, all = 0; char buf[4000] = ""; for (int i = 0; i < width * ROWS; i++) { int k = KINDS[orig[i]]; if (k & (FISHY | BOX)) { all++; if (!got[i]) { miss++; if (miss < 30) sprintf(buf + strlen(buf), " (%d,%d%s)", i / ROWS, i % ROWS, orig[i] == B_GOLD ? " GOLD" : k & BOX ? " box" : ""); } } }

@@ -16,7 +16,7 @@ static void paper(int th) {                                           // a dark 
 static u16 scroll[161];
 static void drift(void) { static u32 t; if (vbl & 1) t++; for (int i = 0; i < 161; i++) scroll[i] = t & 63; hline = scroll; hdest = (u16 *)&REG_BG3HOFS; }
 static void pages(void) { hide(); drift(); frame(); save_run(); on = 0; }
-static void catat_(int x, int y, int f, int fl) { static int l = -1; if (f != l || !(vbl & 15)) loadcat(l = f); catspr(x, y, fl, 0); }
+static void catat_(int x, int y, int f, int fl) { static int l = -1; if (f != l || !(vbl & 15)) loadcat(l = f); catspr(x, y, fl, fl & BEHIND ? 2 : fl & MIDDLE ? 1 : 0); }
 static int sit(void) { int k = vbl >> 4 & 15; return k == 9 ? F_SIT + 3 : F_SIT + (int[]){ 0, 1, 2, 1 }[k & 3]; }
 int cheat;                                                            // the secret code: every stage is open until the title comes back
 #define OPEN (cheat ? BOSS : sv.open)
@@ -76,7 +76,7 @@ static int heading(int from, int step) {                              // which w
     int x = ROAD[b * 2] - ROAD[a * 2], y = ROAD[b * 2 + 1] - ROAD[a * 2 + 1]; return abs(x) > abs(y) ? x > 0 ? K_RIGHT : K_LEFT : y > 0 ? K_DOWN : K_UP;
 }
 int worldmap(void) {                                                  // walk to a stage; 0 goes back to the title
-    static int at; if (stage < 0) at = sv.open; int p = STOP[at], to, flip = 0, t = 0, lit = 0;
+    static int at; int hid = 0; if (stage < 0) at = sv.open; int p = STOP[at], to, flip = 0, t = 0, lit = 0;
     if (stage >= 0 && stage == at && at < OPEN) at++;              // a new stage has opened: walk there
     to = STOP[at]; music(M_MAP); blank();
     copy32((void *)0x06000000, LANDT, LANDT_N * 32); copy32((void *)0x06008000, THINGT, THINGT_N * 32); memcpy(pal, ISLEP, 512);
@@ -108,8 +108,9 @@ int worldmap(void) {                                                  // walk to
         otext(14, 141, at == BOSS ? "!!!" : s); otext(44, 141, PLACE[at == BOSS ? 6 : at / 2]);
         for (int i = 0; i < 3 && at < BOSS; i++) { int g = sv.gold[at] >> i & 1; spr(g ? GR_FISH : GR_STUFF, 4, 178 + i * 17, 136, 0, 0); }
         spr(GR_STUFF, 1, 192, 5, 0, 0); onum(212, 10, lives, 2); spr(GR_FISH, 4 + (t >> 3 & 3), 8, 5, 0, 0); onum(28, 10, goldcount(), 2); otext(44, 10, "/36");
-        catat_(x - 16 - sx, y - 28 - sy, fr, flip);
-        for (int i = 0; i < 3; i++) { int gx = ((t * (2 + i) >> 1) + i * 230) % 640 - 40 - sx; spr(GR_GULL, t >> 3 & 3, gx, 40 + i * 74 - sy + (SINT[(t + i * 90) & 255] >> 5), 0, 0); }
+        // the birds come first, so they fly in front of the cat; the plates (priority 0) lie over both. Behind a house the cat is behind the layer of things
+        for (int i = 0; i < 3; i++) { int gx = ((t * (2 + i) >> 1) + i * 230) % 640 - 40 - sx; spr(GR_GULL, t >> 3 & 3, gx, 40 + i * 74 - sy + (SINT[(t + i * 90) & 255] >> 5), 0, 1); }
+        hid = HIDE[p]; if (hid) catat_(x - 16 - sx, y - 28 - sy, fr, flip | BEHIND); else catat_(x - 16 - sx, y - 28 - sy, fr, flip | MIDDLE);
         for (int i = 0; i <= BOSS; i++) {                             // closed, open, won
             int nx = ROAD[STOP[i] * 2] - 8 - sx, ny = ROAD[STOP[i] * 2 + 1] - 9 - sy; if (i == OPEN && i > at && p == to) otext(nx + 4, ny - 9 + (t >> 4 & 1), "+");
             spr(GR_NODE, i > OPEN ? 0 : i < sv.open || (i == BOSS && sv.crown) ? 3 : t & 16 ? 2 : 1, nx, ny, 0, 1);

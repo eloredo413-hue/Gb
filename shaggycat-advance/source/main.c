@@ -90,11 +90,11 @@ void spr(int g, int f, int x, int y, int fl, int prio) {
     if (gt[g] < 0 || x <= -w || x >= 240 || y <= -w || y >= 160) return;
     put(x, y, gt[g] + (g == GR_KING ? 0 : f * n), n == 8, n == 4 ? 1 : n == 64 ? 3 : 2, gp[g], fl, prio);
 }
-void turned(int g, int f, int x, int y, int a) {               // a 32 x 32 sprite, turned
+void turned(int g, int f, int x, int y, int a, int prio) {               // a 32 x 32 sprite, turned
     if (aff > 15 || gt[g] < 0 || x <= -48 || x >= 272 || y <= -48 || y >= 176 || on > 127) { return; }
     // beaten foes spin towards the player: up to twice as large
-    int k = a < 0 ? -a : a, z = 256 + k; if (z > 512) z = 512; int s = SINT[a & 255] * 256 / z, c = SINT[(a & 255) + 64] * 256 / z; OBJATTR *o = &oam[on++]; matrix(aff, c, s, -s, c);
-    o->attr0 = ((y - 16) & 255) | 0x300; o->attr1 = ((x - 16) & 511) | aff << 9 | 2 << 14; o->attr2 = (gt[g] + f * 16) | 1 << 10 | gp[g] << 12; aff++;
+    int k = a < 0 ? -a : a, z = 256 + k; if (z > 512) z = 512; if (prio) z = 256; int s = SINT[a & 255] * 256 / z, c = SINT[(a & 255) + 64] * 256 / z; OBJATTR *o = &oam[on++]; matrix(aff, c, s, -s, c);
+    o->attr0 = ((y - 16) & 255) | 0x300; o->attr1 = ((x - 16) & 511) | aff << 9 | 2 << 14; o->attr2 = (gt[g] + f * 16) | prio << 10 | gp[g] << 12; aff++;
 }
 void catspr(int x, int y, int fl, int prio) { put(x, y, catat, 0, 2, 0, fl, prio); }
 void bigspr(int x, int y) { put(x, y, bigat, 0, 3, 1, 0, 1); put(x + 64, y, bigat + 64, 0, 3, 1, 0, 1); }      // two sprites side by side
@@ -119,9 +119,9 @@ void scenery(int th, int withground) {
     waveat = w->wt; skyon = 1; skyat = 8 * 16 + 15; hdest = (u16 *)&REG_BG3HOFS;
 }
 void lines(int x, int y, int th) {                                    // far scenery line by line: clouds drift, water ripples
-    static int b; b ^= 1; u16 *p = hbuf[b]; int base = x >> 2, v = y >> 2, split = th == 1 ? 64 : th == 5 ? 56 : 0, cl = (x >> 3) + (vbl >> 3);
-    if (th == 5) cl = x >> 3;
-    for (int i = 0; i < 161; i++) { int l = i + v; p[i] = l < split ? cl : base; }
+    static int b; b ^= 1; u16 *p = hbuf[b]; int slow = x * 14 >> 8, base = th == 2 || th == 3 ? slow : x >> 2, v = y >> 2, split = th == 1 ? 64 : th == 5 ? 56 : 0, cl = (x >> 3) + (vbl >> 3);
+    if (th == 5) cl = slow;                                            // slow: so little that the one sun (or moon) of the picture never comes round a second time
+    for (int i = 0; i < 161; i++) { int l = i + v; p[i] = th == 1 && l > 15 && l < 45 ? slow : l < split ? cl : base; }
     if (th == 3) for (int i = 106; i < 161; i++) p[i] = base + (SINT[((i + v) * 12 + vbl * 2) & 255] >> 7);
     hline = p; hdest = (u16 *)&REG_BG3HOFS; r_vofs[3] = v; r_hofs[3] = base; r_hofs[2] = x >> 1; r_vofs[2] = y >> 1; skyv = v; skyon = 1;
 }
@@ -156,6 +156,7 @@ static const u8 FOEG[] = { 0, GR_MOUSE, GR_CROW, GR_ROBO, GR_SPIDER, GR_DOG, GR_
 static int foeg(int t) { return t == E_BIRD && theme == 3 ? GR_GULL : FOEG[t]; }
 static const u8 MOVG[] = { GR_MOVER0, GR_MOVER1, GR_MOVER2, GR_MOVER3, GR_MOVER4, GR_MOVER1 };
 static int lastcat, sx, sy;
+static int sink(void) { return boing > 19 || boing == 15 ? 4 : boing > 15 ? 8 : 0; }      // how far a spring's pad is down, under the cat
 static int catframe(void) {
     int v = abs(vx);
     if (won) return F_WIN + (tick >> 4 & 1);
@@ -165,18 +166,18 @@ static int catframe(void) {
     if (!ground) return vy < -22 ? F_JUMP : vy < 18 ? F_TOP : F_FALL;
     if (skid) return F_SKID;
     if (v) return v > 22 ? F_RUN + (anim >> 7) % N_RUN : F_WALK + (anim >> 6) % N_WALK;
-    if (keys & K_DOWN) return F_CROUCH;
+    if ((keys & K_DOWN) || boing > 14) return F_CROUCH;
     if (still > 420) return F_SLEEP + (tick >> 5 & 1);
     if (still > 150) return F_SIT + (still % 200 > 190 ? 3 : (int[]){ 0, 1, 2, 1 }[still >> 4 & 3]);
     return F_STAND + (tick >> 4) % N_STAND;
 }
-static void draw_cat(int f, int fl) { if (f != lastcat) { loadcat(f); lastcat = f; } catspr(X - 8 - sx, Y - 15 - sy, fl | (face ? HF : 0), 1); }
+static void draw_cat(int f, int fl) { if (f != lastcat) { loadcat(f); lastcat = f; } catspr(X - 8 - sx, Y - 15 - sy + sink(), fl | (face ? HF : 0), 1); }
 static void hud(void) {
     for (int i = 0; i < 3; i++) spr(GR_STUFF, i < hearts ? 2 : 3, 4 + i * 15, 4, 0, 0);
     spr(GR_STUFF, 1, 56, 4, 0, 0); onum(74, 9, lives, lives > 9 ? 2 : 1);
     spr(GR_FISH, 0, 96, 4, 0, 0); onum(114, 9, fishes, 2);
     for (int i = 0; i < 3 && stage != BOSS; i++) if (gold & 1 << i) spr(GR_FISH, 4, 137 + i * 16, 4, 0, 0); else spr(GR_STUFF, 4, 137 + i * 16, 4, 0, 0);
-    spr(GR_FISH, 12, 190, 4, 0, 0); onum(208, 9, timer, 3);
+    spr(GR_FISH, 9, 190, 4, 0, 0); onum(208, 9, timer, 3);
     if (stage == BOSS) for (int i = 0; i < khp; i++) spr(GR_STUFF, 2, 56 + i * 16, 21, 0, 0);
 }
 static void objects(void) {                                           // fish, bells, cushions and baskets are sprites
@@ -186,8 +187,10 @@ static void objects(void) {                                           // fish, b
         int x = (c << 4) - sx, y = (r << 4) - sy;
         if (b == B_FISH) spr(GR_FISH, (a + c) & 3, x, y + (SINT[(tick * 3 + c * 40) & 255] >> 7), 0, 1);
         else if (b == B_GOLD) spr(GR_FISH, 4 + ((a + c) & 3), x, y + (SINT[(tick * 3 + c * 40) & 255] >> 7), 0, 1);
-        else if (b == B_BELL) spr(GR_FISH, 8 + (int[]){ 0, 1, 2, 1 }[a >> 1 & 3], x, y, 0, 1);
-        else if (b == B_SPRING) spr(GR_SPRING, vy < -40 && abs(X - (c << 4)) < 24 && !ground ? 2 : 0, x - 8, y - 15, 0, 1);
+        else if (b == B_BELL) {                                      // it swings, a glint runs over it, and it twinkles
+            int k = tick % 96; for (int i = 0; i < 2; i++) { int q = (tick + i * 41) % 82; if (q < 20) spr(GR_BITS, 1 + (q > 4 && q < 15 ? 2 : 0) - (q > 7 && q < 12), x + (i ? 11 : -9), y - (i ? 12 : 3), 0, 1); }
+            spr(GR_BELL, k < 36 ? k / 6 : k < 72 ? (k - 36) / 6 : 0, x - 8, y - 15, 0, 1);
+        } else if (b == B_SPRING) { int k = boing && c == spx && r == spy ? boing : 0; spr(GR_SPRING, k > 19 || k == 15 ? 1 : k > 15 ? 2 : k > 10 ? 3 : k > 7 ? 1 : k > 4 ? 3 : 0, x - 8, y - 15, 0, 1); }
         else if (b == B_BASKET) spr(GR_BASKET, 0, x, y - 15, 0, 1);
     }
 }
@@ -217,47 +220,57 @@ static void smoke(void) {                                             // out of 
         for (int k = 0; k < 4; k++) { int a = (vbl / 2 + k * 32 + i * 19) & 127; spr(g, a * 6 >> 7, x - 8 + (a >> 3) + (SINT[(a * 3 + i * 50) & 255] * (a >> 2) >> 13), y - 11 - (a * 34 >> 7), GLASS, 2); }
     }
 }
-static void draw_foes(void) {
+static void draw_foes(int gone) {                                    // first the beaten ones, which fly towards the player in front of everything, then the rest
     static const s8 DY[] = { 0, -15, -8, -15, -10, -15, -15, -8, -15, -4 };
     for (Ent *e = ent; e < ent + NE; e++) {
         int t = e->t, x = e->x - sx, y = e->y - sy, f = e->tm >> 3 & 3, fl = e->d < 0 ? HF : 0;
-        if (!t) continue;
+        if (!t || (t == E_GONE) != gone) continue;
         if (x < -40 || x > 260) continue;
         switch (t) {
             case E_MOUSE: case E_ROBO: case E_CRAB: if (t == E_CRAB && !(e->tm & 64)) f = 0; break;
             case E_BIRD: fl = HF; break;
             case E_BAT: if (!e->st) { f = 0; fl |= VF; } else f = e->tm >> 2 & 3; break;
-            case E_SPID: { int n = 0; for (int i = e->y - 8; i > 40 && n < 12; i -= 8, n++) spr(GR_BITS, 1, x, i - sy - 4, 0, 2); if (!e->st) f = 0; break; }
-            case E_DOG: f = e->st && e->tm > 18 ? 2 + (e->tm >> 2 & 3) : e->st ? 0 : tick >> 4 & 1; break;
+            case E_SPID: for (int i = e->y - 24; i > -16; i -= 16) { spr(GR_BITS, 10, x, i - sy, 0, 2); if (kind(e->x + 7, i) & SOLID) break; } if (!e->st) f = 0; break;       // its thread, from the stones above
+            case E_DOG:
+                if (e->st == 4) { turned(GR_DOG, 6 + (e->tm >> 2 & 1), x - 8, y - 14, e->d * -(28 - (e->tm < 28 ? e->tm : 28)) * 2, 1); continue; }
+                if (e->st == 2) { for (int i = 0; i < 3; i++) { int a = tick * 5 + i * 85; spr(GR_BITS, 2 + (tick + i * 5 >> 3 & 1), x + (e->d > 0 ? 8 : -8) + (SINT[(a + 64) & 255] * 11 >> 8), y - 8 + (SINT[a & 255] * 4 >> 8), 0, 1); } f = 6 + (e->tm > 84 ? e->tm >> 1 & 1 : e->tm >> 3 & 1); break; }
+                f = e->st == 3 ? (e->tm > 12 ? 2 + (e->tm >> 1 & 3) : 0) : e->st && e->tm > 18 ? 2 + (e->tm >> 2 & 3) : e->st ? 0 : tick >> 4 & 1; break;
             case E_PUFFER: f = (e->st ? 2 : 0) + (tick >> 3 & 1); break;
-            case E_FROG: f = e->st ? 2 : tick >> 4 & 1; break;
-            case E_CHEESE: spr(GR_FISH, 11, x, y, 0, 1); continue;
+            case E_FROG: f = e->st ? (e->vy < 0 ? 2 : 4) : (tick + e->x) % 110 > 103 ? 3 : tick >> 4 & 1; break;
+            case E_CHEESE: spr(GR_FISH, 8, x, y, 0, 1); continue;
             case E_MILK: spr(GR_STUFF, 0, x, y, 0, e->tm < 17 && !e->st ? 2 : 1); continue;
             case E_LIFE: spr(GR_STUFF, 1, x, y, 0, e->tm < 17 && !e->st ? 2 : 1); continue;
             case E_POP: spr(GR_FISH, e->tm >> 1 & 3, x, y, 0, 1); continue;
             case E_PUFF: spr(GR_PUFF, e->tm >> 2, x - 8, y - 8, 0, 1); continue;
-            case E_GONE: if (e->was == E_CHEESE) spr(GR_FISH, 11, x, y, VF, 1); else turned(foeg(e->was), 0, x - 8, y + DY[e->was], e->tm * (e->d > 0 ? 7 : -7)); continue;
+            case E_GONE: if (e->was == E_CHEESE) spr(GR_FISH, 8, x, y, VF, 0); else turned(foeg(e->was), e->was == E_DOG ? 6 : 0, x - 8, y + DY[e->was], e->tm * (e->d > 0 ? 7 : -7), 0); continue;
         }
-        spr(foeg(t), f, x - 8, y + DY[t] + (t == E_PUFFER ? 3 : 0) + (t == E_DOG && e->st && e->tm <= 18 ? -(e->tm & 2) : 0), fl, t == E_PUFFER ? 2 : 1);      // the puffer fish comes up behind the edge of the ground
+        spr(foeg(t), f, x - 8, y + DY[t] + (t == E_PUFFER ? 3 : 0) + (t == E_DOG && (e->st == 1 || e->st == 3) && e->tm <= 18 ? -(e->tm & 2) : 0), fl, t == E_PUFFER ? 2 : 1);      // the puffer fish comes up behind the edge of the ground
     }
 }
-static int SINTF(int a) { a &= 1023; int i = a >> 2, f = a & 3; return (SINT[i] * (4 - f) + SINT[i + 1] * f) * 4; }     // sine of 1/1024 turns, 1/4096
-static void draw_king(void) {
-    static int last = -1; int f = tick >> 4 & 1;
-    if (!khp || kinv > 56) f = 6; else if (kjump) f = 3; else if (kthrow > 12) f = 4; else if (kthrow) f = 5; else if (kt < 14) f = 2; else if (tick < 100 && tick > 30) f = 7;
-    if (!kt && !khp) return;
-    if ((kinv & 4) || (!khp && (kt & 2))) return;
+static void draw_king(void) {                                         // a picture for everything he does; the only turning is that of the platform under him
+    static int last = -1, was; int f, t = kmt; if (kmode == K_OFF) return;
+    if (kinv && kmode != K_OUCH && khp && (kinv & 4)) return;
+    if (kmode == K_DIZZY && t > 60 && (t & 2)) return;
+    int moving = kx != was || (kmt & 3); if (!(tick & 3)) was = kx;
+    switch (kmode) {
+        case K_COME: f = 8; break;
+        case K_ROAR: f = t < 8 ? 6 : 12 + (t >> 2 & 1); break;
+        case K_CROUCH: f = 6; break;
+        case K_LEAP: f = kv < 0 ? 7 : 8; break;
+        case K_LAND: f = t < 13 ? 9 : 6; break;
+        case K_WIND: f = 10; break;
+        case K_THROW: f = 11; break;
+        case K_OUCH: f = 14; break;
+        case K_DIZZY: f = 15 + (t >> 3 & 1); break;
+        default: { int d = X + 8 - (kx + 32); f = moving && (d > 16 || d < -16) && kx + kd >= 28 && kx + kd <= 164 ? 2 + (t >> (khp < 4 ? 2 : 3) & 3) : t >> 4 & 1; }
+    }
     if (f != last || tick < 3) { kingp = G_KING + f * 512; last = f; }
-    // he is stretched, squashed, leans into his leaps, grows with his rage, and arrives from far away
-    int zx = 256 + (8 - khp) * 7, zy = zx, lean = 0, fx = kx + 32, fy = (ky >> 4) + 64;
-    if (squash) { zx += squash * 7; zy -= squash * 7; } else if (kjump) { int v = abs(kv); zy += v; zx -= v / 2; lean = kd * (24 + kv / 2); } else if (kt < 14 && khp) { zy -= 34; zx += 26; } else zy += SINT[(tick * 5) & 255] >> 5;
-    if (kinv > 40 && khp) lean += SINT[(kinv * 16) & 255] >> 3;
-    if (tick < 70) { int q = tick < 56 ? tick : 56; zx = zy = 40 + q * 216 / 56; fy -= (56 - q) * 2 + (SINT[q * 128 / 56 & 255] >> 3); lean = (56 - q) * 8; }
-    if (!khp) { int q = 130 - kt; zx = zy = 312 - q * 2; if (zx < 24) return; lean = q * q / 2; fy -= SINT[q & 127] / 3; }
-    int s = SINTF(lean), c = SINTF(lean + 256), sg = kd < 0 ? -1 : 1, wx = fx + ((32 * zy >> 8) * s >> 12) - sx - PX, wy = fy - ((32 * zy >> 8) * c >> 12) - sy - PY;      // the middle of him
-    int X0 = PX + ((wx * cs - wy * sn) >> 12), Y0 = PY + ((wx * sn + wy * cs) >> 12), S_ = (s * cs + c * sn) >> 12, C_ = (c * cs - s * sn) >> 12;
-    if (on > 127 || X0 < -64 || X0 > 304 || Y0 < -90 || Y0 > 224) return;
-    matrix(3, sg * C_ * 16 / zx, sg * S_ * 16 / zx, -S_ * 16 / zy, C_ * 16 / zy);
+    int zx = 256 + squash * 4, zy = 256 - squash * 4, sg = kd < 0 ? -1 : 1, wx = kx + 32 - sx - PX, wy = (ky >> 4) + 64 - (32 * zy >> 8) - sy - PY;      // the middle of him
+    if (kmode == K_DIZZY || (kmode == K_WIND && t > 6)) wx += t >> 1 & 1;
+    int X0 = PX + ((wx * cs - wy * sn) >> 12), Y0 = PY + ((wx * sn + wy * cs) >> 12);
+    if (on > 120 || X0 < -64 || X0 > 304 || Y0 < -90 || Y0 > 224) return;
+    if (kmode == K_DIZZY) for (int i = 0; i < 4; i++) { int a = tick * 4 + i * 64; spr(GR_BITS, 2 + (tick + i * 5 >> 3 & 1), kx + 24 - sx + (SINT[(a + 64) & 255] * 22 >> 8), (ky >> 4) - 8 - sy + (SINT[a & 255] * 6 >> 8), 0, 1); }
+    matrix(3, sg * cs * 16 / zx, sg * sn * 16 / zx, -sn * 16 / zy, cs * 16 / zy);
     OBJATTR *o = &oam[on++]; o->attr0 = ((Y0 - 64) & 255) | 0x300; o->attr1 = ((X0 - 64) & 511) | 3 << 9 | 3 << 14; o->attr2 = kingat | 1 << 10 | gp[GR_KING] << 12;
 }
 static void view(int catf, int fl) {                                  // everything on the screen for one frame
@@ -268,7 +281,7 @@ static void view(int catf, int fl) {                                  // everyth
         int c = cs >> 4, s = sn >> 4, px_ = PX + sx - 0, py_ = PY + sy; matrix(0, c, s, -s, c); matrix(1, -c, -s, -s, c); matrix(2, c, s, s, -c);
         a_reg[0] = c; a_reg[1] = s; a_reg[2] = -s; a_reg[3] = c; a_reg[4] = (px_ << 8) - PX * c - PY * s; a_reg[5] = (py_ << 8) + PX * s - PY * c;
     }
-    if (catf >= 0) draw_cat(catf, fl); draw_bits(); if (stage == BOSS) draw_king(); draw_foes();
+    draw_foes(1); if (catf >= 0) draw_cat(catf, fl); draw_bits(); if (stage == BOSS) draw_king(); draw_foes(0);
     for (int i = 0; i < 2; i++) if (mov[i].t) spr(MOVG[theme], 0, mov[i].x - sx, mov[i].y - sy - 1, 0, 1);
     objects(); turning = 0; weather(); smoke(); hide();
     if (iris >= 0) { irisx = X + 8 - sx; irisy = Y - sy; lines(sx, sy, theme); sline = hline; circle(iris); } else { lines(sx, sy, theme); sline = 0; }
@@ -288,16 +301,18 @@ static void doiris(int out) {
     if (out) { layers(0); frame(); bright(0); skyon = 0; hline = 0; sline = 0; frame(); } else { view(catframe(), 0); layers(LAYERS); frame(); }
 }
 static int hudon(void) { static const u8 G[] = { GR_FISH, GR_STUFF, GR_BITS, GR_PUFF }; int ok = 1; for (int i = 0; i < 4; i++) ok &= loadgroup(G[i]); return ok; }
-static void fillsky(const World *w) {                                 // the boss: with one layer less, the near scenery carries the sky where it is empty
-    vu32 *p = (vu32 *)(0x06000000 + w->na * 32); for (int i = 0; i < w->nn * 8; i++) { u32 a = p[i], m = a | a >> 1; m |= m >> 2; p[i] = a | (~m & 0x11111111) * 15; }
-    skyat = 7 * 16 + 15;
+static void throneroom(void) {                                        // the boss has a hall of his own: one picture in six palettes, in place of the near scenery
+    static const u8 P[] = { 7, 8, 11, 12, 13, 14 }; copy32((void *)(0x06000000 + W->nt * 32), HALLT, HALLT_N * 32);
+    for (int r = 0; r < 21; r++) for (int c = 0; c < 64; c++) *cellat(29, c, r) = HALLM[r * 32 + (c & 31)] + W->nt;
+    for (int i = 0; i < 6; i++) memcpy(pal + P[i] * 16, HALLP + i * 16, 32); memcpy(pal + 9 * 16, GOOP, 32); skyat = 255;
 }
 static void load(void) {
     load_stage(stage); blank(); W = &WORLDS[theme]; scenery(theme, 1); loadfont(); hudon(); loadgroup(GR_SPRING); loadgroup(GR_BASKET); loadgroup(MOVG[theme]);
     if (stage == BOSS) {                                              // mode 1: the platform is the layer that can turn; the scenery moves to layer 1
-        loadgroup(GR_KING); loadgroup(GR_PUFF); fillsky(W); copy32((void *)0x06008000, ARENAT, ARENAT_N * 64); copy32((void *)0x0600c000, ARENAM, 1024); memcpy(pal + 16, ARENAP, 192);
-        REG_BG1CNT = 2 | W->nb << 2 | 29 << 8 | 1 << 14; REG_BG2CNT = 1 | 2 << 2 | 1 << 7 | 24 << 8 | 1 << 14; turning = 0;
+        loadgroup(GR_KING); loadgroup(GR_PUFF); throneroom(); copy32((void *)0x06008000, ARENAT, ARENAT_N * 64); copy32((void *)0x0600c000, ARENAM, 1024); memcpy(pal + 16, ARENAP, 192);
+        REG_BG1CNT = 2 | 0 << 2 | 29 << 8 | 1 << 14; REG_BG2CNT = 1 | 2 << 2 | 1 << 7 | 24 << 8 | 1 << 14; turning = 0;
     }
+    else loadgroup(GR_BELL);
     for (const u8 *p = STAGES[stage].foes; *p != 255; p += 3) if (p[2] < 20) loadgroup(foeg(p[2]));
     if (stage != BOSS && (theme == 1 || theme == 2 || theme == 5)) loadgroup(theme == 1 ? GR_SMOKE1 : theme == 2 ? GR_SMOKE2 : GR_SMOKE5);
     lastcat = -1; coll = 1000; colr = -1000; tick = 0;
@@ -318,7 +333,7 @@ int playstage(void) {                                                 // 1 won, 
     }
     shake = 0;
     if (dead) {
-        music(M_NONE); hearts = 0; sfx(S_HURT); 
+        music(M_NONE); hearts = 0; sfx(S_DIE);
         if (dead == 1) {                                              // a short hop, then all the way down and out of the picture
             for (int i = 0; i < 8; i++) { view(F_HURT, 0); frame(); }
             vy = -56;
@@ -334,9 +349,9 @@ int playstage(void) {                                                 // 1 won, 
     doiris(1); return 1;
 }
 // ------------------------------------------------------------------ sound
-static const u16 SX[] = { SFX_JUMP, SFX_FISH, SFX_SWIPE, SFX_HIT, SFX_HURT, SFX_BUMP, SFX_POWER, SFX_LIFE, SFX_SPRING, SFX_BELL, SFX_CLANK, SFX_BOOM, SFX_GOLD, SFX_SPLASH, SFX_TYPE, SFX_POUNCE, SFX_ROAR, SFX_CRACK, SFX_TYPE };
+static const u16 SX[] = { SFX_JUMP, SFX_FISH, SFX_SWIPE, SFX_HIT, SFX_HURT, SFX_BUMP, SFX_POWER, SFX_LIFE, SFX_SPRING, SFX_BELL, SFX_CLANK, SFX_BOOM, SFX_GOLD, SFX_SPLASH, SFX_TYPE, SFX_POUNCE, SFX_ROAR, SFX_CRACK, SFX_TYPE, SFX_DIE };
 static const u16 MX[] = { MOD_TITLE, MOD_HOUSE, MOD_GARDEN, MOD_ROOF, MOD_HARBOR, MOD_CELLAR, MOD_SNOW, MOD_BOSS, MOD_CLEAR, MOD_OVER, MOD_END, MOD_MAP };
-void sfx(int n) { mmEffect(SX[n]); }
+void sfx(int n) { static u8 k; if (n == S_HURT) { k = (k + 1 + (tick & 1)) % 3; mmEffect((u16[]){ SFX_HURT, SFX_HURT2, SFX_HURT3 }[k]); } else mmEffect(SX[n]); }        // never the same cry twice running
 void music(int n) { static int cur = -1; if (n == M_NONE) { mmStop(); cur = -1; return; } if (n == cur && n != M_CLEAR) return; cur = n; mmStart(MX[n], n == M_CLEAR || n == M_OVER ? MM_PLAY_ONCE : MM_PLAY_LOOP); }
 int main(void) {
     irqInit(); save_load();

@@ -49,11 +49,12 @@ lay=[(less(f),less(n) if t==4 else n) for t,(f,n) in enumerate(lay)]; Wt=[]; pre
 def art(th): return [GD.ground(th,*q,v) for v in(0,1) for q in L4],[GD.brick(th,*q) for q in L4]+[GD.plank(th,l,r) for r in(0,1) for l in(0,1)],GD.deco(th)
 from multiprocessing import Pool
 with Pool(4) as p_: ART=p_.map(art,range(6),1)
+HA=[GD.ground(6,*q,0) for q in L4],[GD.plank(6,l,r) for r in(0,1) for l in(0,1)]
 for th in range(6):
     S=Set(0); S.add(np.zeros((8,8),int)); pals=np.zeros((16,16),int)
     gr,gp=limit(*merge(ART[th][0])); br,bp=limit(*merge(ART[th][1])); bx,xp=limit(*merge([GD.box(k) for k in(0,1,3)])); ms,mp=limit(*merge([GD.box(k) for k in(2,4,5,6)]))
     de=ART[th][2]; half=[limit(*merge([d[2] for d in de[i::2]])) for i in(0,1)]
-    pals[1]=pal16(gp); pals[2]=pal16(bp); pals[3]=pal16(xp); pals[4]=pal16(mp); pals[5]=pal16(half[0][1]); pals[6]=pal16(half[1][1]); pals[7]=pal16(lay[th][1][1],sat=1.25,con=.15,tint=.4); pals[8]=pal16(lay[th][0][1],sat=1.2,con=.1,tint=.2); pals[0]=pal16([(16,12,40),(255,255,255),(176,212,255)])
+    pals[1]=pal16(gp); pals[2]=pal16(bp); pals[3]=pal16(xp); pals[4]=pal16(mp); pals[5]=pal16(half[0][1]); pals[6]=pal16(half[1][1]); pals[7]=pal16(lay[th][1][1],sat=1.25,con=.15 if th==5 else .35,tint=.4); pals[8]=pal16(lay[th][0][1],sat=1.2,con=.1 if th==5 else .3,tint=.2); pals[0]=pal16([(16,12,40),(255,255,255),(176,212,255)])
     MT=np.zeros((128,4),int); assert pals[8][15]==0 and (th!=4 or pals[7][15]==0)          # number 15 is the sky
     def blk(i,a,p): MT[i]=S.map(a,p).reshape(-1)
     for k,(n,q) in enumerate((('box',0),('milk',1),('life',2))): blk(FUNC.index(n),bx[k],3)
@@ -101,8 +102,8 @@ def arena():
     paste(*c.done(),0,158)
     for x in(2,3,12,13):                           # the two shelves on their posts
         if x in(3,12): c=Clay(16,32,K); c.tex='flat'; c.draw([(5,0,1),(11,0,1),(11,26,1),(5,26,1)],ST,k=1); paste(*c.done(),(x-(x==3)*0)*16,118)
-        paste(*ART[4][1][16+(x in(2,12))+2*(x in(3,13))],x*16,112)
-    for x in range(2,14): paste(*ART[4][0][(x==2)+2*(x==13)+4+8],x*16,144)
+        paste(*HA[1][(x in(2,12))+2*(x in(3,13))],x*16,112)
+    for x in range(2,14): paste(*HA[0][(x==2)+2*(x==13)+4+8],x*16,144)
     c=Clay(48,48,K,6); c.tex='flat'
     for a in range(8): T=__import__('clay').turn(24,24,a*45); c.draw([(-4,-21,1),(4,-21,1),(5,-12,1),(-5,-12,1)],GD_,T,k=1.6)
     c.draw([(24+16*np.cos(t),24+16*np.sin(t)) for t in np.linspace(0,6.283,20,endpoint=False)],GD_,k=2.6); c.draw([(24+7*np.cos(t),24+7*np.sin(t)) for t in np.linspace(0,6.283,14,endpoint=False)],ST,k=1.4,edge=.8); paste(*c.done(),104,150)
@@ -114,11 +115,16 @@ def arena():
             m.append(k[b])
     assert len(T)<=256,len(T); emit('ARENAT',words(b''.join(t.astype(np.uint8).tobytes() for t in T)),'u32'); D('ARENAT_N',len(T)); emit('ARENAM',[m[i]|m[i+1]<<8 for i in range(0,1024,2)]); emit('ARENAP',[0]+list(c15(vivid([(q>>16,q>>8&255,q&255) for q in C])))+[0]*(95-len(C))); print('arena',len(T),'tiles',len(C),'colours')
 arena()
+def hall():
+    import island as IS
+    C=WO.hall(); C=np.rint(C*.88+np.array((14,14,40))*.12).astype(int); a,ap,lp=IS.palettes(C,np.ones(C.shape[:2],bool),6); S=Set(0); m=S.map(a,0)+(np.array([7,8,11,12,13,14])[ap]<<12); assert len(S.t)<=850,len(S.t)
+    emit('HALLT',S.data(),'u32'); D('HALLT_N',len(S.t)); emit('HALLM',m); emit('HALLP',sum((pal16(q,sat=1.1,con=.2,tint=.2) for q in lp),[])); emit('GOOP',pal16([(16,92,40),(56,176,48),(168,248,112)])); print('hall',len(S.t),'tiles',len(lp),'palettes')
+hall()
 # ---------------------------------------------------------------- stages
 CH={'.':'empty','C':'crate','?':'box','M':'milk','L':'life','f':'fish','^':'spikes','S':'spring','~':'crumb','K':'bell','G':'basket','H':'basket2','g':'gold'}
-EN=dict(m=1,c=2,r=3,s=4,d=5,b=6,p=7,j=8,w=9,h=20,v=21); Lt=[]
+EN=dict(m=1,c=2,r=3,s=4,d=5,b=6,p=7,j=8,w=9,h=20,v=21); Lt=[]; LVP=[]
 for i,(th,names) in enumerate(levels.STAGES):
-    r=[list(x) for x in levels.build(names)]; w=len(r[0]); f=[(x,y) for y in range(11) for x in range(w) if r[y][x]=='f']; en=[]; rr=random.Random(i+40)
+    r=[list(x) for x in levels.build(names,th==4)]; w=len(r[0]); f=[(x,y) for y in range(11) for x in range(w) if r[y][x]=='f']; en=[]; rr=random.Random(i+40)
     if f:                                      # the best hidden fish of each third is golden
         for k in range(3):
             q=[p for p in f if w*k//3<=p[0]<w*(k+1)//3 and p[0]>18]; y=min(p[1] for p in q); q=[p for p in q if p[1]==y]; x,y=q[len(q)//2]; r[y][x]='g'
@@ -148,8 +154,8 @@ for i,(th,names) in enumerate(levels.STAGES):
         for x in range(w):
             if r[10][x] not in S: fm[10,x]=1
     if names=='boss': gm[:]=np.where(gm>0,gm,0)
-    en.sort(); D(f'W_{i}',w); emit(f'LV{i}',gm.T,'u8'); emit(f'FV{i}',fm.T,'u8'); emit(f'EN{i}',sum((list(e) for e in en),[])+[255],'u8'); Lt.append(f'{{LV{i},FV{i},EN{i},{w},{th}}}')
-D('NSTAGE',len(levels.STAGES)); hdr.append('typedef struct { const u8 *map, *front, *foes; u16 w; u8 theme; } Stage;\n#ifdef TABLES\nconst Stage STAGES[] = { '+', '.join(Lt)+' };\n#endif\nextern const Stage STAGES[];\n')
+    en.sort(); LVP.append((gm.copy(),[list(e) for e in en])); D(f'W_{i}',w); emit(f'LV{i}',gm.T,'u8'); emit(f'FV{i}',fm.T,'u8'); emit(f'EN{i}',sum((list(e) for e in en),[])+[255],'u8'); Lt.append(f'{{LV{i},FV{i},EN{i},{w},{th}}}')
+import pickle; pickle.dump(LVP,open(R+'levels.pkl','wb')); pickle.dump(KI,open(R+'kinds.pkl','wb')); D('NSTAGE',len(levels.STAGES)); hdr.append('typedef struct { const u8 *map, *front, *foes; u16 w; u8 theme; } Stage;\n#ifdef TABLES\nconst Stage STAGES[] = { '+', '.join(Lt)+' };\n#endif\nextern const Stage STAGES[];\n')
 emit('SINT',np.round(np.sin(np.arange(320)/128*np.pi)*256),'s16')
 pics.build(emit,D,c15,pal16,tiles,words,Set)
 open(R+'assets.h','w').write('#include "types.h"\n'+''.join(hdr).replace('#pragma once\n','')); open(R+'assets.s','w').write(''.join(asm))

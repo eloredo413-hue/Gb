@@ -30,9 +30,9 @@ class M(WO.L):
     def col(s,c): return Clay.col(s,c)
 def island_():
     import island as I
-    C,T,O,M,rd,at=I.make(); a,ap,lp=I.palettes(C,T,5); b,bp,op=I.palettes(O,M,9); se=I.sea(); K=[(32,112,240),(40,128,248),(128,216,255)]; sx=np.zeros((32,32),int)
+    C,T,O,M,rd,at,be=I.make(); a,ap,lp=I.palettes(C,T,5); b,bp,op=I.palettes(O,M,9); se=I.sea(); K=[(80,156,232),(92,168,240),(176,224,252)]; sx=np.zeros((32,32),int)
     for i,k in enumerate(K): sx[(se==k).all(-1)]=i+1
-    return lp,op,a,ap,b,bp,I.frame(),sx,rd,at
+    return lp,op,a,ap,b,bp,I.frame(),sx,rd,at,be
 def photo():
     """the real Shaggy, in the photo's own colours, a little brighter for the small screen"""
     im=Image.open(H+'/cat.jpg').convert('RGB').crop((66,0,1729,1109)).resize((240,160),Image.LANCZOS).filter(ImageFilter.UnsharpMask(1,70,2)); a=np.asarray(im,float)/255; a=np.clip(a**.72*1.12,0,1)
@@ -50,11 +50,11 @@ def cached(f):
 from vivid import vivid
 def build(emit,D,c15,pal16,tiles,words,Set):
     o,p=logo(); S=Set(0); S.add(np.zeros((8,8),int)); m=S.map(o,1); emit('LOGOT',S.data(),'u32'); D('LOGOT_N',len(S.t)); emit('LOGOM',m); emit('LOGOP',pal16(p)); assert len(S.t)<440,len(S.t)
-    lp,op,L,LM,O,OM,F,SE,rd,at=cached(island_); S=Set(0); S.add(np.zeros((8,8),int)); m=S.map(L,0)+(LM<<12); f=S.map(F,14); se=S.map(SE,15); assert len(S.t)<1024
+    lp,op,L,LM,O,OM,F,SE,rd,at,be=cached(island_); S=Set(0); S.add(np.zeros((8,8),int)); m=S.map(L,0)+(LM<<12); f=S.map(F,14); se=S.map(SE,15); assert len(S.t)<=1024,len(S.t)
     emit('LANDT',S.data(),'u32'); D('LANDT_N',len(S.t)); emit('LANDM',m); emit('FRAMEM',f); emit('SEAM',se)
     S=Set(0); S.add(np.zeros((8,8),int)); m=S.map(O,0)+((OM+5)<<12); assert len(S.t)<=640,len(S.t); emit('THINGT',S.data(),'u32'); D('THINGT_N',len(S.t)); emit('THINGM',m)
-    P=sum((pal16(q) for q in lp),[])+sum((pal16(q) for q in op),[]); P+=[0]*(224-len(P)); P+=pal16([(0,0,0),(255,248,208),(248,176,72),(64,40,128),(48,24,104)])+pal16([(24,104,232),(40,128,248),(128,216,255)]); P[0]=0; emit('ISLEP',P)
-    emit('ROAD',sum(([int(round(x)),int(round(y))] for x,y in rd),[])); emit('STOP',at)
+    soft=lambda q:pal16(q,sat=1.25,con=.35,tint=.4); P=sum((soft(q) for q in lp),[])+sum((soft(q) for q in op),[]); P+=[0]*(224-len(P)); P+=pal16([(0,0,0),(255,248,208),(248,176,72),(64,40,128),(48,24,104)])+soft([(80,156,232),(92,168,240),(176,224,252)]); P[0]=0; emit('ISLEP',P)
+    emit('ROAD',sum(([int(round(x)),int(round(y))] for x,y in rd),[])); emit('STOP',at); emit('HIDE',be,'u8')
     o,p=cached(photo); emit('PHOTO',o,'u8'); emit('PHOTOP',[0]+list(c15(p))+[0]*(255-len(p))); emit('PAPER',words(tiles(paper())),'u32')
     emit('PAPERP',c15(vivid([(232,168,96),(240,180,112), (112,176,96),(128,190,110), (152,96,136),(166,110,148), (96,160,184),(112,174,196), (88,88,136),(100,100,150), (120,152,208),(136,168,220)])))
 if __name__=='__main__':

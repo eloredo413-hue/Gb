@@ -3,6 +3,8 @@
 #include "game.h"
 #define HF 0x1000
 #define VF 0x2000
+#define BEHIND 2                                                      // behind the layer of things on the map
+#define MIDDLE 4                                                      // in front of it, but under the plates
 #define GLASS 1                                                       // seen through
 extern int iris, irisx, irisy, on; extern u16 pal[512]; extern int obase;
 void bright(int lv); void fade_in(void); void fade_out(void); void blank(void); void show(void);

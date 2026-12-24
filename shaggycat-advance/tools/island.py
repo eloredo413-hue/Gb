@@ -2,56 +2,72 @@
 import numpy as np, random, os
 from PIL import Image,ImageDraw
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
-from clay import Clay,turn
-W,H=512,256; K=(0,0,0)
-NODES=[(62,196,0),(88,212),(118,206,1),(134,176),(100,154,2),(56,142),(44,104),(72,80,3),(110,92),(146,84,4),(178,76),(212,94,5),(214,126),(196,152,6),(212,186),(258,192,7),(300,188),(316,158,8),(306,124),(326,92,9),(360,84),(400,88,10),(406,114),(401,142,11),(412,172),(456,166,12)]
+from clay import Clay,Toon,turn
+W,H=512,256; K=(44,28,60)                    # one dark plum for every outline, always one dot wide
+NODES=[(66,200,0),(96,214),(124,202,1),(132,176),(104,156,2),(62,142),(42,112),(70,84,3),(108,90),(146,86,4),(180,76),(212,94,5),(214,126),(196,154,6),(212,186),(258,194,7),(300,186),(316,156,8),(304,124),(326,94,9),(360,84),(400,88,10),(410,114),(402,142,11),(416,172),(456,170,12)]
 def road():
     P=[np.array(n[:2],float) for n in NODES]; Q=[2*P[0]-P[1]]+P+[2*P[-1]-P[-2]]; o=[]; at=[]
     for i in range(1,len(Q)-2):
         if len(NODES[i-1])>2: at.append(len(o))
         a,b,c,d=Q[i-1:i+3]; n=int(np.hypot(*(c-b))); o+=[.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3) for t in np.arange(n)/n]
     return o+[P[-1]],at+[len(o)]
+def off(rd):
+    """how far every dot is from the middle of the road; measured from the smooth line itself, so that the road has smooth sides"""
+    from scipy.spatial import cKDTree
+    P=np.array(rd); P=np.concatenate([P[:-1]+(P[1:]-P[:-1])*t for t in(0,.25,.5,.75)]+[P[-1:]]); y,x=np.mgrid[0:H,0:W]; return cKDTree(P).query(np.c_[x.ravel(),y.ravel()])[0].reshape(H,W)
+def grow(m): o=m.copy(); o[1:]|=m[:-1]; o[:-1]|=m[1:]; o[:,1:]|=m[:,:-1]; o[:,:-1]|=m[:,1:]; return o
 def blob(P):
     im=Image.new('L',(W*4,H*4),0); ImageDraw.Draw(im).polygon([(x*4,y*4) for x,y in Clay(1,1).curve(P)],fill=255); return np.asarray(im.resize((W,H),Image.BOX))>127
 def down(a,k): o=np.zeros_like(a); o[k:]=a[:-k]; return o
+GR=[(80,168,88),(112,200,100),(148,224,120)]; Sn=[(196,212,244),(228,238,255),(255,255,255)]; Tn=[(208,156,116),(232,188,144),(248,212,172)]; Sd=[(228,184,112),(248,216,144),(255,236,180)]; Dk=[(104,84,156),(132,108,184),(164,140,212)]
 def land():
     """-> colours (h,w,3) and where there is land"""
-    y,x=np.mgrid[0:H,0:W]; C=np.zeros((H,W,3),int); rd,at=road(); im=Image.new('L',(W,H),255); [im.putpixel((int(a),int(b)),0) for a,b in rd]; d=edt(np.asarray(im)>0); near=edt(np.asarray(im)>0,return_indices=True)[1]
-    main=blob([(14,120),(20,72),(50,44),(100,34),(160,30),(216,38),(262,34),(304,30),(342,44),(352,80),(350,120),(348,160),(338,196),(300,216),(262,212),(236,200),(214,204),(178,196),(158,206),(140,230),(92,236),(40,228),(16,194),(22,156)])
+    y,x=np.mgrid[0:H,0:W]; C=np.zeros((H,W,3),int); rd,at=road(); d=off(rd); R=random.Random(4)
+    main=blob([(14,120),(20,72),(50,44),(100,34),(160,30),(216,38),(262,34),(304,30),(342,44),(352,80),(350,120),(348,160),(338,196),(300,216),(262,212),(236,204),(214,206),(178,200),(158,212),(140,232),(92,238),(40,230),(16,194),(22,156)])
     isle=blob([(376,64),(396,40),(440,28),(484,44),(498,88),(494,140),(498,176),(474,200),(424,202),(388,190),(378,150),(384,104)])
     L=main|isle
-    for a,b,q in((372,226,13),(26,30,10),(292,240,10),(24,250,0)): L|=((x-a)/1.6)**2+(y-b)**2<q*q
+    for a,b,q in((372,226,13),(26,30,10),(292,240,10)): L|=((x-a)/1.6)**2+(y-b)**2<q*q
     snow=blob([(276,20),(360,20),(366,130),(356,200),(328,182),(286,172),(292,130),(268,100),(284,60)])&main; town=blob([(116,36),(160,26),(252,28),(258,80),(238,112),(196,112),(150,104),(112,110),(122,70)])&main
     sand=blob([(172,150),(216,136),(282,176),(312,190),(300,230),(160,230),(160,190)])&main
-    G=[(24,136,72),(56,184,72),(120,224,88)]; Sn=[(136,160,232),(200,216,255),(255,255,255)]; Tn=[(184,96,72),(232,152,96),(255,196,136)]; Sd=[(208,136,64),(248,200,112),(255,232,168)]; Dk=[(72,32,120),(112,64,168),(152,104,208)]
-    u,v=x%16,y%16; tuft=((u==3)&(v>=4)&(v<=5))|((u==5)&(v>=3)&(v<=5))|((u==7)&(v==5))|((u==11)&(v>=12)&(v<=13))|((u==13)&(v>=11)&(v<=13)); lite=((u-12)**2+(v-4)**2<3)|((u-4)**2+(v-12)**2<3)
-    brick=(v%8==0)|((u==0)&(v<8))|((u==8)&(v>=8))
-    for m,r,t in((L,G,tuft),(snow,Sn,lite),(town,Tn,brick),(sand,Sd,lite),(isle,Dk,tuft)):
-        C[m]=r[1]; C[m&t]=r[0]
-        e=edt(m); rim=m&(e<=2.2)&~(edt(L)<=3); C[rim]=r[0]                        # where one country meets the next
-        C[m&(edt(L)<=4)&(edt(L)>1)&(y<edt(~L,return_indices=True)[1][0]+0)&False]=r[2]
-        up=m&~down(L,3); C[up]=r[2]
-    # the cliff under the south side
+    G=[r for r in(GR,Sn,Tn,Sd,Dk)]; Z=np.zeros((H,W),int); Z[snow]=1; Z[town]=2; Z[sand]=3; Z[isle]=4; tone=np.ones((H,W),int)
+    # little marks, each on its own tile: grass, pebbles, glints on the snow, paving stones
+    TUFT=["o...o...",".o.o.o..","..o.oo.."],["..#...o.",".###.o..","..#..o.."],["........","..oo....",".oooo..."]; SNOW=["..#.....",".###....","..#....."],["........",".ooo....","o...oo.."]; PEB=["..oo....",".o##o...","..oo...."],[".....o..",".o......","....o..."]; PAVE=["oooooooo","o.......","o.......","o......."],["....oooo","....o...","....o...","....o..."]
+    for ty in range(H//8):
+        for tx in range(W//8):
+            z=Z[ty*8+4,tx*8+4]; q=R.random(); k=None
+            if z in(0,4) and q<.22: k=TUFT[R.randrange(3 if z==0 else 1)]
+            elif z==1 and q<.12: k=SNOW[R.randrange(2)]
+            elif z==3 and q<.16: k=PEB[R.randrange(2)]
+            elif z==2 and (tx+ty)%2==0 and q<.62: k=["..oooo..",".o....o.",".o....o.","..oooo.."]
+            if k is None or (Z[ty*8:ty*8+8,tx*8:tx*8+8]!=z).any(): continue
+            for a,l in enumerate(k):
+                for b,c in enumerate(l):
+                    if c!='.': tone[ty*8+2+a,tx*8+b]=0 if c=='o' else 2
+    ed=edt(L); up=L&~down(L,2); tone[up]=2; lo=L&~np.roll(L,-3,0); tone[lo]=0; tone[(ed<=2)&~lo&~up]=2       # light along the far shore, shade along the near one
+    for z in(1,2,3):                                                          # where one country meets the next: a soft step
+        m=Z==z; e=m&~down(m,2)&L&(ed>4); tone[e]=2; e=~m&down(m,2)&L&(ed>4)&(Z!=1); tone[e]=0
+    A=np.array(G); C[L]=A[Z,tone][L]
+    # the shore below: three soft bands of earth
     T=L.copy(); D=np.zeros((H,W),int)
-    for k in range(9,0,-1): s=down(L,k)&~L; D[s]=k
-    cl=D>0; CL=np.array([(184,104,72),(144,72,64),(96,40,72)]); base=np.where((x>366)[...,None],np.array([(136,88,184),(96,56,144),(56,24,96)])[np.clip((D-1)//3,0,2)],CL[np.clip((D-1)//3,0,2)]); C[cl]=base[cl]; C[cl&((x%8==3)&(D>2)&(D<7))]=(80,32,72); T|=cl
-    # the road
-    R=d<=4.6; C[(d<=6)&L]=(104,48,56); C[R]=(255,220,152); C[R&((x%8==2)&(y%8==3)|(x%8==6)&(y%8==7))]=(224,160,96); C[R&(np.roll(R,-1,0)==0)]=(224,160,96)
-    dk=(x>366)&R&L; C[dk&(C==(255,220,152)).all(-1)]=(224,192,248); C[dk&(C==(224,160,96)).all(-1)]=(168,128,216)
-    br=(d<=6.2)&~L; C[br]=(216,128,64); C[br&(x%4==0)]=(136,64,48); C[br&(d>4.6)]=(255,184,96); T|=br                         # the bridge
-    # one black line round everything, then sand foam
-    o=~T&(edt(~T)<1.2); C[o]=K; T|=o; q=edt(~T); f=(q>0)&(q<=2.3); C[f]=(224,252,255); T|=f; f=(q>4.2)&(q<=5.4)&((x+y)%16<11); C[f]=(136,224,255); T|=f
-    return C,T,L,d,rd,at
+    for k in range(10,0,-1): s=down(L,k)&~L; D[s]=k
+    cl=D>0; w=(np.sin(x/5.3)+np.sin(x/3.1+1))*.6; q=np.clip(((D+w-1)//3.2).astype(int),0,2); A=np.where(((x>366)&(y<214))[...,None],np.array([(148,116,188),(112,80,156),(80,52,120)])[q],np.array([(220,160,108),(184,116,84),(140,80,72)])[q]); C[cl]=A[cl]; T|=cl
+    # the road, with an even outline
+    R_=d<=4.6; dk=x>366; C[R_&L]=np.where(dk[...,None],(224,204,248),(255,236,188))[R_&L]; low=R_&~np.roll(R_,-1,0); C[low&L]=np.where(dk[...,None],(188,160,224),(232,196,140))[low&L]
+    rim=grow(R_)&~R_&L; C[rim]=np.where(dk[...,None],(84,56,128),(148,96,72))[rim]
+    br=(d<=5.6)&~L; C[br]=(228,164,100); C[br&(x%4==0)]=(172,108,68); C[br&(d>3.8)]=(255,212,152); T|=br                     # the bridge
+    # one line round everything, then foam
+    o=grow(T)&~T; C[o]=K; T|=o; q=edt(~T); f=(q>0)&(q<=2.2); C[f]=(240,252,255); T|=f;
+    return C,T,L,d,rd,at,Z
 # ------------------------------------------------------------------ things
 def tri(a,b,c): return [a,b,c]
-RED=tri((160,16,64),(240,56,72),(255,144,120)); ORG=tri((200,72,32),(255,144,40),(255,208,96)); YEL=tri((216,128,16),(255,208,48),(255,244,152)); GRN=tri((16,112,72),(48,184,80),(152,240,104)); TEA=tri((16,96,128),(40,176,184),(144,240,216)); BLU=tri((40,56,184),(72,136,255),(152,216,255)); PUR=tri((88,32,152),(152,80,224),(216,160,255)); PNK=tri((200,48,136),(255,120,184),(255,200,224)); CRM=tri((224,152,120),(255,232,184),(255,252,232)); WHT=tri((160,176,240),(240,244,255),(255,255,255)); WOD=tri((112,48,40),(192,104,56),(240,168,96)); STO=tri((72,40,120),(120,88,176),(176,152,224))
+RED=tri((184,52,72),(236,92,92),(255,160,144)); ORG=tri((216,112,56),(252,164,84),(255,212,140)); YEL=tri((228,160,56),(255,212,92),(255,240,168)); GRN=tri((56,140,88),(88,184,96),(152,220,120)); TEA=tri((44,124,136),(80,176,176),(160,224,208)); BLU=tri((68,92,188),(104,148,236),(168,208,255)); PUR=tri((104,68,164),(148,108,212),(200,168,248)); PNK=tri((212,92,144),(252,148,188),(255,204,220)); CRM=tri((228,184,152),(255,236,204),(255,250,236)); WHT=tri((184,200,240),(240,244,255),(255,255,255)); WOD=tri((132,76,60),(192,120,80),(232,172,116)); STO=tri((96,72,148),(132,108,184),(176,156,220))
 ramp=lambda r:[r[0],r[0],r[1],r[2],r[2]]
-class T(Clay):
-    def __init__(s,w,h): Clay.__init__(s,w,h,K,6); s.tex='flat'
+class T(Toon):
+    def __init__(s,w,h): Toon.__init__(s,w,h,K)
     def P(s,p,r,k=1.2,**q): return s.draw([(a,b,1) for a,b in p],ramp(r),k=k,edge=q.pop('edge',.8),**q)
     def O(s,x,y,a,b,r,k=1.2,**q): return s.draw([(x+a*np.cos(t),y+b*np.sin(t)) for t in np.linspace(0,6.283,12,endpoint=False)],ramp(r),k=k,edge=q.pop('edge',.8),**q)
     def B(s,x,y,w,h,r,k=1.2,**q): return s.P([(x,y),(x+w,y),(x+w,y+h),(x,y+h)],r,k,**q)
-    def pane(s,x,y,w=4,h=5): s.rect(x-1,y-1,x+w+1,y+h+1,[(88,32,72)]); s.rect(x,y,x+w,y+h,[(255,232,104)])
+    def pane(s,x,y,w=4,h=5): s.rect(x-1,y-1,x+w+1,y+h+1,[K]); s.rect(x,y,x+w,y+h,[(255,228,132)])
 def cottage():
     c=T(56,56); c.B(38,10,7,14,RED); c.B(9,28,38,25,CRM); c.P([(2,32),(14,10),(42,10),(54,32)],RED,2); [c.ink([(a,31),(a+4,12)],RED[0],.4) for a in(14,24,34)]; c.P([(20,30),(28,18),(36,30)],CRM); c.O(28,26,3,3,YEL,.5)
     c.draw([(23,54,1),(23,42),(28,37),(33,42),(33,54,1)],ramp(WOD),k=1,edge=.8); c.dot(31,46,(255,232,104)); c.pane(13,38,6,6); c.pane(38,38,6,6); [c.O(a,52,2.4,2.4,r,.6,edge=.5) for a,r in((12,PNK),(17,YEL),(39,YEL),(44,PNK))]; return c
@@ -101,15 +117,23 @@ def crate():
     c=T(16,16); c.B(2,3,12,12,ORG,1); c.ink([(3,4),(13,14)],WOD[0],.6); c.ink([(13,4),(3,14)],WOD[0],.6); return c
 def fence():
     c=T(16,16); [c.P([(x,15),(x,6),(x+1.6,4),(x+3.2,6),(x+3.2,15)],WHT,.7,edge=.6) for x in(1.4,6.4,11.4)]; return c
-def objects(L,d):
+LIST=[]
+def behind(rd):
+    """for every step of the road: does the cat pass behind something there (1) or in front of it (0)?"""
+    o=[]; bad=[]
+    for n,(x,y) in enumerate(rd):
+        x,y=int(x),int(y); s=(slice(max(0,y-20),y+1),slice(max(0,x-9),x+10)); f=sum(m[s].sum() for b,m in LIST if b>y+5); g=sum(m[s].sum() for b,m in LIST if b<=y+5); o.append(int(f>g)); min(f,g)>14 and bad.append((n,x,y,int(f),int(g)))
+    print('steps where the cat is both behind and in front:',bad[::6]); return o
+def objects(L,d,Ld,Zn):
+    LIST.clear()
     C=np.zeros((H,W,3),int); M=np.zeros((H,W),bool); R=random.Random(8); used=np.zeros((H,W),bool)
     pics={}; get=lambda f,*a:pics.setdefault((f.__name__,str(a)),f(*a).done())
     def put(x,b,f,*a):
         o,p=get(f,*a); h,w=o.shape; x0,y0=(int(x)-w//2)&~7,((int(b)+4)&~7)-h; return y0+h,x0,y0,o,p
     Z=[put(60,186,cottage),put(24,192,fence),put(24,176,shroom,RED),put(140,56,house,BLU,20,24,2),put(166,64,house,RED,20,34,-2),put(196,80,clock),put(228,64,house,TEA,20,28,-2),put(240,86,house,ORG,24,16,2),put(120,72,house,PUR,18,18,1),
-       put(164,200,light),put(240,170,crate),put(228,174,crate),put(448,248,boat,RED),put(196,248,boat,TEA),put(376,40,whale),
-       put(300,64,peak,56,56),put(340,70,peak,40,40,BLU),put(280,56,peak,40,36,BLU),put(340,136,igloo),put(292,116,snowman),
-       put(464,160,castle),put(392,72,deadtree),put(480,184,deadtree),put(388,168,deadtree),put(424,72,crystal,PNK),put(440,192,crystal,TEA),put(376+10,120,crystal,TEA),put(488,72,crystal,PNK),
+       put(164,200,light),put(240,176,crate),put(256,176,crate),put(248,164,crate),put(272,216,crate),put(288,216,crate),put(448,248,boat,RED),put(196,248,boat,TEA),put(376,40,whale),
+       put(300,64,peak,56,56),put(340,70,peak,40,40,BLU),put(280,56,peak,40,36,BLU),put(332,136,igloo),put(292,116,snowman),
+       put(464,160,castle),put(392,72,deadtree),put(480,184,deadtree),put(388,168,deadtree),put(424,72,crystal,PNK),put(404,200,crystal,TEA),put(376+10,120,crystal,TEA),put(488,72,crystal,PNK),
        put(28,96,sunflower),put(88,72,sunflower),put(76,120,shroom,PNK),put(104,128,shroom,RED),put(372,228,shroom,RED),put(26,32,flower,YEL),put(292,240,flower,PNK)]
     for _,x0,y0,o,p in Z: a,b=max(0,y0),max(0,x0); q=o[a-y0:H-y0,b-x0:W-x0]>0; used[a:a+q.shape[0],b:b+q.shape[1]]|=q
     big=edt(~used); lz=edt(L)
@@ -120,18 +144,22 @@ def objects(L,d):
         if x>366: f=(deadtree,) if n%3==0 else (crystal,R.choice([PNK,TEA]))
         elif x>282 and b<196: f=(pine,)
         elif 112<x<256 and b<112: f=(tree,PNK)
-        elif x>164 and b>150: f=(crate,)
+        elif x>164 and b>150: continue
         elif b<136: f=R.choice([(flower,YEL),(flower,PNK),(flower,PNK),(tree,GRN),(tree,PNK)])
         else: f=R.choice([(tree,GRN),(tree,GRN),(tree,ORG),(flower,YEL)])
-        if ok(x,b,15):
+        if ok(x,b,17) and not(44<x<108 and 112<b<146):
             Z.append(put(x,b,*f)); n+=1; q=np.ones((H,W),bool); q[max(0,b-6),x]=False; big=np.minimum(big,np.hypot(np.arange(W)[None]-x,(np.arange(H)[:,None]-b+5)*1.3)-8)
     for _,x0,y0,o,p in sorted(Z,key=lambda z:z[0]):
-        P=np.array([K]+list(p)); a,b=max(0,y0),max(0,x0); q=o[a-y0:H-y0,b-x0:W-x0]; m=q>0; s=(slice(a,a+q.shape[0]),slice(b,b+q.shape[1])); C[s][m]=P[q[m]]; M[s]|=m
+        P=np.array([K]+list(p)); a,b=max(0,y0),max(0,x0); q=o[a-y0:H-y0,b-x0:W-x0]; m=q>0; B_=y0+o.shape[0]
+        ft=np.nonzero(o[-4:].any(0))[0]                                      # a soft shadow on the ground at its feet
+        if len(ft):
+            cx=x0+(ft.min()+ft.max()+1)/2+1.5; rx=(ft.max()-ft.min())/2+3.5; yy,xx=np.mgrid[max(0,B_-7):min(H,B_+4),0:W]; e=((xx-cx)/rx)**2+((yy-B_+1.4)/3.4)**2<1; z=(slice(max(0,B_-7),min(H,B_+4)),slice(0,W)); e&=L[z]&~grow(d<=5.2)[z]; Ld[z][e]=np.array([GR[0],Sn[0],Tn[0],Sd[0],Dk[0]])[Zn[z]][e]
+        fl=np.zeros((H,W),bool); fl[a:a+q.shape[0],b:b+q.shape[1]]=m; LIST.append((B_,fl)); s=(slice(a,a+q.shape[0]),slice(b,b+q.shape[1])); C[s][m]=P[q[m]]; M[s]|=m
     return C,M
 def sea():
-    y,x=np.mgrid[0:32,0:32]; C=np.zeros((32,32,3),int); C[:]=(32,112,240); C[(y+(x//4%2))%16<2]=(40,128,248)
+    y,x=np.mgrid[0:32,0:32]; C=np.zeros((32,32,3),int); C[:]=(80,156,232); C[(y+np.round(1.5*np.sin(x/32*2*np.pi)).astype(int))%16<5]=(92,168,240)
     for a,b in((4,5),(20,13),(10,21),(26,29)):
-        for k in range(9): C[(b+(0 if k in(0,1,7,8) else -1 if k in(2,6) else -2))%32,(a+k)%32]=(128,216,255)
+        for k in range(7): C[(b+(0 if k in(0,1,5,6) else -1))%32,(a+k)%32]=(176,224,252)
     return C
 def frame():
     """the plate for the name of the place, and two small ones above -> indices 160 x 240: 0 clear, 1 black, 2 light rim, 3 rim, 4 plate, 5 plate shade"""
@@ -167,11 +195,10 @@ def palettes(C,M,n):
         I[y*8:y*8+8,x*8:x*8+8]=np.where(m,((k[:,:,None]-A)**2).sum(-1).argmin(-1)+1,0)
     print('palettes',len(best),'->',len(G),'tiles with a changed colour',bad)
     return I,Pn,[[(k>>16,k>>8&255,k&255) for k in g] for g in L]
-def make(): C,T_,L,d,rd,at=land(); O,M=objects(L,d); return C,T_,O,M,rd,at
+def make(): C,T_,L,d,rd,at,Zn=land(); O,M=objects(L,d,C,Zn); return C,T_,O,M,rd,at,behind(rd)
 if __name__=='__main__':
     import sys
-    from vivid import vivid
-    C,T_,O,M,rd,at=make(); s=np.tile(sea(),(8,16,1)); I=np.where(T_[...,None],C,s); I=np.where(M[...,None],O,I); I=vivid(I.reshape(-1,3),1.2).reshape(H,W,3)
+    C,T_,O,M,rd,at,be=make(); s=np.tile(sea(),(8,16,1)); I=np.where(T_[...,None],C,s); I=np.where(M[...,None],O,I); 
     im=Image.fromarray(I.astype(np.uint8)); dr=ImageDraw.Draw(im); [dr.ellipse((rd[a][0]-6,rd[a][1]-4,rd[a][0]+6,rd[a][1]+4),fill=(255,60,60),outline=0) for a in at]; im.resize((W*3,H*3),0).save(sys.argv[1])
     for A,m,n in((C,T_,5),(O,M,8)):
         i,p,g=palettes(A,m,n); t={(i[y:y+8,x:x+8]).tobytes() for y in range(0,H,8) for x in range(0,W,8)}; print(len(g),[len(q) for q in g],len(t))
