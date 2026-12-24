@@ -54,7 +54,7 @@ ENV={0:((1,.97,.92),(1.05,.98,.88),(0,0,0),7,20,.42,.55,6.),1:((1,1,1),(1.15,1.1
 def gilib():
     so=TMP+'gi.so'; c=H+'/gi.c'; tr=H+'/../../shaggycat-3ds/tools/trace.c'
     if not os.path.exists(so) or os.path.getmtime(so)<max(os.path.getmtime(c),os.path.getmtime(tr)): t=so+str(os.getpid()); subprocess.check_call(['gcc','-O3','-ffast-math','-march=native','-shared','-fPIC',c,'-o',t,'-lm']); os.replace(t,so)
-    L=ct.CDLL(so); L.tree.restype=ct.c_void_p; L.untree.argtypes=[ct.c_void_p]; L.gi.argtypes=[ct.c_void_p]*4+[ct.c_int]*2+[ct.c_void_p]*2+[ct.c_float,ct.c_void_p,ct.c_int]+[ct.c_void_p]*3; return L
+    L=ct.CDLL(so); L.tree.restype=ct.c_void_p; L.tree.argtypes=[ct.c_void_p,ct.c_int]; L.untree.argtypes=[ct.c_void_p]; L.gi.argtypes=[ct.c_void_p]*4+[ct.c_int]*2+[ct.c_void_p]*2+[ct.c_float,ct.c_void_p,ct.c_int]+[ct.c_void_p]*3; return L
 def shine_m(s,own,P,N,K,chart,occ,kol,rays,lamps):
     """own: which surface each dot of the pages belongs to; -> light (4 numbers: sky and bounces in three colours, sun)"""
     from concurrent.futures import ThreadPoolExecutor as TP
@@ -121,7 +121,7 @@ SRC=[None]
 # ------------------------------------------------------------------ water: two squares to a block, and every corner knows how deep it is there; the foam and the waves are the shader's
 def deepwater():
     import inspect; q=inspect.getsource(B.water)
-    for a,b in(('st=1.;','st=.5; DEP=[9.];'),('x/5.7+.3,z/5.7+.1,','DEP[0],1.,'),('id_[j,i]=vert(X[i],Z[j],c[j,i],a[j,i])','DEP[0]=float(np.clip(dep[j,i],-1,9)); id_[j,i]=vert(X[i],Z[j],c[j,i],a[j,i])'),('range(0,ok.shape[0],16)','range(0,ok.shape[0],32)'),('range(0,ok.shape[1],16)','range(0,ok.shape[1],32)'),('min(J+16,','min(J+32,'),('min(I+16,','min(I+32,'),('    if far:   ','    DEP[0]=9.\n    if far:   '),('8. if far else 30)).reshape(GX.shape);','8. if far else 30)); o2=o.copy(); o2[:,1]+=1.6; h2,n2,k2=shot(o2,-1); dep=np.where(~hd_&k2&(n2>0)&(h2<1.61),-h2,dep).reshape(GX.shape);')): assert q.count(a)==1,a; q=q.replace(a,b)
+    for a,b in(('st=1.;','st=.5; DEP=[9.,0.];'),('x/5.7+.3,z/5.7+.1,','DEP[0],1.+DEP[1],'),('id_[j,i]=vert(X[i],Z[j],c[j,i],a[j,i])','DEP[0]=float(np.clip(dep[j,i],-1,9)); DEP[1]=float(SH[j,i]); id_[j,i]=vert(X[i],Z[j],c[j,i],a[j,i])'),('range(0,ok.shape[0],16)','range(0,ok.shape[0],32)'),('range(0,ok.shape[1],16)','range(0,ok.shape[1],32)'),('min(J+16,','min(J+32,'),('min(I+16,','min(I+32,'),('    if far:   ','    DEP[0]=9.; DEP[1]=0.\n    if far:   '),('8. if far else 30)).reshape(GX.shape);','8. if far else 30)); o2=o.copy(); o2[:,1]+=1.6; h2,n2,k2=shot(o2,-1); dep=np.where(~hd_&k2&(n2>0)&(h2<1.61),-h2,dep).reshape(GX.shape); SH=np.minimum(__import__("scipy.ndimage").ndimage.distance_transform_edt(dep>.04)*.5,6);')): assert q.count(a)==1,a; q=q.replace(a,b)
     exec(q,B.__dict__)
 deepwater()
 # ------------------------------------------------------------------ what lies round the courses: true clouds, and land from the rendered layers of New Shaggy Cat

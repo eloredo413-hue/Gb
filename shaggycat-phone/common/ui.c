@@ -3,7 +3,7 @@
 #include "ui_gen.h"      // GLY: where every letter is: x, y, w in dots of a 1024 x 1024 sheet; letters are LH high
 #include <stdio.h>
 #include <math.h>
-typedef struct { float x, y, w, h, z; u32 col, c2; s16 tex; u8 kind, n; float r[4], a; char s[44]; } Op; enum { O_TEXT, O_INK, O_WORD, O_ICON, O_CARD, O_PLATE, O_PIC, O_SIGN_ };
+typedef struct { float x, y, w, h, z; u32 col, c2; s16 tex; u8 kind, n; float r[4], a; char s[60]; } Op; enum { O_TEXT, O_INK, O_WORD, O_ICON, O_CARD, O_PLATE, O_PIC, O_SIGN_ };
 static Op op[260]; static int nop, tfont, ticon, tbtn, fadev; static u8 gi[128]; int ui_ctrl, ui_run, ui_tap; float ui_l, ui_r, ui_dx, ui_dy;
 void ui_init(void) { tfont = e_tex("font.tx", 0); ticon = e_tex("icons.tx", 0); tbtn = e_tex("buttons.tx", 0); for (int i = 0; FONTSTR[i]; i++) gi[(int)FONTSTR[i]] = i + 1; hud_begin(); }
 static u32 rgba(u32 c, int a) { return (c >> 16 & 255) | (c & 0xff00) | (c & 255) << 16 | (u32)a << 24; }
@@ -104,7 +104,19 @@ void u_touch(u32 *keys, float *px, float *py) {
     *keys |= lit; (void)px; (void)py;
 }
 void fade(int v) { fadev = v; }
-void u_flush(void) { for (int i = 0; i < nop; i++) drawop(op + i); pad(); if (fadev) { u32 c = (fadev > 0 ? 0xffffff : 0) | (u32)MIN(255, ABS(fadev) * 16) << 24; e_flat(0, 0, ui_w, 192, 0, 0, 0, 0, -1, c); } }
+#ifdef BOXCHECK      // for tests: says which text leaves its box or the screen, is cut off, or lies on another one
+static void says(const char *k, const Op *o, float x0, float x1, float y0, float y1, const Op *b) { static char seen[900][80]; static int n; char t[80]; snprintf(t, sizeof t, "%s %d %s", k, (int)ui_w, o->s); for (int i = 0; i < n; i++) if (!strcmp(seen[i], t)) return; if (n < 900) strcpy(seen[n++], t); fprintf(stderr, "BOX %-6s w%3d %5.1f..%5.1f %5.1f..%5.1f z%4.1f \"%s\"", k, (int)ui_w, x0, x1, y0, y1, o->z, o->s); if (b) fprintf(stderr, "  in %5.1f..%5.1f %5.1f..%5.1f %s", b->x, b->x + b->w, b->y, b->y + b->h, b->s); fprintf(stderr, "\n"); }
+static int span(const Op *o, float *q) { if (o->kind > O_WORD) return 0; q[1] = hud_width(o->s, o->z) - GAP * o->z; q[0] = o->kind == O_WORD ? from(o->x, o->s, o->z, MID) : o->x; q[1] += q[0]; q[2] = o->y - (o->kind == O_WORD ? .392f * o->z : 0); q[3] = o->y + o->z; return o->s[0] != 0; }
+static void boxcheck(void) { float a[4], b[4]; static int cnt; if (!(cnt++ % 5000)) fprintf(stderr, "BOXCHECK on, picture %d\n", cnt);
+    for (int i = 0; i < nop; i++) { const Op *o = op + i, *in = 0; if (!span(o, a)) continue; { static char all[900][60]; static int n; int k = 0; while (k < n && strcmp(all[k], o->s)) k++; if (k == n && n < 900) strcpy(all[n++], o->s), fprintf(stderr, "TEXT %s\n", o->s); }
+        if (a[0] < 2 || a[1] > ui_w - 2 || a[2] < -1 || a[3] > 191) says("SCREEN", o, a[0], a[1], a[2], a[3], 0); if (strlen(o->s) > 58) says("CUT", o, a[0], a[1], a[2], a[3], 0);
+        float mx = (a[0] + a[1]) / 2, my = o->y + o->z / 2; for (int j = 0; j < i; j++) { const Op *p = op + j; if ((p->kind == O_PLATE || p->kind == O_CARD) && p->w * p->h < ui_w * 150 && mx > p->x && mx < p->x + p->w && my > p->y && my < p->y + p->h && (!in || p->w * p->h < in->w * in->h)) in = p; }
+        if (in && (a[0] < in->x + 3 || a[1] > in->x + in->w - 3 || o->y < in->y + 1.5f || a[3] > in->y + in->h - 1.5f)) says("LEAVES", o, a[0], a[1], a[2], a[3], in);
+        for (int j = 0; j < i; j++) if (span(op + j, b)) { float w = MIN(a[1], b[1]) - MAX(a[0], b[0]), h = MIN(a[3], op[j].y + op[j].z) - MAX(o->y, op[j].y); if (w > 1 && h > 1.2f) says("OVER", o, a[0], a[1], a[2], a[3], op + j); } else if (op[j].kind == O_ICON) { float z = op[j].z * .40f, w = MIN(a[1], op[j].x + z) - MAX(a[0], op[j].x - z), h = MIN(a[3], op[j].y + z) - MAX(o->y, op[j].y - z); if (w > 1 && h > 1.5f) { Op q = op[j]; snprintf(q.s, sizeof q.s, "icon %d", q.n); says("ICON", o, a[0], a[1], a[2], a[3], &q); } } } }
+#else
+#define boxcheck() (void)0
+#endif
+void u_flush(void) { boxcheck(); for (int i = 0; i < nop; i++) drawop(op + i); pad(); if (fadev) { u32 c = (fadev > 0 ? 0xffffff : 0) | (u32)MIN(255, ABS(fadev) * 16) << 24; e_flat(0, 0, ui_w, 192, 0, 0, 0, 0, -1, c); } }
 // ------------------------------------------------------------------ saves: first beside the old one, then in its place, so that a dead battery never costs more than the last stage
 static char fname[300]; void save_init(const char *f) { snprintf(fname, sizeof fname, "%s/%s", p_dir(), f); }
 int sv_load(void *p, int n) { FILE *f = fopen(fname, "rb"); if (!f) return 0; int ok = fread(p, 1, n, f) == (size_t)n; fclose(f); return ok; }

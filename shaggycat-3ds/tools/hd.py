@@ -8,7 +8,7 @@ TS=4; SUB=2                                                             # pictur
 def clib():
     so=os.path.join(H3,'../build/trace.so'); c=os.path.join(H3,'trace.c'); os.makedirs(os.path.dirname(so),exist_ok=True)
     if not os.path.exists(so) or os.path.getmtime(so)<os.path.getmtime(c): t=so+str(os.getpid()); subprocess.check_call(['gcc','-O3','-ffast-math','-march=native','-shared','-fPIC',c,'-o',t,'-lm']); os.replace(t,so)
-    L=ctypes.CDLL(so); L.tree.restype=ctypes.c_void_p; L.untree.argtypes=[ctypes.c_void_p]; L.open_.argtypes=[ctypes.c_void_p]+[ctypes.c_void_p]*2+[ctypes.c_int]*2+[ctypes.c_float]+[ctypes.c_void_p]+[ctypes.c_int]+[ctypes.c_float]*2+[ctypes.c_void_p]*2; return L
+    L=ctypes.CDLL(so); L.tree.restype=ctypes.c_void_p; L.tree.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.untree.argtypes=[ctypes.c_void_p]; L.open_.argtypes=[ctypes.c_void_p]+[ctypes.c_void_p]*2+[ctypes.c_int]*2+[ctypes.c_float]+[ctypes.c_void_p]+[ctypes.c_int]+[ctypes.c_float]*2+[ctypes.c_void_p]*2; return L
 def light(T,P,N,rays=48,length=1.,sun=None,sr=0,soft=.05,bias=.004):
     """T: triangles n 3 3; how open each point is, and how much sun it gets"""
     L=clib(); T=np.ascontiguousarray(T,np.float32); P=np.ascontiguousarray(P,np.float32); N=np.ascontiguousarray(N,np.float32); o=np.zeros(len(P),np.float32); s=np.zeros(len(P),np.float32); u=np.array(sun if sun is not None else (0,1,0),np.float32); t=L.tree(T.ctypes.data,len(T))

@@ -92,6 +92,9 @@ static void loading(void) {
     lights(256); static Actor c_, m_; if (!c_.m) c_.m = mcat, c_.anim = 2; if (!m_.m) m_.m = mdl[X_mouse]; float j = fmodf(ltick, 74), up = j < 26 ? sinf(j * 3.14159f / 26) : 0; PLAY(&c_, up > 0 ? (j < 13 ? 3 : 4) : 2, 3); TICK(&c_, 330); TICK(&m_, 520); e_poly(31, 0, F_FLAT); m_yaw(&m, v3(-U(1.2) + sinq((int)(ltick * 220)) / 3, up * U(.62), 0), 8192, 3300); e_actor(&c_, tcat, &m, 20, 31, F_CAST); e_part(mcat, 1); e_part(mcat, 6);
     float k = fmodf(ltick + 40, 60); m_yaw(&m, v3(U(1.9) + sinq((int)(ltick * 170) + 6000) / 3, k < 14 ? sinf(k * 3.14159f / 14) * U(.25) : 0, 0), 8192, 4700); e_actor(&m_, mtx[X_mouse], &m, 20, 31, F_CAST); e_bind(tfx);
     e_poly(31, 0, F_FLAT); for (int i = 0; i < 9; i++) { float a = fmodf(ltick * 1.6f + i * 6, 54); if (up > 0 && a < 12) continue; int w = 1300 + a * 60; e_quad(v3(-U(1.9) - a * 330, 260 + a * 22, U(.2) + i % 3 * 300), w, w, 16, 0, 32, 16, a * 300 + i * 3000, 0xffffff, MAX(0, 17 - a / 3), 43); }
+#ifdef BOXCHECK
+    int ln_ = ++ltip % 9;
+#endif
     const char *nm = ln_ ? ln_ == 8 ? "INSIDE THE HOUSE" : COURSE[ln_].name : "SHAGGY CAT 3D"; hud_word(ui_w / 2, 16, nm, 23, 0xffd848, (int)(ltick * 2)); { float w = MIN(ui_w - 60, 268); const char *tp = TIPS[ltip % (sizeof TIPS / sizeof *TIPS)]; int nl = lines(w, tp, 8.5f); hud_plate(ui_w / 2 - w / 2 - 8, 146, w + 16, 38, 9, 0x101838, 165); wrapped(ui_w / 2, nl > 2 ? 149.5f : nl > 1 ? 151.5f : 159, w, tp, nl > 2 ? 7 : 8.5f, 0xffffff, 0); }
     { static float z; float f = lfull_ ? MIN(1.f, lat_ / (float)lfull_) : 0; z = lat_ < 2 ? 0 : z + (f - z) * .2f; for (int i = 0; i < 10; i++) { int on = i < z * 10; hud_icon(on ? 1 : 10, ui_w / 2 - 67 + i * 15, 135 - (on && i + 1 >= z * 10 ? 3 : 0), 14, 0); } }
     e_end(); e_vsync(1);
@@ -134,8 +137,13 @@ static int bright(int x, int y, int z) {
 }
 // ------------------------------------------------------------------ drawing
 static u32 dim(u32 c, int k) { return MIN(255, (int)(c >> 16) * k >> 8) << 16 | MIN(255, (int)(c >> 8 & 255) * k >> 8) << 8 | MIN(255, (int)(c & 255) * k >> 8); }
+#ifdef MODERN
+static int catk = 256;      // how much of the key light falls on his black coat
+#else
+#define catk 256
+#endif
 static void lights(int b) {      // b: Q8
-    b = CLAMP(b, 120, 320) & ~3; if (b == lit_) return; lit_ = b; int t = THEME; e_light(0, -1720, -3277, -1761, dim(KEY_[t], b > 256 ? b : 256)); e_light(1, 1500, 2600, 1900, 0x303848); int sh = inside_ ? CLAMP(b * 14, 900, 4096) : CLAMP((b - 112) * 28, 260, 4096), am = b > 200 ? 256 : 150 + (b - 90) * 106 / 110; e_amb(0xa0a0a0, dim(AMB[t], am)); e_shine(t == 4 ? 1500 : 1900 + (b > 200 ? 400 : 0), sh);
+    b = CLAMP(b, 120, 320) & ~3; if (b == lit_) return; lit_ = b; int t = THEME; e_light(0, -1720, -3277, -1761, dim(KEY_[t], (b > 256 ? b : 256) * catk >> 8)); e_light(1, 1500, 2600, 1900, 0x303848); int sh = inside_ ? CLAMP(b * 14, 900, 4096) : CLAMP((b - 112) * 28, 260, 4096), am = b > 200 ? 256 : 150 + (b - 90) * 106 / 110; e_amb(0xa0a0a0, dim(AMB[t], am)); e_shine(t == 4 ? 1500 : 1900 + (b > 200 ? 400 : 0), sh);
 }
 static void corner(int u, int v, int x, int y, int z) { GFX_TEX_COORD = TEXTURE_PACK(u << 4, v << 4); e_vtx(x, y, z); }
 static u32 night_ = 0xffffff;      // what the night leaves of the colours
@@ -327,7 +335,7 @@ static void drawworld(int run) {
     if (THEME == 5) { shaft_ = g.z < -U(44); inside_ = shaft_; } int nk = nightk(); night_ = nk ? mix8(0xffffff, THEME == 2 ? 0x6860a8 : THEME == 5 ? 0x7484c4 : 0x5c70b0, nk) : 0xffffff; e_tint(night_); u32 fogc_ = shaft_ ? 0x3c78c8 : crs == 7 ? 0x2c1a30 : mix8(FOG[THEME], FOGN[THEME], nk);
     look(500); if (!fly_ && cam.eye.y > roofy - U(.45)) cam.eye.y = roofy - U(.45); if (shaft_) cam.far = 240 * ONE; int wet = cam.eye.y < W->water - 200; e_begin(); lit_ = -1; e_gloss(.34f); suns(nk); if (wet) e_fog(crs == 7 ? 0x489010 : THEME == 4 ? 0x187050 : mix8(0x2070d0, 0x0c2050, nk), 1 * ONE, 30 * ONE, 104); else if (THEME == 0) e_fog(0, 0, 0, 0); else if (shaft_) e_fog(fogc_, 34 * ONE, 110 * ONE, 100); else e_fog(fogc_, (crs == 7 ? 34 : THEME == 4 ? 20 : 40) * ONE, (THEME == 4 ? 90 : 190) * ONE, THEME == 4 ? 104 : 74);
 #ifdef MODERN
-    { static const float DAY[6] = { 1.22f, 1.38f, 1.20f, 1.36f, 1.12f, 1.14f }; float n = nk / 32.f, d = shaft_ || crs == 7 ? 1.08f : DAY[THEME]; e_exp = d + (1 - d) * n; e_sat = 1.10f - .06f * n; e_con = inside_ || THEME == 4 ? .08f : .10f * n;      // by day the eye sees a bright, sunny place
+    { static const float DAY[6] = { 1.22f, 1.38f, 1.12f, 1.36f, 1.12f, 1.14f }; float n = nk / 32.f, d = shaft_ ? 1.08f : crs == 7 ? .98f : THEME == 4 ? .90f : inside_ ? 1.06f : DAY[THEME]; e_exp = d + (1 - d) * n; e_sat = (THEME == 2 || (inside_ && THEME == 0) ? .96f : 1.10f) - .04f * n; e_con = THEME == 4 ? .22f : crs == 7 ? .20f : inside_ ? .12f : .10f * n;      // by day the eye sees a bright, sunny place
       float along = ((cam.eye.x >> 4) * -1761.f + (cam.eye.z >> 4) * 1720.f) / (256.f * 2462) * .05f; static const u32 SUN[6] = { 0, 0xfff0c0, 0xffc484, 0xfff2d0, 0, 0xfff6e4 };
       if (wet && crs != 7) e_rays(.5f + sinq(-cam.yaw) / 9000.f, 1.35f, .30f - .18f * n, mix8(0xb0f4ff, 0x6090e0, nk), 0, 2.f, along * 3); else if (!inside_ && THEME != 4 && crs != 7) e_sunrays(1720, 3277, 1761, .60f - .44f * n, mix8(SUN[THEME], 0x98b8ff, nk), .55f - .3f * n, 2.1f, along); }
 #endif
@@ -339,7 +347,13 @@ static void drawworld(int run) {
 #ifdef MODERN
     if (ttuft >= 0) for (int i = 0; i < nbeds; i++) { const Bed *b = beds + i; float X = (b->x - cam.eye.x) / 4096.f, Y = (b->y - cam.eye.y) / 4096.f, Z = (b->z - cam.eye.z) / 4096.f, R = 30 + b->r / 4096.f; if (X * X + Y * Y + Z * Z > R * R || !e_seen(v3(b->x, b->y, b->z), b->r)) continue; for (u32 a = b->first, e = a + b->n; a < e; ) { u32 k = a / PERM, q = MIN(e, (k + 1) * PERM) - a; e_poly(31, 1, F_FLAT); if (bmesh[k]) e_ground(bmesh[k] - 1, (a - k * PERM) * 6, q * 6, ttuft, tlight[b->page], &m, F_FLAT | F_FOG | F_CATCH | F_TWO); a += q; } }
 #endif
-    e_poly(31, 0, F_FLAT); drawcat(run); slash(); drawthings(run);
+    e_poly(31, 0, F_FLAT); 
+#ifdef MODERN
+    if (THEME == 4) catk = 130, lit_ = -1; drawcat(run); catk = 256; lit_ = -1; slash();
+#else
+    drawcat(run); slash();
+#endif
+    drawthings(run);
     if (g.act == A_WIN) { float t = MIN(g.tm - 1 + al_, 12); V3 p = v3(g.x, g.y + U(1.02) + t * U(.085) + (sinq(frameno * 300) >> 5), g.z); Mtx w; m_yaw(&w, p, frameno * 330, 5200); fish_.m = mdl[X_gold]; lights(256); e_actor(&fish_, mtx[X_gold], &w, 11, 31, F_BRIGHT | F_CAST); glow(8, p, 9000 + (sinq(frameno * 500) >> 2), 0xffd860, 16, 0); glow(9, p, 9000, 0xfff4c0, 18, frameno * 60); }      // he holds it up over his head
     // scenery: everything that can be seen, always
     if (!inside_ && !wet) farthings();
@@ -373,9 +387,16 @@ static void drawworld(int run) {
 // ------------------------------------------------------------------ what lies over the picture
 static float signy; static int signm = -1;
 static void signcard(void) {      // what a sign, a box or a door says: a card that slides in from above
-    int m = g.msgt && g.act != A_WIN && g.act != A_DEAD && g.act != A_ENTER ? g.msg : -1; if (m > 0) signm = m; float to = m > 0 ? 1 : 0; signy += (to - signy) * (1 - powf(.80f, e_rate)); if (signy < .02f || signm < 0) return; m = signm; char b[80], c[80] = ""; const char *s = b; u32 col = 0x283880; b[0] = 0;
+    int m = g.msgt && g.act != A_WIN && g.act != A_DEAD && g.act != A_ENTER ? g.msg : -1; if (m > 0) signm = m; 
+#ifdef BOXCHECK
+    { static int q; do q = (q + 1) % 105; while (!(q > 0 && q <= (int)(sizeof SIGNS / sizeof *SIGNS)) && !(q > 40 && q < 49) && !(q > 50 && q < 58) && q < 100); m = signm = q; signy = 1; }
+#endif
+    float to = m > 0 ? 1 : 0; signy += (to - signy) * (1 - powf(.80f, e_rate)); if (signy < .02f || signm < 0) return; m = signm; char b[80], c[80] = ""; const char *s = b; u32 col = 0x283880; b[0] = 0;
     if (m < 40) s = SIGNS[m - 1]; else if (m == 101) s = "PAW: DIVE DOWN\nJUMP: UP AND OUT\nBLUE: SINK"; else if (m == 102) s = "HOME! WALK IN."; else if (m == 103) s = "OUT INTO THE YARD."; else if (m == 104) s = "YOUR BASKET. A LITTLE REST HEALS ALL YOUR HEARTS."; else if (m == 100) s = "DING! THE CLOCK IS RUNNING. FIND THE GOLDEN FISH!", col = 0xc82030;
     else { int k = m % 10, n = 0; if (m < 50) { for (int j = 0; j < 8; j++) n += goldbits[k] >> j & 1; snprintf(c, sizeof c, "%s", COURSE[k].name); snprintf(b, sizeof b, "GOLDEN FISH: %d OF %d. JUMP INTO THE BOX!", n, COURSE[k].ngold); } else snprintf(b, sizeof b, "THIS BOX OPENS WITH %d GOLDEN FISH. YOU HAVE %d.", need[k], golds_), col = 0xc82030; }
+#ifdef BOXCHECK
+    m = 0;
+#endif
     float z = 9.5f, w = MIN(ui_w - 110, 216), h = lines(w, s, z) * z * 1.64f + 12 + (*c ? 17 : 0), x = ui_w / 2, y = 30 - (1 - signy) * (h + 40); hud_plate(x - w / 2 - 9, y + 2, w + 18, h, 9, 0x101838, 90); hud_plate(x - w / 2 - 9, y, w + 18, h, 9, 0xe08828, 255); hud_plate(x - w / 2 - 7, y + 2, w + 14, h - 4, 7.5f, 0xfff6dc, 255); if (*c) hud_ink(x, y + 7, c, 11.5f, 0xb85010, MID), y += 17; wrapped(x, y + 7.5f, w, s, z, col, 1);
 }
 static int counters(int pads) {      // 1: the pause button was touched, 2: the map
@@ -410,7 +431,13 @@ static int pausemenu(int first) {
         hud_begin(); drawworld(0); float dy = (8 - in) * (8 - in) * 1.2f, l = ui_l + 5, r = ui_r - 5, lw = CLAMP((r - l) * .33f, 78, 116), px = l + lw + 9, pw = r - px; hud_plate(0, 0, ui_w, 192, 1, 0x101838, 13 * in); hud_word(l + lw / 2, 20 - dy, "PAUSE", lw < 90 ? 17 : 23, 0xffd848, frameno);
         for (int i = 0; i < n; i++) if (hud_button(l, 56 + i * 36 + dy, lw, 29, O[i], lw < 100 ? 8.5f : 11, i == k, 0x3c68c8)) k = i, go = 1;
         float tw = (pw - 8) / 3; for (int i = 0; i < 3; i++) if (hud_button(px + i * (tw + 4), 7 - dy, tw, 21, TB[i], 10, i == tab, 0x586890)) tab = i, sfx(S_COUNT);
-        hud_plate(px, 34 + dy, pw, 151, 9, 0xe08828, 255); hud_plate(px + 2, 36 + dy, pw - 4, 147, 7.5f, 0xfff6dc, 255); page(px + 2, 36 + dy, pw - 4, 147); picture();
+        hud_plate(px, 34 + dy, pw, 151, 9, 0xe08828, 255); hud_plate(px + 2, 36 + dy, pw - 4, 147, 7.5f, 0xfff6dc, 255);
+#ifdef BOXCHECK
+        { int c0 = crs, t0 = tab, g0 = golds_; static int q; q++; crs = q % 9; tab = q / 9 % 3; golds_ = q / 27 % 2 * 99; page(px + 2, 36 + dy, pw - 4, 147); crs = c0; tab = t0; golds_ = g0; }
+#else
+        page(px + 2, 36 + dy, pw - 4, 147);
+#endif
+        picture();
     }
     ui_ctrl = ctrl; snd_volume(1024); sfx(S_POWER); fresh_(); return k;
 }

@@ -393,6 +393,7 @@ static void drawworld(int run) {
 }
 // ------------------------------------------------------------------ while something loads: Shaggy already runs through the place he goes to, after a golden fish, and hops over whatever comes his way; its name hops along
 static int ln_, lfull_, lat_, lon_, lgo_, ltip; static const char *lname_; static u32 ltick;
+extern const char *const NM[13];
 static const char *const TIPS[] = { "SLIDE YOUR THUMB FAR OUT TO RUN. RUNNING JUMPS GO FURTHER.", "THREE JUMPS IN A ROW WHILE YOU RUN: THE THIRD IS THE HIGHEST.", "JUMP AT A WALL AND JUMP AGAIN: A WALL JUMP.", "DOWN IN THE AIR: A POUNCE. IT BREAKS CRATES.", "SOME CARTONS LEAD SOMEWHERE. STAND ON ONE AND PULL DOWN.", "THREE GOLDEN FISH ARE HIDDEN IN EVERY STAGE.", "HOLD THE JUMP ON A COIL TO FLY HIGHER.", "TOUCH THE BUBBLE: YOUR SPARE ITEM DROPS.", "WITH THE YARN YOU CAN THROW. THE PAW BUTTON DOES IT.", "A DOG THAT WAS HIT GETS UP AGAIN, AND HE IS ANGRY.", "50 FISH ARE ONE MORE LIFE." };
 static int mown; static int LUP = -1000; static void closecam(void) {      // LUP: how far up all of it lies on the screen
     cam.eye = v3(0, F(1.55f), F(7)); cam.yaw = 0; cam.pitch = 0; cam.tanv = F(.42f); cam.shiftx = 0; cam.shifty = LUP; cam.near = 700; cam.far = 130 * ONE; e_begin(); e_tint(night ? NIGHT[theme] : 0xffffff); }
@@ -421,6 +422,7 @@ static void country(float s) {      // the place, seen from close by, s blocks f
     e_poly(31, 0, F_FLAT);
 }
 static void blob(V3 p, float w, float d, int al) { al = MIN(255, al * 8 / 5); w *= 1.15f; d *= 1.15f; e_poly(31, 0, F_FLAT | F_TWO | F_DECAL); e_bind(tfx); Mtx m; m_yaw(&m, p, 0, ONE); e_world(&m); GFX_BEGIN = GL_QUADS; u32 c = (u32)al << 24 | 0x301008; e_vtxf(-w, .02f, d, .26f, .51f, c); e_vtxf(w, .02f, d, .49f, .51f, c); e_vtxf(w, .02f, -d, .49f, .74f, c); e_vtxf(-w, .02f, -d, .26f, .74f, c); e_poly(31, 0, F_FLAT); }
+static int lines(float w, const char *s, float z) { char l[80] = "", b[80]; int n = 1; for (;;) { int k = 0; while (s[k] && s[k] != ' ') k++; snprintf(b, sizeof b, "%s%s%.*s", l, l[0] ? " " : "", k, s); if (hud_width(b, z) > w) n++, snprintf(l, sizeof l, "%.*s", k, s); else snprintf(l, sizeof l, "%s", b); if (!s[k]) return n; s += k + 1; } }
 static void wrapped(float x, float y, float w, const char *s, float z, u32 col) { char l[80], b[80]; int n = 0; l[0] = 0; for (;;) { int k = 0; while (s[k] && s[k] != ' ') k++; snprintf(b, sizeof b, "%s%s%.*s", l, l[0] ? " " : "", k, s); if (hud_width(b, z) > w) { hud_text(x, y + n++ * z * 1.55f, l, z, col, MID); snprintf(l, sizeof l, "%.*s", k, s); } else snprintf(l, sizeof l, "%s", b); if (!s[k]) break; s += k + 1; } hud_text(x, y + n * z * 1.55f, l, z, col, MID); }
 static Actor lc_; static void loading(void) {
     static int last; if (!lon_ || (int)(e_vbl() - last) < 1) return; int dv = CLAMP(e_vbl() - last, 1, 3); last = e_vbl(); int r = e_rate; ltick += dv; frameno += dv; float s = ltick * .115f; hud_begin(); country(s); Mtx m; if (!lc_.m) lc_.m = mcat, lc_.anim = 2;
@@ -430,7 +432,10 @@ static Actor lc_; static void loading(void) {
     m_euler(&m, v3(F(1.9f) + sinq(ltick * 85 + 6000) / 3, F(.95f) + sinq(ltick * 230) / 5, 0), sinq(ltick * 230 + 8000) / 6, 8192 + sinq(ltick * 1100) / 9, 0, 9000); if (mdl[X_gold]) { put_(X_gold, &m, 0); glow(8, v3(m.m[9], m.m[10] + 600, m.m[11]), 9000, 0xffd860, 14, 0); }
     if (!up) for (int i = 0; i < 7; i++) { int a = (ltick + i * 6) % 42; V3 p = v3(-F(1.6f) - a * 230, 300 + a * 26, F(.2f)); sprite(1, p, 1400 + a * 70, 0xffffff, MAX(0, 20 - a / 2), a * 300); }
     for (int i = 0; i < 4; i++) { int a = (ltick + i * 9) % 36; sprite(0, v3(m.m[9] - 1200 - a * 200, m.m[10] + 500 + (sinq(i * 9000 + a * 500) >> 3), 0), 1100 - a * 26, 0xffe868, 31, a * 900); }
-    hud_word(ui_w / 2, 18, lname_, 20, 0xffd848, ltick); { float w = MIN(ui_w - 60, 260); hud_plate(ui_w / 2 - w / 2 - 8, 148, w + 16, 38, 9, 0x101838, 160); wrapped(ui_w / 2, 154, w, TIPS[ltip % (sizeof TIPS / sizeof *TIPS)], 8.5f, 0xffffff); static float z; float f = lfull_ ? MIN(1.f, lat_ / (float)lfull_) : 0; z = lat_ < 2 ? 0 : z + (f - z) * .2f; for (int i = 0; i < 10; i++) { int on = i < z * 10; hud_icon(on ? 1 : 10, ui_w / 2 - 67 + i * 15, 137 - (on && i + 1 >= z * 10 ? 3 : 0), 14, 0); } }
+#ifdef BOXCHECK
+    ltip++; lname_ = NM[ltip % 13];
+#endif
+    hud_word(ui_w / 2, 18, lname_, 20, 0xffd848, ltick); { float w = MIN(ui_w - 60, 260); hud_plate(ui_w / 2 - w / 2 - 8, 148, w + 16, 38, 9, 0x101838, 160); const char *tp = TIPS[ltip % (sizeof TIPS / sizeof *TIPS)]; int nl = lines(w, tp, 8.5f); wrapped(ui_w / 2, nl > 2 ? 151 : nl > 1 ? 154 : 162, w, tp, nl > 2 ? 7 : 8.5f, 0xffffff); static float z; float f = lfull_ ? MIN(1.f, lat_ / (float)lfull_) : 0; z = lat_ < 2 ? 0 : z + (f - z) * .2f; for (int i = 0; i < 10; i++) { int on = i < z * 10; hud_icon(on ? 1 : 10, ui_w / 2 - 67 + i * 15, 137 - (on && i + 1 >= z * 10 ? 3 : 0), 14, 0); } }
     e_end(); e_vsync(1);
 }
 static int tx_(const char *n, int rep) { lat_++; return e_tex(n, rep); }
@@ -450,7 +455,7 @@ static void load0(int n, const char *name, int files) {      // everything of th
 #define SHOWN 100      // the little show takes at least that long
 #endif
 static void load1(void) { lat_ = lfull_; while (e_vbl() - lgo_ < SHOWN) { loading(); } e_busy = 0; for (int i = 0; i < 17; i++) { fade(-i); loading(); } lon_ = 0; fade(-16); hud_begin(); e_begin(); }
-static const char *const NM[13] = { "HOUSE 1", "HOUSE 2", "GARDEN 1", "GARDEN 2", "ROOFTOPS 1", "ROOFTOPS 2", "HARBOR 1", "HARBOR 2", "SNOWY HILL 1", "SNOWY HILL 2", "CELLAR 1", "CELLAR 2", "THE RAT KING" };
+const char *const NM[13] = { "HOUSE 1", "HOUSE 2", "GARDEN 1", "GARDEN 2", "ROOFTOPS 1", "ROOFTOPS 2", "HARBOR 1", "HARBOR 2", "SNOWY HILL 1", "SNOWY HILL 2", "CELLAR 1", "CELLAR 2", "THE RAT KING" };
 static void stuff(int n, const char *name) {      // everything a stage shows
     load_stage(n); night = n < BOSS && n & 1; scenery(); u8 want[NMDL] = { 0 }; int c = 0; for (int i = 0; i < nprop; i++) want[PROPS[theme][prop[i].m].m] = 1; for (const unsigned char *q = STAGES[n].foes; q[2] != 255; q += 4) if (q[2] && q[2] < 10) want[X_mouse + q[2] - 1] = 1; if (n == BOSS) want[X_king] = 1; for (int i = 0; i < NMDL; i++) c += want[i] && !mdl[i];
     load0(n, name, c + 15); char b[24]; int q = n == BOSS ? 6 : theme; tgr[L_BRICK] = tx_(NAME("brick%d.tx", q), 3); tgr[L_PLANK] = tx_(NAME("plank%d.tx", q), 1); twater_ = tx_("wave.tx", 3); for (int i = 0; i < NMDL; i++) if (want[i] && !mdl[i]) lat_++, need_(i); king_.m = mdl[X_king]; load1();
@@ -546,7 +551,10 @@ static int worldmap(void) {
             int st = 3 * e_rate; at += s > 0 ? MIN(st, NODEAT[go] - at) : -MIN(st, at - NODEAT[go]);
         }
         V3 p = roadat(at); for (int i = 0; i < e_rate; i++) ex += (p.x / 16.f - ex) / 10, ez += (p.z / 16.f - ez) / 10; hud_begin();
-        { char b[40]; float tz = ui_w < 300 ? 10 : 15, w = MAX(hud_width(NM[node], tz) + 28, tz * 10), x = ui_w / 2; hud_card(x - w / 2, 5, w, node < 12 ? 44 : 38, 0x3478d8); hud_text(x, 11 + (15 - tz) / 2, NM[node], tz, 0xffffff, MID); if (node < 12) goldrow(sv.gold[node], x - 24, 38, 18, 24); else hud_text(x, 30, "HE STOLE EVERY FISH!", 8, 0xffd848, MID); hud_icon(5, ui_l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); hud_text(ui_l + 20, 7, b, 10, 0xffffff, LEFT); sprintf(b, "%d/36", golds()); hud_text(ui_r - 3, 7, b, 10, 0xffffff, RIGHT_); hud_icon(1, ui_r - 14 - hud_width(b, 10), 12, 18, 0); hud_plate(ui_w / 2 - (pad_real ? 84 : 128), 174, pad_real ? 168 : 256, 15, 7.5f, 0x101838, 130); if (!pad_real) { hud_text(ui_w / 2, 178, "TOUCH A PLACE, OR: A  PLAY   B  MAIN MENU", 8, 0xffffff, MID); } else hud_text(ui_w / 2, 178, "A  PLAY   B  MAIN MENU", 8, 0xffffff, MID); }
+#ifdef BOXCHECK
+        int node = frameno % 13; int lives = frameno % 100;
+#endif
+        { char b[40]; float tz = ui_w < 300 ? 10 : 15, w = MAX(MAX(hud_width(NM[node], tz) + 28, tz * 10), node < 12 ? 0 : hud_width("HE STOLE EVERY FISH!", 8) + 22), x = ui_w / 2; hud_card(x - w / 2, 5, w, node < 12 ? 44 : 38, 0x3478d8); hud_text(x, 11 + (15 - tz) / 2, NM[node], tz, 0xffffff, MID); if (node < 12) goldrow(sv.gold[node], x - 24, 38, 18, 24); else hud_text(x, 30, "HE STOLE EVERY FISH!", 8, 0xffd848, MID); hud_icon(5, ui_l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); hud_text(ui_l + 20, 7, b, 10, 0xffffff, LEFT); sprintf(b, "%d/36", golds()); hud_text(ui_r - 3, 7, b, 10, 0xffffff, RIGHT_); hud_icon(1, ui_r - 14 - hud_width(b, 10), 12, 18, 0); hud_plate(ui_w / 2 - (pad_real ? 84 : 128), 174, pad_real ? 168 : 256, 15, 7.5f, 0x101838, 130); if (!pad_real) { hud_text(ui_w / 2, 178, "TOUCH A PLACE, OR: A  PLAY   B  MAIN MENU", 8, 0xffffff, MID); } else hud_text(ui_w / 2, 178, "A  PLAY   B  MAIN MENU", 8, 0xffffff, MID); }
         mapscene(ex, ez);
         for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); int k = i > OPEN ? 0 : i == OPEN ? 1 : sv.gold[i] == 7 || (i == BOSS && sv.crown) ? 3 : 2, q = k == 1 ? sinq(frameno * 500) / 12 : 0; V3 o = onmap(n.x / 16.f, n.z / 16.f, .02f); blob(o, .72f, .72f, 90); thing(X_node0 + k, o.x, o.y, o.z, 0, 3500 + q, 0); }
         V3 o = onmap(p.x / 16.f, p.z / 16.f, .16f); blob(v3(o.x, o.y, o.z), .62f, .5f, 100);

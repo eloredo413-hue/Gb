@@ -60,7 +60,8 @@ def prepare(MT):
     B.R=R; B.O=OUT; B.CK=phone.CKP; B.SIZE={m:size(c) if m!='mist' else (64,64) for m,c in MT.items()}; B.TINY={}
     for m,c in MT.items(): h,w=c.shape[:2]; f=min(8,h//8,w//8); B.TINY[m]=c[...,:3].reshape(h//f,f,w//f,f,3).mean((1,3))
     ts,sub=hd.TS,hd.SUB; hd.TS,hd.SUB=TS0,SUB0
-    with Pool(4) as p: B.SHAPE=dict(zip(B.SC,p.map(shape,B.SC,1)))
+    from concurrent.futures import ProcessPoolExecutor as PP      # (says so when a helper dies)
+    with PP(4) as p: B.SHAPE=dict(zip(B.SC,p.map(shape,B.SC)))
     hd.TS,hd.SUB=ts,sub
     B.assets.tex=lambda p,c,w=None,h=None,fmt=None,mip=True,**k:phone.tex(p,c,w,h,fmt,mip); s=inspect.getsource(B.course)
     for a,b in(('W,Hh=270,140','W,Hh=1024,512'),('SS=3','SS=2'),('w.bake(occ,lamps=lamps)','w.bake(occ,want=WANT,pages=3,rays=RAYS,lamps=lamps)'),("(int((ox-25/k)*4096),int((oz-50/k)*4096),int(k/1.25*4096))","(int(ox*4096),int(oz*4096),int(k*4096))"),("c=panel3.course(COL[i],np.clip(im*1.08+6,0,255),a); panel3.save(f'{R}s{i}.tx',c)","chart(i,np.clip(im*1.08+6,0,255),a)"),('+stamp(H+',"+b'%d %d'%(int(WANT*10),RAYS)+stamp(H+")): assert s.count(a)==1,a; s=s.replace(a,b)
