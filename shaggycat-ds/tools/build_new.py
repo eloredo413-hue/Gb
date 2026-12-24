@@ -4,6 +4,7 @@ from kit import *
 from lib2d import *
 import shaggy,foes,props,newstages,random,sprites,tiles
 from artpack import *
+import mapmodels
 O=Out(os.path.join(H,'../new/gen'))
 CK=os.path.join(H,'../build'); os.makedirs(CK,exist_ok=True)
 def cached(n,f,*src):
@@ -11,6 +12,15 @@ def cached(n,f,*src):
     if not os.path.exists(p) or os.path.getmtime(p)<t: pickle.dump(f(),open(p,'wb'))
     return pickle.load(open(p,'rb'))
 # ------------------------------------------------------------------ models
+class Small(Model):
+    """the same one with fewer faces round its limbs, for the map, where he is small; he borrows the movements of the large one"""
+    def surf(s,f,nu,nv,paint,tex=(32,32),*a,**k): return Model.surf(s,f,nu if k.get('cols') is not None or nu<5 else max(4,2*round(nu*.29)),nv,paint,tex,*a,**k)
+    def lists_only(s):
+        b=np.frombuffer(s.pack(),'<u4'); nl,na=int(b[2]),int(b[4]); e=max(int(b[8+i*2])+int(b[9+i*2]) for i in range(nl)); return b[:e].tobytes(),s.polys
+def small(n):
+    m=shaggy if n=='cat' else foes; keep=m.Model; m.Model=Small
+    try: return build([shaggy.cat if n=='cat' else foes.king],*[g[2:] for g in GR if g[0]==n][0])[1][0].lists_only()
+    finally: m.Model=keep
 GR=[('cat',['cat'],128,256),('king',['king'],256,128),('items',['yarn'],64,64)]
 def models(g):
     k,L,w,h=g; at,ms=build([shaggy.cat if n=='cat' else getattr(foes,n) if hasattr(foes,n) and k=='king' else getattr(props,n) for n in L],w,h); return [(n,m.pack()) for n,m in zip(L,ms)],texture(at)
@@ -84,6 +94,7 @@ if __name__=='__main__':
     for (k,L,_,_),(ms,t) in zip(GR,R):
         O.lz('T_'+k,t)
         for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
+    SM=cached('models_small',lambda:[small('cat'),small('king')],'kit.py','props.py','foes.py','shaggy.py','build_new.py'); [(O.bin('L_'+n,b,'u32'),O.d_('LEN_'+n,len(b)),print('small',n,p,'faces')) for n,(b,p) in zip(('cat','king'),SM)]
     SP=cached('sprites',sprites.allofthem,'sprites.py','raster.c','foes.py','kit.py','shaggy.py'); rows=[]
     for r in SP: t,(w,h,per,foot,acts,N),_=sprites.sheet(r); O.bin('SP_'+r[0],t); acts=(acts*3)[:3]; rows.append(f'{{{w},{h},{per},{foot},{N if r[0] not in("spider","crab") else 0},{{'+','.join('{%d,%d,%d}'%a for a in acts)+'}}')
     O.raw('typedef struct { u8 w, h, per, foot, n; struct { u8 at, n, len; } a[3]; } Sheet;      // n: pictures in all, the last two are for turning round; 0: he always looks at us\nstatic const Sheet SHEET[10]={{0},'+','.join(rows)+'};\nstatic const u8 *const T_spr[10]={0,'+','.join('SP_'+r[0] for r in SP)+'};')
@@ -120,7 +131,12 @@ if __name__=='__main__':
     O.raw('static const Pic *const PROPS[6]={'+','.join(f'P_props{t}' for t in range(6))+'}; static const u8 *const T_props[6]={'+','.join(f'T_props{t}' for t in range(6))+'}; static const u16 *const C_props[6]={'+','.join(f'C_props{t}' for t in range(6))+'};')
     A=Sheet()
     for i in range(4): A.add(f'node{i}','node',pic(f'node{i}'),ay=16)
-    A.add('boat0','boat',pic('boat0'),ay=44); A.add('boat1','boat',pic('boat1'),ay=44); A.add('whale','whale',pic('whale'),ay=40); A.pack(); A.out(O,'map')
+    A.pack(); A.out(O,'map')
+    # the things on the map: models that carry their own light
+    MM=cached('mapmodels',mapmodels.build,'mapmodels.py','../art/mapmodels.npz','artpack.py'); L=[]
+    for i,(tx,ms) in enumerate(MM): O.lz(f'T_mm{i}',tx); [(O.lz('MM_'+n,b),L.append((n,i,len(b)))) for n,b,_ in ms]
+    ix={n:i for i,(n,_,_) in enumerate(L)}; O.raw('static const u8 *const T_mm[3]={T_mm0,T_mm1,T_mm2}; static const struct { const u8 *m; u8 t; u16 len; } MMODEL[]={'+','.join(f'{{MM_{n},{t},{l}}}' for n,t,l in L)+'};'); O.d_('NMM',len(L)); [O.d_('MM_'+n.upper(),i) for n,i in ix.items() if n in('castle','flag','boat0','boat1','whale','treeg','pine')]
+    PL=sorted(mapmodels.places(),key=lambda q:-q[2]); O.raw('static const struct { s16 x, y, s, yaw; u8 k, up; } MAPT[]={'+','.join(f'{{{round(x*16)},{round(y*16)},{round(s*4096)},{round(a/360*32768)},{ix[n.rstrip("+")]},{int(n[-1]=="+")}}}' for n,x,y,s,a in PL)+'};      // x and y in dots * 16'); O.d_('NMAPT',len(PL))
     # -------------------------------------------------------------- the ground
     A5=tiles.a3i5; O.bin('T_edge',A5(shades()))
     for t in range(7):
