@@ -1,6 +1,6 @@
 """new/gen/stages.c from stages.py"""
 import os,stages as T
-O=os.path.join(T.H,'../new/gen'); os.makedirs(O,exist_ok=True); s='#include "../source/game.h"\n'; L=[]
+X=os.environ.get('STAGES3'); O=X or os.path.join(T.H,'../new/gen'); os.makedirs(O,exist_ok=True); s='#include "'+('../../../shaggycat-ds/new' if X else '..')+'/source/game.h"\n'; L=[]
 def roomy(m,W,q):
     """nobody who walks lives in a gap where he can only turn on the spot"""
     x,y,t=q; at=lambda x,y:m[x*16+y] if 0<=x<W and y<16 else 1; solid=(1,2,4,5,6,7,8,9,10,14,21); ok=lambda x:0<=x<W and at(x,y) not in solid and (at(x,y+1) in solid or at(x,y+1) in(3,11,18,20)); a=b=x

@@ -110,11 +110,11 @@ static void drawground(int c0, int c1) {
 static void blocks_changed(void) { for (int i = 0; i < chn; i++) { int x = chx[i], b = map[x * ROWS + chy[i]]; if (b == B_EMPTY && !(KINDS[STAGES[stage].map[x * ROWS + chy[i]]] & HARD)) continue; for (int d = -4; d <= 4; d += 4) { int k = (x + d - base_) >> 3; if (k >= 0 && k < (int)(sizeof ch_ / sizeof *ch_)) ch_[k].ok = 0; } } }
 // ------------------------------------------------------------------ scenery on free ground, behind the way
 #define KINDS_ 9
-static struct { short x, y; u8 m; } prop[120]; static int nprop;
+static struct { short x, y; u8 m; } prop[200]; static int nprop;
 static void scenery(void) {
     u8 wide[KINDS_], high[KINDS_]; for (int i = 0; i < KINDS_; i++) wide[i] = (PROPS[theme][i].w + 9) / 16, high[i] = (PROPS[theme][i].h + 13) / 16;
     u32 r = 991 + stage * 7717; u8 age[KINDS_]; memset(age, 9, sizeof age); nprop = 0; if (stage == BOSS) return;
-    for (int x = 1; x < width - 2 && nprop < 120; x++) {
+    for (int x = 1; x < width - 2 && nprop < 200; x++) {
         if (x >= STAGES[stage].w - 1 && x < STAGES[stage].w + 1) continue; int y; for (y = 5; y < 15; y++) if (map[x * ROWS + y] == B_GROUND) break; if (y > 14) continue; int end = x < STAGES[stage].w ? STAGES[stage].w : width;
         int best = -1, bs = -40; r = r * 1103515245u + 12345u;                  // of all that fit here, one that has not been seen for long
         for (int k = 0; k < KINDS_; k++) {
@@ -340,8 +340,9 @@ static void drawworld(int run) {
 static int ln_, lfull_, lat_, lon_, lgo_; static const char *lname_; static u32 ltick; static void corner_f(float x, float y, float z, u32 c) { e_vtxf(x, y, z, 0, 0, rgba_(c, 255)); }
 static float hill_(int t, int k, float x) { if (t == 2 || t == 0) { int i = (int)floorf(x * (k ? .8f : 1.1f)); return (((i * 7919 + k * 31) & 31) / 31.f) * 1.5f - .3f; } if (t == 3) return k ? 0 : .12f * sinf(x * 3 + ltick * .05f); if (t == 4) return ((int)floorf(x * .9f) & 1) * .9f; return sinf(x * .55f + k * 2) * .5f + sinf(x * 1.27f + k) * .22f; }
 static const u32 HC[7][5] = { { 0xf8c878, 0xfff0c8, 0xe0a060, 0xb87848, 0x8c5438 }, { 0x3c98f4, 0xd8f4ff, 0x8cd4b0, 0x58bc60, 0x40a038 }, { 0x7850cc, 0xffb890, 0xa078c4, 0x6c4c9c, 0xc85840 }, { 0x40a4f0, 0xe0f8ff, 0x4cb0ec, 0x2880d0, 0xf0d088 }, { 0x1c1438, 0x5c4c80, 0x443868, 0x30264c, 0x5c5078 }, { 0x4c84e0, 0xe4f0ff, 0xb8ccf0, 0xd8e4fc, 0xffffff }, { 0x2c1024, 0xa04050, 0x64203c, 0x44142c, 0x7c3444 } };
+static void hillcam(void) { cam.eye = v3(0, F(1.55f), F(7)); cam.yaw = 0; cam.pitch = 0; cam.tanv = F(.42f); cam.shiftx = cam.shifty = 0; cam.near = 700; cam.far = 90 * ONE; e_focus = F(7); e_deep = 1; e_begin(); e_tint(0xffffff); }
 static void hills(int t, float s) {      // a flat, bright country that runs past: sky, two rows of hills or houses, a road
-    cam.eye = v3(0, F(1.55f), F(7)); cam.yaw = 0; cam.pitch = 0; cam.tanv = F(.42f); cam.shiftx = cam.shifty = 0; cam.near = 700; cam.far = 90 * ONE; e_focus = F(7); e_deep = 1; e_begin(); e_tint(0xffffff); const u32 *c = HC[t]; Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); e_bind(-1); e_world(&m); e_poly(31, 0, F_BACK | F_FLAT | F_TWO); GFX_BEGIN = GL_QUADS;
+    hillcam(); const u32 *c = HC[t]; Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); e_bind(-1); e_world(&m); e_poly(31, 0, F_BACK | F_FLAT | F_TWO); GFX_BEGIN = GL_QUADS;
     { float z = -30, w = 40; corner_f(-w, -8, z, c[1]); corner_f(w, -8, z, c[1]); corner_f(w, 20, z, c[0]); corner_f(-w, 20, z, c[0]); }
     for (int k = 0; k < 2; k++) { float z = k ? -9 : -16, w = k ? 13 : 19, y = k ? 1.2f : 3.6f, q = s * (k ? .5f : .25f); enum { N = 72 }; for (int i = 0; i < N; i++) { float a = -w + 2 * w * i / N, b = -w + 2 * w * (i + 1) / N, h0 = y + 1.4f * hill_(t, k, floorf(q * 8) / 8 + a), h1 = y + 1.4f * hill_(t, k, floorf(q * 8) / 8 + b); if (t == 0 || t == 2 || t == 4) h1 = h0; corner_f(a, -8, z, mix8(c[2 + k], c[4], 10)); corner_f(b, -8, z, mix8(c[2 + k], c[4], 10)); corner_f(b, h1, z, c[2 + k]); corner_f(a, h0, z, c[2 + k]); } }
     e_poly(31, 0, F_FLAT | F_TWO); GFX_BEGIN = GL_QUADS; { float w = 16; corner_f(-w, 0, 5, mix8(c[4], 0, 9)); corner_f(w, 0, 5, mix8(c[4], 0, 9)); corner_f(w, 0, -9, c[4]); corner_f(-w, 0, -9, c[4]); for (int i = -8; i < 9; i++) { float x = i * 2.f - fmodf(s * 2.2f, 2.f); u32 d = mix8(c[4], 0xffffff, 7); corner_f(x - .35f, .01f, 2.2f, d); corner_f(x + .35f, .01f, 2.2f, d); corner_f(x + .30f, .01f, 1.1f, d); corner_f(x - .30f, .01f, 1.1f, d); } }
@@ -487,14 +488,25 @@ static void title(void) {
     }
     if (!sel) { memset(&sv, 0, sizeof sv); sv.magic = MAGIC; } node = sv.open;
 }
-static void show(int an, int eye, int i, int t) {      // he alone, on the country road: dancing, asleep, or sitting there
-    hills(t, 0); Mtx m; blob(v3(0, 60, 0), .75f, .5f, 120); e_poly(31, 0, F_FLAT); m_yaw(&m, v3(0, 0, 0), an == 14 ? 6000 : 1200 + sinq(i * 60) / 5, 6200); a_play(&cat_, an, 8); a_tick(&cat_, 128); e_actor(&cat_, tcat, &m, 20, 31, 0); e_part(cat_.m, eye); e_part(cat_.m, 6);
+static void place_(int i) {      // the world that is loaded as a stage for him alone, seen from close by
+    hillcam(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); e_bind(-1); e_world(&m); e_poly(31, 0, F_BACK | F_FLAT | F_TWO); GFX_BEGIN = GL_QUADS; lights(0); e_tint(0xffffff); u32 f = night ? NIGHT[theme] : 0xffffff;
+    if (stage == BOSS) { e_poly(31, 0, F_BACK); e_bind(thall); e_quad(v3(0, F(4.6f), F(-9)), F(29), F(14.5f), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
+    else {
+        const Band *b = SKY[theme][night]; if (b[0].c) for (int k = 0; k < 4 && b[k].t < 1; k++) { float y0 = 19 - b[k].t * 19, y1 = 19 - b[k + 1].t * 19; u32 c = rgba_(b[k].c, 255), d = rgba_(b[k + 1].c, 255); vq(-30, y1, -32, d); vq(30, y1, -32, d); vq(30, y0, -32, c); vq(-30, y0, -32, c); }
+        if (b[0].c) { e_poly(31, 0, F_BACK); e_bind(torb + (night ? 2 : theme == 2 ? 1 : 0)); e_quad(v3(F(14), F(12), F(-31)), F(9), F(9), 0, 0, 64, 64, 0, 0xffffff, 31, 0); e_bind(tcloud + night); int u = !night && theme == 2 ? 32 : 0; for (int k = 0; k < 4; k++) { e_poly(31, 0, F_BACK); e_quad(v3(F(-24 + (k * 14.f + i * .006f) - 56 * floorf((k * 14.f + i * .006f) / 56)), F(13.2f - k % 2 * 3.1f), F(-30.5f)), F(9), F(4.5f), u, k % 3 * 16, u + 32, k % 3 * 16 + 16, 0, 0xffffff, 31, 0); } }
+        e_poly(31, 0, F_BACK); e_bind(tfar); e_quad(v3(F(3), F(5.4f), F(-30)), F(58), F(29), 0, 0, 512, 256, 0, 0xffffff, 31, 0); e_poly(31, 0, F_BACK); e_bind(tnear); e_quad(v3(F(-2), F(5.4f), F(-11.8f)), F(32), F(16), 0, 0, 512, 256, 0, 0xffffff, 31, 0);
+    }
+    e_bind(tgr[L_TOP]); e_poly(31, 0, F_FLAT | F_TWO); GFX_BEGIN = GL_QUADS; for (int x = -4; x < 4; x++) for (int z = -3; z < 2; z++) { float X = x * 4, Z = z * 4; u32 c = rgba_(f, 255); e_vtxf(X, 0, Z + 4, 0, 0, c); e_vtxf(X + 4, 0, Z + 4, 1, 0, c); e_vtxf(X + 4, 0, Z, 1, 1, c); e_vtxf(X, 0, Z, 0, 1, c); }
+    e_poly(31, 0, F_FLAT);
+}
+static void show(int an, int eye, int i, int t) {      // he alone, in the middle of it: dancing, asleep, or sitting there
+    place_(i); Mtx m; blob(v3(0, 60, 0), .75f, .5f, 120); e_poly(31, 0, F_FLAT); m_yaw(&m, v3(0, 0, 0), an == 14 ? 3400 : 1200 + sinq(i * 60) / 5, 6200); a_play(&cat_, an, 8); a_tick(&cat_, 128); e_actor(&cat_, tcat, &m, 20, 31, 0); e_part(cat_.m, eye); e_part(cat_.m, 6);
     if (an == 15) { for (int j = 0; j < 7; j++) { int q = i * 110 + j * 4681; V3 p = v3(cosq(q) * 21 / 10, F(1.2f) + sinq(i * 300 + j * 6000) / 4, sinq(q) * 3 / 2 - F(.3f)); Mtx w; m_yaw(&w, p, 32768 - q + 16384, 7200); put_(X_gold, &w, 0); } for (int j = 0; j < 26; j++) { static const u32 C[5] = { 0xff5868, 0xffd040, 0x58c8ff, 0x70e070, 0xe080ff }; int y = (i * 2 + j * 37) % 150; sprite(2, v3(F(-4) + (j * 5077 & 32767) + (sinq(i * 200 + j * 3000) >> 3), F(4.6f) - y * 130, F(-1)), 700, C[j % 5], 31, i * 500 + j * 4000); } }
     if (an == 14) for (int j = 0; j < 3; j++) { int l = (i + j * 40) % 120; sprite(4, v3(F(.9f) + l * 26, F(1.2f) + l * 60, F(.4f)), 900 + l * 16, 0xffffff, MIN(31, (120 - l) / 2), 0); }
 }
 static void words(const char *a, const char *b, int n, int snd) { music(snd); ui_panel("title.tx"); ui_center(128, 74, a, 2, 0xffd848); ui_center(128, 108, b, 1, 0); was_ = e_vbl(); for (int i = 0; i < n; i += e_rate) { e_input(); pace_(); hud_begin(); show(snd == M_OVER ? 14 : 15, snd == M_OVER ? 3 : 4, i, snd == M_OVER ? 4 : 1); hud_word(128, 22, a, 30, 0xffd848, i); fade(i < 16 ? i - 16 : i > n - 17 ? n - 17 - i : 0); picture(); if (i > 60 && i < n - 17 && (tdown || down & (KEY_A | KEY_START))) i = n - 17; } fade(-16); e_vsync(1); }
 static void ending(void) {
-    sv.crown = 1; store(); int all = golds() == 36; words("YOU DID IT!", "THE FISH ARE HOME AGAIN", 420, M_END); words(all ? "EVERY GOLDEN FISH!" : "GOLDEN FISH", all ? "NOTHING ESCAPES THIS CAT" : "ARE THERE MORE TO FIND?", 360, M_END);
+    sv.crown = 1; store(); int all = golds() == 36; stuff(2, "HOME AGAIN"); words("YOU DID IT!", "THE FISH ARE HOME AGAIN", 420, M_END); words(all ? "EVERY GOLDEN FISH!" : "GOLDEN FISH", all ? "NOTHING ESCAPES THIS CAT" : "ARE THERE MORE TO FIND?", 360, M_END);
     ui_panel("photo.tx"); ui_center(128, 172, "THE REAL SHAGGY", 1, 0); for (int i = 0; i < 1200; i += e_rate) { e_input(); pace_(); hud_begin(); show(13, 1, i, 1); hud_word(128, 22, "THANKS FOR PLAYING", 26, 0xffd848, i); fade(i < 16 ? i - 16 : 0); picture(); if (i > 90 && (tdown || down & (KEY_A | KEY_START))) break; } fadeout();
 }
 int main(void) {

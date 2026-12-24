@@ -148,7 +148,7 @@ def shard_(m,p,k,h,q,pitch,c,d,e,sh=None):
 def cluster(c,d,e,base=True):
     def f(at):
         m=Model(at); s=None
-        for x,z,k,h,q,t in((0,-.05,1.95,1.,3,0),(-.42,.05,1.45,.95,18,4),(.46,.02,1.42,.95,-20,4),(-.86,.12,1.0,.95,34,8),(.90,.10,.95,.95,-36,8),(.12,.34,.92,.9,-6,16)): s=shard_(m,(x,.05+abs(q)*.0022,z),k,h,q,t,c,d,e,s)
+        for x,z,k,h,q,t in((0,-.05,1.95,1.,3,0),(-.42,.05,1.45,.95,18,4),(.46,.02,1.42,.95,-20,4),(-.86,.12,1.0,.95,34,8),(.90,.10,.95,.95,-36,8),(.12,.34,.92,.9,-6,16)): s=shard_(m,(x,.05+abs(q)*.0022-(0 if base else .16),z),k,h,q,t,c,d,e,s)
         if base: m.surf(cush((0,.05,.06),(2.4,.24,1.3),5),20,5,SNOWP,(48,12),sym=False,fine=1)
         m.shade=.45; return m
     return f
@@ -281,7 +281,7 @@ def boatc(h0,h1,a,b,c):
     def f(at):
         m=Model(at); hp=lambda P,N,A,B:over(mix(h1,h0,smooth(-.6,.7,N[...,1]+N[...,2]*.6)),(P[...,1]>.36)&(N[...,1]<.6),rgb('fff8ec'))
         def hull(u,v): u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); x=(u-.5)*2; w=np.sqrt(np.maximum(0,1-np.abs(x)**2.6)); a=pi*v; return np.stack([x*1.25*(1-.12*(1-np.sin(a*.5+.0))),.46+.10*x*x-np.sin(a)*(.42+.05*w)*(.35+.65*w),np.cos(a)*.44*w],-1)
-        m.surf(hull,16,8,hp,(48,32),sym=False,fine=1,wrap=False,flip=True); m.surf(lambda u,v:(lambda u,v:(lambda x:np.stack([x*1.10,.458+.10*x*x,(v-.5)*-.88*np.sqrt(np.maximum(0,1-np.abs(x)**2.6))],-1))((u-.5)*2))(*np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float))),14,2,tiled('wood',.7,.4,rot=1),(40,16),sym=False,fine=1,wrap=False)
+        s=m.surf(hull,16,8,hp,(48,32),sym=False,fine=1,wrap=False,flip=True); m.surf(hull,16,8,hp,(48,32),sym=False,fine=1,wrap=False,share=s); m.surf(lambda u,v:(lambda u,v:(lambda x:np.stack([x*1.10,.46+.10*x*x,(v-.5)*-.88*np.sqrt(np.maximum(0,1-np.abs(x)**2.6))],-1))((u-.5)*2))(*np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float))),16,2,tiled('wood',.7,.4,rot=1),(40,16),sym=False,fine=1,wrap=False)
         m.surf(limb(**line([(.05,.42,0),(.05,2.5,0)],[.05,.032])),7,3,plain('c89058','7c4c28'),(6,24),fine=1); cl=(a,b,c)
         def sail(s): return lambda u,v:(lambda u,v:np.stack([.05+s*(.07+(1-v)*(.95 if s>0 else .68)*u),.66+v*(1.75 if s>0 else 1.5),.16*np.sin(u*pi)*(1-v)**.7],-1))(*np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)))
         for s in(1,-1):

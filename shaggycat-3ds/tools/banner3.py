@@ -4,6 +4,7 @@ import hd,kit,cgfx,cast3,assets,panel3,numpy as np,cv2
 from PIL import Image,ImageDraw,ImageFont
 from panel3 import FT,G,smooth
 from scipy.ndimage import distance_transform_edt as edt
+NEW=os.environ.get('GAME')=='new'      # the banner of New Shaggy Cat 3DS: he and the Rat King, with the golden fish between them
 C=lambda h:np.array([int(h[i:i+2],16) for i in(0,2,4)])/255.
 AW,AH=512,256                          # the one picture of the whole model
 rng=np.random.default_rng(5)
@@ -17,10 +18,17 @@ def grid(P,col,out=None,rate=1.,flip=False,lit=1.):
     return dict(P=P,N=n,col=col,rate=rate,flip=flip,lit=lit)
 def body(fn,sz,anim,frame,size,yaw,pos,eye='open',rate=1.,keep=.34):
     m,pic=assets.one(fn,*sz); pic=np.asarray(pic,float)/255; A=[a for a in m.anims if a[0]==anim][0][1][frame]; R,T=A[:,:3],A[:,3]; o=[]
+    TALL=[np.ptp(np.concatenate([q['P'].reshape(-1,3) for q in m.lists['main']])[:,1])]
     for nm,L in m.lists.items():
         if nm!='main' and nm!=eye: continue
         m._normals(L)
         for q in L:
+            if keep==5:      # a large body of many pieces: every piece keeps about half of its rows and columns, and what is too small to be seen goes
+                z=np.ptp(q['P'].reshape(-1,3),axis=0).max()/TALL[0]; r_,c_=q['P'].shape[:2]
+                if z<.055: continue
+                f=1 if z>.6 and r_==16 else .37 if r_>40 else .52 if z>.35 else .38 if z>.12 else .30; g=lambda n,lo:np.unique(np.round(np.linspace(0,n-1,max(min(n,lo),int(round(n*f))))).astype(int)); R_,C2=g(r_,2 if r_<4 else 3),g(c_,2 if c_<4 else 3 if c_<6 else 5)
+                q={a:((b[R_][:,C2] if b.shape[:2]==(r_,c_) else b[R_] if b.shape[0]==r_ else b) if isinstance(b,np.ndarray) and a!='fn' else b) for a,b in q.items()}
+                q['k']=1
             k=q['k'] if 'N0' not in q and np.ptp(q['P'].reshape(-1,3),axis=0).max()<keep else 1; r_,c_=q['P'].shape[:2]; k=2 if k==1 and keep>8 and 'N0' not in q and not q['hard'] and r_%2 and c_%2 and r_>4 and c_>8 else k; q={a:(b[::k,::k] if getattr(b,'ndim',0)>1 and a!='fn' else b[::k] if getattr(b,'ndim',0)==1 else b) for a,b in q.items()}
             p=q['P']; n=q.get('N0',q.get('N')); w=np.asarray(q['w'],float)[:,None,None]; f=lambda b,v,t:np.einsum('ric,rcd->rid',v,R[b])+(T[b][:,None] if t else 0); b0,b1=np.asarray(q['b0']),np.asarray(q['b1'])
             pp=f(b0,p,1)*(1-w)+f(b1,p,1)*w; nn=f(b0,n,0)*(1-w)+f(b1,n,0)*w if n is not None else grid(pp,None,flip=q['flip'])['N']; o.append(dict(P=pp,N=kit.norm(nn),col=(pic,q['TX'],q['TY']),rate=rate,flip=q['flip'],lit=1.))
@@ -50,14 +58,15 @@ def island():
         an=np.arctan2(X[...,0]/12.3,X[...,2]/4.7); e=ground(X[...,0],X[...,2]); drop=-5.93-X[...,1]; hang=.24+.16*np.abs(np.sin(an*17))+.08*np.sin(an*7); g=smooth(.05,-.05,drop-hang)[...,None]; q=soft(an*16,X[...,1]*3,7); earth=C('b87840')*(1-.30*smooth(.45,.7,q))[...,None]*(.75+.25*np.clip((X[...,1]+7.4)/1.3,0,1))[...,None]; sh=smooth(.0,.25,drop-hang)[...,None]; earth=earth*(.62+.38*sh); return earth*(1-g)+C('54b834')*(1.0-.35*np.clip(drop/.6,0,1))[...,None]*g
     n=np.zeros_like(side); n[...,0],n[...,2]=side[...,0]/12,side[...,2]/4.7; n[...,1]=-.2; return [grid(top,gr,np.array([0,1.,0]),.62),grid(side,sd,n,.55)]
 FLOWERS=((-11.2,1.2,'ffffff'),(10.6,1.7,'ff80b0'),(6.2,3.3,'ffe050'),(-1.0,3.6,'ff80b0'),(1.4,2.7,'ffffff'))
+if NEW: FLOWERS=((-11.2,1.2,'ffffff'),(4.4,3.5,'ff80b0'))
 def flower(x,z,h):
     y=ground(np.array(x),np.array(z)); c=np.array([x,y+.85,z]); o=[tube((x,y-.1,z),(x,y+.85,z),.06,.05,lambda X,N:np.broadcast_to(C('3c9a28'),X.shape),5,1,.5,False)]; b=C(h)
     for i in range(5): a=i*2*np.pi/5+.3; o.append(ball(c+[.24*np.cos(a),.24*np.sin(a),.02],(.21,.21,.10),lambda X,N:np.broadcast_to(b,X.shape),6,3,.5))
     o.append(ball(c+[0,0,.07],(.15,.15,.12),lambda X,N:np.broadcast_to(C('ffc020') if h!='ffe050' else C('f08020'),X.shape),6,3,.5)); return o
 # ---- the logo: thick golden letters on a thick blue board, to be read from both sides
-LW,LH=1024,512; SX=16.2/LW                                      # the board is that wide
+LW,LH=1024,512; SX=(13.8 if NEW else 16.2)/LW                                      # the board is that wide
 def letters():
-    rows=('SHAGGY','CAT 3DS'); f=lambda s:ImageFont.truetype(FT,s); M=np.zeros((LH,LW)); I=np.zeros((LH,LW)); pad=52; h=(LH-2*pad-22)/2; y=pad
+    rows=('NEW SHAGGY','CAT 3DS') if NEW else ('SHAGGY','CAT 3DS'); f=lambda s:ImageFont.truetype(FT,s); M=np.zeros((LH,LW)); I=np.zeros((LH,LW)); pad=52; h=(LH-2*pad-22)/2; y=pad
     for t in rows:
         s=int(h*1.36); w=lambda s:sum(f(s).getlength(c) for c in t)+len(t)*s*.03
         while w(s)>LW-2*pad-36: s-=2
@@ -67,7 +76,7 @@ def letters():
     return M,I
 def board():
     M,I=letters(); d=edt(M>.5)-edt(M<=.5); both=np.pad(np.maximum(d,d[:,::-1])>-78,90); e=edt(both)[90:-90,90:-90]; both=G((e>48)*1.,9); m=both>.5; m[:3]=m[-3:]=0; m[:,:3]=m[:,-3:]=0; b=edt(m)-edt(~m); y,x=np.mgrid[0:LH,0:LW]; t=(y/LH)[...,None]
-    c=C('4c86f0')*(1-t)+C('2050b8')*t; c=c*(1+.10*(soft(x/60.,y/60.,3)-.5))[...,None]; put=lambda c,a,k:c*(1-np.clip(a,0,1)[...,None])+k*np.clip(a,0,1)[...,None]
+    c=C('a45cf4')*(1-t)+C('5a24b4')*t if NEW else C('4c86f0')*(1-t)+C('2050b8')*t; c=c*(1+.10*(soft(x/60.,y/60.,3)-.5))[...,None]; put=lambda c,a,k:c*(1-np.clip(a,0,1)[...,None])+k*np.clip(a,0,1)[...,None]
     c=put(c,(14-b)/1.5,C('ffd040')*(1.05-.35*t)); c=put(c,1.6-np.abs(b-14)/1.6,C('8a4a08')); sh=np.roll(np.roll(d,7,0),4,1); c=c*(1-.45*np.clip((sh+16)/14,0,1)*(d<0))[...,None]; c=put(c,d+8.5,C('ffffff')); c=put(c,d+2.0,C('8a4a08'))
     v=np.clip(I,0,1)[...,None]; top,mid,lo,bot=C('fff4a0'),C('ffc818'),C('e88c0c'),C('ffd850'); g=np.where(v<.52,top+(mid-top)*(v/.52)**.8,lo+(bot-lo)*((v-.52)/.48)); c=put(c,d-1,g)
     q=G(np.clip(d,0,16),2.2); gy,gx=np.gradient(q); l=np.clip(-(gx*.5+gy*.85),-1,1); k=(np.clip(d-1,0,1)*smooth(17,8,d))[...,None]; c=c+np.where(l[...,None]>0,1-c,c*-.55)*np.abs(l)[...,None]*k*.85; return np.clip(c,0,1),M>.5,m
@@ -113,7 +122,7 @@ def ears(p,holes):
 def sign(pos,yaw):
     """-> flat faces with the logo's picture, and the walls round them"""
     pic,M,B=board(); R=kit.rot(0,yaw,0); q=lambda p,z:np.stack([(p[:,0]+.5-LW/2)*SX,(LH/2-p[:,1]-.5)*SX,np.full(len(p),z)],1); flats=[]; walls=[]; gold=lambda X,N:C('e8940c')*(.80+.25*np.clip(N[...,1:2]+.3,0,1)); rim=lambda X,N:C('f0b428')*(.85+.2*np.clip(N[...,1:2],-1,1))
-    for mask,eps,z0,z1,col in((B,2.2,0,.42,rim),(M,1.6,.42,.86,gold)):
+    for mask,eps,z0,z1,col in((B,4. if NEW else 2.2,0,.42,rim),(M,2.6 if NEW else 1.6,.42,.86,gold)):
         for p,hs in loops(mask,eps):
             V,T=ears(p,hs)
             for s in(1,-1): W=q(V,z1); W=W*[s,1,s]; flats.append((W@R.T+pos,np.stack([(V[:,0]+.5)/LW,(V[:,1]+.5)/LH],1),np.array(T)[:,::-1],np.array([0,0,s])@R.T))
@@ -125,13 +134,21 @@ def sign(pos,yaw):
     return pic,flats,walls
 def scene():
     parts=island(); [parts.extend(flower(*f)) for f in FLOWERS]
+    if NEW:
+        at=lambda x,z,up=0:np.array([x,ground(np.array(x),np.array(z))-.05+up,z])
+        parts+=body(cast3.cat,(256,256),'run',6,7.9,34,at(-8.7,2.1,.35),rate=1.4,keep=2.)
+        parts+=body(cast3.king,(256,256),'walk',8,10.2,-30,at(8.4,.9),rate=1.25,keep=5)
+        import scene3; parts+=body(scene3.gold,(256,256),GOLDA,0,2.9,62,at(.2,3.2,1.2),rate=1.2,keep=9)
+        CNT.append(('all bodies',parts)); S=np.array([-.5,3.75,-1.7]); yaw=-2; pic,flats,walls=sign(S,yaw); R=kit.rot(0,yaw,0)
+        for x in(-4.3,4.3): a=S+R@np.array([x,-1.0,-.0]); b=np.array([a[0],ground(a[0],a[2])-.25,a[2]]); parts.append(tube(b,a.copy(),.33,.30,wood,14,8,.8))
+        CNT.append(('walls',walls)); return parts,pic,flats,walls
     parts+=body(cast3.cat,(256,256),'win',20,11.6,20,np.array([-7.6,ground(np.array(-7.6),np.array(1.4))-.05,1.4]),rate=1.5,keep=2.)
     parts+=body(cast3.mouse,(128,128),None or MOUSE,0,3.3,-24,np.array([8.4,ground(np.array(8.4),np.array(2.6))-.03,2.6]),rate=1.4,keep=9)
     CNT.append(('all bodies',parts)); S=np.array([3.9,1.35,-.9]); yaw=-7; pic,flats,walls=sign(S,yaw); R=kit.rot(0,yaw,0)
     for x in(-5.2,5.2):
         a=S+R@np.array([x,-1.0,-.0]); b=np.array([a[0],ground(a[0],a[2])-.25,a[2]]); top=a.copy(); parts.append(tube(b,top,.33,.30,wood,14,8,.8))
     CNT.append(('walls',walls)); return parts,pic,flats,walls
-MOUSE='idle'; CNT=[]
+MOUSE='idle'; GOLDA='swim'; CNT=[]
 # ---- one picture for everything, with the light painted in
 SUN=kit.norm(np.array([-.42,.78,.62]))
 def shade(T,P,N,lit=1.):
@@ -177,7 +194,7 @@ def tiles565(im):
     h,w=im.shape[:2]; y,x=np.mgrid[0:h,0:w]; d=np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])[y%4,x%4]/16+.03; q=lambda c,n:np.clip(np.floor(c*n+d),0,n).astype(int); v=q(im[...,0],31)<<11|q(im[...,1],63)<<5|q(im[...,2],31)
     i=((y>>3)*(w>>3)+(x>>3)<<6)+((x&1)|(y&1)<<1|(x&2)<<1|(y&2)<<2|(x&4)<<2|(y&4)<<3); o=np.zeros(h*w,'<u2'); o[i.ravel()]=v.ravel(); return o.tobytes()
 def tune():
-    r=22050; out=subprocess.run(['ffmpeg','-loglevel','error','-i',os.path.join(H,'../3d/romfs/title.ogg'),'-t','2.85','-af','afade=t=in:d=0.02,afade=t=out:st=2.0:d=0.85,volume=0.9','-ac','2','-ar',str(r),'-f','s16le','-'],stdout=subprocess.PIPE,check=True).stdout; return cgfx.cwav(np.frombuffer(out,'<i2').reshape(-1,2),r)
+    r=22050; out=subprocess.run(['ffmpeg','-loglevel','error','-i',os.path.join(H,'../new/romfs/title.ogg' if NEW else '../3d/romfs/title.ogg'),'-t','2.85','-af','afade=t=in:d=0.02,afade=t=out:st=2.0:d=0.85,volume=0.9','-ac','2','-ar',str(r),'-f','s16le','-'],stdout=subprocess.PIPE,check=True).stdout; return cgfx.cwav(np.frombuffer(out,'<i2').reshape(-1,2),r)
 def look(V,F,im,yaw,w=800,h=480,pitch=0,wire=0):
     """how it should look: 26 wide, 15.6 high, drawn as the console does it (faces seen from behind are left out)"""
     M=kit.rot(pitch,0,0)@kit.rot(0,yaw,0); P=V[:,:3]@M.T; k=w/26.; X=np.stack([w/2+P[:,0]*k*60/(60-P[:,2]),h/2-(P[:,1]+.3)*k*60/(60-P[:,2])],1); o=np.ones((h,w,3))*np.array([.90,.93,.97]); Z=np.full((h,w),-1e9)
