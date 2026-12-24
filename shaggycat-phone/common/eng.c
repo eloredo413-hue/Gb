@@ -67,7 +67,11 @@ static void furry(Gm *g, const char *n) { static const struct { const char *n; f
 #else
 static void furry(Gm *g, const char *n) { (void)g; (void)n; }
 #endif
-const Model *e_mdl(const char *n) { int z; Model *m = e_file(n, &z); if (!m) { e_missing++; return 0; } for (int i = 0; i < 256; i++) if (!gm[i].m) { gm[i].m = m; gm[i].size = z; static const char *const TWO[] = { "frog.", "fish.", "gold.", "spring", "aquarium", "bigtable" }; gm[i].two = 0; for (int j = 0; j < 6; j++) if (!strncmp(n, TWO[j], strlen(TWO[j]))) gm[i].two = F_TWO;      /* thin or hollow: both sides are drawn */ furry(gm + i, n); upm(gm + i); return m; } free(m); return 0; }
+const Model *e_mdl(const char *n) { int z; Model *m = e_file(n, &z); if (!m) { e_missing++; return 0; } for (int i = 0; i < 256; i++) if (!gm[i].m) { gm[i].m = m; gm[i].size = z; static const char *const TWO[] = { "frog.", "fish.", "gold.", "spring", "aquarium", "bigtable",
+#ifdef MODERN
+        "tree", "bush", "pine", "palm"
+#endif
+        }; gm[i].two = 0; for (int j = 0; j < (int)(sizeof TWO / sizeof *TWO); j++) if (!strncmp(n, TWO[j], strlen(TWO[j]))) gm[i].two = F_TWO;      /* thin or hollow: both sides are drawn */ furry(gm + i, n); upm(gm + i); return m; } free(m); return 0; }
 void e_mdlfree(const Model *m) { Gm *g = m ? find(m) : 0; if (!g) return; flushed(); glDeleteBuffers(1, &g->vb); glDeleteBuffers(1, &g->ib); if (g->cb) glDeleteBuffers(1, &g->cb); g->cb = 0; g->m = 0; free((void *)m); }
 typedef struct { GLuint vb, ib; Wv *v; u16 *ix; int nv, ni; } Mesh; static Mesh ms[128];
 static void upg(Mesh *g) { glGenBuffers(1, &g->vb); glBindBuffer(GL_ARRAY_BUFFER, g->vb); glBufferData(GL_ARRAY_BUFFER, g->nv * sizeof(Wv), g->v, GL_STATIC_DRAW); glGenBuffers(1, &g->ib); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ib); glBufferData(GL_ELEMENT_ARRAY_BUFFER, g->ni * 2, g->ix, GL_STATIC_DRAW); }

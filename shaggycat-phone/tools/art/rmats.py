@@ -236,9 +236,22 @@ def stain():
 def goo():
     w=wave4(51,4,1.2); g=G('goom'); q=g.noise(1.2,7,.6,None,1.5); c=g.mix((.32,.62,.05),(.12,.36,.02),g.map(q,.38,.62)); c=g.mix(c,(.62,.85,.16),g.map(g.noise(1.7,3,.5,None,1.),.56,.66,0,.8)); g.set(col=c,rough=.05,spec=.6,nor=g.bump(q,.5,.12)); MATS['goom',]=g.m; sheet(lambda x,y:-.10+.05*w(x,y),g.m,n=300); r=R_(5)
     for _ in range(26): x,y,s=r.uniform(0,4),r.uniform(0,4),r.uniform(.03,.13); [ball((X,Y,-.10),(s,s,s*.8),g.m,24) for X,Y in per([(x,y)])]
+def tufts():
+    """eight tufts of grass side by side, half a block wide each, some with flowers: they stand on the lawns"""
+    r=np.random.RandomState(3); m=[leafmat(f'tf{i}',a,b,.35,.5) for i,(a,b) in enumerate((((.36,.50,.12),(.17,.29,.05)),((.46,.58,.17),(.22,.34,.07)),((.28,.42,.09),(.13,.24,.04))))]
+    for c in range(8):
+        for i in range(74 if c<5 else 52):
+            u=r.normal(0,.20); u=np.clip(u,-.40,.40); x0=c+.5+u*.62; h=r.uniform(.42,.93)*(1-.55*abs(u)); lean=u*.75+r.normal(0,.10); cur=r.normal(0,.10)+u*.25; w=r.uniform(.013,.022); z=r.uniform(-.25,.25); V=[];F=[]; n=9; tw=r.uniform(-.5,.5)
+            for k in range(n): t=k/(n-1); x=x0+lean*h*t+cur*t*t; y=h*(t-.13*t*t*abs(lean)*2)-.02; q=w*(1-t**2.2)+.0012; x=np.clip(x,c+.02,c+.98); V+=[(x-q,y,z+tw*q),(x,y,z+.35*q),(x+q,y,z-tw*q)]
+            for k in range(n-1): a=k*3; F+=[(a,a+1,a+4,a+3),(a+1,a+2,a+5,a+4)]
+            obj('tb',V,F,m[r.randint(3)])
+        if c>4:
+            for j in range(3 if c<7 else 2):
+                x=c+.5+(-.24,.03,.25)[j]*(1 if c<7 else 1.1)+r.uniform(-.03,.03); y=(.62,.80,.55)[j]+r.uniform(-.05,.05); tube([(c+.5+(x-c-.5)*.35,-.02,.1),((x+c+.5)/2,y*.55,.22),(x,y,.27)],.010,m[2],6); bloom_(x,y,.16,('f6f6f0','f4c838','e0506c')[c-5],.62,0)
 NAMES=dict(stone=stone_)
 WHOLE='banner books cabinet door panel win winv wins stain toy check rug paper tile wtile gold metal bricks castle sandb top2 stripe curtain clothb clothg clothr stone blocks cave roofr roofb roofg'.split()      # these repeat by themselves; the others are laid over their own beginning
 if __name__=='__main__':
     import time; RT.OUTD[0]=sys.argv[1]; RT.KK[0]=int(sys.argv[2]); os.makedirs(sys.argv[1],exist_ok=True)
     for j in sys.argv[3:]:
+        if j=='tufts': t0=time.time(); start(1); tufts(); bpy.context.view_layer.update(); picture(0,0,128,16,'tufts',0,0); print(j,round(time.time()-t0,1),'s',flush=True); continue
         t0=time.time(); start(1); (NAMES.get(j) or globals()[j])(); bpy.context.view_layer.update(); P_(j,0 if j in WHOLE else 8); print(j,round(time.time()-t0,1),'s',flush=True)
