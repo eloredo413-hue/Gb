@@ -26,7 +26,7 @@ def enc816(a):
     for x in range(0,a.shape[1],8):
         for y in range(0,a.shape[0],8): o+=enc(a[y:y+8,x:x+8])
     return o
-cat=[outline(spr(s)) for s in art.CAT.values()]; COMMON=['cheese','milk','life','puff1','puff2','fishy']; foes=[outline(spr(art.FOES[n])) for n in COMMON]
+cat=[outline(spr(s)) for s in art.CAT.values()]; COMMON=['cheese','milk','life','puff1','puff2','fishy','bits']; foes=[outline(spr(art.FOES[n])) for n in COMMON]; foes[-1][:,8:]=spr(art.FOES['bits'])[:,8:]
 emit(2,'CATS',sum((enc816(a) for a in cat),[])); emit(2,'FOES',sum((enc816(a) for a in foes),[]))
 # the animals of a stage are loaded with it: numbers as in E_, and 10 is the ferry
 mv=np.zeros((16,32),int); mv[0,1:31]=3; mv[1:7,0]=mv[1:7,31]=3; mv[1:7,1:31]=2; mv[1,1:31]=1; mv[2,1:31]=1; mv[7,1:31]=3
@@ -62,9 +62,9 @@ NF=len(fnt); emit(2,'FONTT',sum((enc(t) for t in fnt),[])); base=1+len(art.FONT)
 for i,n in enumerate(('HEART','NOHEART','FISH','CLOCK','FACE','BLACK')): hdr.append(f'#define C_{n} {base+i}\n')
 hdr.append('#define FONTSTR "'+art.FONT+'"\n#define NFONT %d\n'%NF)
 # ---------------------------------------------------------------- scenery, 16 x 16 blocks
-FUNC=['empty','top','inner','block','plank','crate','box','milk','used','fish','spikes','spring','crumb','bell','bk1','bk2','life']
+FUNC=['empty','top','inner','block','plank','crate','box','milk','used','fish','spikes','spring','crumb','bell','bk1','bk2','life','spring1','spring2']
 # what each does: 1 solid, 2 thin, 4 hurts, 8 fish, 16 breakable, 32 box, 64 bell, 128 goal
-KIND=dict(empty=0,top=1,inner=1,block=1,plank=2,crate=17,box=33,milk=33,used=1,fish=8,spikes=4,spring=1,crumb=2,bell=64,bk1=128,bk2=128,life=33)
+KIND=dict(empty=0,top=1,inner=1,block=1,plank=2,crate=17,box=33,milk=33,used=1,fish=8,spikes=4,spring=1,crumb=2,bell=64,bk1=128,bk2=128,life=33,spring1=1,spring2=1)
 CH={'.':'empty','#':'top','B':'block','=':'plank','C':'crate','?':'box','M':'milk','L':'life','f':'fish','^':'spikes','S':'spring','~':'crumb','K':'bell','G':'bk1','H':'bk2'}
 EN=dict(m=1,c=2,r=3,s=4,d=5,b=6,p=7,j=8,w=9,h=20,v=21)
 themes=[]
@@ -75,7 +75,7 @@ for n in('top','inner','plank','spikes'):
 FUNC+=['sea','deep']; KIND.update(sea=0,deep=0); SEA=NV; NV+=2
 for thm in range(6):
     th=BK_[thm]; e,D=BK.back(th); a,b=BK.ground(th); bk=BK.basket(); q=BK.pawbox()
-    B=[e,a,b,BK.block(th),BK.plank(th),BK.crate(),q,q,BK.used(),BK.FISH,BK.spikes(),BK.SPRING,BK.CRUMB,BK.bell(),bk[:,:16],bk[:,16:],q]
+    B=[e,a,b,BK.block(th),BK.plank(th),BK.crate(),q,q,BK.used(),BK.FISH,BK.spikes(),BK.spring(),BK.CRUMB,BK.bell(),bk[:,:16],bk[:,16:],q,BK.spring(3),BK.spring(6)]
     B+=[None]*(NV-len(B))
     for (n,l,r),k in VAR.items():
         f=FUNC[n]; B[k]=BK.cap(a if f=='top' else b,l,r) if f in('top','inner') else BK.plank(th,l,r) if f=='plank' else BK.spikes(l,r)
@@ -105,6 +105,8 @@ emit(2,'KINDS',[KIND[n] for n in FUNC])
 LV=[]
 for i,(th,names) in enumerate(levels.STAGES):
     r=levels.build(names); w=len(r[0]); g=np.zeros((8,w),int); en=[]
+    for x in range(1,w-1):                          # a spider hangs from stones, not from nowhere
+        if r[1][x]=='s' and r[0][x]=='.': r[0]=r[0][:x-1]+''.join('B' if q=='.' else q for q in r[0][x-1:x+2])+r[0][x+2:]
     for y in range(8):
         for x in range(w):
             c=r[y][x]
@@ -114,10 +116,11 @@ for i,(th,names) in enumerate(levels.STAGES):
             if th==3 and y>5 and c=='.': g[y,x]=SEA+y-6
     # decorations behind
     rr=random.Random(i+3); dec=themes[th][1]
-    def fits(x,y,ids): return x+len(ids)<w and all(0<=y+j<8 and g[y+j,x+k]==0 for k in range(len(ids)) for j in range(len(ids[0])))
+    def fits(x,y,ids): return x+len(ids)<w and all(0<=y+j<8 and g[y+j,x+k]==0 for k in range(len(ids)) for j in range(min(6-y if y<6 else 9,len(ids[0]))))
     def put(x,y,ids):
         for k in range(len(ids)):
-            for j in range(len(ids[0])): g[y+j,x+k]=ids[k][j]
+            for j in range(len(ids[0])):
+                if y+j<6 or g[y+j,x+k]==0: g[y+j,x+k]=ids[k][j]
     def floor(x): 
         return all(g[6,x+k]==1 for k in range(2)) if x+2<w else False
     if names!='boss':

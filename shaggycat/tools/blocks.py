@@ -34,25 +34,15 @@ def spikes(l=0,r=0):
     if l: t[13:,0]=3
     if r: t[13:,15]=3
     return t
-SPRING=A('''
-|                |
-|                |
-|                |
-|                |
-|                |
-|                |
-|                |
-| ############## |
-|#..............#|
-|#++++++++++++++#|
-| ############## |
-|   ##      ##   |
-|     ##  ##     |
-|       ##       |
-|   ##      ##   |
-| ############## |
-''')
-SPRING[12]=A('|    ##    ##    |')[0]; SPRING[13]=A('|      ####      |')[0]; SPRING[14]=A('|    ##    ##    |')[0]; SPRING[11]=A('|    ##    ##    |')[0]
+def spring(top=0):                            # a pad on a coil; top: how far it is pressed down
+    t=Z(); t[top,1:15]=3; t[top+1,0]=t[top+1,15]=t[top+2,0]=t[top+2,15]=3; t[top+1,1:15]=1; t[top+2,1:15]=2; t[top+3,1:15]=3
+    t[14,2:14]=3; t[15,1:15]=3; t[14,4:12]=2; a,b=top+4,14                   # the coil: a wire that winds to and fro
+    for y in range(a,b):
+        u=(y-a+.5)/(b-a)*2.5; k=abs(u*2%2-1)*2-1 if 0 else 1-2*abs(u%1*2-1); x=7.5+k*4.4
+        for q in range(16):
+            d=abs(q-x); w=2.0 if b-a>6 else 2.6
+            if d<w: t[y,q]=3 if d>w-1.1 else 1
+    return t
 FISH=A('''
 |                |
 |                |
@@ -290,10 +280,10 @@ STAR=A('''
 |                |
 ''')
 def town():
-    t=Z(0,32,32); t[5:,1:15]=1; t[3:5,3:6]=1; t[13:,15:31]=1; t[13:,15]=0
-    for y in range(8,29,6):
+    t=Z(0,64,32); t[5:,1:15]=1; t[3:5,3:6]=1; t[13:,15:31]=1; t[13:,15]=0    # the lower half shows where there is no roof in front
+    for y in range(8,64,6):
         for x in(4,9): t[y:y+3,x:x+3]=0
-    for y in range(16,29,6):
+    for y in range(20,64,6):
         for x in(18,22,26): t[y:y+3,x:x+2]=0
     return t
 def pipe():                                   # from the ceiling to the floor

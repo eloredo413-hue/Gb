@@ -142,14 +142,25 @@ void hurt(void) {
     if (inv || dead) return;
     hearts--; hudnew = 1; sfx(S_HURT);
     if (!hearts) { dead = 1; return; }
-    inv = 100; vy = -36; vx = face ? 18 : -18;
+    inv = 100; vy = -44; vx = face ? 18 : -18;
 }
-static u8 reached;
+static u8 reached, boing, spx, spy;
+static u8 sink(void) { return boing > 19 || boing == 15 ? 3 : boing > 15 ? 6 : 0; }      // how far the pad is down, under the cat
+static void springy(void) {
+    u8 v;
+    switch (boing) { case 21: case 15: case 10: v = B_SPRING1; break; case 19: v = B_SPRING2; break; case 14: case 6: v = B_SPRING; break; default: return; }
+    put(spx, spy, v);
+}
 static void cat(void) {
     u8 k, k2, e, lim; s16 oy; u16 nx; Mover *m;
     if (ride) { m = &mov[ride - 1]; py = ((s16)m->y - 16) << 4; if (m->t == 20 && m->n && m->n < 201) px += m->d << 4; }     // carried, but not while it rests
     if (down & J_A) buffer = 6; else if (buffer) buffer--;
     if (inv) inv--;
+    if (boing) {                                                 // the pad gives way, then shoots the cat up, and trembles a little
+        boing--; springy();
+        if (boing > 14) return;
+        if (boing == 14) { vy = -88; sprung = 1; ground = coyote = 0; sfx(S_SPRING); }
+    }
     // left and right: B runs, and swipes when it is pressed
     lim = keys & J_B ? 32 : 20;
     if (inv < 84) {
@@ -194,7 +205,7 @@ static void cat(void) {
             Y &= 0xfff0; py = Y << 4; vy = 0; ground = 1; coyote = 5; sprung = 0;
             if (Y >= 0 && Y < 112) {
                 e = *cellp(X + 7, (u8)Y + 16);
-                if (e == B_SPRING) { vy = -88; sprung = 1; ground = coyote = 0; sfx(S_SPRING); }
+                if (e >= B_SPRING1 && e <= B_SPRING2 || e == B_SPRING) { spx = (X + 7) >> 4; spy = ((u8)Y >> 4) + 1; boing = 22; buffer = 0; }
                 else if (e == B_CRUMB) {
                     nx = (X + 7) >> 4;
                     for (k = 0; k < 4; k++) if (crt[k] && crx[k] == (u8)nx) break;
@@ -225,13 +236,14 @@ static void cat(void) {
 }
 static void draw_cat(void) {
     u8 f;
+    if (swipe || !ground || inv > 84) still = 0;
+    if (inv > 84 || (inv > 60 && !ground)) { spr(X, Y, F_HURT << 2, face ? S_FLIPX : 0); return; }
     if (inv & 4) return;
-    if (inv > 84) f = F_HURT;
-    else if (swipe > 5) f = F_SWIPE;
+    if (swipe > 5) f = F_SWIPE;
     else if (!ground) f = vy < -22 ? F_JUMP : vy < 22 ? F_TOP : F_FALL;
     else if (vx) { anim += vx > 20 || vx < -20 ? 3 : 2; f = anim & 16 ? (anim & 32 ? F_WALK2 : F_WALK1) : (anim & 32 ? F_WALK1 : F_STAND); still = 0; }
     else { if (still < 200) still++; f = still > 100 ? F_SIT : F_STAND; }
-    spr(X, Y, f << 2, face ? S_FLIPX : 0);
+    spr(X, Y + sink(), f << 2, face ? S_FLIPX : 0);
 }
 
 // ------------------------------------------------------------------ playing a stage
@@ -263,7 +275,7 @@ static void begin(void) {                                        // put the cat 
     next = list; while (*next != 255 && *next < x) next += 3;
     if (check) for (i = 0; i < 8; i++) if (map[((u16)check << 3) + i] == B_BELL) map[((u16)check << 3) + i] = B_EMPTY;
     x <<= 8; px = x; py = 80 << 4; vx = vy = 0; X = px >> 4; Y = 80;
-    hearts = 3; inv = 0; face = 0; swipe = still = anim = dead = won = sprung = buffer = 0; ground = coyote = 1;
+    hearts = 3; inv = 0; face = boing = 0; swipe = still = anim = dead = won = sprung = buffer = 0; ground = coyote = 1;
     timer = 300; tsub = 0;
     end = (((u16)width << 4) - 16) << 4;
     khp = stage == BOSS ? 8 : 0; kx = 116; ky = 64 << 4; kt = 90; kinv = kjump = 0; kd = -1;
@@ -314,7 +326,7 @@ static u8 play(void) {                                           // 1 won, 0 los
     }
     if (dead) {
         music(M_NONE); hearts = 0; hud(); sfx(S_HURT); wait(20);
-        if (dead == 1) { vy = -64; while (Y < 140) { frame(); vy += 4; py += vy; Y = py >> 4; on = 0; spr(X, Y, F_HURT << 2, tick & 8 ? S_FLIPX : 0); hide(on); } }
+        if (dead == 1) { vy = -64; while (Y < 140) { frame(); vy += 4; py += vy; Y = py >> 4; on = 0; spr(X, Y, F_HURT << 2, (face ? S_FLIPX : 0) | (vy > 0 ? S_FLIPY : 0)); hide(on); } }
         wait(50); fade_out(); return 0;
     }
     music(M_CLEAR);

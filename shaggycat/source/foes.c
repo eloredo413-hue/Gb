@@ -14,9 +14,19 @@ void movers(void) BANKED {                                       // n counts the
         else { m->n++; if (m->t == 20) m->x += m->d; else m->y += m->d; }
     }
 }
+#define STAR T_BITS, 0
+#define THREAD T_BITS + 2, S_PRIORITY
+static void bit(u16 wx, u8 y, u8 t, u8 prop) {                   // something small, 8 x 16
+    s16 x = wx - cam; OAM_item_t *o;
+    if (x < -7 || x > 159 || on > 39) return;
+    o = &shadow_OAM[on++]; o->y = y + 16; o->x = (u8)x + 8; o->tile = t; o->prop = prop;
+}
 static u8 solidfor(Ent *e) {                                     // must a walker turn round?
     u16 x = e->d < 0 ? e->x : e->x + 15;
     return (kind(x, e->y + 8) & SOLID) || !(kind(x, (s16)e->y + 16) & (SOLID | THIN));
+}
+static void thrown(Ent *e) {                                     // a dog that was hit flies off, lands on its back, sees stars, and gets up angry. st: 2 on its back, 3 angry, from 100 its speed + 150
+    e->st = 104; e->tm = 0; e->d = X < e->x ? -1 : 1;
 }
 void entities(void) BANKED {
     u8 i, t, f, dy, hit; s16 dx; Ent *e = ent;
@@ -57,9 +67,20 @@ void entities(void) BANKED {
                 if (e->st == 0) { f = 0; if (dx < 40 && dx > -40) { e->st = 1; e->hp = 1; } }
                 else if (e->st == 1) { e->y += 2; if (e->y > 74) e->st = 2; }
                 else if (e->tm & 1) { if (--e->y < 18) e->st = 0; }
+                for (dy = e->y - 16; dy < 128 && dy; dy -= dy > 15 ? 16 : dy) bit(e->x + 7, dy, THREAD);
                 break;
             case E_DOG:
-                if (!e->st) { f = 0; e->d = dx > 0 ? -1 : 1; if (dx < 72 && dx > -72 && (u8)(e->y - (u8)Y + 24) < 48) { e->st = 1; e->tm = 0; } }
+                if (e->st > 99) {
+                    if (e->st < 220) e->st += 3;
+                    dy = e->y; e->y += (s8)(e->st - 150) >> 4;
+                    if (e->x > 2 && !(kind(e->d > 0 ? e->x : e->x + 15, e->y + 8) & SOLID)) e->x -= e->d;
+                    if (e->st > 150 && ((kind(e->x + 4, (s16)e->y + 16) | kind(e->x + 11, (s16)e->y + 16)) & (SOLID | THIN)) && ((u8)(dy + 15) >> 4) < ((u8)(e->y + 16) >> 4)) { e->y &= 0xf0; e->st = 2; e->tm = 0; sfx(S_BUMP); }
+                    else if (e->y > 124) { e->t = 0; continue; }
+                } else if (e->st == 2) {                               // two stars go round
+                    dy = (e->tm >> 1) & 15; bit(e->x + dy - 3, e->y - 9, STAR); bit(e->x + 13 - dy, e->y - 7, STAR);
+                    if (e->tm > 110) { e->st = 3; e->tm = 0; e->d = dx > 0 ? -1 : 1; }
+                } else if (e->st == 3) { if (e->tm > 100 || solidfor(e)) e->st = 0; else if (e->tm > 10) e->x += e->d << 1; }
+                else if (!e->st) { f = 0; e->d = dx > 0 ? -1 : 1; if (dx < 72 && dx > -72 && (u8)(e->y - (u8)Y + 24) < 48) { e->st = 1; e->tm = 0; } }
                 else if (e->tm > 14) { if (e->tm < 90) { if (solidfor(e)) { e->st = 0; } else { e->x += e->d; if (!(e->tm & 3)) e->x += e->d; } } else e->st = 0; }
                 break;
             case E_MILK: case E_LIFE:                                  // up out of the box, over its edge, down to the cat
@@ -73,16 +94,16 @@ void entities(void) BANKED {
             case E_POP: f = 0; e->y--; if (e->tm > 16) { e->t = 0; continue; } break;
             case E_CHEESE: f = 0; e->x += e->d; e->x += e->d; if (e->st < 40) e->st += 2; if (e->tm < 14) e->y -= 2; else e->y += 2; if (e->y > 82) { e->t = E_PUFF; e->tm = 0; continue; } break;
         }
-        spr(e->x, e->y, tile[t] + f, f == 8 ? S_FLIPY : e->d > 0 && t < E_MILK ? S_FLIPX : 0);
+        spr(e->x, e->y, tile[t] + f, f == 8 || (t == E_DOG && (e->st == 2 || e->st > 99)) ? S_FLIPY : e->d > 0 && t < E_MILK ? S_FLIPX : 0);
         if (t == E_PUFF || t == E_POP) continue;
         // the cat's paw
         dx = e->x - X; dy = e->y - (u8)Y + 16;
         if (t < E_MILK || t == E_CHEESE) {
             if (swipe > 5 && dy > 3 && dy < 29 && (face ? dx < 2 && dx > -26 : dx > -2 && dx < 26)) {
-                if (!e->st || t != E_DOG || !(e->hp & 128)) {
+                if (e->st < 100 || t != E_DOG) {
                     e->hp--;
                     if (!e->hp || t == E_CHEESE) { e->t = E_PUFF; e->tm = 0; earn(t == E_DOG ? 10 : 5); }
-                    else { e->x += face ? -12 : 12; e->st = 0; }
+                    else thrown(e);
                     sfx(S_HIT); swipe = 5;
                 }
                 continue;
@@ -91,13 +112,14 @@ void entities(void) BANKED {
         if (dx > 11 || dx < -11 || dy < 4 || dy > 28 || dead) continue;
         if (t == E_MILK) { if (e->tm < 16) continue; if (hearts < 3) hearts++; else earn(20); earn(5); sfx(S_POWER); e->t = 0; continue; }
         if (t == E_LIFE) { if (e->tm < 16) continue; if (lives < 9) lives++; hudnew = 1; sfx(S_LIFE); e->t = 0; continue; }
+        if (t == E_DOG && e->st > 99) continue;
         hit = vy > 0 && dy > 20;                                 // paws first
         if (hit && t != E_CHEESE) {
             vy = keys & J_A ? -58 : -40; sprung = 0; ground = 0;
             if (t == E_ROBO) { sfx(S_CLANK); continue; }         // tin does not mind
-            if (!--e->hp) { e->t = E_PUFF; e->tm = 0; earn(t == E_DOG ? 10 : 5); } else e->st = 0;
+            if (!--e->hp) { e->t = E_PUFF; e->tm = 0; earn(t == E_DOG ? 10 : 5); } else thrown(e);
             sfx(S_HIT);
-        } else hurt();
+        } else if (t != E_DOG || e->st != 2) hurt();
     }
 }
 

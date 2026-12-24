@@ -13,7 +13,7 @@ typedef uint8_t u8; typedef int8_t s8; typedef uint16_t u16; typedef int16_t s16
 #define BELL 64
 #define GOAL 128
 #define BOSS (NSTAGE - 1)
-enum { B_EMPTY, B_TOP, B_INNER, B_BLOCK, B_PLANK, B_CRATE, B_BOX, B_MILK, B_USED, B_FISH, B_SPIKES, B_SPRING, B_CRUMB, B_BELL, B_BK1, B_BK2, B_LIFE };
+enum { B_EMPTY, B_TOP, B_INNER, B_BLOCK, B_PLANK, B_CRATE, B_BOX, B_MILK, B_USED, B_FISH, B_SPIKES, B_SPRING, B_CRUMB, B_BELL, B_BK1, B_BK2, B_LIFE, B_SPRING1, B_SPRING2 };
 enum { E_NONE, E_MOUSE, E_CROW, E_ROBO, E_SPID, E_DOG, E_CRAB, E_JUMP, E_FROG, E_BAT, E_MILK, E_LIFE, E_PUFF, E_CHEESE, E_POP };
 #define FERRY 10                                                 // its place in ZOO and tile[]
 typedef struct { u8 t; u16 x; u8 y; s8 d; u8 tm, st, hp; } Ent;
