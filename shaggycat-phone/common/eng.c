@@ -66,7 +66,7 @@ void e_meshfree(int i) { if (i < 0 || !ms[i].v) return; Mesh *g = ms + i; glDele
 #define NBF (NBONE * 3 * 120)
 typedef struct { float x, y, z, w; } F4; typedef struct { F4 sun, sunc, fil, filc, sky, gnd; } Lamp;
 typedef struct { u8 type, pass, alpha, lamp, fog, nb; u16 fl; s16 tex, tex2, h; int first, n; const F4 *b; float gloss, o[3], s[3], u[4]; } Cmd;      // type 0: flat shapes, 1: ground, 2: model. h: which mesh or model
-static Cmd cmd[NCMD]; static int ncmd; static Wv dv[NDV]; static int ndv; static F4 bf[NBF]; static int nbf; static Lamp lamps[200]; static int nlamp; static struct { float r, g, b, a0, a1, m; } fogs[8]; static int nfog, fogon, npol;
+static Cmd cmd[NCMD]; static int ncmd; static Wv dv[NDV]; static int ndv; static F4 bf[NBF]; static int nbf; static Lamp lamps[640]; static int nlamp; static struct { float r, g, b, a0, a1, m; } fogs[8]; static int nfog, fogon, npol;
 static float tint_[3] = { 1, 1, 1 }; void e_tint(u32 c) { for (int i = 0; i < 3; i++) tint_[i] = (c >> (16 - 8 * i) & 255) / 255.f; }
 static struct { int al, fl; } pol; static V3 eye; static float tanx_, tany_, znear, zfar, camR[9], shx, shy, gloss_; static u32 clearc;
 static struct { float d[2][3], c[2][3], dif[3], amb[3], rim, shade; } L_; static int lampnew = 1;
@@ -78,7 +78,7 @@ void e_soft(u32 key, u32 fill) { e_light(0, 1700, -3000, -2300, key); e_light(1,
 void e_shine(int rim, int shade) { L_.rim = qf(rim); L_.shade = qf(shade); lampnew = 1; }
 void e_gloss(float g) { gloss_ = g; }      // whole numbers on top: an edge of light, so that a dark one stands out from a dark place
 static int lamp(void) {
-    if (!lampnew && nlamp) return nlamp - 1; if (nlamp >= 200) return 199; lampnew = 0; Lamp *q = lamps + nlamp; float *k = L_.c[0], *f = L_.c[1], *d = L_.dif, *a = L_.amb, s = L_.shade; q->sun = fv(L_.d[0][0], L_.d[0][1], L_.d[0][2], 0); q->fil = fv(L_.d[1][0], L_.d[1][1], L_.d[1][2], 0); q->sunc = fv(k[0] * d[0] * .74f * s, k[1] * d[1] * .72f * s, k[2] * d[2] * .68f * s, 0); q->filc = fv(f[0] * .6f, f[1] * .6f, f[2] * .6f, 0);
+    if (!lampnew && nlamp) return nlamp - 1; if (nlamp >= 640) return 639; lampnew = 0; Lamp *q = lamps + nlamp; float *k = L_.c[0], *f = L_.c[1], *d = L_.dif, *a = L_.amb, s = L_.shade; q->sun = fv(L_.d[0][0], L_.d[0][1], L_.d[0][2], 0); q->fil = fv(L_.d[1][0], L_.d[1][1], L_.d[1][2], 0); q->sunc = fv(k[0] * d[0] * .74f * s, k[1] * d[1] * .72f * s, k[2] * d[2] * .68f * s, 0); q->filc = fv(f[0] * .6f, f[1] * .6f, f[2] * .6f, 0);
     q->sky = fv(k[0] * a[0] * .52f, k[1] * a[1] * .55f, k[2] * a[2] * .62f, L_.rim); q->gnd = fv(k[0] * a[0] * .36f, k[1] * a[1] * .33f, k[2] * a[2] * .34f, 0); return nlamp++;
 }
 void e_fog(u32 rgb, int start, int end, int max) { fogon = end > 0; if (!fogon || nfog >= 8) { fogon = 0; return; } fogs[nfog].r = (rgb >> 16 & 255) / 255.f; fogs[nfog].g = (rgb >> 8 & 255) / 255.f; fogs[nfog].b = (rgb & 255) / 255.f; fogs[nfog].a0 = qf(start); fogs[nfog].a1 = 1 / MAX(.01f, qf(end) - qf(start)); fogs[nfog++].m = max / 127.f; clearc = rgb; }
@@ -150,7 +150,7 @@ static void toview(V3 p, V3 *o) { const int *r = camrot.m; p.x -= eye.x; p.y -= 
 int e_zcut = -0x40000000;      // nothing beyond this line is drawn: a hall that lies behind a hill
 int e_seen(V3 p, int r) { if (p.z < e_zcut) return 0; V3 q; toview(p, &q); int z = -q.z; if (z < -r || z > cam.far + r) return 0; int tw = mulq(cam.tanv, e_wide), hx = mulq(z, tw) + r + (r >> 1), hy = mulq(z, cam.tanv) + r + (r >> 1); q.x -= mulq(z, mulq(cam.shiftx, tw)); q.y -= mulq(z, mulq(cam.shifty, cam.tanv)); if (ABS(q.x) > hx || ABS(q.y) > hy) return 0; return MAX(z, 1); }
 void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int al, int id) {
-    (void)id; if (al < 1) return; pol.al = MIN(al, 31); pol.fl = (pol.fl & (F_ADD | F_NOZ | F_BACK)) | F_FLAT | F_TWO; float c = qf(cosq(rot)), s = qf(sinq(rot)), W = qf(w) / 2, H = qf(h) / 2, *r = camR; float X[3] = { qf(p.x - eye.x), qf(p.y - eye.y), qf(p.z - eye.z) }, a[3], b[3]; if (-(X[0] * r[2] + X[1] * r[5] + X[2] * r[8]) < znear) return;
+    (void)id; if (al < 1) return; pol.al = MIN(al, 31); pol.fl = (pol.fl & (F_ADD | F_BACK)) | F_NOZ | F_FLAT | F_TWO; float c = qf(cosq(rot)), s = qf(sinq(rot)), W = qf(w) / 2, H = qf(h) / 2, *r = camR; float X[3] = { qf(p.x - eye.x), qf(p.y - eye.y), qf(p.z - eye.z) }, a[3], b[3]; if (-(X[0] * r[2] + X[1] * r[5] + X[2] * r[8]) < znear) return;
     for (int i = 0; i < 3; i++) { float R = r[i * 3], U = r[i * 3 + 1]; a[i] = (R * c + U * s) * W; b[i] = (U * c - R * s) * H; } u32 k = (col >> 16 & 255) | (col & 0xff00) | (col & 255) << 16 | 0xff000000; float S = bound >= 0 ? tex[bound].w : 1, T = bound >= 0 ? tex[bound].h : 1, s0 = u0 / S, s1 = u1 / S, t0 = 1 - v0 / T, t1 = 1 - v1 / T; Wv *o = room(6); if (!o) return;
     #define Q(sx, sy, S_, T_) (Wv){ X[0] + sx a[0] + sy b[0], X[1] + sx a[1] + sy b[1], X[2] + sx a[2] + sy b[2], S_, T_, 0, 0, k }
     Wv q[4] = { Q(-, -, s0, t1), Q(+, -, s1, t1), Q(+, +, s1, t0), Q(-, +, s0, t0) }; o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; o[3] = q[0]; o[4] = q[2]; o[5] = q[3];
@@ -177,14 +177,14 @@ static const char VS[] =
 static const char FS[] =
 "precision mediump float; varying vec2 vt, vl; varying vec4 vc; varying vec3 vn, ve; varying vec4 vs; varying float vf;\n"
 "uniform sampler2D s0, s1, s2, sh; uniform vec4 T; uniform vec3 sun, sunc, fil, filc, gnd, fogc; uniform vec4 sky; uniform vec3 fog; uniform float gloss, dark; uniform vec2 time;\n"
-"float shade() {\n#ifdef SHADOW\n vec4 q = texture2D(sh, vs.xy); float d = q.g / max(q.r, .01); \n#ifdef MODEL\n d += .014;\n#endif\n return 1. - q.r * step(d, vs.z) * dark;\n#else\n return 1.;\n#endif\n}\n"
+"float shade() {\n#ifdef SHADOW\n vec4 q = texture2D(sh, vs.xy); float d = vs.z * q.r - q.g + .008; \n#ifdef MODEL\n d -= .014 * q.r + .004;\n#endif\n vec2 k = abs(vs.xy - .5); return 1. - q.r * clamp(d * 128., 0., 1.) * dark * clamp((.5 - max(k.x, k.y)) * 16., 0., 1.);\n#else\n return 1.;\n#endif\n}\n"
 "void main() {\n#ifdef THROW\n gl_FragColor = vec4(1., vs.z, 0., 1.);\n#elif defined(BLUR)\n gl_FragColor = texture2D(s0, vt) * .28 + (texture2D(s0, vt + time) + texture2D(s0, vt - time)) * .22 + (texture2D(s0, vt + time * 2.1) + texture2D(s0, vt - time * 2.1)) * .14;\n#else\n"
 "#ifdef WAVE\n vec2 u = vt + vec2(sin(vt.y * 9. + time.x), cos(vt.x * 7. + time.x * 1.3)) * .012;\n#else\n vec2 u = vt;\n#endif\n"
 "#ifdef TEX\n vec4 c = texture2D(s0, u);\n#ifdef ALPHA\n c.a = texture2D(s1, u).g;\n#endif\n#else\n vec4 c = vec4(1.);\n#endif\n"
 "#ifdef CUT\n if (c.a < .42) discard;\n#endif\n"
 "#ifdef MODEL\n vec3 n = normalize(vn), e = normalize(ve); float ao = vc.x, q = shade(); vec3 l = mix(gnd, sky.rgb, n.y * .5 + .5) * ao; float d = max(0., dot(sun, n) * .75 + .25) * (.5 + .5 * ao) * q; l += d * sunc + max(0., dot(fil, n)) * filc; float r = 1. - max(0., dot(e, n)); r *= r; float r2 = r; r *= r; l += r * sky.w * ao * sky.rgb;\n"
 " vec3 o = c.rgb * T.rgb * l; if (gloss > 0.) { vec3 m = normalize(sun + e); float g = max(0., dot(m, n)); g *= g; g *= g; g *= g; g *= g; g *= g; float f = fract(gloss); o += f * q * (g * .9 + r * .35) * sunc + r2 * (gloss - f) * .1 * (n.y * .4 + .6) * sunc; }\n vec4 o4 = vec4(o, c.a * T.a);\n"
-"#else\n vec4 o4 = c * vc * T;\n#ifdef LIGHT\n o4.rgb *= texture2D(s2, vl).rgb * 2.;\n#endif\n#ifdef SHADOW\n float q = shade(); o4.rgb *= mix(vec3(.42, .40, .62), vec3(1.), q);\n#endif\n#endif\n"
+"#else\n vec4 o4 = c * vc * T;\n#ifdef LIGHT\n vec3 k = texture2D(s2, vl).rgb * 2.; o4.rgb *= k; vec3 h = max(o4.rgb - .68, 0.); o4.rgb = min(o4.rgb, .68) + h / (1. + h * 2.1);\n#endif\n#ifdef SHADOW\n float q = shade();\n#ifdef LIGHT\n q = mix(1., q, clamp((k.g - .50) * 2.4, 0., 1.));\n#endif\n o4.rgb *= mix(vec3(.42, .40, .62), vec3(1.), q);\n#endif\n#endif\n"
 "#ifdef FOG\n o4.rgb = mix(o4.rgb, fogc, clamp((vf - fog.x) * fog.y, 0., 1.) * fog.z);\n#endif\n gl_FragColor = o4;\n#endif\n}\n";
 static GLuint piece(GLenum k, const char *a, const char *b) { const char *s[2] = { a, b }; GLuint g = glCreateShader(k); glShaderSource(g, 2, s, 0); glCompileShader(g); GLint ok; glGetShaderiv(g, GL_COMPILE_STATUS, &ok); if (!ok) { char l[1500]; glGetShaderInfoLog(g, sizeof l, 0, l); SAY("shader: %s\n%s\n", l, a); } return g; }
 static Prog *use(int key) {

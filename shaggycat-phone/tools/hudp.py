@@ -26,8 +26,8 @@ def icons(out):
     for i,q in enumerate(o): S[i//4*128:i//4*128+128,i%4*128:i%4*128+128]=hud.rim(q,3.2)
     i=edt(S[...,3]<=0,return_distances=False,return_indices=True); c=S[i[0],i[1],:3]; phone.tex(out,np.concatenate([c,S[...,3:]],-1)*255,128,128,'rgba'); return S
 def buttons(out):
-    """cells of 256 dots: 0 a glass button (white: it is tinted), 1 an arrow, 2 jump, 3 a paw, 5 a knob, 6 A, 7 B, 4 pause"""
-    S=np.zeros((512,1024,4)); S[...,:3]=1; y,x=(np.mgrid[0:256,0:256]+.5)/128-1; r=np.hypot(x,y); aa=lambda d:np.clip(d*128+.5,0,1)
+    """cells of 256 dots: 0 a glass button (white: it is tinted), 1 an arrow, 2 jump, 3 a paw, 5 a knob, 6 A, 7 B, 4 pause, 8 down with a bang, 9 a map"""
+    S=np.zeros((1024,1024,4)); S[...,:3]=1; y,x=(np.mgrid[0:256,0:256]+.5)/128-1; r=np.hypot(x,y); aa=lambda d:np.clip(d*128+.5,0,1)
     def put(k,al,l=None): j,i=k//4*256,k%4*256; S[j:j+256,i:i+256,:3]=np.clip(np.ones((256,256)) if l is None else l,0,1)[...,None]; S[j:j+256,i:i+256,3]=al
     shine=np.exp(-((x/.62)**2+((y+.52)/.26)**2)*1.3); put(0,aa(.955-r)*np.where(r>.86,1.,.80+.12*shine),np.where(r>.86,1.,.80-.16*y+.38*shine)*1.)
     def glyph(f): im=Image.new('L',(1024,1024),0); f(ImageDraw.Draw(im)); a=np.asarray(im,float).reshape(256,4,256,4).mean((1,3))/255; d=edt(a>.5)-edt(a<=.5); return a,d
@@ -36,9 +36,11 @@ def buttons(out):
     g(1,lambda d:P(d,[(512,300),(760,660),(264,660)],90)); g(2,lambda d:(P(d,[(512,200),(780,500),(244,500)],80),d.rounded_rectangle((400,480,624,820),40,fill=255)))
     g(3,lambda d:(d.ellipse((300,480,724,840),fill=255),[d.ellipse((a-88,b-116,a+88,b+116),fill=255) for a,b in((220,440),(410,280),(614,280),(804,440))]))
     g(4,lambda d:[d.rounded_rectangle((a,250,a+170,774),50,fill=255) for a in(290,564)]); put(5,aa(.93-r)*np.where(r>.78,1.,.86),np.where(r>.78,1.,.86-.12*y+.3*shine))
+    g(8,lambda d:(P(d,[(512,640),(760,380),(264,380)],80),d.rounded_rectangle((410,190,614,420),40,fill=255),d.rounded_rectangle((212,740,812,832),46,fill=255)))
+    g(9,lambda d:[d.polygon(q,fill=255) for q in([(200,290),(384,220),(384,734),(200,804)],[(420,220),(604,290),(604,804),(420,734)],[(640,290),(824,220),(824,734),(640,804)])])
     F=ImageFont.truetype(FONT,640)
     for k,c in((6,'A'),(7,'B')): b=F.getbbox(c); g(k,lambda d:d.text((512-(b[0]+b[2])/2,512-(b[1]+b[3])/2),c,font=F,fill=255))
-    phone.tex(out,S*255,256,128,'la'); return S
+    phone.tex(out,S*255,256,256,'la'); return S
 if __name__=='__main__':
     o=sys.argv[1]; A,L=font(o+'/font.tx',o+'/ui_gen.h'); I=icons(o+'/icons.tx'); B=buttons(o+'/buttons.tx'); bg=np.array([90,150,220])/255.
-    W=np.ones((1536,1536,3))*bg; f=lambda c,a:W; q=np.stack([L]*3+[A],-1); W[:1024,:1024]=bg*(1-q[...,3:])+q[...,:3]*q[...,3:]*np.array([1,.85,.28]); W[1024:,:1024]=bg*(1-B[...,3:])+B[...,:3]*B[...,3:]; W[:512,1024:]=bg*(1-I[...,3:])+I[...,:3]*I[...,3:]; Image.fromarray(np.uint8(W.clip(0,1)*255)).save(o+'/look.png')
+    W=np.ones((1536,1536,3))*bg; f=lambda c,a:W; q=np.stack([L]*3+[A],-1); W[:1024,:1024]=bg*(1-q[...,3:])+q[...,:3]*q[...,3:]*np.array([1,.85,.28]); W[1024:,:1024]=bg*(1-B[:512,:,3:])+B[:512,:,:3]*B[:512,:,3:]; W[:512,1024:]=bg*(1-I[...,3:])+I[...,:3]*I[...,3:]; Image.fromarray(np.uint8(W.clip(0,1)*255)).save(o+'/look.png')

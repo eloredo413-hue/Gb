@@ -43,8 +43,13 @@ extern const int16_t SIN[1024];
 #ifdef PAD
 extern int padx, pady, camx, camy;                                       // -4096..4096: the circle pad and the C stick of a 3DS
 #endif
+#ifdef FINE      // on a large screen one would see the lens move in little jerks
+static inline int sn(int a) { int i = a >> 5 & 1023; return SIN[i] + ((SIN[(i + 1) & 1023] - SIN[i]) * (a & 31) >> 5); }
+static inline int cs(int a) { return sn(a + 8192); }
+#else
 static inline int sn(int a) { return SIN[(a >> 5) & 1023]; }
 static inline int cs(int a) { return SIN[((a >> 5) + 256) & 1023]; }
+#endif
 int at2(int x, int z);                                                   // heading of a direction
 int isq(uint32_t v); int hyp(int x, int z);
 void course(const void *data, int n); void step(void); void clear_(void); void camera(int snap); void place(int x, int y, int z, int face);
