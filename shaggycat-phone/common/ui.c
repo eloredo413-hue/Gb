@@ -1,0 +1,71 @@
+#include "ui.h"
+#include "plat.h"
+#include "ui_gen.h"      // GLY: where every letter is: x, y, w in dots of a 1024 x 1024 sheet; letters are LH high
+#include <stdio.h>
+#include <math.h>
+typedef struct { float x, y, w, h, z; u32 col, c2; s16 tex; u8 kind, n; float r[4], a; char s[44]; } Op; enum { O_TEXT, O_INK, O_WORD, O_ICON, O_CARD, O_PLATE, O_PIC };
+static Op op[260]; static int nop, tfont, ticon, tbtn, fadev; static u8 gi[128]; int ui_ctrl, ui_run; float ui_l, ui_r;
+void ui_init(void) { tfont = e_tex("font.tx", 0); ticon = e_tex("icons.tx", 0); tbtn = e_tex("buttons.tx", 0); for (int i = 0; FONTSTR[i]; i++) gi[(int)FONTSTR[i]] = i + 1; hud_begin(); }
+static u32 rgba(u32 c, int a) { return (c >> 16 & 255) | (c & 0xff00) | (c & 255) << 16 | (u32)a << 24; }
+static u32 mixc(u32 a, u32 b, int k) { u32 o = 0; for (int s = 0; s < 24; s += 8) o |= ((((a >> s & 255) * (16 - k) + (b >> s & 255) * k) >> 4) & 255) << s; return o; }
+static Op *put(int k, float x, float y) { static Op none; Op *o = nop < 260 ? op + nop++ : &none; memset(o, 0, sizeof *o); o->kind = k; o->x = x; o->y = y; return o; }
+void hud_begin(void) { nop = 0; float l, r; p_inset(&l, &r); ui_l = MAX(l * ui_w, 3); ui_r = ui_w - MAX(r * ui_w, 3); }
+#define GAP .10f
+#define SPC .46f
+float hud_width(const char *s, float z) { float w = 0; for (int c; (c = *s & 127); s++) w += (gi[c] ? (float)GLY[gi[c] - 1].w / LH + GAP : SPC) * z; return w; }
+static float from(float x, const char *s, float z, int at) { return at == LEFT ? x : x - hud_width(s, z) * (at == MID ? .5f : 1); }
+float hud_text(float x, float y, const char *s, float z, u32 c, int at) { x = from(x, s, z, at); Op *o = put(O_TEXT, x, y); o->z = z; o->col = c; snprintf(o->s, sizeof o->s, "%s", s); return x + hud_width(s, z); }
+void hud_ink(float x, float y, const char *s, float z, u32 c, int at) { hud_text(x, y, s, z, c, at); if (nop) op[nop - 1].kind = O_INK; }
+void hud_word(float x, float y, const char *s, float z, u32 c, int t) { float w = hud_width(s, z), z0 = z; if (w > ui_w - 24) z *= (ui_w - 24) / w, y += (z0 - z) * .5f; Op *o = put(O_WORD, x, y); o->z = z; o->col = c; o->a = t; snprintf(o->s, sizeof o->s, "%s", s); }
+void hud_icon(int n, float x, float y, float z, u32 c) { Op *o = put(O_ICON, x, y); o->n = n; o->z = z; o->col = c; }
+void hud_card(float x, float y, float w, float h, u32 c) { Op *o = put(O_CARD, x, y); o->w = w; o->h = h; o->col = c; }
+void hud_plate(float x, float y, float w, float h, float r, u32 c, int al) { Op *o = put(O_PLATE, x, y); o->w = w; o->h = h; o->z = r; o->col = rgba(c, al); }
+void hud_turned(int t, float x, float y, float w, float h, float a, float s0, float t0, float s1, float t1, u32 c) { Op *o = put(O_PIC, x, y); o->tex = t; o->w = w; o->h = h; o->a = a; o->r[0] = s0; o->r[1] = t0; o->r[2] = s1; o->r[3] = t1; o->col = c; }
+void hud_pic(int t, float x, float y, float w, float h, int al) { hud_turned(t, x + w / 2, y + h / 2, w, h, 0, 0, 1, 1, 0, rgba(0xffffff, al)); }
+int hud_button(float x, float y, float w, float h, const char *s, float z, int on, u32 c) { int t = 0; for (int i = 0; i < 6; i++) if (fin[i].on && fin[i].x > x && fin[i].x < x + w && fin[i].y > y && fin[i].y < y + h) t = 1; hud_card(x, y + (t ? 1.5f : 0), w, h, on || t ? 0xf89018 : c); hud_text(x + w / 2, y + (t ? 1.5f : 0) + (h - z) / 2 - .6f, s, z, 0xffffff, MID); return tapped && tapx > x - 2 && tapx < x + w + 2 && tapy > y - 2 && tapy < y + h + 2; }
+// ------------------------------------------------------------------ drawing
+static float letters(float x, float y, const char *s, float z, u32 c, int line) {      // line: with the dark line round them
+    for (int k; (k = *s & 127); s++) { if (!gi[k]) { x += SPC * z; continue; } const typeof(GLY[0]) *g = GLY + gi[k] - 1; float q = z / LH, gx = g->x - 13, gy = g->y - 13 + (line ? 512 : 0), gw = g->w + 26, gh = LH + 26; e_flat(x - 13 * q, y - 13 * q, gw * q, gh * q, gx / 1024, 1 - gy / 1024, (gx + gw) / 1024, 1 - (gy + gh) / 1024, tfont, c); x += (g->w / (float)LH + GAP) * z; } return x;
+}
+static void round_(float x, float y, float w, float h, float r, u32 a, u32 b) {      // a rectangle with round corners, from colour a above to b below. the corners are a disc on the sheet of letters
+    r = MIN(r, MIN(w, h) / 2); float u = DISC_X / 1024.f, v = 1 - DISC_Y / 1024.f, k = DISC_R / 1024.f; e_flat(x, y, r, r, u - k, v + k, u, v, tfont, a); e_flat(x + w - r, y, r, r, u, v + k, u + k, v, tfont, a); e_flat(x, y + h - r, r, r, u - k, v, u, v - k, tfont, b); e_flat(x + w - r, y + h - r, r, r, u, v, u + k, v - k, tfont, b);
+    e_flat(x + r, y, w - 2 * r, r, u, v, u, v, tfont, a); e_flat(x + r, y + h - r, w - 2 * r, r, u, v, u, v, tfont, b); e_flat2(x, y + r, w, h - 2 * r, u, v, u, v, tfont, a, b);
+}
+static void turned(const Op *o) { float c = cosf(o->a), s = sinf(o->a), w = o->w / 2, h = o->h / 2, p[8]; static const signed char Q[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }; for (int i = 0; i < 4; i++) { float X = Q[i][0] * w, Y = Q[i][1] * h; p[i * 2] = o->x + X * c - Y * s; p[i * 2 + 1] = o->y + X * s + Y * c; } e_flat4(p, o->r[0], o->r[1], o->r[2], o->r[3], o->tex, o->col); }
+static void drawop(const Op *o) {
+    switch (o->kind) {
+        case O_TEXT: letters(o->x, o->y, o->s, o->z, rgba(o->col, 255), 1); break; case O_INK: letters(o->x, o->y, o->s, o->z, rgba(o->col, 255), 0); break;
+        case O_WORD: { float x = from(o->x, o->s, o->z, MID); char b[2] = { 0 }; int i = 0; for (const char *s = o->s; *s; s++, i++) { b[0] = *s & 127; float p = o->a < 0 ? 0 : sinf((o->a - i * 5) * .11f), y = o->y - (p > .3f ? (p - .3f) * .56f * o->z : 0); x = letters(x, y, b, o->z, rgba(o->col, 255), 1); } break; }
+        case O_ICON: { float u = (o->n % 4) / 4.f, v = 1 - (o->n / 4) / 4.f, z = o->z; e_flat(o->x - z / 2, o->y - z / 2, z, z, u + .002f, v - .002f, u + .248f, v - .248f, ticon, o->col ? rgba(o->col, 255) : ~0u); break; }
+        case O_CARD: { u32 c = o->col; float x = o->x, y = o->y, w = o->w, h = o->h, r = MIN(h * .36f, 11); round_(x, y + 2.2f, w, h, r, rgba(0x101030, 90), rgba(0x101030, 90)); round_(x, y, w, h, r, ~0u, rgba(0xdce6ff, 255)); round_(x + 1.4f, y + 1.4f, w - 2.8f, h - 2.8f, r - 1.4f, rgba(mixc(c, 0, 5), 255), rgba(mixc(c, 0, 6), 255)); round_(x + 1.9f, y + 1.9f, w - 3.8f, h - 4.4f, r - 1.9f, rgba(mixc(c, 0xffffff, 6), 255), rgba(c, 255)); round_(x + 3.4f, y + 2.8f, w - 6.8f, MIN(h * .38f, 12), r - 3, rgba(0xffffff, 96), rgba(0xffffff, 14)); break; }
+        case O_PLATE: round_(o->x, o->y, o->w, o->h, o->z, o->col, o->col); break; case O_PIC: turned(o); break;
+    }
+}
+// ------------------------------------------------------------------ the painted pad. a thumb slides over it; far out he runs. the buttons on the right take whatever comes down near them
+static float pcx, pcy, acx, acy, bcx, bcy; static u32 lit; static float dirx, diry;
+static void places(void) { float l, r; p_inset(&l, &r); l *= ui_w; r *= ui_w; pcx = l + 47; pcy = 144; acx = ui_w - r - 32; acy = 138; bcx = acx - 46; bcy = 160; }
+#define PAD_R 34
+#define A_R 23
+#define B_R 20
+static void btn(int k, float x, float y, float r, u32 c, int al) { float u = (k % 4) / 4.f, v = 1 - (k / 4) / 2.f; e_flat(x - r, y - r, 2 * r, 2 * r, u + .002f, v - .004f, u + .248f, v - .496f, tbtn, rgba(c, al)); }
+static void pad(void) {
+    if (!ui_ctrl || pad_real) return; places(); int al = 150; btn(0, pcx, pcy, PAD_R + 6, 0x203060, 105); static const u32 K[4] = { DK_UP, DK_RIGHT, DK_DOWN, DK_LEFT };
+    for (int i = 0; i < 4; i++) { float a = i * 1.5708f, x = pcx + sinf(a) * 22, y = pcy - cosf(a) * 22, p[8], s = 13; static const signed char Q[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }; int on = !!(lit & K[i]); for (int j = 0; j < 4; j++) { float X = Q[j][0] * s, Y = Q[j][1] * s; p[j * 2] = x + X * cosf(a) - Y * sinf(a); p[j * 2 + 1] = y + X * sinf(a) + Y * cosf(a); } e_flat4(p, .252f, .996f, .498f, .504f, tbtn, rgba(on ? 0xffe070 : 0xffffff, on ? 240 : al)); }
+    if (dirx || diry) btn(1 + 4, pcx + dirx * 21, pcy - diry * 21, 13, ui_run && ui_ctrl == 1 ? 0xffb030 : 0xffffff, 120);
+    int a = !!(lit & DK_A), b = !!(lit & (DK_B | DK_Y)); btn(0, acx, acy, A_R + (a ? 1 : 0), 0x30c850, a ? 235 : 170); btn(ui_ctrl == 1 ? 2 : 6, acx, acy, 15, 0xffffff, a ? 255 : 215); btn(0, bcx, bcy, B_R + (b ? 1 : 0), 0xf04848, b ? 235 : 170); btn(ui_ctrl == 1 ? 3 : 7, bcx, bcy, 13, 0xffffff, b ? 255 : 215);
+}
+void u_touch(u32 *keys, float *px, float *py) {
+    lit = 0; dirx = diry = 0; ui_run = 0; if (!ui_ctrl) { return; } places(); static int own[2] = { -1, -1 }; for (int k = 0; k < 2; k++) { int on = 0; for (int i = 0; i < 6; i++) if (fin[i].on && fin[i].id == own[k]) on = 1; if (!on) own[k] = -1; }
+    if (pad_real) return;
+    for (int i = 0; i < 6; i++) { Finger *f = fin + i; if (!f->on) continue; float x = f->x - pcx, y = f->y - pcy;
+        if (own[0] < 0 && !f->t && x < 56 && y > -56) own[0] = f->id;      // whatever finger came down on the left keeps the pad, wherever it slides
+        if (f->id == own[0]) { float d = sqrtf(x * x + y * y), m = PAD_R; if (d < 6) continue; dirx = x / MAX(d, m) * MIN(1, d / 12); diry = -y / MAX(d, m) * MIN(1, d / 12); if (d < 12) continue; float ax = fabsf(x), ay = fabsf(y); u32 k = 0; if (ax > ay * .55f) k |= x > 0 ? DK_RIGHT : DK_LEFT; if (ay > ax * (ui_ctrl == 1 ? 1.1f : 1)) k |= y > 0 ? DK_DOWN : DK_UP; if (ui_ctrl != 1 && ax > ay) k &= ~(DK_UP | DK_DOWN); else if (ui_ctrl != 1) k &= ~(DK_LEFT | DK_RIGHT); if (ui_ctrl == 1 && ax > 25) ui_run = 1; lit |= k; continue; }
+        if (f->x0 < ui_w * .5f || f->y0 < 84) continue; float a = hypotf(f->x - acx, f->y - acy), b = hypotf(f->x - bcx, f->y - bcy); int nb = 0; if (a < 44 && a - A_R <= b - B_R) nb = DK_A; else if (b < 40) nb = DK_B; if (a < A_R + 9 && b < B_R + 9) nb = DK_A | DK_B; lit |= nb; if (!f->t && nb) p_buzz(8); }
+    *keys |= lit; (void)px; (void)py;
+}
+void fade(int v) { fadev = v; }
+void u_flush(void) { for (int i = 0; i < nop; i++) drawop(op + i); pad(); if (fadev) { u32 c = (fadev > 0 ? 0xffffff : 0) | (u32)MIN(255, ABS(fadev) * 16) << 24; e_flat(0, 0, ui_w, 192, 0, 0, 0, 0, -1, c); } }
+// ------------------------------------------------------------------ saves: first beside the old one, then in its place, so that a dead battery never costs more than the last stage
+static char fname[300]; void save_init(const char *f) { snprintf(fname, sizeof fname, "%s/%s", p_dir(), f); }
+int sv_load(void *p, int n) { FILE *f = fopen(fname, "rb"); if (!f) return 0; int ok = fread(p, 1, n, f) == (size_t)n; fclose(f); return ok; }
+void sv_save(const void *p, int n) { char t[310]; snprintf(t, sizeof t, "%s.new", fname); FILE *f = fopen(t, "wb"); if (!f) return; int ok = fwrite(p, 1, n, f) == (size_t)n; ok &= !fclose(f); if (ok) rename(t, fname); }

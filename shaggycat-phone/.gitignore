@@ -1,0 +1,7 @@
+# made by the tools
+build/
+new/assets/
+3d/assets/
+*.sav
+__pycache__/
+roms/*.idsig
