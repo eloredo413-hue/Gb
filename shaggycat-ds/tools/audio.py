@@ -56,13 +56,13 @@ MEGA=dict(bpm=168,speed=6,form=2,chords="C A# F C",mel="C5 C5 E5 G5 C6:4 G5:4 A#
 BONUS=dict(bpm=156,speed=6,form=3,chords="F C7 F C7",mel="F5 A5 C6 A5 F6:4 C6:4 E6 D6 C6 A#5 G5:4 E5:4 F5 A5 C6 F6 A6:4 F6:4 G6 E6 C6 A#5 F6:4 -:4",lead=['glock','steel','flute'],harm=['vibes','clari','glock'],comp=('stab','pizz',(2,6,10,14)),bass=('upright',"0,r,3 4,5,3 8,r,3 12,5,3"),drums=["k..hs..hk..hs..h|x.x.x.x.x.x.x.xx"],fill="k..hs..hk.s.ssss|x.x.x.x.........",voc=((4,12),(4,12)))
 SLIDE=dict(bpm=172,speed=6,form=2,lead=['banjo','accord'],harm=['guitar','banjo'],comp=('stab','guitar',(2,6,10,14)),bass=('upright',"0,r,3 4,5,3 8,r,3 12,5,3"),drums=["k.w.s.w.k.w.s.ww|x.xxx.xxx.xxx.xx"],fill="k.w.s.w.k.s.ssss|x.x.x...........",counter='flute')
 FX='jump fish swipe hit hurt bump power life spring bell clank boom gold splash type pounce roar crack count wall flip throw warp item meow grow down'.split()
-def meow(p,sec,seed):
-    """mi-a-ow"""
-    u=lambda t:np.clip(t/sec,0,1); f0=lambda t:p*(1+.42*np.sin(np.pi*u(t)**.75)-.25*u(t)**2)*(1+.012*np.sin(2*np.pi*27*t)); f1=lambda t:320+720*np.exp(-((u(t)-.48)/.24)**2)+160*(u(t)>.7); f2=lambda t:2500-1150*np.clip(u(t)*1.9,0,1)-250*np.clip(u(t)*3-2,0,1)
-    a=voice(f0,lambda t:[(f1(t),130,1),(f2(t),170,.75),(3300,320,.22)],sec,seed,.03); t=np.arange(len(a))/SR; return a*np.minimum(t/.05,1)*np.minimum((t[-1]-t)/(.35*sec),1)**1.2
+sys.path.insert(0,os.path.join(H0,'../../shaggycat-3ds/tools')); import meow as CAT
+def real(a):
+    """the cat's real voice, the one of the 3DS game"""
+    n=int(len(a)*SR/CAT.SR); k=np.ones(3)/3; return np.interp(np.arange(n)*CAT.SR/SR,np.arange(len(a)),np.convolve(a,k,'same'))
 def fx(d):
     G['OUT']=d; G['fx'](); sr=SR; q=lambda s:np.arange(int(s*sr))/sr; sw=lambda f:np.sin(2*np.pi*np.cumsum(f)/sr); fd=lambda t:np.clip((t[-1]-t)/.02,0,1)*np.minimum(t/.003,1); r=np.random.RandomState(2); E={}
-    E['meow']=meow(520,.55,1); E['hurt']=meow(700,.36,2); t=q(.07); E['count']=sw(900+0*t)*np.exp(-t*50)*fd(t); t=q(.14); E['wall']=np.convolve(r.normal(size=len(t)),np.ones(5)/5,'same')*np.exp(-t*22)*fd(t)
+    E['meow']=real(CAT.meow()); E['hurt']=real(CAT.hurt()); t=q(.07); E['count']=sw(900+0*t)*np.exp(-t*50)*fd(t); t=q(.14); E['wall']=np.convolve(r.normal(size=len(t)),np.ones(5)/5,'same')*np.exp(-t*22)*fd(t)
     t=q(.42); E['flip']=(sw(420+900*t)+.4*sw(840+1800*t))*(.6+.4*np.sin(2*np.pi*16*t))*np.exp(-t*4.5)*fd(t); t=q(.16); E['throw']=sw(900-3200*t)*np.exp(-t*14)*fd(t); t=q(.5); E['warp']=(sw(700*np.exp(-t*3.2)+90)+.5*sw(1400*np.exp(-t*3.2)+180))*(.55+.45*np.sign(np.sin(2*np.pi*13*t)))*np.exp(-t*2)*fd(t)
     t=q(.5); st=np.floor(t/.06); E['item']=sw(440*2**((st%4*4+st//4*5)/12))*np.exp(-(t%.06)*18)*np.exp(-t*2)*fd(t); t=q(.8); E['grow']=(sw(120+500*t+60*np.sign(np.sin(2*np.pi*11*t)))+.5*sw(240+1000*t))*fd(t); t=q(.5); E['down']=sw(620*np.exp(-t*3.5)+100+70*np.sign(np.sin(2*np.pi*12*t)))*np.exp(-t*2.5)*fd(t)
     for k,a in E.items(): a=np.clip(a/np.abs(a).max()*.9,-1,1); w=wave.open(d+k+'.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((a*32700).astype('<i2').tobytes()); w.close()

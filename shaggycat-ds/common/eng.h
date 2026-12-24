@@ -25,6 +25,7 @@ void m_place(const Mtx *a, V3 v, V3 *o);                 // a point of the model
 // ---- textures. ids are handed out in order; e_texreset(mark) forgets the later ones
 void e_init(void);
 int e_small(const void *lz, int su, int sv); int e_tex(const void *lz, int rep);                      // rep: 1 repeat s, 2 repeat t
+int e_sheet(const void *lz, const u16 *pal, int n);                      // a sheet of pictures (width, height, then dots of 32 colours and 8 steps of see-through) with n sets of 32 colours: n textures in a row
 int e_texmark(void); void e_texreset(int mark);
 extern int e_lim, e_usep, e_usev, e_texused, e_palused, e_polys;               // e_polys: asked for since e_begin, back faces too; the DS keeps 2048 visible ones
 void e_bind(int t);                                      // -1: none

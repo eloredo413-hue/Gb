@@ -3,7 +3,7 @@
 Two games with the same tuxedo cat, new pictures and new music. They keep the worlds of the Game Boy games and take the bright, rounded look of DS platform games. All characters, pictures and tunes are original.
 
 ## New Shaggy Cat (`new/newshaggycat.nds`): 2.5D
-Models in 3D on a side view; the ground and blocks are flat painted tiles (`tools/tiles.py`), enemies are sprites made from detailed 3D models (`tools/sprites.py`), scenery is in 3D (`tools/props.py`). 6 worlds, 12 stages and the Rat King, 36 golden fish, an island map in 3D, and a spare item to drop from the lower screen.
+The cat and the Rat King are 3D models; the worlds, the ground, blocks, fish, scenery and the world map are pictures rendered beforehand from detailed scenes (`tools/art/`, made with Blender; the finished pictures lie in `art/`, so building needs no Blender), and enemies are sprites made from detailed 3D models (`tools/sprites.py`). The second stage of every world is played at night. 6 worlds, 12 stages and the Rat King, 36 golden fish, an island map in 3D, and a spare item to drop from the lower screen.
 
 | Button | |
 |---|---|
@@ -41,7 +41,7 @@ Needs BlocksDS with maxmod, and Python 3 with numpy, scipy and Pillow, and gcc.
 
     python3 tools/build_new.py && python3 tools/audio.py && python3 tools/build_3d.py && make -C new && make -C 3d
 
-`host/` has the tests, which play with the rules of the real games: `solve.c` and `wall.c` (2.5D: every stage can be won), `reach3d.c` (3D: every fish can be reached) and `boss3d.c` (3D: every boss can be beaten).
+`host/` has the tests, which play with the rules of the real games: `solve.c`, `wall.c` and `kingbot.c` (2.5D: every stage and the Rat King can be won), `reach3d.c` (3D: every fish can be reached) and `boss3d.c` (3D: every boss can be beaten).
 Tested in emulation only, not yet on a real console.
 
 The program part of a ROM is loaded into memory in one piece, and loaders of flash cards stop at about 2.5 MB. Courses and the two biggest models of Shaggy Cat 3D are therefore packed and unpacked when needed, and `make` stops with an error above 2.3 MB. The host tests read the unpacked courses in `3d/gen/raw`.

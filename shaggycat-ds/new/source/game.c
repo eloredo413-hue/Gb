@@ -17,7 +17,7 @@ static void put(int c, int r, int v) { map[c * ROWS + r] = v; if (chn < 64) chx[
 void spark(int t, int x, int y, int ax, int ay, int life) { for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, ax, ay, t, life, life }; return; } }
 static void burst(int t, int x, int y) { for (int i = 0; i < 6; i++) spark(t, x + (i & 1) * 6, y + (i & 2) * 3, (i & 1 ? 1 : -1) * (8 + (int)(rnd() & 15)), -20 - (int)(rnd() & 31), 34); }
 static void ring(int x, int y) { for (int i = 0; i < 6; i++) { static const signed char c[6][2] = { { 20, 0 }, { 10, 17 }, { -10, 17 }, { -20, 0 }, { -10, -17 }, { 10, -17 } }; spark(P_STAR, x, y, c[i][0], c[i][1], 18); } }
-static Ent *spawn(int t, int x, int y) { for (Ent *e = g.ent; e < g.ent + NE; e++) if (!e->t) { memset(e, 0, sizeof *e); e->t = t; e->x = x; e->y = y; e->d = -1; e->hp = t == E_DOG ? 2 : 1; return e; } return 0; }
+static Ent *spawn(int t, int x, int y) { for (Ent *e = g.ent; e < g.ent + NE; e++) if (!e->t) { memset(e, 0, sizeof *e); e->t = t; e->x = x; e->y = y; e->d = -1; e->hp = t == E_DOG ? 2 : 1; if (t == E_SPID) e->y = e->was = y > 176 ? 146 : y; return e; } return 0; }
 static void earn(int n, int x, int y) { score += n; if (n >= 5) for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, n, -10, P_NUM, 44, 44 }; return; } }
 static void oneup(void) { if (lives < 99) lives++; sfx(S_LIFE); }
 static void getfish(void) { fishes++; score++; sfx(S_FISH); if (fishes >= 50) { fishes -= 50; oneup(); } }
@@ -40,8 +40,8 @@ static int strike(int x, int y, int giant) {                            // a paw
 static void hurt(void) {
     if (g.inv || g.dead || g.mega || g.won || g.warpt) return;
     g.pounce = g.spin = g.flip = 0; if (g.power) { g.power = 0; sfx(S_DOWN); } else { g.hearts--; sfx(S_HURT); }
-    if (g.hearts <= 0) { g.dead = 1; return; }
-    g.inv = 110; g.vy = -36; g.vx = g.face ? 18 : -18;
+    if (g.hearts <= 0) { g.dead = 1; g.shake = 12; ring(g.X + 4, g.Y + 2); return; }
+    g.inv = 120; g.stop = 7; g.vy = -46; g.vx = g.face ? 22 : -22; g.ground = g.coyote = g.ride = g.wall = g.boing = 0; g.shake = 9; burst(P_STAR, g.X + 4, g.Y); ring(g.X + 4, g.Y + 2);
 }
 // ------------------------------------------------------------------ things from boxes. What is not needed goes to the pocket below
 static void take(int t) {
@@ -69,9 +69,13 @@ static void cat(void) {
     if (g.inv) g.inv--;
     if (g.lock) g.lock--;
     if (g.flip) g.flip--;
+    if (g.boing) {                                                       // the pad gives way, then shoots the cat up, and trembles a little
+        g.boing--; if (g.boing > 14) { g.vx = g.vy = 0; if (keys & K_A) g.sprhigh = 1; return; }
+        if (g.boing == 14) { g.vy = g.sprhigh || keys & K_A ? -98 : -88; g.sprung = 1; g.ground = g.coyote = 0; sfx(S_SPRING); spark(P_DUST, g.X - 2, g.Y + 11, -10, -3, 16); spark(P_DUST, g.X + 12, g.Y + 11, 10, -3, 16); }
+    }
     int run = keys & (K_B | K_Y | K_X), act = down & (K_B | K_Y | K_X);
     lim = run ? 34 : 20; g.skid = 0; g.crouch = g.ground && (keys & K_DOWN) && !g.mega;
-    if (g.inv < 94 && !g.lock && !g.spin) {
+    if (g.inv < 90 && !g.lock && !g.spin) {
         int a = slip ? g.tick & 1 : g.ground ? 2 : 2, L = keys & K_LEFT, R = keys & K_RIGHT; if (g.crouch) L = R = 0;
         if (R) { g.face = 0; if (g.vx < -8 && g.ground) g.skid = 1; if (g.vx < lim) g.vx += a; else if (g.vx > lim) g.vx -= a; }
         else if (L) { g.face = 1; if (g.vx > 8 && g.ground) g.skid = 1; if (g.vx > -lim) g.vx -= a; else if (g.vx < -lim) g.vx += a; }
@@ -98,7 +102,7 @@ static void cat(void) {
     X = g.X = g.px >> 4;
     // walls: slide down slowly, and jump off
     int side = keys & K_RIGHT ? 1 : keys & K_LEFT ? -1 : 0, was = g.wall; g.wall = 0; (void)hit;
-    if (!g.ground && !g.pounce && !g.mega && g.inv < 94) {
+    if (!g.ground && !g.pounce && !g.mega && g.inv < 90) {
         if (g.wallt && !--g.wallt) {}
         for (int d = -1; d < 2; d += 2) { int wx = d > 0 ? X + 14 : X + 1; if ((kind(wx, Y + 2) & SOLID) && (kind(wx, Y + 13) & SOLID)) { if (side == d && g.vy > 0) g.wall = d; if (g.wall == d || (side == d && g.vy > -20)) { g.wallt = 8 * d; } } }
         if (g.wall && !was) sfx(S_WALL);
@@ -116,7 +120,7 @@ static void cat(void) {
         else { leap(-JMP - (g.mega ? 6 : 0)); g.combo = 1; sfx(S_JUMP); }
         g.combot = 0;
     }
-    if ((down & K_DOWN) && !g.ground && !g.pounce && !g.ride && !g.wall && g.inv < 94) { g.pounce = 1; g.spin = 14; g.swipe = g.flip = 0; g.vy = 0; g.vx = 0; sfx(S_POUNCE); }
+    if ((down & K_DOWN) && !g.ground && !g.pounce && !g.ride && !g.wall && g.inv < 90) { g.pounce = 1; g.spin = 14; g.swipe = g.flip = 0; g.vy = 0; g.vx = 0; sfx(S_POUNCE); }
     if (g.spin) { g.spin--; g.vy = -6; if (!g.spin) g.vy = 50; }
     else g.vy += g.pounce ? 9 : g.vy < 0 && (g.sprung || (keys & K_A)) ? 3 : 6;
     lim = g.pounce ? 88 : g.wall ? 18 : 62; if (g.vy > lim) g.vy = lim;
@@ -132,7 +136,7 @@ static void cat(void) {
             g.py = Y << 4; g.vy = 0; g.ground = 1; g.coyote = 5; g.sprung = 0; g.flip = 0;
             if (in(X + 7, Y + 16)) {
                 e = *cellp(X + 7, Y + 16);
-                if (e == B_SPRING) { g.vy = keys & K_A ? -96 : -88; g.sprung = 1; g.ground = g.coyote = 0; sfx(S_SPRING); spark(P_RING, (X + 7) >> 4, (Y >> 4) + 1, 0, 0, 24); }
+                if (e == B_SPRING) { g.spx = (X + 7) >> 4; g.spy = (Y + 16) >> 4; g.boing = 22; g.sprhigh = g.buffer = 0; }
                 else if (e == B_CRUMB) { nx = (X + 7) >> 4; k2 = (Y >> 4) + 1; for (k = 0; k < 6; k++) if (g.cr[k].t && g.cr[k].c == nx && g.cr[k].r == k2) break; if (k == 6) for (k = 0; k < 6; k++) if (!g.cr[k].t) { g.cr[k].t = 26; g.cr[k].c = nx; g.cr[k].r = k2; break; } }
                 else if ((e == B_CIN || e == B_CEND) && (down & K_DOWN) && !g.mega) { g.warp = e; g.warpt = 1; g.vx = 0; g.px = ((X + 7) & ~15) << 4; sfx(S_WARP); return; }
             }
@@ -177,7 +181,11 @@ static void beaten(Ent *e, int by) {
     int n = e->t == E_DOG || e->t == E_ROBO ? 10 : 5; if (by == 0) { g.stomps++; n *= MIN_(g.stomps, 8); if (g.stomps == 6) oneup(); }
     earn(n, e->x, e->y - 12); e->was = e->t; e->t = E_GONE; e->tm = 0; e->vy = by ? -36 : -44; e->d = g.X < e->x ? 1 : -1; e->st = 0; ring(e->x + 4, e->y + 4); sfx(S_HIT);
 }
+static void thrown(Ent *e, int by) {                                  // a dog that was hit flies off, lands on his back, sees stars, and gets up angry. st: 4 in the air, 2 on his back, 3 angry
+    e->st = 4; e->tm = 0; e->vy = by ? -44 : -30; e->d = g.X < e->x ? -1 : 1; sfx(S_HIT); spark(P_STAR, e->x + 4, e->y, 0, 0, 12);
+}
 static int lands(Ent *e, int oy) { return ((kind(e->x + 4, e->y + 16) | kind(e->x + 11, e->y + 16)) & (SOLID | THIN)) && ((oy + 15) >> 4) < ((e->y + 16) >> 4); }
+static void kinghit(int b);
 static void entities(void) {
     int t, dx, dy, near, X = g.X, Y = g.Y, c; Ent *e; const unsigned char *n;
     while (!g.hidden && (n = STAGES[stage].foes + g.next * 4)[2] != 255 && ((c = n[0] | (n[3] & 1) << 8) << 4) < g.cam + 288) { if (n[2] < 20) { e = spawn(n[2], c << 4, n[1] << 4); } else { static unsigned char q[4]; memcpy(q, n, 4); addmover(q); } g.next++; }
@@ -197,9 +205,14 @@ static void entities(void) {
                 if (!e->st) { if (near && Y > e->y) { e->st = 1; e->tm = 0; e->d = dx > 0 ? -1 : 1; } }
                 else { e->x += e->d; if (e->st == 1) { if (e->tm < 60) { if (e->y < Y - 2) e->y += 1 + (e->tm & 1); } else e->st = 2; } else if (e->tm & 1) e->y--; if (e->y < -40) { e->t = 0; continue; } }
                 break;
-            case E_SPID: if (e->st == 0) { if (dx < 44 && dx > -44) e->st = 1; } else if (e->st == 1) { e->y += 2; if (e->y > 202) e->st = 2; } else if (e->tm & 1) { if (--e->y < 146) e->st = 0; } break;
+            case E_SPID: if (e->st == 0) { if (dx < 44 && dx > -44) e->st = 1; } else if (e->st == 1) { e->y += 2; if (e->y > 202) e->st = 2; } else if (e->tm & 1) { if (--e->y <= e->was) e->st = 0; } break;
             case E_DOG:
-                if (!e->st) { e->d = dx > 0 ? -1 : 1; if (near && e->y - Y < 40 && Y - e->y < 24) { e->st = 1; e->tm = 0; } }
+                if (e->st == 4) {
+                    e->vy += 4; if (e->vy > 64) e->vy = 64; dy = e->y; e->y += e->vy >> 4; int x = e->d < 0 ? e->x + 15 : e->x; if (x > 2 && !(kind(x, e->y + 8) & SOLID)) e->x -= e->d * (1 + (e->tm & 1));
+                    if (e->vy > 0 && lands(e, dy)) { e->y &= ~15; e->st = 2; e->tm = 0; sfx(S_BUMP); spark(P_DUST, e->x - 2, e->y + 11, -10, -3, 16); spark(P_DUST, e->x + 12, e->y + 11, 10, -3, 16); }
+                } else if (e->st == 2) { if (e->tm > 110) { e->st = 3; e->tm = 0; e->d = dx > 0 ? -1 : 1; } }
+                else if (e->st == 3) { if (e->tm > 110 || solidfor(e)) e->st = 0, e->tm = 0; else if (e->tm > 12) { e->x += e->d * 2; if (!(e->tm & 7)) spark(P_DUST, e->x + 8, e->y + 11, -e->d * 8, -4, 12); } }
+                else if (!e->st) { e->d = dx > 0 ? -1 : 1; if (near && e->y - Y < 40 && Y - e->y < 24) { e->st = 1; e->tm = 0; } }
                 else if (e->tm > 18) { if (e->tm < 94 && !solidfor(e)) { e->x += e->d; if (!(e->tm & 3)) e->x += e->d; if (!(e->tm & 7)) spark(P_DUST, e->x + 8, e->y + 11, -e->d * 8, -4, 12); } else e->st = 0; }
                 break;
             case E_FROG:
@@ -217,8 +230,8 @@ static void entities(void) {
                 e->vy += 5; if (e->vy > 56) e->vy = 56; dy = e->y; e->y += e->vy >> 4; e->x += e->d * 3;
                 if (e->vy > 0 && lands(e, dy)) { e->y &= ~15; e->vy = -34; }
                 { int x = e->x + 8 + e->d * 5; if (e->age > 90 || (kind(x, e->y + 8) & SOLID)) { if (kind(x, e->y + 8) & BREAKS) strike(x, e->y + 8, 0); ring(e->x + 4, e->y + 4); e->t = 0; sfx(S_BUMP); continue; } }
-                for (Ent *q = g.ent; q < g.ent + NE; q++) if (q->t && q->t <= E_CHEESE && abs(q->x - e->x) < 15 && abs(q->y - e->y) < 16) { if (!--q->hp) beaten(q, 1); else sfx(S_HIT), q->st = 0; ring(e->x + 4, e->y + 4); e->t = 0; break; }
-                if (e->t && stage == BOSS && g.khp && !g.kinv && abs(e->x - 24 - g.kx) < 30 && e->y > (g.ky >> 4)) { e->t = 0; g.kinv = 60; g.khp--; ring(e->x + 4, e->y + 4); sfx(S_HIT); earn(20, g.kx + 24, g.ky >> 4); }
+                for (Ent *q = g.ent; q < g.ent + NE; q++) if (q->t && q->t <= E_CHEESE && abs(q->x - e->x) < 15 && abs(q->y - e->y) < 16) { if (q->t == E_DOG && q->st == 4) continue; if (!--q->hp) beaten(q, 1); else thrown(q, 1); ring(e->x + 4, e->y + 4); e->t = 0; break; }
+                if (e->t && stage == BOSS && g.khp && !g.kinv && abs(e->x - 24 - g.kx) < 30 && e->y > (g.ky >> 4)) { e->t = 0; ring(e->x + 4, e->y + 4); kinghit(1); }
                 continue;
             case E_PUFF: if (e->tm > 19) e->t = 0; continue;
             case E_POP: e->y--; if (e->tm > 16) e->t = 0; continue;
@@ -227,43 +240,74 @@ static void entities(void) {
         }
         dx = e->x - X; dy = e->y - Y; if (g.dead || g.won) continue;
         if (t <= E_CHEESE && g.mega && dx < 30 && dx > -30 && dy < 18 && dy > -44) { beaten(e, 1); g.shake = 4; continue; }
-        if (t <= E_CHEESE && g.swipe > 5 && dy > -16 && dy < 16 && (g.face ? dx < 3 && dx > -30 : dx > -3 && dx < 30)) { g.swipe = 5; if (t == E_CHEESE || !--e->hp) beaten(e, 1); else { e->x += g.face ? -14 : 14; e->st = 0; sfx(S_HIT); spark(P_STAR, e->x + 4, e->y, 0, 0, 12); } continue; }
+        if (t <= E_CHEESE && g.swipe > 5 && dy > -16 && dy < 16 && (g.face ? dx < 3 && dx > -30 : dx > -3 && dx < 30)) { if (t == E_DOG && e->st == 4) continue; g.swipe = 5; if (t == E_CHEESE || !--e->hp) beaten(e, 1); else thrown(e, 1); continue; }
         int big = g.mega && t >= E_MILK && t <= E_TUNA && dx < 30 && dx > -30 && dy < 18 && dy > -48;
         if (!big && (dx > 13 || dx < -13 || dy < -13 || dy > 17)) continue;
         if (t >= E_MILK && t <= E_TUNA) { if (e->age < 16 && !e->st) continue; e->t = 0; take(t); continue; }
+        if (t == E_DOG && e->st == 4) continue;                          // it is flying: harmless
         if (t != E_CHEESE && ((g.vy > 0 && dy > 4) || g.pounce)) {
             int hard = g.pounce; g.vy = keys & K_A ? -60 : -40; g.sprung = 0; g.ground = 0; g.pounce = g.spin = 0;
             if (t == E_ROBO && !hard) { sfx(S_CLANK); spark(P_STAR, e->x + 4, e->y - 4, 0, -8, 12); continue; }
-            if (hard || !--e->hp) beaten(e, 0); else { e->st = 0; sfx(S_HIT); }
-        } else hurt();
+            if (hard || !--e->hp) beaten(e, 0); else thrown(e, 0);
+        } else if (t != E_DOG || e->st != 2) hurt();
     }
 }
 // ------------------------------------------------------------------ the Rat King: 64 dots tall, his feet at ky + 64
 #define KFLOOR (160 << 4)
 static void cheese(int x, int y, int d, int v) { Ent *e = spawn(E_CHEESE, x, y); if (e) { e->d = d; e->vy = v; } }
-static void king(void) {
-    int dx, t, b = 0, X = g.X, Y = g.Y;
-    if (!g.khp) { g.tilt -= g.tilt / 16; if (g.kt) { g.kt--; if (!(g.kt & 7)) { ring(g.kx + (rnd() & 47), (g.ky >> 4) + (rnd() & 47)); sfx(S_HIT); } if (!g.kt) g.won = 1; } return; }
-    dx = X + 8 - (g.kx + 32); if (g.squash) g.squash--;
-    { int want = ((g.kjump ? 0 : (g.kx - 96) * 7 / 4) + (g.ground ? (X - 120) / 4 : 0)) * 16; if (g.tick < 70) want = 0; g.tiltv += (want - g.tilt) / 48; g.tiltv -= g.tiltv / 14; g.tilt += g.tiltv; if (g.tilt > 1920) g.tilt = 1920, g.tiltv = 0; if (g.tilt < -1920) g.tilt = -1920, g.tiltv = 0; }
-    if (g.tick < 70) { g.kt = 40; g.ky = KFLOOR - (69 - g.tick) * 64; if (g.tick == 69) { g.shake = 18; g.squash = 16; sfx(S_BOOM); sfx(S_ROAR); } return; }
-    if (g.kinv) g.kinv--;
-    if (g.kthrow) g.kthrow--;
-    if (g.kjump) {
-        g.ky += g.kv; g.kv += 3; if (g.kd > 0) { if (g.kx < 164) g.kx++; } else if (g.kx > 28) g.kx--;
-        if (g.ky >= KFLOOR) { g.ky = KFLOOR; g.kjump = 0; g.squash = 16; g.tiltv += (g.kx - 96) / 2; g.kt = 24 + (g.khp << 3); g.shake = 16; sfx(S_BOOM); for (int i = 0; i < 4; i++) spark(P_DUST, g.kx + 8 + i * 14, 218, (i - 2) * 12 + 6, -6, 20); if (g.khp < 4) { cheese(g.kx + 8, 202, -1, -30); cheese(g.kx + 40, 202, 1, -30); } }
-    } else if (!--g.kt) {
-        g.kd = dx > 0 ? 1 : -1;
-        if (!(rnd() & 3)) { cheese(g.kx + 24, 170, g.kd, -26); g.kthrow = 24; g.kt = g.khp > 3 ? 40 : 28; sfx(S_THROW); } else { g.kjump = 1; g.kv = -44 - (int)(rnd() & 15); if (g.khp < 4) sfx(S_ROAR); }
-    }
-    t = g.ky >> 4; if (g.dead) return;
-    if (g.swipe > 5 && !g.kinv && Y + 14 > t + 8 && (g.face ? dx > 0 && dx < 54 : dx < 0 && dx > -54)) { b = 1; g.swipe = 5; }
-    else if (dx > -28 && dx < 28 && Y + 15 > t + 10 && Y < t + 62) { if (g.vy > 0 && Y < t + 20) { b = 1 + (g.pounce != 0); g.vy = -60; g.ground = 0; g.sprung = 1; g.pounce = g.spin = 0; } else if (!g.kinv) hurt(); }
-    if (b && !g.kinv) {
-        g.khp -= b; if (g.khp < 0) g.khp = 0; g.kinv = 80; if (!g.kjump) g.kt = 12; earn(20, g.kx + 24, t); sfx(S_HIT); burst(P_STAR, X, Y + 8);
+static void kset(int m) { g.kmode = m; g.kmt = 0; }
+static void thud(void) {                                              // he lands: everything shakes
+    g.ky = KFLOOR; g.kv = 0; g.squash = 10; g.tiltv += (g.kx - 96) / 2; g.shake = 16; sfx(S_BOOM);
+    for (int i = 0; i < 6; i++) spark(P_DUST, g.kx + 2 + i * 11, 218, (i - 3) * 10 + 5, -6, 20);
+}
+static void kinghit(int b) {
+        g.khp -= b; if (g.khp < 0) g.khp = 0; g.kinv = 80; earn(20, g.kx + 24, g.ky >> 4); sfx(S_HIT); burst(P_STAR, g.X, g.Y + 8); g.shake = 8;
         if (g.khp <= 4 && g.khp + b > 4) { Ent *e = spawn(E_YARN, 120, 80); if (e) e->st = 1; }
-        if (!g.khp) { g.kt = 130; music(M_NONE); sfx(S_ROAR); g.inv = 220; g.ky = KFLOOR; }
+        if (!g.khp) { music(M_NONE); sfx(S_ROAR); g.inv = 400; g.shake = 20; g.kv = 0; kset(K_OUCH); for (Ent *e = g.ent; e < g.ent + NE; e++) if (e->t == E_CHEESE) { e->t = E_PUFF; e->tm = 0; } }
+        else if (g.kmode != K_LEAP) kset(K_OUCH);
+}
+static void king(void) {
+    int dx = g.X + 8 - (g.kx + 32), t, b = 0; g.kmt++;
+    if (g.squash) g.squash--;
+    if (!g.khp) {                                                        // beaten: he sways, sees stars, and is gone in a cloud. The cat cannot slide off any more
+        g.tilt -= g.tilt / 16; g.tiltv = 0;
+        if (g.px < 36 << 4) { g.px += 24; if (g.vx < 0) g.vx = 0; } if (g.px > 204 << 4) { g.px -= 24; if (g.vx > 0) g.vx = 0; }
+        if (g.kmode == K_OUCH) { if (g.ky < KFLOOR) { g.kv += 3; g.ky += g.kv; if (g.ky >= KFLOOR) thud(); } else if (g.kmt > 40) kset(K_DIZZY); }
+        else if (g.kmode == K_DIZZY) { if (g.kmt > 60 && !(g.kmt & 7)) { spawn(E_PUFF, g.kx + (rnd() & 47), (g.ky >> 4) + 8 + (rnd() & 47)); sfx(S_HIT); } if (g.kmt > 118) { for (t = 0; t < 5; t++) spawn(E_PUFF, g.kx + t * 29 % 45, (g.ky >> 4) + 8 + t * 9); g.shake = 12; sfx(S_BOOM); kset(K_OFF); } }
+        else if (g.kmt > 44 && g.ground) g.won = 1;
+        return;
     }
+    {   // the platform tips under the king's weight, a little under the cat's; it swings before it settles
+        int want = ((g.ky < KFLOOR ? 0 : (g.kx - 96) * 7 / 4) + (g.ground ? (g.X - 120) / 4 : 0)) * 16; if (g.kmode == K_COME) want = 0;
+        g.tiltv += (want - g.tilt) / 48; g.tiltv -= g.tiltv / 14; g.tilt += g.tiltv; if (g.tilt > 1920) { g.tilt = 1920; g.tiltv = 0; } if (g.tilt < -1920) { g.tilt = -1920; g.tiltv = 0; }
+    }
+    if (g.kinv) g.kinv--;
+    switch (g.kmode) {
+        case K_COME: if (g.kmt > 24) { if (g.kv < 72) g.kv += 3; g.ky += g.kv; if (g.ky >= KFLOOR) { thud(); kset(K_LAND); g.kt = -1; } } break;      // he drops in from above
+        case K_ROAR: if (g.kmt == 8) { sfx(S_ROAR); g.shake = 26; } if (g.kmt > 46) { kset(K_WALK); g.kt = 16; } break;
+        case K_LAND: if (g.kmt > (g.khp < 4 ? 12 : 18)) { if (g.kt < 0) kset(K_ROAR); else { kset(K_WALK); g.kt = 14 + g.khp * 6; } } break;
+        case K_WALK:
+            if (!(g.kmt & 15) || g.kmt == 1) g.kd = dx > 0 ? 1 : -1;
+            if ((g.kmt % 3 == 0 || (g.khp < 4 && g.kmt % 3 == 1)) && (dx > 16 || dx < -16) && g.kx + g.kd >= 28 && g.kx + g.kd <= 164) g.kx += g.kd;
+            if (--g.kt <= 0) { g.kd = dx > 0 ? 1 : -1; kset(rnd() & 3 ? K_CROUCH : K_WIND); }
+            break;
+        case K_CROUCH: if (g.kmt > 13) { kset(K_LEAP); g.kv = -44 - (int)(rnd() & 15); if (g.khp < 4) sfx(S_ROAR); } break;
+        case K_LEAP:
+            g.ky += g.kv; g.kv += 3;
+            if (g.kd > 0) { if (g.kx < 164) g.kx++; } else if (g.kx > 28) g.kx--;
+            if (g.ky >= KFLOOR) { thud(); kset(K_LAND); g.kt = 0; if (g.khp < 4) { cheese(g.kx + 8, 202, -1, -30); cheese(g.kx + 40, 202, 1, -30); } }
+            break;
+        case K_WIND: if (g.kmt > 17) { cheese(g.kx + 24 + g.kd * 12, 176, g.kd, -26); sfx(S_THROW); kset(K_THROW); } break;
+        case K_THROW: if (g.kmt == 10 && g.khp < 4) cheese(g.kx + 24 + g.kd * 12, 176, g.kd, -40); if (g.kmt > 20) { kset(K_WALK); g.kt = g.khp > 3 ? 20 : 8; } break;
+        case K_OUCH: if (g.kmt > 26) { if (g.khp <= 4 && !g.rage) { g.rage = 1; kset(K_ROAR); } else kset(K_CROUCH); } break;
+    }
+    if ((g.kmode == K_COME && g.ky < 0) || g.dead) return;
+    t = g.ky >> 4;                                                       // meeting the cat
+    if (g.swipe > 5 && !g.kinv && g.Y + 14 > t + 8 && (g.face ? dx > 0 && dx < 54 : dx < 0 && dx > -54)) { b = 1; g.swipe = 5; }
+    else if (dx > -28 && dx < 28 && g.Y + 15 > t + 10 && g.Y < t + 62) {
+        if (g.vy > 0 && g.Y < t + 20) { b = 1 + (g.pounce != 0); g.vy = -60; g.ground = 0; g.sprung = 1; g.pounce = g.spin = 0; } else if (!g.kinv) hurt();
+    }
+    if (b && !g.kinv) kinghit(b);
 }
 // ------------------------------------------------------------------ a stage
 void load_stage(int n) {
@@ -277,7 +321,7 @@ static void camera(int now) {
     want = CLAMP_(g.X - 120 + g.look, m0, m1); if (stage == BOSS) { g.cam = 0; g.camy = 56; return; }
     if (g.cam < -9000) now = 1;
     if (now) g.cam = want; else if (want > g.cam + 4) g.cam += 4; else if (want < g.cam - 4) g.cam -= 4; else g.cam = want;
-    wy = CLAMP_(g.Y - 88, 0, 64); if (!g.ground && !g.wall && g.Y > g.camy + 40 && g.Y < g.camy + 130) wy = g.camy;
+    wy = CLAMP_(g.Y - 88, 0, 64); if (!g.won && !g.ground && !g.wall && g.Y > g.camy + 40 && g.Y < g.camy + 130) wy = g.camy;
     if (now) g.camy = wy; else { int d = wy - g.camy; g.camy += CLAMP_(d / 8 + (d > 0) - (d < 0), -5, 5); }
 }
 void begin(void) {
@@ -286,18 +330,19 @@ void begin(void) {
     const unsigned char *n = STAGES[stage].foes; while (n[g.next * 4 + 2] != 255 && (n[g.next * 4] | (n[g.next * 4 + 3] & 1) << 8) < x) g.next++;
     if (ck) map[ck * ROWS + 13] = map[(ck + 1) * ROWS + 13] = B_EMPTY;
     g.px = x << 8; g.py = 208 << 4; g.X = x << 4; g.Y = 208; g.hearts = 3; g.ground = g.coyote = 1; g.timer = 400; g.bounds1 = STAGES[stage].w * 16 - 16;
-    g.khp = stage == BOSS ? 8 : 0; g.kx = 160; g.ky = KFLOOR; g.kt = 100; g.kd = -1; camera(1);
+    g.khp = stage == BOSS ? 8 : 0; g.kx = 152; g.ky = -80 << 4; g.kt = 100; g.kd = -1; kset(K_COME); camera(1);
 }
 void step(void) {
     int i; g.tick++; chn = 0;
     for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; if (b->t == P_RING) continue; if (b->t != P_NUM) b->x += b->vx; b->y += b->vy; if (b->t == P_SHARD || b->t == P_DROP) b->vy += 3; }
     if (g.shake) g.shake--;
+    if (g.stop) { g.stop--; return; }                                     // for a moment everything stands still
     for (i = 0; i < 4; i++) if (g.bump[i].t) g.bump[i].t--;
     if (g.warpt) { warp(); if (g.warpt == 34) camera(1); return; }
     if (g.won) {                                                          // down the post, then he is proud of himself
         if (stage == BOSS) { if (!g.ground) cat(); g.won++; return; }
         if (g.won < 20) g.won++; else if (g.Y < 208) { g.Y += 3; if (g.Y > 208) g.Y = 208; g.py = g.Y << 4; if (!(g.tick & 3)) sfx(S_COUNT); if (!(g.tick & 3)) spark(P_DUST, g.X + 12, g.Y, 6, -8, 14); } else { g.won++; g.ground = 1; if (g.won == 24) music(M_CLEAR); if (g.won > 30 && g.won < 48) { g.X++; g.px = g.X << 4; } }
-        entities(); return;
+        camera(0); entities(); return;
     }
     if (g.vx || !g.ground || keys) g.still = 0; else g.still++;
     movers(); cat(); if (g.dead) return;

@@ -34,8 +34,35 @@ ITCM_CODE void e_list(const u32 *p, int words) {
 }
 // ------------------------------------------------------------------ files packed as the BIOS likes them
 int lzsize(const void *s) { return *(const u32 *)s >> 8; }
-void unlz(const void *s, void *d) { decompress(s, d, LZ77); }
+// deflate. Codes of up to 10 bits are looked up, longer ones are followed bit by bit
+typedef struct { u16 fast[1024], cnt[16], sym[288]; } Huff;
+static const u8 *zi; static u32 zb; static int zn;
+static inline void need(int n) { while (zn < n) { zb |= (u32)*zi++ << zn; zn += 8; } }
+static inline int bits(int n) { need(n); int v = zb & ((1u << n) - 1); zb >>= n; zn -= n; return v; }
+static void huff(Huff *h, const u8 *len, int n) {
+    u16 at[16], code = 0, first[16]; memset(h, 0, sizeof *h); for (int i = 0; i < n; i++) h->cnt[len[i]]++; h->cnt[0] = 0; at[0] = 0; first[0] = 0;
+    for (int i = 1, k = 0; i < 16; i++) { code = (code + h->cnt[i - 1]) << 1; first[i] = code; at[i] = k; k += h->cnt[i]; }
+    for (int i = 0; i < n; i++) if (len[i]) { int l = len[i], c = first[l]++, r = 0; h->sym[at[l]++] = i; if (l <= 10) { for (int b = 0; b < l; b++) r |= (c >> b & 1) << (l - 1 - b); for (; r < 1024; r += 1 << l) h->fast[r] = l << 12 | i; } }
+}
+static ITCM_CODE ARM_CODE int zsym(const Huff *h) {
+    need(15); int f = h->fast[zb & 1023]; if (f) { int l = f >> 12; zb >>= l; zn -= l; return f & 511; }
+    int code = 0, first = 0, at = 0; for (int l = 1; l < 16; l++) { code |= zb & 1; zb >>= 1; zn--; int c = h->cnt[l]; if (code - first < c) return h->sym[at + code - first]; at += c; first = (first + c) << 1; code <<= 1; } return 256;
+}
+static ITCM_CODE ARM_CODE u8 *zblock(u8 *d, const Huff *L, const Huff *D) {
+    static const u16 LB[29] = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 }, DB[30] = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 }; static const u8 LX[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
+    for (;;) { int s = zsym(L); if (s < 256) { *d++ = s; continue; } if (s == 256) return d; s -= 257; int n = LB[s] + (LX[s] ? bits(LX[s]) : 0), q = zsym(D), x = q < 4 ? 0 : (q >> 1) - 1; const u8 *p = d - DB[q] - (x ? bits(x) : 0); while (n--) *d++ = *p++; }
+}
+static void unz(const u8 *s, u8 *d) {
+    static Huff *hl, *hd; if (!hl) hl = malloc(sizeof *hl), hd = malloc(sizeof *hd); zi = s; zb = 0; zn = 0; u8 len[320];
+    for (int last = 0; !last;) { last = bits(1); int t = bits(2);
+        if (t == 0) { zb = 0; zi -= zn >> 3; zn = 0; int n = zi[0] | zi[1] << 8; zi += 4; memcpy(d, zi, n); d += n; zi += n; continue; }
+        if (t == 1) { int i = 0; for (; i < 144; i++) len[i] = 8; for (; i < 256; i++) len[i] = 9; for (; i < 280; i++) len[i] = 7; for (; i < 288; i++) len[i] = 8; huff(hl, len, 288); for (i = 0; i < 30; i++) len[i] = 5; huff(hd, len, 30); }
+        else { static const u8 O[19] = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }; int a = bits(5) + 257, b = bits(5) + 1, c = bits(4) + 4; memset(len, 0, 19); for (int i = 0; i < c; i++) len[O[i]] = bits(3); huff(hl, len, 19); for (int i = 0; i < a + b;) { int q = zsym(hl); if (q < 16) { len[i++] = q; continue; } int v = q == 16 ? len[i - 1] : 0, n = q == 16 ? 3 + bits(2) : q == 17 ? 3 + bits(3) : 11 + bits(7); while (n--) len[i++] = v; } u8 dl[32]; memcpy(dl, len + a, b); huff(hl, len, a); huff(hd, dl, b); }
+        d = zblock(d, hl, hd); }
+}
+void unlz(const void *s, void *d) { if (*(const u8 *)s == 0x5a) unz((const u8 *)s + 4, d); else decompress(s, d, LZ77); }
 // ------------------------------------------------------------------ textures
+#define LENGTH_(a) (int)(sizeof(a) / sizeof *(a))
 static int l2(int n) { int k = 0; while ((8 << k) < n) k++; return k; }
 int e_texmark(void) { marks[nmark].n = ntex; marks[nmark].at = e_texused; marks[nmark].pat = e_palused; return nmark++; }
 void e_texreset(int m) { ntex = marks[m].n; e_texused = marks[m].at; e_palused = marks[m].pat; nmark = m + 1; bound = -2; }
@@ -53,6 +80,12 @@ int e_tex(const void *lz, int rep) {
     tex[ntex].fmt = e_texused >> 3 | (rep & 3) << 16 | l2(w) << 20 | l2(hh) << 23 | fmt << 26 | key << 29; tex[ntex].pal = e_palused >> 4;
     e_texused = (e_texused + len + 7) & ~7; e_palused = (e_palused + nc * 2 + 15) & ~15; free(b); bound = -2;
     tex[ntex].su = tex[ntex].sv = 0; return ntex++;
+}
+int e_sheet(const void *lz, const u16 *pal, int n) {
+    int z = lzsize(lz); u8 *b = malloc(z + 4); if (!b) return -1; gx_wait(); unlz(lz, b); DC_FlushRange(b, z); DC_FlushRange(pal, n * 64); int w = ((u16 *)b)[0], h = ((u16 *)b)[1], len = w * h; if (e_texused + len > 262144 || ntex + n > LENGTH_(tex)) { free(b); return -1; }
+    vramSetBankA(VRAM_A_LCD); vramSetBankB(VRAM_B_LCD); vramSetBankE(VRAM_E_LCD); dmaCopyWords(3, b + 4, (u8 *)VRAM_A + e_texused, len); dmaCopyHalfWords(3, pal, (u8 *)VRAM_E + e_palused, n * 64); vramSetBankA(VRAM_A_TEXTURE_SLOT0); vramSetBankB(VRAM_B_TEXTURE_SLOT1); vramSetBankE(VRAM_E_TEX_PALETTE);
+    for (int i = 0; i < n; i++) tex[ntex + i].fmt = e_texused >> 3 | l2(w) << 20 | l2(h) << 23 | 1 << 26, tex[ntex + i].pal = (e_palused + i * 64) >> 4, tex[ntex + i].su = tex[ntex + i].sv = 0;
+    e_texused = (e_texused + len + 7) & ~7; e_palused += n * 64; free(b); bound = -2; ntex += n; return ntex - n;
 }
 int e_small(const void *lz, int su, int sv) { int t = e_tex(lz, 3); if (t >= 0) tex[t].su = su, tex[t].sv = sv, tex[t].fmt |= 1u << 30; return t; }      // a smaller version of a surface: the same numbers in the lists, halved su and sv times
 void e_bind(int t) { if (t == bound) return; gx_wait(); GFX_TEX_FORMAT = t < 0 ? 0 : tex[t].fmt; if (t >= 0) GFX_PAL_FORMAT = tex[t].pal; bound = t;

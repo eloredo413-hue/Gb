@@ -1,59 +1,143 @@
 """Makes new/gen for New Shaggy Cat: python3 tools/build_new.py"""
-import sys
+import sys,glob
 from kit import *
 from lib2d import *
 import shaggy,foes,props,newstages,random,sprites,tiles
+from artpack import *
 O=Out(os.path.join(H,'../new/gen'))
 CK=os.path.join(H,'../build'); os.makedirs(CK,exist_ok=True)
 def cached(n,f,*src):
-    p=f'{CK}/{n}.pkl'; t=max(os.path.getmtime(os.path.join(H,q)) for q in src)
+    p=f'{CK}/{n}.pkl'; t=max(os.path.getmtime(q) for s in src for q in [os.path.join(H,s)]+glob.glob(os.path.join(H,s,'*')))
     if not os.path.exists(p) or os.path.getmtime(p)<t: pickle.dump(f(),open(p,'wb'))
     return pickle.load(open(p,'rb'))
 # ------------------------------------------------------------------ models
-GR=[('cat',['cat'],128,256),('foes','mouse crow robo spider dog crab puffer frog bat'.split(),256,256),('king',['king'],256,128),('items',props.ITEMS,128,256)]+[(f'scene{i}',list(s)+(['treelow','bushlow'] if i==1 else []),256,128) for i,s in enumerate(props.SCENE)]+[(f'more{i}',list(s),128,128) for i,s in enumerate(props.MORE)]
+GR=[('cat',['cat'],128,256),('king',['king'],256,128),('items',['yarn'],64,64)]
 def models(g):
-    k,L,w,h=g; at,ms=build([shaggy.cat if n=='cat' else getattr(foes,n) if hasattr(foes,n) and k in('foes','king') else getattr(props,n) for n in L],w,h); return [(n,m.pack()) for n,m in zip(L,ms)],texture(at)
+    k,L,w,h=g; at,ms=build([shaggy.cat if n=='cat' else getattr(foes,n) if hasattr(foes,n) and k=='king' else getattr(props,n) for n in L],w,h); return [(n,m.pack()) for n,m in zip(L,ms)],texture(at)
 def allmodels():
     from multiprocessing import Pool
     with Pool(4) as p: return p.map(models,GR,1)
-def softland(C,T):
-    from scipy.ndimage import gaussian_filter; import soft
-    C=C.astype(float); k=(C.sum(-1)==0)&T; C[k]=(136,120,96); C=soft.grade(soft.bilateral(C/255,T,rs=.24,n=3)*255); C=np.stack([gaussian_filter(C[...,i],.6) for i in range(3)],-1); g=C.mean(-1,keepdims=True); return np.clip((g+(C-g)*1.15)*1.0+6,0,255)
+def facepic(_=0):
+    """the cat's head for the box with one more life, without an outline"""
+    keep,ink=props.Model,sprites.draw_ink; props.Model=sprites.Big; sprites.draw_ink=0; m=props.face(Atlas(8,8)); props.Model=keep; P=sprites.draw(m,None,0,0,23.5,sprites.clib(),(32,32),12); sprites.draw_ink=ink; return P
+def lipends(t):
+    """the last piece of what lies on the ground, its corner round: at the left, at the right, on both sides; for each of four places. 64 x 96"""
+    lip=pic(f'lip{t}'); fil=pic(f'fill{t}'); C=np.zeros((96,64,4)); r=5.
+    for k in range(3):
+        b=np.concatenate([np.zeros((8,64,4)),np.concatenate([fil[:6,:,:3],np.ones((6,64,1))],-1),np.zeros((18,64,4))]); a=lip[...,3:]; o=a+b[...,3:]*(1-a); q=np.concatenate([(lip[...,:3]*a+b[...,:3]*b[...,3:]*(1-a))/np.maximum(o,1e-4),o],-1)
+        for x in range(64):
+            for y in range(32):
+                u=x%16; e=min(u+.5 if k!=1 else 99,15.5-u if k!=0 else 99); v=y-7.5
+                if t in(1,5): v+=2.5                                         # grass and snow stand up above the ground
+                if t==2: v+=3
+                if e<r and v<r: w=r-np.hypot(r-e,r-v); q[y,x,3]*=np.clip(w+.5,0,1)
+                q[y,x,:3]*=1-.30*max(0,1-e/4.)**2
+        C[k*32:k*32+32]=q
+    return C
+def shades():
+    """light along the left side, shade along the right side and below; light along the upper side of bricks. 64 x 16"""
+    S=np.zeros((16,64,4)); T=[((1,1,1),(.40,.28,.16,.08,.03)),((.06,.03,.16),(.46,.36,.24,.14,.06)),((.06,.03,.16),(.50,.38,.26,.16,.08,.04)),((1,1,1),(.42,.20,.06))]
+    for k,(c,L) in enumerate(T):
+        for d,a in enumerate(L): S[(slice(0,16),k*16+(d if k==0 else 15-d)) if k<2 else ((15-d if k==2 else d),slice(k*16,k*16+16))]=(*c,a)
+    return S
+#             top of the sky ... down to the horizon, at which height
+SKYS={(0,0):[(0,'5cb4ff'),(1,'c8ecff')],(1,0):[(0,'2c8cf8'),(.45,'6cc0ff'),(1,'dcf6ff')],(1,1):[(0,'0c1040'),(.5,'20307c'),(1,'5068b8')],(2,0):[(0,'3c3c98'),(.30,'a050a8'),(.55,'f87878'),(.80,'ffc070'),(1,'ffe8a0')],(2,1):[(0,'080c34'),(.55,'1c2468'),(1,'4c50a8')],(3,0):[(0,'3098ff'),(.6,'90d8ff'),(1,'e4f8ff')],(3,1):[(0,'0a1240'),(.6,'243c88'),(1,'6878c0')],(5,0):[(0,'4ca4f8'),(.55,'a4d8ff'),(1,'ecf8ff')],(5,1):[(0,'0c1444'),(.22,'184070'),(.38,'289c90'),(.52,'2c5c98'),(1,'5468b0')]}
+def skyrun(L,n=192,end=140):
+    h=lambda c:np.array([int(c[i:i+2],16) for i in(0,2,4)],float); o=[]
+    for y in range(n):
+        t=min(1,y/end); i=max(j for j in range(len(L)) if L[j][0]<=t); i=min(i,len(L)-2); (a,c),(b,d)=L[i:i+2]; o.append(h(c)+(h(d)-h(c))*np.clip((t-a)/(b-a),0,1))
+    return np.array(o)
+def clouds():
+    """a layer of its own: tiles of 16 colours, a map of 512 x 256, and the colours by day, at sunset, by night"""
+    D=[pic(f'cloud{k}') for k in('10','20','11')]; a=D[0][...,3]>.5; X=np.concatenate([d[...,:3] for d in D],-1); P=palette(X[a],12); I=np.where(a,near_(P,X.reshape(-1,9)).reshape(a.shape)+1,0); st=np.zeros((8,24),int)
+    for y,x,c in((3,3,14),(2,3,13),(4,3,13),(3,2,13),(3,4,13),(3,12,14),(5,21,13)): st[y,x]=c
+    T=[np.zeros((8,8),int)];K={T[0].tobytes():0}; M=np.zeros((2,32,64),int)
+    def tile(q):
+        for f,g in enumerate((q,q[:,::-1],q[::-1],q[::-1,::-1])):
+            if g.tobytes() in K: return K[g.tobytes()]|f<<10
+        K[q.tobytes()]=len(T); T.append(q.copy()); return len(T)-1
+    for k,x,y in((0,3,4),(1,17,8),(2,30,3),(1,43,6),(0,52,10),(2,12,12)):
+        for j in range(4):
+            for i in range(8): v=tile(I[k*32+j*8:k*32+j*8+8,i*8:i*8+8]); M[0,y+j,(x+i)%64]=v or M[0,y+j,(x+i)%64]
+    r=random.Random(4); M[1]=0
+    for k,x,y in((2,8,9),(1,37,11)):
+        for j in range(4):
+            for i in range(8): M[1,y+j,(x+i)%64]=tile(I[k*32+j*8:k*32+j*8+8,i*8:i*8+8])
+    for _ in range(64):
+        x,y=r.randrange(64),r.randrange(20)
+        if not M[1,y,x]: M[1,y,x]=tile(st[:,(k:=r.choice([0,1,1,2,2,2]))*8:k*8+8])
+    assert len(T)<=128,len(T); f=np.array([[0,0,0]]+[[0,0,0]]*15,float); R=[]
+    for n in range(3): c=np.zeros((16,3)); c[1:1+len(P)]=P[:,n*3:n*3+3]*255; c[13]=(150,160,230); c[14]=(255,250,220); R.append(c)
+    print('sky tiles',len(T)); return b''.join(obj4(t) for t in T),[(np.where(m>0,m+384,0)+(1<<12)*0) for m in M],R
+def orb(n,d):
+    q=pic('orb'+n); i=Image.fromarray(np.uint8(q*255)).resize((d,d),Image.LANCZOS); o=Image.new('RGBA',(64,64)); o.paste(i,((64-d)//2,(64-d)//2)); q=np.asarray(o,float)/255; a=q[...,3]>.5; P=palette(q[a][:,:3],14); I=np.where(a,near_(P,q[...,:3].reshape(-1,3)).reshape(64,64)+1,0); c=np.zeros((16,3)); c[1:1+len(P)]=P*255; return obj4(I),c15(c)
+def ripples():
+    """the sea of the map: 64 x 64, goes on at all sides, 15 blues"""
+    r=np.random.default_rng(6); P=r.random((17,2))*64; y,x=np.mgrid[0:64,0:64]+.5; D=np.sort(np.stack([np.hypot((x-a+32)%64-32,((y-b+32)%64-32)*1.7) for a,b in P]),0); e=np.clip((D[1]-D[0])/5.5,0,1); l=(1-e)**2.2; s=.5+.5*np.sin((x+y*2)*2*np.pi/64); v=.18+.16*s+.72*l; I=np.clip((v*14).astype(int),0,14); a,b,c=[np.array(q) for q in((30,112,224),(60,152,244),(150,214,255))]; C=np.array([[0,0,0]]+[(a+(b-a)*min(1,k/7) if k<7 else b+(c-b)*(k-7)/7) for k in range(15)],float); return I+1,C
+def map_():
+    """the island: two layers side by side, 512 x 256"""
+    m=pic('map'); f=m.copy(); g=m.copy(); f[:,256:]=0; g[:,:256]=0; n=lambda q:len(np.unique(np.flatnonzero((q[...,3]>.5).reshape(32,8,64,8).any((1,3))))); print('map',n(f),n(g)); return layer(f,None,(0,32),1024),layer(g,None,(0,32),768)
+def job(j): return backgrounds(j) if isinstance(j,int) else map_() if j=='map' else clouds()
 if __name__=='__main__':
-    R=cached('models',allmodels,'kit.py','props.py','foes.py','shaggy.py'); seen=set()
+    O.raw('typedef struct { u8 u, v, w, h; s16 ox, oy; u8 g; } Pic;      // where on the sheet, how large, from the anchor (middle of the foot) to the left upper corner, which colours')
+    R=cached('models_new',allmodels,'kit.py','props.py','foes.py','shaggy.py'); seen=set()
     for (k,L,_,_),(ms,t) in zip(GR,R):
-        if k=='foes': continue                                            # these are drawn as sprites
         O.lz('T_'+k,t)
         for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
-    O.raw('static const u32 *const MORE[6][3]={'+','.join('{'+','.join('M_'+n for n in s)+'}' for s in props.MORE)+'};\nstatic const u8 *const T_more[6]={'+','.join(f'T_more{i}' for i in range(6))+'};\nstatic const u32 *const PROPS[6][6]={'+','.join('{'+','.join('M_'+(n if f'scene{i}'==[g[0] for g in GR if n in g[1]][0] else n+f'_scene{i}') for n in s)+'}' for i,s in enumerate(props.SCENE))+'};\nstatic const u8 *const T_scene[6]={'+','.join(f'T_scene{i}' for i in range(6))+'};')
     SP=cached('sprites',sprites.allofthem,'sprites.py','raster.c','foes.py','kit.py','shaggy.py'); rows=[]
     for r in SP: t,(w,h,per,foot,acts,N),_=sprites.sheet(r); O.bin('SP_'+r[0],t); acts=(acts*3)[:3]; rows.append(f'{{{w},{h},{per},{foot},{N if r[0] not in("spider","crab") else 0},{{'+','.join('{%d,%d,%d}'%a for a in acts)+'}}')
     O.raw('typedef struct { u8 w, h, per, foot, n; struct { u8 at, n, len; } a[3]; } Sheet;      // n: pictures in all, the last two are for turning round; 0: he always looks at us\nstatic const Sheet SHEET[10]={{0},'+','.join(rows)+'};\nstatic const u8 *const T_spr[10]={0,'+','.join('SP_'+r[0] for r in SP)+'};')
-    # -------------------------------------------------------------- the ground of the six worlds
-    import soft
-    def paint():
+    # -------------------------------------------------------------- the worlds behind the stages, by day and by night
+    def layers():
         from multiprocessing import Pool
-        with Pool(4) as p: return p.map(soft.far,range(6),1),p.map(soft.near,range(6),1),p.map(soft.ground,range(6),1)
-    FAR,NEAR,GRD=cached('paint',paint,'soft.py')
-    O.bin('T_tiles',tiles.a3i5(tiles.sheet()))
-    for t in range(6): O.bin(f'T_edge{t}',tiles.a3i5(tiles.edges(t))); O.bin(f'T_ends{t}',rgbtex(*tiles.ends(t,GRD[t]),256))
-    for t in tiles.WAVE: O.bin(f'T_water{t}',tiles.a3i5(tiles.water(t)))
-    O.raw('static const u8 *const T_water[6]={0,T_water1,0,T_water3,T_water4,T_water5};')
-    for n in('ends','edge'): O.raw(f'static const u8 *const T_{n}[6]={{'+','.join(f'T_{n}{i}' for i in range(6))+'};')
+        with Pool(4) as p: return p.map(job,['map',0,1,2,3,4,5,6,'sky'],1)
+    BM,*BG,(ct,cm,cp)=cached('layers',layers,'artpack.py','../art','build_new.py'); 
+    def lay(n,q): O.lz('B_'+n,q[0]); O.lz('M_'+n,q[1]); O.bin('P_'+n,np.concatenate([c15(q[2]),c15(q[3])]).astype('<u2').tobytes(),'u16')
+    for t in range(7): lay(f'far{t}',BG[t][0]); BG[t][1] and lay(f'near{t}',BG[t][1])
+    O.raw('static const Layer FAR[7]={'+','.join(f'{{B_far{t},M_far{t},P_far{t},{int(t<6)}}}' for t in range(7))+'},NEAR[7]={'+','.join(f'{{B_near{t},M_near{t},P_near{t},1}}' for t in range(6))+',{0}};')
+    lay('mapl',BM[0]); lay('mapr',BM[1]); O.raw('static const Layer MAPL={B_mapl,M_mapl,P_mapl,1},MAPR={B_mapr,M_mapr,P_mapr,1};')
+    split=lambda m:np.concatenate([m[:,:32],m[:,32:]]).astype('<u2').tobytes()
+    O.lz('B_sky',ct); [O.lz(f'M_sky{i}',split(m)) for i,m in enumerate(cm)]; O.bin('P_sky',c15(np.concatenate(cp)).astype('<u2').tobytes(),'u16')
+    ri,rc=ripples(); O.lz('B_sea',obj4(ri)); O.lz('M_sea',split(np.array([[y%8*8+x%8+384 for x in range(64)] for y in range(32)]))); O.bin('P_sea',c15(rc).astype('<u2').tobytes(),'u16')
+    for (t,n),L in SKYS.items(): O.bin(f'B_sky{t}{n}',c15(skyrun(L)).astype('<u2').tobytes(),'u16')
+    O.raw('static const u16 *const SKY[7][2]={'+','.join('{'+','.join(f'B_sky{t}{n}' if (t,n) in SKYS else '0' for n in(0,1))+'}' for t in range(7))+'};')
+    for i,(n,d) in enumerate((('10',44),('20',60),('11',46))): a,c=orb(n,d); O.lz(f'ORB{i}',a); O.bin(f'ORBP{i}',c.astype('<u2').tobytes(),'u16')
+    O.raw('static const u8 *const ORB[3]={ORB0,ORB1,ORB2}; static const u16 *const ORBP[3]={ORBP0,ORBP1,ORBP2};      // sun, low sun, moon')
+    # -------------------------------------------------------------- pictures of things
+    A=Sheet(); fa=facepic()
+    for n,g in(('prize','box'),('prize1','box'),('crate','crate'),('spikes','spikes'),('crumb','crate'),('milk','milk'),('tuna','tuna'),('yarn','yarn'),('cheese','cheese'),('carton','crate')): A.add(n,g,pic(n))
+    A.add('face','face',fa,ay=20); A.L[-1]['oy']+=0
+    for i in range(4): A.add(f'spring{i}','spring',pic(f'spring{i}'))
+    for i in range(8): A.add(f'fish{i}','fish',pic(f'fish{i}'))
+    for i in range(12): A.add(f'gold{i}','gold',pic(f'gold{i}'))
+    for i in range(3): A.add(f'bell{i}','bell',pic(f'bell{i}'))
+    A.add('post','post',pic('post')); A.pack(); A.out(O,'things')
+    for i,q in enumerate(A.L): O.d_('I_'+q['n'].upper(),i)
     for t in range(6):
-        for n,c in zip('fill lip top brick plank'.split(),GRD[t]): n!='top' and O.bin(f'G_{n}{t}',rgbtex(c,None,64))
-    for n in 'fill lip brick plank'.split(): O.raw(f'static const u8 *const GT_{n}[6]={{'+','.join(f'G_{n}{i}' for i in range(6))+'};')
-    for t in range(6): O.bg(t,FAR[t],NEAR[t],soft.run(soft.SKY[t],192))
-    O.bgtab()
+        A=Sheet()
+        for i in range(9): A.add(f'p{i}',i,pic(f'prop{t}0{i}'),pic(f'prop{t}1{i}'),ay=124)
+        A.pack(); A.out(O,f'props{t}',True)
+    O.raw('static const Pic *const PROPS[6]={'+','.join(f'P_props{t}' for t in range(6))+'}; static const u8 *const T_props[6]={'+','.join(f'T_props{t}' for t in range(6))+'}; static const u16 *const C_props[6]={'+','.join(f'C_props{t}' for t in range(6))+'};')
+    A=Sheet()
+    for i in range(4): A.add(f'node{i}','node',pic(f'node{i}'),ay=16)
+    A.add('boat0','boat',pic('boat0'),ay=44); A.add('boat1','boat',pic('boat1'),ay=44); A.add('whale','whale',pic('whale'),ay=40); A.pack(); A.out(O,'map')
+    # -------------------------------------------------------------- the ground
+    A5=tiles.a3i5; O.bin('T_edge',A5(shades()))
+    for t in range(7):
+        O.bin(f'G_fill{t}',rgbtex(pic(f'fill{t}')[...,:3]*255,None,96)); O.bin(f'G_lip{t}',A5(pic(f'lip{t}'))); e=lipends(t); O.bin(f'G_ends{t}',A5(np.concatenate([e,np.zeros((32,64,4))])))
+        O.bin(f'G_brick{t}',rgbtex(np.concatenate([pic(f'brick{t}{k}') for k in(1,0)])[...,:3]*255,None,48)); O.bin(f'G_plank{t}',A5(pic(f'plank{t}')[:,:64]))
+    for n in 'fill lip ends brick plank'.split(): O.raw(f'static const u8 *const GT_{n}[7]={{'+','.join(f'G_{n}{i}' for i in range(7))+'};')
+    for t in tiles.WAVE: O.bin(f'T_water{t}',A5(tiles.water(t)))
+    O.raw('static const u8 *const T_water[6]={0,T_water1,0,T_water3,T_water4,T_water5};')
     # -------------------------------------------------------------- small things that face the camera: 16 pictures of 16 x 16
     F=np.zeros((64,64),int); Y,X=np.mgrid[0:16,0:16]-7.5
     def put(k,m,v): F[k//4*16:k//4*16+16,k%4*16:k%4*16+16][m]=v
     r=np.hypot(X,Y); a=np.arctan2(X,-Y)
     st=lambda R,n=5:r<R*(.62+.38*np.abs(((a/(2*pi)*n)%1)*2-1)**.8)[...] if n else 0
-    star=lambda R:r<R*(.50+.50*np.abs(((a/(2*pi)*5+.5)%1)*2-1)); put(0,star(8),1); put(0,star(6),3); put(0,star(6)&(X+Y>2),2)
-    put(1,r<6.8,1); put(1,r<5.6,3); put(1,(r<5.6)&(X+Y>2.5),2)                                         # dust
-    put(2,(np.abs(X)+np.abs(Y)*.8<6.5),1); put(2,(np.abs(X)+np.abs(Y)*.8<5),3); put(2,(np.abs(X)+np.abs(Y)*.8<5)&(X+Y>0),2)     # splinter
-    d=(np.hypot(X,Y-2)<4.6)|((Y<2)&(np.abs(X)<(Y+8)*.45)); put(3,d,1); d=(np.hypot(X,Y-2)<3.3)|((Y<2)&(np.abs(X)<(Y+6)*.4)); put(3,d,3); put(3,d&(X>1),2)  # drop
+    star=lambda R:r<R*(.50+.50*np.abs(((a/(2*pi)*5+.5)%1)*2-1)); put(0,star(7.4),3); put(0,star(7.4)&(X+Y>2),2)
+    put(1,r<6.2,3); put(1,(r<6.2)&(X+Y>2.5),2)                                         # dust
+    put(2,(np.abs(X)+np.abs(Y)*.8<5),3); put(2,(np.abs(X)+np.abs(Y)*.8<5)&(X+Y>0),2)     # splinter
+    d=(np.hypot(X,Y-2)<4.6)|((Y<2)&(np.abs(X)<(Y+8)*.45)); d=(np.hypot(X,Y-2)<3.3)|((Y<2)&(np.abs(X)<(Y+6)*.4)); put(3,d,3); put(3,d&(X>1),2)  # drop
     z=((np.abs(Y+5)<1.6)|(np.abs(Y-5)<1.6)|(np.abs(X+Y)<1.8))&(np.abs(X)<6)&(np.abs(Y)<6.6); put(4,z,3); put(4,~z&(np.roll(z,1,0)|np.roll(z,-1,0)|np.roll(z,1,1)|np.roll(z,-1,1)),1)
     put(5,(r<7.6),4)                                                                                 # shadow
     put(6,(r<7.8)&(r>5.6),3)                                                                         # ring
@@ -66,19 +150,9 @@ if __name__=='__main__':
     for i,(lx,h,q) in enumerate(((-1.6,7.6,.2),(1.4,7.9,-.6),(.2,6.8,1.1))):                                        # tongues of flame, three shapes that take turns
         v=(8-Y)/16; w=5.6*np.sin(np.clip(v*1.05+.12,0,1)**.62*pi)**.9*(1-v*.35); cx=lx*v**1.6*2.2+q*np.sin(v*6); fl=(np.abs(X-cx)<w)&(v>0)&(v<h/8.2); put(13+i,fl,3)
     O.bin('T_fx',tex(F,[(255,0,255),(96,80,96),(200,200,216),(255,255,255),(24,20,48),(255,255,255)]))
-    # -------------------------------------------------------------- the map: 8 pieces of 128 x 128 with 15 colours each, and what stands on it
+    # -------------------------------------------------------------- the road on the map
     import island as IL
-    C,T,L,d,rd,at=cached('land',IL.land,'../../shaggycat-advance/tools/island.py'); C=softland(C,T)
-    for k in range(8): x,y=k%4*128,k//4*128; O.bin(f'MP_{k}',rgbtex(C[y:y+128,x:x+128],T[y:y+128,x:x+128]))
-    O.raw('static const u8 *const MP_[8]={'+','.join(f'MP_{k}' for k in range(8))+'};'); se=np.uint8(np.clip(np.asarray(IL.sea())*.85+np.array([20,44,46]),0,255)); O.bin('T_sea',rgbtex(np.tile(se,(2,2,1))[:64,:64]))
-    O.bin('ROAD',np.array([(int(a*16),int(b*16)) for a,b in rd],'<i2').tobytes(),'s16'); O.d_('NROAD',len(rd)); O.raw('static const u16 NODEAT[13]={'+','.join(map(str,at))+'};')
-    rr=random.Random(5); Z=[]; ok=lambda x,y,q:0<=x<512 and 0<=y<256 and L[y,x] and d[y,x]>q and d[max(0,y-8),x]>q-3 and L[max(0,y-6),x] and L[min(255,y+7),x]
-    for x,y,s,i,z in((66,176,1,4,.62),(166,58,3,3,.5),(228,54,1,4,.5),(196,64,3,5,.7),(170,214,3,0,.62),(228,168,3,3,.55),(338,128,5,3,.8),(294,112,5,1,.85),(302,52,5,2,.55),(200,248,3,1,.7),(16,60,3,1,.6),(400,238,3,1,.7)): Z.append((x,y,s,i,z))
-    for _ in range(900):
-        x,y=rr.randrange(8,504),rr.randrange(20,226); s,i,z=(4,rr.choice([1,5]),.6) if x>366 else (5,rr.choice([0,0,0,4]),.5) if x>282 and y<190 else (1,rr.choice([0,1]),.42) if 112<x<256 and y<112 else (3,2,.6) if x>164 and y>150 else (1,rr.choice([0,0,1,2,5]),.5)
-        if s==4: continue
-        if ok(x,y,12) and all(np.hypot(x-a,(y-b))>23 for a,b,*_ in Z): Z.append((x,y,s,i,z))
-    print('map things',len(Z)); O.raw(f'#define NMAPT {len(Z)}\nstatic const struct {{ s16 x, y; u8 s, i; s16 z; }} MAPT[NMAPT]={{'+','.join(f'{{{x},{y},{s},{i},{int(z*4096)}}}' for x,y,s,i,z in Z)+'};')
+    rd,at=IL.road(); O.bin('ROAD',np.array([(int(a*16),int(b*16)) for a,b in rd],'<i2').tobytes(),'s16'); O.d_('NROAD',len(rd)); O.raw('static const u16 NODEAT[13]={'+','.join(map(str,at))+'};')
     # -------------------------------------------------------------- letters, small pictures, logo
     fs,fb=fontbits(); O.bin('FONTB',fb); O.raw('#define FONTSTR "'+fs+'"'); ic=np.asarray(Image.open(H+'/icons.png').convert('RGBA')).astype(int); k_=ic[...,:3].sum(-1)<60; ic[k_,:3]=(32,24,56)
     sm=[ic[0:16,k*40:k*40+16] for k in range(6)]; hh=['.XX...XX........','XRRX.XRRX.......','XRWRXRRRX.......','XRRRRRRRX.......','XRRRRRRDX.......','.XRRRRDX........','..XRRDX.........','...XDX..........','....X...........']

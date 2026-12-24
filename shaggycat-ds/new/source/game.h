@@ -15,6 +15,7 @@ enum { B_EMPTY, B_GROUND, B_BRICK, B_PLANK, B_BOX, B_MILK, B_LIFE, B_YARN, B_TUN
 enum { E_NONE, E_MOUSE, E_BIRD, E_ROBO, E_SPID, E_DOG, E_CRAB, E_PUFFER, E_FROG, E_BAT, E_CHEESE, E_MILK, E_LIFE, E_YARN, E_TUNA, E_BALL, E_PUFF, E_POP, E_GONE };
 enum { K_A = 1, K_B = 2, K_SEL = 4, K_START = 8, K_RIGHT = 16, K_LEFT = 32, K_UP = 64, K_DOWN = 128, K_R = 256, K_L = 512, K_X = 1024, K_Y = 2048 };      // as the DS has them
 enum { P_DUST, P_STAR, P_SHARD, P_DROP, P_LEAF, P_ZED, P_NUM, P_RING };
+enum { K_COME, K_ROAR, K_WALK, K_CROUCH, K_LEAP, K_LAND, K_WIND, K_THROW, K_OUCH, K_DIZZY, K_OFF };      // the king
 typedef struct { short x, y, vy; unsigned char t, was, st, hp; signed char d; unsigned char tm; int age; } Ent;
 typedef struct { short x, y; signed char d; unsigned char t, n; } Mover;       // t: 20 across, 21 up and down
 typedef struct { int x, y; short vx, vy; unsigned char t, life, max; } Bit;
@@ -29,6 +30,7 @@ typedef struct {
     int khp, kx, ky, kv, kd, kt, kinv, kjump, kthrow, tilt, tiltv, squash, kdizzy;
     int next; unsigned seed; struct { short c, r; unsigned char t; } cr[6], bump[4];      // planks that fall, boxes that were hit
     Ent ent[NE]; Mover mov[2];
+    int stop, boing, sprhigh, spx, spy, kmode, kmt, rage;                // a short stop after a hit; the spring that was stepped on; what the king is about
 } Game;
 extern Game g; extern Bit bit[NB]; extern unsigned char map[336 * ROWS]; extern const Stage STAGES[NSTAGE]; extern const unsigned short KINDS[NKIND];
 extern int stage, theme, width, lives, fishes, gold, score; extern uint32_t keys, down;

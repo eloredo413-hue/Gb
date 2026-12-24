@@ -62,16 +62,30 @@ static void obj(OamState *o, int *n, int x, int y, int big, int tile, int pal) {
 void hud_icon(int i, int x, int y) { obj(&oamMain, &nobj, x, y, 1, i * 4, i); }
 void sub_icon(int i, int x, int y) { obj(&oamSub, &nsub, x, y, 1, i * 4, i); }
 void hud_text(int x, int y, const char *s, int pal) { for (int c; (c = *s & 127); s++) { if (fidx[c]) obj(&oamMain, &nobj, x - fl[c], y, 0, 255 + fidx[c], 12 + pal); x += fw[c]; } }
-void hud_end(void) { hudf = 1; }
+static void orbdraw(void); void hud_end(void) { orbdraw(); hudf = 1; }
 // ------------------------------------------------------------------ painted backgrounds: maps in the first 16 KB, then the tiles
 static int lzv(const void *s, u16 *d) { int n = lzsize(s); u16 *b = malloc(n + 4); unlz(s, b); DC_FlushRange(b, n); gx_wait(); dmaCopyHalfWords(3, b, d, n); free(b); return n; }
 void bg_load(const void *ft, const void *fm, const u16 *pal, const void *nt, const void *nm, const u16 *unused, const u16 *sky) {
     int nb = 1 + (lzv(ft, BG_TILE_RAM(1)) + 16383) / 16384; (void)unused; lzv(fm, BG_MAP_RAM(0)); lzv(nt, BG_TILE_RAM(nb)); lzv(nm, BG_MAP_RAM(1)); dmaCopyHalfWords(3, pal + 1, BG_PALETTE + 1, 510); bg_sky(sky);
     REG_BG3CNT = BG_TILE_BASE(1) | BG_MAP_BASE(0) | BG_COLOR_256 | BG_32x32 | BG_PRIORITY(3); REG_BG2CNT = BG_TILE_BASE(nb) | BG_MAP_BASE(1) | BG_COLOR_256 | BG_32x32 | BG_PRIORITY(2); videoBgEnable(2); videoBgEnable(3);
 }
+void bg_layers(const Layer *f, const Layer *n, int night) {
+    int nb = 1; REG_DISPCNT |= DISPLAY_BG_EXT_PALETTE; REG_BLDCNT = BLEND_ALPHA | BLEND_SRC_BG0 | BLEND_DST_BG1 | BLEND_DST_BG2 | BLEND_DST_BG3 | BLEND_DST_SPRITE | BLEND_DST_BACKDROP;      // soft edges melt into the painted layers
+    for (int k = 0; k < 2; k++) {
+        const Layer *l = k ? n : f; int b = k ? 2 : 3; if (!l || !l->t) { videoBgDisable(b); continue; }
+        int len = lzv(l->t, BG_TILE_RAM(nb)); lzv(l->m, BG_MAP_RAM(k * 2)); DC_FlushRange(l->p, 1024); vramSetBankF(VRAM_F_LCD); dmaCopyHalfWords(3, l->p + (night ? 256 : 0), (u16 *)VRAM_F + (b - 2) * 4096, 512); vramSetBankF(VRAM_F_BG_EXT_PALETTE_SLOT23);
+        *(k ? &REG_BG2CNT : &REG_BG3CNT) = BG_TILE_BASE(nb) | BG_MAP_BASE(k * 2) | BG_COLOR_256 | (l->wide ? BG_64x32 : BG_32x32) | BG_PRIORITY(k ? 0 : 1); videoBgEnable(b); nb += (len + 16383) / 16384;
+    }
+    REG_BG0CNT = BG_PRIORITY(0);
+}
+void bg_over(const void *t, const void *m, const u16 *p, const u16 *sky) { if (!t) { videoBgDisable(1); bg_sky(sky); return; } lzv(t, BG_TILE_RAM(0) + 6144); lzv(m, BG_MAP_RAM(4)); for (int i = 1; i < 16; i++) BG_PALETTE[i] = p[i]; bg_sky(sky); REG_BG1CNT = BG_TILE_BASE(0) | BG_MAP_BASE(4) | BG_COLOR_16 | BG_64x32 | BG_PRIORITY(2); videoBgEnable(1); }
+void bg_pan(int fx, int fy, int nx, int ny, int sx, int sy) { REG_BG3HOFS = fx & 511; REG_BG3VOFS = fy; REG_BG2HOFS = nx & 511; REG_BG2VOFS = ny; REG_BG1HOFS = sx & 511; REG_BG1VOFS = sy; }
+static int orbx, orby, orbon;
+void bg_orb(const void *t, const u16 *p, int x, int y) { orbon = !!t; if (!t) return; orbx = x; orby = y; lzv(t, SPRITE_GFX + 6144); for (int i = 1; i < 16; i++) SPRITE_PALETTE[11 * 16 + i] = p[i]; }
 void bg_move(int fx, int fy, int nx, int ny) { REG_BG3HOFS = fx & 511; REG_BG3VOFS = fy; REG_BG2HOFS = nx & 511; REG_BG2VOFS = ny; }
 void bg_sky(const u16 *s) { for (int i = 0; i < 192; i++) skyc[i] = s ? s[i] : 0; skyc[192] = skyc[0]; int same = 1; for (int i = 1; i < 192; i++) same &= skyc[i] == skyc[0]; irqSet(IRQ_HBLANK, hb); if (same) irqDisable(IRQ_HBLANK); else irqEnable(IRQ_HBLANK); }
-void bg_off(void) { videoBgDisable(2); videoBgDisable(3); }
+void bg_off(void) { videoBgDisable(1); videoBgDisable(2); videoBgDisable(3); orbon = 0; }
+static void orbdraw(void) { if (!orbon || nobj > 127) return; SpriteEntry *e = &oamMain.oamMemory[nobj++]; e->attribute[0] = (orby & 255) | ATTR0_COLOR_16 | ATTR0_SQUARE; e->attribute[1] = (orbx & 511) | ATTR1_SIZE_64; e->attribute[2] = 384 | 11 << 12 | ATTR2_PRIORITY(3); }
 void fade(int v) { fadev = v; }
 // ------------------------------------------------------------------ saves: a file on flashcards with an SD card, otherwise the cartridge's own memory
 static int sd; static const char *fname;

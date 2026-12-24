@@ -52,6 +52,19 @@ def stage(i):
     for n in (a+' '+b).split():
         for y in range(R): rows[y]+=P[n][y]
     w=16*len(a.split()); W=len(rows[0]); r=[list(x) for x in rows]; foes=[]
+    if th==4 and i!=12:                                                        # below the ground nothing hangs in the air: stones overhead reach up to the ceiling, and a spider hangs from some
+        for x in range(w):
+            y=next((y for y in range(R) if r[y][x]!='.'),R); g=[c for c in(x-1,x,x+1) if 0<=c<W and r[2][c]=='g']
+            if g:                                                             # the high golden fish sits on a shelf at one thick pillar; the way in is from the left
+                for k in range(3,12): r[k][x]='B'
+                if g[0]==x+1: continue
+            if y<10 and r[y][x]=='B' and any(r[k][x]!='B' for k in range(y,14)):
+                for k in range(y): r[k][x]='B'
+            for y in range(1,11):
+                if r[y][x]=='s':
+                    for c in(x-1,x,x+1):
+                        for k in range(y-1):
+                            if r[k][c]=='.': r[k][c]='B'
     for x in range(W):
         for y in range(R):
             c=r[y][x]
