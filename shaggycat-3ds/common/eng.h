@@ -54,7 +54,7 @@ int e_tex(const char *name, int rep); int e_texnew(int w, int h);      // rep: 1
 void e_texput(int t, const u16 *px, int stride, int x, int y, int w, int h);      // RGB565 with y down
 void e_texload(int slot, const char *name); int e_texmark(void); void e_texreset(int mark);
 void e_bind(int t);
-extern int e_usep, e_usev, e_polys, e_lim, e_texbytes;
+extern int e_missing, e_usep, e_usev, e_polys, e_lim, e_texbytes;
 // ---- the picture
 typedef struct { V3 eye; int yaw, pitch, tanv, shifty, shiftx, near, far; } Cam;
 extern Cam cam; extern Mtx camrot; extern int e_wide;    // e_wide: Q12 width to height of the upper screen

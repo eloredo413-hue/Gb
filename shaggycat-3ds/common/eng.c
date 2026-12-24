@@ -1,3 +1,4 @@
+#include <malloc.h>
 #include <zlib.h>
 #include "eng.h"
 #include <citro3d.h>
@@ -6,6 +7,7 @@
 #include "skin_shbin.h"
 #include "flat_shbin.h"
 u32 __stacksize__ = 0x30000;
+u32 __ctru_heap_size = 10 << 20;      // little is needed here; all the rest of the memory is for pictures and models (left alone, the system would keep half of it back, and the last pictures of a big place would not fit)
 #ifdef LOG
 #define SAY(...) do { FILE *f_ = fopen("sdmc:/say.txt", "a"); fprintf(f_, __VA_ARGS__); fclose(f_); } while (0)
 #else
@@ -17,7 +19,7 @@ void e_lap(int k) { lap(k); }
 #else
 #define lap(k)
 #endif
-Cam cam; Mtx camrot; int e_usep, e_usev, e_polys, e_lim = 60000, e_wide = FX(400 / 240.f), e_focus = 9 * ONE, e_texbytes, e_half, e_quit; u32 held, down; int tx, ty, tdown, theld, padx, pady, camx, camy;
+Cam cam; Mtx camrot; int e_missing, e_usep, e_usev, e_polys, e_lim = 60000, e_wide = FX(400 / 240.f), e_focus = 9 * ONE, e_texbytes, e_half, e_quit; u32 held, down; int tx, ty, tdown, theld, padx, pady, camx, camy;
 int e_vbl(void) { return (int)C3D_FrameCounter(0); }
 // ------------------------------------------------------------------ numbers
 int sqrt32(u32 v) { return (int)sqrtf((float)v); }
@@ -44,8 +46,8 @@ int e_tex(const char *n, int rep) {
 #ifdef HOOK
     if (ntex < 256 && n) snprintf(texn[ntex], 16, "%s", n);
 #endif
-    if (ntex >= 256 || !n) return -1; int z; u8 *b = e_file(n, &z, 1); if (!b) return -1; u16 *h = (u16 *)b; Tx *t = tex + ntex; t->w = h[0]; t->h = h[1]; t->alpha = h[6]; int lv = h[5];
-    C3D_TexInitParams q = { .width = h[2], .height = h[3], .maxLevel = lv, .format = h[4], .type = GPU_TEX_2D, .onVram = false }; if (!C3D_TexInitWithParams(&t->t, NULL, q)) { linearFree(b); return -1; }
+    if (ntex >= 256 || !n) return -1; int z; u8 *b = e_file(n, &z, 1); if (!b) { e_missing++; return -1; } u16 *h = (u16 *)b; Tx *t = tex + ntex; t->w = h[0]; t->h = h[1]; t->alpha = h[6]; int lv = h[5];
+    C3D_TexInitParams q = { .width = h[2], .height = h[3], .maxLevel = lv, .format = h[4], .type = GPU_TEX_2D, .onVram = false }; if (!C3D_TexInitWithParams(&t->t, NULL, q)) { linearFree(b); e_missing++; return -1; }
     u8 *s = b + 16; for (int l = 0; l <= lv; l++) { u32 k; void *d = C3D_Tex2DGetImagePtr(&t->t, l, &k); memcpy(d, s, k); s += k; } C3D_TexFlush(&t->t); e_texbytes += z; linearFree(b);
     C3D_TexSetFilter(&t->t, GPU_LINEAR, GPU_LINEAR); if (lv) C3D_TexSetFilterMipmap(&t->t, GPU_LINEAR); C3D_TexSetWrap(&t->t, rep & 1 ? GPU_REPEAT : GPU_CLAMP_TO_EDGE, rep & 2 ? GPU_REPEAT : GPU_CLAMP_TO_EDGE); return ntex++;
 }
@@ -228,7 +230,7 @@ void e_vsync(int n) {      // shows what was drawn and starts a clean sheet: wha
     lap(0);
     SAY("vsync %d cmd %d dv %d fl %d\n", e_vbl(), ncmd, ndv, nfv); static int last; if (!alive()) { e_quit = 1; bye(); exit(0); } while (e_vbl() - last < n) gspWaitForVBlank(); last = e_vbl(); lap(1); submit(); pace(); lap(2); int o = bak; bak ^= 1; memcpy(dv[bak], dv[o], ndv * sizeof(Wv)); memcpy(bf + bak * (NBF / 4), bf + o * (NBF / 4), nbf * 16); for (int i = 0; i < ncmd; i++) if (cmd[i].type == 2) cmd[i].b += (bak - o) * (NBF / 4);
 #ifdef HOOK
-    lap(3); if (++tn_ >= 30) { int tr[3] = { 0 }, nc[3] = { 0 }; for (int i = 0; i < ncmd; i++) tr[cmd[i].type] += cmd[i].n / 3, nc[cmd[i].type]++; FILE *f = fopen("sdmc:/stat.txt", "a"); if (f) { static int l0; int l1 = e_vbl(); fprintf(f, "detail %.2f vbl/frame %.2f  rules %.2f picture %.2f wait %.2f submit %.2f copy %.2f ms | cpu %.1f gpu %.1f | flat %d/%d ground %d/%d models %d/%d bones %d\n", e_detail, (l1 - l0) / 30.f, t_[4] / 268111.856f / 30, t_[0] / 268111.856f / 30, t_[1] / 268111.856f / 30, t_[2] / 268111.856f / 30, t_[3] / 268111.856f / 30, C3D_GetProcessingTime(), C3D_GetDrawingTime(), nc[0], tr[0], nc[1], tr[1], nc[2], tr[2], nbf); l0 = l1; if (tn_ == 30) { typedef struct { int t, n, k; } R; static R q[256]; memset(q, 0, sizeof q); for (int i = 0; i < ncmd; i++) if (cmd[i].type == 2 && cmd[i].tex >= 0) q[cmd[i].tex].n += cmd[i].n / 3, q[cmd[i].tex].k++; for (int j = 0; j < 9; j++) { int b = 0; for (int i = 0; i < 256; i++) if (q[i].n > q[b].n) b = i; if (!q[b].n) break; fprintf(f, " %s:%d/%d", texn[b], q[b].k, q[b].n); q[b].n = 0; } fprintf(f, "\n"); } fclose(f); } memset(t_, 0, sizeof t_); tn_ = 0; lap(5); }
+    lap(3); if (++tn_ >= 30) { int tr[3] = { 0 }, nc[3] = { 0 }; for (int i = 0; i < ncmd; i++) tr[cmd[i].type] += cmd[i].n / 3, nc[cmd[i].type]++; FILE *f = fopen("sdmc:/stat.txt", "a"); if (f) { static int l0; int l1 = e_vbl(); struct mallinfo mi = mallinfo(); fprintf(f, "linear used %d K free %d K, vram free %d K, heap used %d K of %d K, app %d K; missing %d\n", (int)(envGetLinearHeapSize() - linearSpaceFree()) >> 10, (int)linearSpaceFree() >> 10, (int)vramSpaceFree() >> 10, (int)mi.uordblks >> 10, (int)envGetHeapSize() >> 10, (int)osGetMemRegionSize(MEMREGION_APPLICATION) >> 10, e_missing); fprintf(f, "detail %.2f vbl/frame %.2f  rules %.2f picture %.2f wait %.2f submit %.2f copy %.2f ms | cpu %.1f gpu %.1f | flat %d/%d ground %d/%d models %d/%d bones %d\n", e_detail, (l1 - l0) / 30.f, t_[4] / 268111.856f / 30, t_[0] / 268111.856f / 30, t_[1] / 268111.856f / 30, t_[2] / 268111.856f / 30, t_[3] / 268111.856f / 30, C3D_GetProcessingTime(), C3D_GetDrawingTime(), nc[0], tr[0], nc[1], tr[1], nc[2], tr[2], nbf); l0 = l1; if (tn_ == 30) { typedef struct { int t, n, k; } R; static R q[256]; memset(q, 0, sizeof q); for (int i = 0; i < ncmd; i++) if (cmd[i].type == 2 && cmd[i].tex >= 0) q[cmd[i].tex].n += cmd[i].n / 3, q[cmd[i].tex].k++; for (int j = 0; j < 9; j++) { int b = 0; for (int i = 0; i < 256; i++) if (q[i].n > q[b].n) b = i; if (!q[b].n) break; fprintf(f, " %s:%d/%d", texn[b], q[b].k, q[b].n); q[b].n = 0; } fprintf(f, "\n"); } fclose(f); } memset(t_, 0, sizeof t_); tn_ = 0; lap(5); }
 #endif
 }
 void e_init(void) {

@@ -21,6 +21,7 @@ enum { O_NONE, O_FISH, O_BLUE, O_GOLD, O_BOX, O_CRATE, O_SPRING, O_LIFT, O_BELL,
 enum { A_STAND, A_AIR, A_POUND0, A_POUND, A_POUNDL, A_CROUCH, A_DIVE, A_BELLY, A_WALL, A_POLE, A_CLIMB, A_HANG, A_PULL, A_SWIM, A_HURT, A_DEAD, A_WIN, A_ENTER, A_TALK };
 enum { J_FALL, J_1, J_2, J_3, J_BACK, J_LONG, J_SIDE, J_KICK, J_SPRING, J_ROLL };
 enum { K_A = 1, K_B = 2, K_SEL = 4, K_START = 8, K_RIGHT = 16, K_LEFT = 32, K_UP = 64, K_DOWN = 128, K_R = 256, K_L = 512, K_X = 1024, K_Y = 2048 };
+#define KO_END 48      // so many ticks a beaten one lies there, until the puff
 enum { P_DUST, P_STAR, P_SHARD, P_DROP, P_RING, P_ZED, P_BUB, P_BLAST };
 typedef struct { int x, y, z, vy, st, tm, hx, hy, hz; int16_t yaw, a, b, c, d; uint8_t t, was, hp, on; } Obj;
 typedef struct { int x, y, z, vx, vy, vz; uint8_t t, life, max, col; } Bit;

@@ -4,3 +4,4 @@ TEXT := Out of the box
 SRC := main g3 sin
 EXTRA := -DPAD
 include ../common/common.mk
+build/g3.o build/main.o: $(wildcard ../../shaggycat-ds/3d/source/g3.*)

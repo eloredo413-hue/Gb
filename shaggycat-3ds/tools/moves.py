@@ -111,7 +111,7 @@ def moves(m,ds):
     make(m,'walk',16,walk)
     def run(t):      # a gallop: hind legs push him off, he flies stretched out, lands on the front paws, gathers with a round back
         d={}
-        for k,ph in(('hl',-.02),('hr',-.10),('fl',-.44),('fr',-.54)): u,z,a=step(t+ph,.27,.36,-.36,.21 if k[0]=='f' else .17,46,86,-24); d[k]=(-.075 if k[0]=='f' else .035,u,z+(.0 if k[0]=='f' else .08),a)
+        for k,ph in(('hl',-.02),('hr',-.10),('fl',-.44),('fr',-.54)): u,z,a=step(t+ph,.27,.36,-.36,.165 if k[0]=='f' else .15,46,86,-24); d[k]=(-.062 if k[0]=='f' else .085,u,z+(.0 if k[0]=='f' else .08),a)
         g=C(t,.03); q=C(t,-.36)                                               # g = 1: gathered; q = 1: stretched
         return dict(p=(0,-.045+.050*C(2*t,.06)+.020*S(t,.1),.03*S(t,-.1)),r=(-9*S(t,.02),0,1.5*S(t)),hip=(-19*g+9*q,0,0),chest=(15*g-9*q,0,-1.5*S(t)),head=(5-4*S(t,.05),0,0),L=.82,eL=(-30+6*q,0,-6),eR=(-30+6*q,0,6),tail=[(-20+14*S(t,.1),0,0),(-20+14*S(t,-.02),4*S(t),0),(-16+18*S(t,-.14),5*S(t,-.1),0),(-6+22*S(t,-.26),6*S(t,-.2),0)],**d)
     make(m,'run',14,run)
@@ -123,7 +123,7 @@ def moves(m,ds):
         (1,dict(p=(0,.05,0),r=(-9,0,0),hip=(-16,0,0),chest=(14,0,0),head=(5,0,0),fl=(.02,.20,.09,70),fr=(.02,.16,.13,54),hl=(.02,.14,.06,30),hr=(.02,.17,.10,24),eL=(0,0,0),eR=(0,0,0),tail=T(10,8,-8),**AIR))],0),False)
     def fall(t): b=S(t); c=S(t,.25); return dict(p=(0,.02,0),r=(11+1.5*b,0,1.5*c),hip=(-6,0,2*b),chest=(-6,0,-2*b),head=(9,0,2*c),fl=(.075,.03+.014*b,.13+.012*c,-16-5*c),fr=(.075,.035-.014*b,.10-.012*c,-16+5*c),hl=(.05,.05+.012*c,.03-.02*b,18+6*b),hr=(.05,.06-.012*c,-.01+.02*b,18-6*b),eL=(16+5*S(2*t),0,12),eR=(16+5*S(2*t,.3),0,-12),tail=[(26,8*b,0),(20+6*c,14*S(t,-.1),0),(14+8*S(t,.1),18*S(t,-.2),0),(8+10*S(t),22*S(t,-.3),0)],G=0,L=.75)
     make(m,'fall',10,fall)
-    tuck=dict(G=0,L=0,head=(38,0,0),hip=(-34,0,0),chest=(34,0,0),fl=(-.03,.24,-.05,80),fr=(-.03,.22,-.03,80),hl=(-.02,.20,.20,30),hr=(-.02,.18,.22,30),eL=(-22,0,0),eR=(-22,0,0),tail=T(27,18)); opn=dict(G=0,L=0,head=(6,0,0),hip=(-6,0,0),chest=(6,0,0),fl=(.03,.15,.14,50),fr=(.03,.12,.17,50),hl=(.03,.06,-.08,56),hr=(.03,.08,-.05,56),eL=(-30,0,-8),eR=(-30,0,8),tail=T(10,10))
+    tuck=dict(G=0,L=0,head=(38,0,0),hip=(-34,0,0),chest=(34,0,0),fl=(.01,.21,.0,80),fr=(.01,.19,.02,80),hl=(-.02,.20,.20,30),hr=(-.02,.18,.22,30),eL=(-22,0,0),eR=(-22,0,0),tail=T(27,18)); opn=dict(G=0,L=0,head=(6,0,0),hip=(-6,0,0),chest=(6,0,0),fl=(.03,.15,.14,50),fr=(.03,.12,.17,50),hl=(.03,.06,-.08,56),hr=(.03,.08,-.05,56),eL=(-30,0,-8),eR=(-30,0,8),tail=T(10,10))
     kf=keys([(0,opn),(.20,tuck),(.70,tuck),(.86,{**opn,'hip':(-14,0,0),'chest':(14,0,0)})],1)
     def flip(t): d=kf(t); d['r']=A(-360*(t-.055*S(t)),0,6*S(t)); d['p']=A(0,.09+.03*S(t),0); return d
     make(m,'flip',14,flip,True,3,.35)
@@ -135,21 +135,36 @@ def moves(m,ds):
         (.50,dict(p=(-.045,-.045,.09),r=(0,24,-5),hip=(0,-10,0),chest=(0,26,8),head=(6,-15,6),fr=(-.30,.27,.24,24),fl=(.04,0,.02,10),hl=(.04,0,-.03,16),hr=(.04,.02,-.06,42),eL=(-28,0,-6),eR=(-28,0,6),tail=T(4,6,-34))),
         (.68,dict(p=(-.035,-.05,.06),r=(2,20,-4),hip=(0,-8,0),chest=(4,18,6),head=(5,-12,4),fr=(-.24,.13,.16,40),fl=(.03,0,.02,6),hl=(.03,0,-.01,8),hr=(.03,.01,-.03,22),eL=(-14,0,0),eR=(-14,0,0),tail=T(4,6,-26))),
         (1,dict(p=(0,-.015,.01),tail=T(0,0,-6)))],0),False,3)
-    def pounce(t): b=S(t); c=C(t); return dict(p=(0,.10,0),r=(76+2*b,0,2*c),hip=(-10+2*c,0,0),chest=(-10,0,0),head=(-50+2*b,0,2*c),L=0,G=0,fl=(.0+.01*b,.16,.40,-34),fr=(.0-.01*b,.13,.38,-34),hl=(.05,.03+.02*c,-.17,60+8*b),hr=(.05,.05-.02*c,-.14,60-8*b),eL=(-40+7*S(2*t),0,-10),eR=(-40+7*S(2*t,.4),0,10),tail=[(4,8*b,0),(8+6*c,14*S(t,-.12),0),(6+9*S(t,.13),18*S(t,-.24),0),(4+12*S(t),24*S(t,-.36),0)])
+    def pounce(t): b=S(t); c=C(t); return dict(p=(0,.10,0),r=(76+2*b,0,2*c),hip=(-10+2*c,0,0),chest=(-10,0,0),head=(-42+2*b,0,2*c),L=0,G=0,fl=(.035+.01*b,.10,.42,-34),fr=(.035-.01*b,.07,.40,-34),hl=(.05,.03+.02*c,-.17,60+8*b),hr=(.05,.05-.02*c,-.14,60-8*b),eL=(-40+7*S(2*t),0,-10),eR=(-40+7*S(2*t,.4),0,10),tail=[(4,8*b,0),(8+6*c,14*S(t,-.12),0),(6+9*S(t,.13),18*S(t,-.24),0),(4+12*S(t),24*S(t,-.36),0)])
     make(m,'pounce',8,pounce)
     def hurt(t): b=S(t); c=C(t); return dict(p=(0,.07+.02*abs(b),-.02),r=(-30+4*c,5*b,9*b),hip=(-22+5*c,6*b,0),chest=(20-5*c,-6*b,-6*b),head=(-14+7*c,-7*b,10*b),L=.15,G=0,fl=(.17+.03*b,.26+.05*c,.12+.05*b,-24+18*c),fr=(.17-.03*b,.26-.05*c,.12-.05*b,-24-18*c),hl=(.12,.10+.05*b,.16+.04*c,-16+16*b),hr=(.12,.10-.05*b,.16-.04*c,-16-16*b),eL=(18,0,34+7*c),eR=(18,0,-34-7*c),tail=[(34,14*b,0),(-46,22*S(t,-.1),0),(48,26*S(t,-.2),0),(-40,30*S(t,-.3),0)])
     make(m,'hurt',10,hurt)
-    lie=dict(L=0,G=0,r=(4,0,82),p=(0,-.262,0),hip=(0,-10,0),chest=(4,18,0),head=(4,14,-9),fl=(.02,.02,.09,44),fr=(-.05,-.01,.15,38),hl=(.02,.02,-.08,44),hr=(-.05,-.01,.02,38),eL=(10,0,10),eR=(10,0,-22),tail=[(-44,10,0),(-10,0,0),(-8,0,0),(-10,0,0)])
-    make(m,'dead',22,keys([
-        (0,dict(p=(0,.02,0),r=(-14,0,0),head=(-16,0,0),L=0,G=0,fl=(.10,.08,.06,10),fr=(.10,.08,.06,10),hl=(.05,.03,.04,10),hr=(.05,.03,.04,10),eL=(20,0,20),eR=(20,0,-20),tail=T(20,14))),
-        (.16,dict(p=(0,.17,0),r=(-20,0,22),chest=(-8,0,0),head=(-26,0,10),L=0,G=0,fl=(.16,.22,.12,-20),fr=(.16,.20,.10,-20),hl=(.12,.10,.10,-10),hr=(.12,.12,.08,-10),eL=(20,0,26),eR=(20,0,-26),tail=T(30,24))),
-        (.38,{**lie,'p':(0,-.262,0),'r':(4,0,84),'head':(0,-2,-14),'fl':(.06,.08,.12,10),'fr':(-.02,.03,.15,20),'hl':(.06,.08,-.02,20),'hr':(-.02,.02,.04,20),'eL':(14,0,30)}),
-        (.50,{**lie,'p':(0,-.225,0),'r':(4,0,76),'head':(4,12,0),'fl':(.10,.12,.08,30),'hl':(.09,.10,-.08,40)}),
-        (.64,{**lie,'p':(0,-.290,0),'r':(4,0,84),'head':(4,4,0),'fl':(.02,.03,.10,40)}),(.80,lie),(1,{**lie,'fl':(.0,.0,.09,50),'hl':(.0,.0,-.08,50)})],0),False)
+    # knocked out, with all the drama of a cat: flung up in a star, down on his hind legs, reeling round with the stars, a paw to his brow, over backwards like a plank, a bounce, four stiff legs in the air, a last twitch, and one after the other they drop; the tail comes last
+    st=lambda **k:{**dict(L=0,Gf=0,Gh=1,r=(-68,0,0),p=(0,.10,-.27),hip=(-4,0,0),chest=(4,0,0),head=(60,0,0),fl=(.02,.03,-.10,50),fr=(.02,.03,-.10,50),hl=(.03,0,.04,0),hr=(.03,0,.04,0),eL=(10,0,14),eR=(10,0,-14),tail=T(40,10)),**k}
+    fly=lambda **k:{**dict(L=0,G=0,r=(-46,0,0),p=(0,.34,-.10),hip=(8,0,0),chest=(-10,0,0),head=(30,0,0),fl=(.24,.22,.12,-30),fr=(.24,.22,.12,-30),hl=(.20,.08,-.06,10),hr=(.20,.08,-.06,10),eL=(-10,0,20),eR=(-10,0,-20),tail=T(-10,-24)),**k}
+    bk=lambda **k:{**dict(L=0,G=0,r=(-168,0,0),p=(0,-.29,-.30),hip=(-6,0,0),chest=(20,0,0),head=(56,0,0),fl=(.0,.02,-.02,20),fr=(.0,.02,-.02,20),hl=(.0,.03,.04,20),hr=(.0,.03,.04,20),eL=(-6,0,10),eR=(-6,0,-10),tail=T(-62,-26)),**k}
+    f=lambda n:n/111.; stiff=dict(fl=(-.02,-.07,-.04,-30),fr=(-.02,-.07,-.04,-30),hl=(-.01,-.09,.10,-30),hr=(-.01,-.09,.10,-30)); limp=dict(fl=(.20,.22,.06,60)),dict(fr=(.20,.22,.04,60)),dict(hl=(.15,.16,-.02,50)),dict(hr=(.15,.16,-.02,50))
+    m1,m2,m3,m4={**stiff,**limp[0]},{**stiff,**limp[0],**limp[1]},{**stiff,**limp[0],**limp[1],**limp[2]},{**limp[0],**limp[1],**limp[2],**limp[3]}
+    make(m,'dead',112,keys([
+        (0,dict(L=0,G=0,p=(0,.02,0),r=(-10,0,0),head=(-10,0,0),fl=(.06,.06,.06,10),fr=(.06,.06,.06,10),hl=(.04,.02,.03,10),hr=(.04,.02,.03,10),eL=(20,0,20),eR=(20,0,-20),tail=T(20,14))),
+        (f(5),fly()),(f(7),fly(p=(0,.40,-.12),r=(-48,0,7))),(f(9),fly(p=(0,.42,-.12),r=(-48,0,-7))),(f(11),fly(p=(0,.38,-.14),r=(-50,0,4))),
+        (f(17),st(p=(0,-.06,-.22),r=(-58,0,0),head=(48,0,0),hl=(.07,0,.06,0),hr=(.07,0,.06,0))),
+        (f(23),st(p=(.03,.11,-.27),r=(-70,10,-8),head=(60,-8,10),hr=(.05,.07,.06,20))),
+        (f(31),st(p=(-.05,.08,-.25),r=(-66,-14,12),head=(52,14,-20),hl=(.07,.08,.04,24),fl=(.10,.05,-.06,60),tail=T(40,10,-20))),
+        (f(39),st(p=(.06,.08,-.29),r=(-72,16,-15),head=(60,-12,20),hr=(.09,.09,.06,24),fr=(.12,.05,-.06,60),tail=T(44,10,24))),
+        (f(47),st(p=(-.05,.07,-.26),r=(-66,-12,15),head=(50,12,-24),hl=(.09,.08,.02,24),fl=(.12,.05,-.08,60),tail=T(44,10,-24))),
+        (f(54),st(p=(.0,.11,-.28),r=(-74,4,2),head=(60,-4,6),fr=(.06,.22,.20,40),fl=(.10,.04,-.02,30),tail=T(52,14,10))),
+        (f(59),st(p=(.0,.12,-.31),r=(-84,6,3),chest=(-8,0,0),head=(50,-14,12),fr=(-.01,.31,.38,60),fl=(.22,.02,.10,-10),tail=T(60,18,10))),
+        (f(67),st(p=(.0,.12,-.34),r=(-90,7,4),chest=(-12,0,0),head=(44,-18,16),fr=(-.01,.32,.40,60),fl=(.24,.02,.14,-20),tail=T(66,26,50))),
+        (f(72),bk(Gh=.5,r=(-122,3,2),p=(0,.14,-.42),chest=(0,0,0),head=(40,-6,6),fr=(.10,.20,.20,10),fl=(.20,.05,.14,-20),tail=T(-30,-34,110))),(f(74.5),bk(p=(0,-.01,-.36),r=(-150,0,0),chest=(6,0,0),head=(50,0,0),tail=T(-94,-50,20),**stiff)),
+        (f(76),bk(chest=(16,0,0),tail=T(-92,-48,0),**stiff)),(f(79),bk(p=(0,-.18,-.31),head=(48,0,0),tail=T(-40,-24),**stiff)),(f(82),bk(tail=T(-50,-24),**stiff)),(f(84),bk(p=(0,-.265,-.30),tail=T(-48,-22),**stiff)),(f(86),bk(tail=T(-46,-22),**stiff)),
+        (f(89),bk(tail=T(-46,-22),**{**stiff,'hl':(-.01,.06,.04,50),'fr':(-.02,.05,.0,50)})),(f(90.5),bk(tail=T(-46,-22),**stiff)),(f(92),bk(tail=T(-46,-22),**{**stiff,'hl':(-.01,.04,.04,40),'fr':(-.02,.03,.0,40)})),(f(94),bk(tail=T(-46,-22),**stiff)),
+        (f(96),bk(tail=T(-46,-22),**m1)),(f(98),bk(head=(56,0,7),tail=T(-46,-22),**m2)),(f(100),bk(head=(56,0,9),tail=T(-90,-20),**m3)),(f(102),bk(head=(56,0,10),tail=T(-96,-18),**m4)),(f(105),bk(head=(56,0,10),tail=T(-92,-18),**m4)),
+        (1,bk(head=(56,0,10),tail=T(-44,-22),**m4))],0),False)
     def skid(t): b=S(t); c=C(t); return dict(p=(0,-.150+.006*b,-.10),r=(-20+1.2*b,0,1.2*c),hip=(-10,0,1.5*b),chest=(8+1*c,0,-1.5*b),head=(1.5*b-3,0,2*c),fl=(.05,.035+.006*b,.23,-30),fr=(.05,.035-.006*b,.16,-30),hl=(.05,.012+.006*c,.24,-20),hr=(.05,.012-.006*c,.17,-20),eL=(18+5*b,0,8),eR=(18+5*c,0,-8),tail=[(30,8*b,0),(20+5*b,14*S(t,-.12),0),(14+8*S(t,-.1),18*S(t,-.24),0),(6+10*S(t,-.2),22*S(t,-.36),0)])
     make(m,'skid',8,skid)
     # ---- on walls, trunks and ledges. The rules keep him .42 of a block from the wall: that is WZ here, and every sole lies exactly in that plane, so he neither hangs in the air nor goes through
-    WZ=.42*4096/2700; FZ=WZ-.10-.262; HZ=WZ-.10+.358; LY=1.05*4096/2700; RZ=WZ-.235+.05                        # how far forward front and hind paws go to touch it; how high the ledge is that he hangs from; how close his belly comes
+    WZ=.42*4096/2700; FZ=WZ-.10-.262; HZ=WZ-.10+.358; LY=1.05*4096/2700; RZ=WZ-.255+.05                        # how far forward front and hind paws go to touch it; how high the ledge is that he hangs from; how close his belly comes
     tl=lambda b,k=1.:[(36,8*b*k,0),(22,12*b*k,0),(12,16*b*k,0),(-8,20*b*k,0)]
     def upright(y,**k): return {**dict(p=(0,y-.56,RZ),r=(-82,0,0),hip=(-4,0,0),chest=(2,0,0),L=0,head=(26,0,0),G=1,eL=(-16,0,-6),eR=(-16,0,6)),**k}
     def paw(t,on,hi,lo):      # up a wall: the claws hold while the body goes past, then the paw lets go and reaches up
@@ -158,7 +173,7 @@ def moves(m,ds):
         q=(t-on)/(1-on); return lo+(hi-lo)*(q*q*(3-2*q)),.10*sin(pi*q)
     def grip(t):
         Y=.80; d={}; b=S(t,.05)
-        for k,ph in(('fl',0),('hr',.06),('fr',.5),('hl',.56)): h=Y+(.28 if k[0]=='f' else -.24); u,a=paw(t+ph,.54,h+(.35 if k[0]=='f' else .06),h+(-.11 if k[0]=='f' else -.37)); d[k]=(.035 if k[0]=='f' else .05,u-.10,(FZ if k[0]=='f' else HZ)-a,-88+a*160)
+        for k,ph in(('fl',0),('hr',.06),('fr',.5),('hl',.56)): h=Y+(.28 if k[0]=='f' else -.24); u,a=paw(t+ph,.54,h+(.35 if k[0]=='f' else .06),h+(-.11 if k[0]=='f' else -.37)); d[k]=(.125 if k[0]=='f' else .07,u-.10,(FZ if k[0]=='f' else HZ)-a,-88+a*160)
         return upright(Y+.015*C(2*t),r=(-82,0,5*b),hip=(-4,0,-7*b),chest=(2,0,6*b),head=(26+2*C(2*t),0,-5*b),tail=tl(S(t,-.1)),**d)
     make(m,'grip',12,grip)
     def across(x0,w,t,on):      # sideways, towards -x
@@ -167,7 +182,7 @@ def moves(m,ds):
         q=(t-on)/(1-on); return x0+w-2*w*(q*q*(3-2*q)),.09*sin(pi*q)
     def side(t):
         Y=.80; d={}; b=S(t)
-        for k,ph in(('fr',0),('hr',.12),('fl',.5),('hl',.62)): x=1 if k[1]=='l' else -1; u,a=across(0,.105,t+ph,.56); d[k]=(.05+x*u,Y+(.28+.20 if k[0]=='f' else -.24-.16)-.10,(FZ if k[0]=='f' else HZ)-a,-88+a*160)
+        for k,ph in(('fr',0),('hr',.12),('fl',.5),('hl',.62)): x=1 if k[1]=='l' else -1; u,a=across(0,.105,t+ph,.56); d[k]=((.06 if k[0]=='f' else .10)+x*u,Y+(.28+.20 if k[0]=='f' else -.24-.16)-.10,(FZ if k[0]=='f' else HZ)-a,-88+a*160)
         return upright(Y+.012*C(2*t),r=(-82,0,3*b),hip=(-4,0,-4*b),chest=(2,0,3*b),head=(24,0,8),tail=tl(S(t,-.1),1.4),**d)
     make(m,'side',9,side)
     # sliding down a wall he has jumped at: claws out, paws slip and catch again, hind legs tread for a hold
@@ -191,7 +206,7 @@ def moves(m,ds):
         hd=lambda g,o:(.03,(hy+o*(1-s)+.12*max(0,sin(pi*min(1,2*s+o*3)))-.10*0)*(1-g)+.16*sin(pi*g),(HZ-X)*(1-g),-70*(1-w)*(1-g)-30*w*(1-g)+20*sin(pi*g))
         y=(LY-.47)*(1-s)+.50*s; y=y+.12*sin(pi*s)*0-.05*sin(pi*n)
         return dict(p=(0,y-.56+.035*n,RZ*(1-w)+.16*w*(1-n)),r=(-84+52*w+32*n,0,3*sin(pi*s)),hip=(4-22*w*(1-n),0,0),chest=(2+10*w*(1-n),0,0),head=(4,0,0),L=w,G=1,fl=fr(0),fr=fr(.08),hl=hd(g1,.08),hr=hd(g2,0),eL=(-20*(1-n),0,0),eR=(-20*(1-n),0,0),tail=[(36-30*w,0,0),(22-14*w,8*sin(pi*s),0),(12,0,0),(-4,0,0)])
-    make(m,'climb',12,climb,False)
+    make(m,'climb',12,climb,False,2,.4)
     # flat on the ground with his behind in the air, winding himself up for the leap
     def crouch(t): b=S(2*t); c=C(2*t); w=.35+.65*smooth(.0,.25,t)*(1-smooth(.85,1,t)); tr=lambda p:.020*max(0,sin(2*pi*(2*t+p)))*w; return dict(p=(.026*b*w,-.185+.004*c,.0),r=(7,0,0),hip=(6,4*b*w,-7*b*w),chest=(-3,-2*b*w,4*b*w),head=(6,-1.5*b*w,1.5*b*w),fl=(.03,0,.13,-4),fr=(.03,0,.09,-4),hl=(.03,tr(0),.10,8),hr=(.03,tr(.5),.07,8),eL=(-12,0,6),eR=(-12,0,-6),tail=[(-16,8*b*w,0),(-20,10*S(2*t,-.15),0),(2,18*S(2*t,-.3),0),(22,30*S(2*t,-.45),0)])
     make(m,'crouch',24,crouch)
@@ -216,7 +231,7 @@ def moves(m,ds):
         def f(t):
             d=dict(g(t))
             for a in('fuL','fuR'):
-                r=d[a]; r=r if np.isscalar(r[0]) else r[0]; d[a]=(max(r[0],-104),r[1],r[2]+(6 if a=='fuL' else -6)*(r[0]<-60))
+                r=d[a]; r=r if np.isscalar(r[0]) else r[0]; d[a]=(max(r[0],-97),r[1],r[2]+(6 if a=='fuL' else -6)*(r[0]<-60))
             return d
         return f
     ds=[(n,k,clawfix(g) if n in('claw','claw2') else g,lp) for n,k,g,lp in ds]; done={a[0] for a in m.anims}

@@ -114,6 +114,7 @@ static int crowns(int want, int dx, int dy, int dz) {
 void camera(int snap) {
     int fx = g.x, fy = g.y + U(1.1) + (g.mega ? U(1.2) : 0), fz = g.z;
     if (g.act == A_AIR && g.y - g.floory < U(4) && g.kind != J_SPRING && g.floory < g.y) fy = MAX_(g.floory, g.y - U(2.2)) + U(1.1);
+    int ko = g.act == A_DEAD && g.tm > 5 ? g.tm : 0; if (ko > 68) fy = g.y + U(.55);      // knocked out: the lens comes round to his face, and looks down on him where he lies
     if (snap) { g.tx = fx; g.ty = fy; g.tz = fz; g.cy = wrap(g.face + 16384); g.dist = U(7); g.cp = 1500; } else { g.tx += (fx - g.tx) / 3; g.ty += (fy - g.ty) / 7; if (ABS_(fy - g.ty) > U(3)) g.ty = fy + (fy > g.ty ? -U(3) : U(3)); g.tz += (fz - g.tz) / 3; }
     int hang = g.act == A_POLE || g.act == A_CLIMB || g.act == A_HANG || g.act == A_PULL || g.act == A_WALL, back = wrap(g.face + 16384 - g.cy), cv = 0;
     if (keys & K_X && !(keys & K_R)) cv = 480, g.cman = 40, g.cbehind = 0; if (keys & K_Y && !(keys & K_R)) cv = -480, g.cman = 40, g.cbehind = 0;
@@ -127,11 +128,11 @@ void camera(int snap) {
     else if (!snap && (g.spd > 300 || g.act == A_AIR || g.act == A_BELLY)) {                                     // swings round behind, faster when the cat runs across the view
         int v = hyp(g.vx, g.vz), h = v > 200 ? at2(g.vx, g.vz) : g.face, d = wrap(h + 16384 - g.cy), q = ABS_(d); if (q < 13000) g.cy = wrap(g.cy + d * MIN_(v, 1400) / 1000 / (g.act == A_BELLY ? 6 : 34));
     }
-    int far_ = hang ? U(3.3) : g.act == A_WIN ? U(4.2) : g.act == A_BELLY ? U(5.6) + MIN_(g.spd, 2750) : g.mega ? U(10) : W->low == U(-13) ? U(6) : U(7.2), pw = hang ? 500 : g.act == A_BELLY ? 2300 : g.act == A_WIN ? 900 : g.act == A_SWIM ? (g.y < W->water - U(1.4) ? 700 : 1300) : 1500 + CL((g.y - g.floory) / 24, 0, 1500);
+    int far_ = ko ? U(3.3) : hang ? U(3.3) : g.act == A_WIN ? U(4.2) : g.act == A_BELLY ? U(5.6) + MIN_(g.spd, 2750) : g.mega ? U(10) : W->low == U(-13) ? U(6) : U(7.2), pw = ko > 68 ? 3300 : ko ? 800 : hang ? 500 : g.act == A_BELLY ? 2300 : g.act == A_WIN ? 900 : g.act == A_SWIM ? (g.y < W->water - U(1.4) ? 700 : 1300) : 1500 + CL((g.y - g.floory) / 24, 0, 1500);
 #ifdef PAD
     { static int tilt; tilt += (camy ? camy / 2 - tilt : -tilt) / (camy ? 8 : 20); pw = CL(pw + tilt, 100, 4600); }
 #endif
-    if (g.act == A_WIN) g.cy = wrap(g.cy + wrap(g.face - g.cy) / 8);
+    if (g.act == A_WIN) g.cy = wrap(g.cy + wrap(g.face - g.cy) / 8); if (ko) g.cy = wrap(g.cy + wrap(g.face + (ko > 68 ? 4600 : 1800) - g.cy) / (ko > 68 ? 12 : 7));
     if (snap) g.want = far_; g.want += (far_ - g.want) / 8; int want = g.want; g.cp += (pw - g.cp) / 10; int cp = cs(g.cp), X = g.tx + mq(mq(sn(g.cy), cp), want), Y = g.ty + mq(sn(g.cp), want), Z = g.tz + mq(mq(cs(g.cy), cp), want);
     int k = blocked(g.tx, g.ty, g.tz, X, Y, Z), d = crowns(MAX_(U(1.5), mq(want, k)), mq(sn(g.cy), cp), sn(g.cp), mq(cs(g.cy), cp)); if (d < g.dist || snap) g.dist = d; else g.dist += (d - g.dist) / 12 + 1;
     g.ex = g.tx + mq(mq(sn(g.cy), cp), g.dist); g.ey = g.ty + mq(sn(g.cp), g.dist); g.ez = g.tz + mq(mq(cs(g.cy), cp), g.dist);
@@ -286,6 +287,8 @@ static void holding(void) {
     if (up || rt || g.tm < 2) g.idle = 0; else if (++g.idle > 70 && g.act != A_HANG && g.act != A_PULL) { slip = MIN_((g.idle - 70) * 6, 200); if (!(g.idle & 7)) spark(P_DUST, g.x, g.y + U(.9), g.z, 1, 0); if (g.idle % 24 == 0) sfx(S_WALL); }      // claws tire: he slides down
     if (g.act == A_POLE) {
         const Cyl *c = CY + g.pole; int a = at2(g.x - c->x, g.z - c->z); if (up > 0 && ceil_at(g.x, g.y + U(.4), g.z) < g.y + U(1.3)) up = 0; g.y += up * (up > 0 ? 300 : 460) - slip; a = wrap(a + rt * 420); g.x = c->x + mq(sn(a), c->r + R_); g.z = c->z + mq(cs(a), c->r + R_); g.face = wrap(a + 16384); g.vy = up * 300; g.vx = rt;
+        int wx = g.x, wz = g.z, f; if (rt && walls(&wx, g.y + U(.42), &wz, R_ - U(.04)) && (ABS_(wx - g.x) > U(.03) || ABS_(wz - g.z) > U(.03))) { a = wrap(a - rt * 420); g.x = c->x + mq(sn(a), c->r + R_); g.z = c->z + mq(cs(a), c->r + R_); g.face = wrap(a + 16384); }      // something stands beside the trunk: not through it
+        f = floor_at(g.x, g.y + U(.9), g.z, 0); if (f > g.y) { g.y = f; if (up < 0 || slip) { act(A_AIR); g.kind = J_FALL; g.vy = 0; return; } }      // the ground may lie higher than the foot of the trunk: his feet stay on top of it
         if (g.y < c->y0) { g.y = c->y0; g.x += sn(a) / 40; g.z += cs(a) / 40; act(A_AIR); g.kind = J_FALL; g.vy = 0; } if (g.y > c->y1 - U(.4)) { g.y = c->y1 - U(.4); g.vy = 0; }
         if (KD_ & K_B) { if (g.y >= c->y1 - U(.6)) { g.face = wrap(a); g.spd = 500; jump(J_BACK); g.vx = g.vz = 0; g.vy = 2100; } else { g.face = wrap(a); g.spd = 760; jump(J_KICK); } } else if (KD_ & K_R) { act(A_AIR); g.kind = J_FALL; g.vy = 0; g.vx = mq(sn(a), 300); g.vz = mq(cs(a), 300); }
     } else if (g.act == A_CLIMB) {
@@ -293,7 +296,7 @@ static void holding(void) {
         if (up > 0 && !grip(g.x, g.y + U(1.0), g.z, g.wn[0], g.wn[2], 0) && canhang(g.x, g.z, g.y - U(.4), g.wn[0], g.wn[2]) <= NOFLOOR && canhang(g.x, g.z, g.y, g.wn[0], g.wn[2]) <= NOFLOOR) up = 0;      // nor above the top, unless he can pull himself up there
         if ((up < 0 || slip) && !grip(g.x, g.y - U(.05), g.z, g.wn[0], g.wn[2], 0) && floor_at(g.x, g.y + U(.3), g.z, 0) < g.y - U(.7)) { act(A_AIR); g.kind = J_FALL; g.tm = -8; g.vx = g.wn[0] / 14; g.vz = g.wn[2] / 14; g.vy = 0; return; }      // nothing left below: he lets go
         int x = g.x + mq(g.wn[2], rt * 260), z = g.z - mq(g.wn[0], rt * 260), y = g.y + up * (up > 0 ? 300 : 460) - slip, n; g.vy = up * 300; g.vx = rt; hitw = 0; x -= g.wn[0] / 8; z -= g.wn[2] / 8;
-        n = walls(&x, y + U(.42), &z, R_); if (n && hitw && hitw->fl & CLIMB) { g.wn[0] = hitn[0]; g.wn[2] = hitn[2]; int f = floor_at(x, y + U(.3), z, 0); if ((up < 0 || slip) && y <= f) { g.x = x; g.z = z; g.y = f; act(A_AIR); g.kind = J_FALL; return; } if (ceil_at(x, y + U(.5), z) > y + TALL) { g.x = x; g.y = y; g.z = z; } g.face = at2(-g.wn[0], -g.wn[2]); }
+        n = walls(&x, y + U(.42), &z, R_); if (n && hitw && hitw->fl & CLIMB) { g.wn[0] = hitn[0]; g.wn[2] = hitn[2]; int f = floor_at(x, y + U(.7), z, 0); if ((up < 0 || slip) && y <= f) { g.x = x; g.z = z; g.y = f; act(A_AIR); g.kind = J_FALL; return; } if (f > y) y = f; if (ceil_at(x, y + U(.5), z) > y + TALL) { g.x = x; g.y = y; g.z = z; } g.face = at2(-g.wn[0], -g.wn[2]); }
         else if (up > 0) { int f = canhang(g.x, g.z, g.y - U(.4), g.wn[0], g.wn[2]); if (f > NOFLOOR) { g.floory = f; act(A_PULL); return; } }
         if (KD_ & K_B) { g.face = at2(g.wn[0], g.wn[2]); g.spd = 760; jump(J_KICK); } else if (KD_ & K_R) { act(A_AIR); g.kind = J_FALL; g.vx = g.wn[0] / 12; g.vz = g.wn[2] / 12; g.vy = 0; }
     } else if (g.act == A_HANG) {
@@ -326,11 +329,12 @@ static void fishy(int n) { int was = g.fish; g.fish += n; if (was < 50 && g.fish
         o->x = g.x; o->z = g.z; for (int i = 0; i < 8; i++) { int x = o->x + sn(g.face) * 3 / 8, z = o->z + cs(g.face) * 3 / 8; walls(&x, g.y + U(.7), &z, U(.6)); o->x = x; o->z = z; } o->y = MAX_(o->y, floor_at(o->x, g.y + U(2), o->z, 0) + U(1.1));      // never inside a wall
         sfx(S_POWER); spark(P_STAR, o->x, o->y, o->z, 8, 0); } }
 static void appear(int kind, int x, int y, int z) { for (Obj *o = ob; o < ob + nob; o++) if (o->t == O_GOLD && o->b == kind && !o->on) { o->on = 1; if (x != NOFLOOR) o->x = x, o->y = y, o->z = z; o->tm = 0; sfx(S_POWER); spark(P_STAR, o->x, o->y, o->z, 10, 0); return; } }
-static void pop(Obj *o) { int n = MAX_(1, o->a), in = o->t == O_USED; for (int i = 0; i < n; i++) { Obj *f = newobj(O_POP, o->x, o->y + (in ? U(1.35) : U(.6)), o->z); if (f) { int a = n > 1 ? i * 32768 / n : in ? at2(g.x - o->x, g.z - o->z) + (rnd() & 4095) - 2048 : 0, v = n > 1 || in ? 280 : 0; f->vy = 1100; f->a = mq(sn(a), v); f->b = mq(cs(a), v); } } }
+static void pop(Obj *o) {      // out of a box towards the cat; from a beaten one to the side, or to the cat, never into the one who lies there
+    int n = MAX_(1, o->a), in = o->t == O_USED, ko = o->t == O_USED + 100; for (int i = 0; i < n; i++) { Obj *f = newobj(O_POP, o->x, o->y + (in ? U(1.35) : U(.6)), o->z); if (f) { int a = n > 1 ? i * 32768 / n : in ? at2(g.x - o->x, g.z - o->z) + (rnd() & 4095) - 2048 : ko ? o->st ? at2(g.x - o->x, g.z - o->z) : wrap(o->yaw + 8192) : 0, v = n > 1 || in ? 280 : ko ? 230 : 0; f->vy = 1100; f->a = mq(sn(a), v); f->b = mq(cs(a), v); } } }
 // a body that was hit: flies off, but not into walls, and lies on the ground
 static void fallen(Obj *o) {
     if (o->tm++ == 0) o->d = at2(o->x - g.x, o->z - g.z); int x = o->x, z = o->z; if (o->st && o->tm < 17) x += mq(sn(o->d), 330 - o->tm * 10), z += mq(cs(o->d), 330 - o->tm * 10); walls(&x, o->y + U(.4), &z, U(.45)); int f = floor_at(x, o->y + U(.6), z, 0); if (f > NOFLOOR) o->x = x, o->z = z; else f = floor_at(o->x, o->y + U(.6), o->z, 0);
-    o->vy -= G_; o->y += o->vy; if (f > NOFLOOR && o->y <= f) { o->y = f; if (o->vy < -600) spark(P_DUST, o->x, f + U(.1), o->z, 3, 0); o->vy = o->vy < -600 ? -o->vy / 3 : 0; } if (o->tm > 32) { spark(P_DUST, o->x, o->y + U(.25), o->z, 5, 0); spark(P_STAR, o->x, o->y + U(.4), o->z, 6, 0); o->t = O_NONE; }
+    o->vy -= G_; o->y += o->vy; if (f > NOFLOOR && o->y <= f) { o->y = f; if (o->vy < -600) spark(P_DUST, o->x, f + U(.1), o->z, 3, 0); o->vy = o->vy < -600 ? -o->vy / 3 : 0; } if (o->tm > KO_END) { spark(P_DUST, o->x, o->y + U(.25), o->z, 5, 0); spark(P_STAR, o->x, o->y + U(.4), o->z, 6, 0); o->t = O_NONE; }
 }
 static void bounce(Obj *o) {
     o->tm++; o->vy -= G_; int x = o->x + o->a, z = o->z + o->b, X = x, Z = z; walls(&x, o->y, &z, U(.5)); if (x != X || z != Z) o->a = -o->a / 2, o->b = -o->b / 2; int f = floor_at(x, o->y + U(.6), z, 0), q, b = boxfloor(x, o->y + U(.6), z, &q); f = MAX_(f, b); for (int i = 0; i < 4; i++) { int h = floor_at(x + sn(i * 8192) / 2, o->y + U(.6), z + cs(i * 8192) / 2, 0) - U(.25); f = MAX_(f, h); }
@@ -349,6 +353,9 @@ static void beat(Obj *o, int how) {
     if (o->t == O_BIG) { if (o->st > 7) return; o->hp--; o->st = 9; o->tm = 0; sfx(S_ROAR); g.shake = 8; spark(P_STAR, o->x, o->y + U(2), o->z, 8, 0); if (!o->hp) { o->st = 8; music(M_NONE); } return; }
     o->was = o->t; o->t = O_USED + 100; o->tm = 0; o->vy = how ? 1300 : 300; o->st = how; sfx(S_HIT); spark(P_STAR, o->x, o->y + U(.6), o->z, 4, 0); o->a = 1; pop(o);
 }
+#ifdef HOOK
+void beat_(Obj *o, int how) { beat(o, how); }
+#endif
 static void smash(int r) { for (Obj *o = ob; o < ob + nob; o++) { if (ABS_(o->x - g.x) > r + U(2) || ABS_(o->z - g.z) > r + U(2) || ABS_(o->y - g.y) > U(2)) continue; int d = hyp(o->x - g.x, o->z - g.z); if (foe(o->t) && d < r) beat(o, 1); else if (o->t == O_CRATE && d < r) breakit(o); } }
 static void addbx(int x, int y, int z, int w, int h, int d, int o) { if (nbx < 32) bx[nbx++] = (Bx){ x - w, y, z - d, x + w, y + h, z + d, 0, 0, 0, o }; }
 static void king(Obj *o); static void cheese(Obj *o, int d, int dy);

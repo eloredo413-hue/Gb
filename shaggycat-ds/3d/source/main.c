@@ -137,10 +137,10 @@ static void slash(void) {
 static void drawgone(int i) {
     Obj *o = ob + i; int k = o->was - O_MOUSE + 1, T = o->tm, sx = ONE, sy = ONE, turn_ = 0; if (k < 1 || k > 9) return; static const short SC[10] = { 0, 3700, 3500, 4100, 3800, 4200, 3800, 4000, 4300, 3300 }; Actor *a = &foe_[i]; if (a->m != MODEL(MD[FOEI[k]])) a->m = MODEL(MD[FOEI[k]]), a->anim = a->pos = a->blend = 0; int s = SC[k];
     if (!o->st) { sy = T < 3 ? ONE - T * 1147 : 1475 + (sinq((T - 3) * 4433) >> 2) * MAX(0, 20 - T) / 20 + MIN(T - 3, 10) * 49; sx = ONE + (ONE - sy) * 11 / 20; } else { turn_ = T < 15 ? T * 49152 / 15 : 49152 + sinq(T * 4200) / 5; sy = ONE + sinq(MIN(T, 8) * 2048) / 7; sx = 2 * ONE - sy; }
-    if (T > 26) { int q = MAX(0, 33 - T) * 4096 / 7; sx = mulq(sx, q); sy = mulq(sy, q); } if (sx < 60 || sy < 60) return;
+    if (T > KO_END - 6) { int q = MAX(0, KO_END + 1 - T) * 4096 / 7; sx = mulq(sx, q); sy = mulq(sy, q); } if (sx < 60 || sy < 60) return;
     int mid = mulq(BODY[k][0], s), half = mulq(BODY[k][1], s), yaw = o->st ? o->d + 16384 : o->yaw, c = o->st ? mulq(half, sy) + mulq(ABS(sinq(turn_)), half / 3) + 100 : mulq(mid, sy), y = o->y + c; big_ = 1; shadow(o->x, o->y, o->z, mulq(2000, MIN(sx, 5000)), 20); big_ = 0;
     Mtx w; m_euler(&w, v3(0, 0, 0), -turn_, yaw, 0, s); m_scale(&w, sx, sy, sx); V3 p; m_place(&w, v3(0, -BODY[k][0], 0), &p); w.m[9] = o->x + p.x; w.m[10] = y + p.y; w.m[11] = o->z + p.z; e_actor(a, tfoe[k], &w, 20, 31, F_FOG);
-    if (T > 5 && T < 29) for (int j = 0; j < 3; j++) { int q = frameno * 520 + j * 10923; sprite(0, v3(o->x + sinq(q) * 2 / 5, y + c + U(.22) + sinq(q * 2) / 30, o->z + cosq(q) * 2 / 5), 1150, 0xffe858, 31, 44, frameno * 300); }
+    if (T > 5 && T < KO_END - 3) for (int j = 0; j < 3; j++) { int q = frameno * 520 + j * 10923; sprite(0, v3(o->x + sinq(q) * 2 / 5, y + c + U(.22) + sinq(q * 2) / 30, o->z + cosq(q) * 2 / 5), 1150, 0xffe858, 31, 44, frameno * 300); }
 }
 static void drawfoe(int i, int run, int far) {
     if (ob[i].t == O_USED + 100) { drawgone(i); return; }

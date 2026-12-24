@@ -24,6 +24,21 @@ def legs4(J,h,x,zf,zb,par='body',k=.55):
     for n,z in(('f',zf),('h',zb)):
         for s,q in(('L',1),('R',-1)): J[n+s]=(par,(x*q,h,z))
 S=lambda t,p=0:sin(2*pi*(t+p)); C=lambda t,p=0:cos(2*pi*(t+p))
+KON=48
+def knock(n):
+    """beaten: the limbs are flung out and flap (0-15, in the air), stand stiff and twitch (on the back), and drop one after another"""
+    def f(t):
+        T=t*(KON-1); a=smooth(17,13,T); w=sin(T*1.7)*a+sin(T*2.9)*np.exp(-max(0,T-16)*.11)*(1-a)*.55; w2=cos(T*1.7)*a+sin(T*2.9+2)*np.exp(-max(0,T-16)*.11)*(1-a)*.55; L=[smooth(28+3*i,32+3*i,T) for i in range(5)]; q=lambda i,s,u,k:s*(1-L[i])+u*L[i]+k*w; hd=(-16+8*w2,0,16*w)
+        if n=='mouse': return {'fL':(-24+14*w,0,q(0,72,118,26)),'fR':(-24-14*w,0,-q(1,72,118,-26)),'hL':(22-14*w,0,q(2,66,112,26)),'hR':(22+14*w,0,-q(3,66,112,-26)),'head':hd,'earL':(0,0,-14*L[1]+10*w),'earR':(0,0,14*L[2]+10*w),'t1':(0,34*w,0),'t2':(0,46*w2,0)}
+        if n=='crow': return {'wL':(0,-10,20+34*w),'wR':(0,10,-20-34*w),'vL':(0,0,26*w2+10*L[1]),'vR':(0,0,-26*w2-10*L[2]),'head':(-20+8*w2,0,18*w),'jaw':(24,0,0),'tail':(16*w2,0,0)}
+        if n=='robo': return {'ant':(24*w,0,q(1,0,-62,30)),'wL':(T*70 if T<30 else 2100+8*w,0,0),'wR':(-T*60 if T<30 else -1800,0,0),'br':(T*50 if T<34 else 1700,0,0)}
+        if n=='spider': return {'ab':(10*w,0,0),**{f'a{i}{s}':(0,10*w2*d,(q(i,14,34,18*(-1)**i))*d) for i in range(4) for s,d in(('L',1),('R',-1))},**{f'b{i}{s}':(0,0,(q(i,-6,-66,14*(-1)**i))*d) for i in range(4) for s,d in(('L',1),('R',-1))}}
+        if n=='dog': return {'fuL':(-34+20*w,0,q(0,26,52,8)),'fuR':(-34-20*w,0,-q(1,26,52,8)),'fdL':(30*L[0]+16*w2,0,0),'fdR':(30*L[1]-16*w2,0,0),'huL':(34-20*w,0,q(2,24,50,8)),'huR':(34+20*w,0,-q(3,24,50,8)),'hdL':(-34*L[2]+16*w2,0,0),'hdR':(-34*L[3]-16*w2,0,0),'head':hd,'jaw':(26,0,0),'earL':(0,0,34*max(0,w)-20*L[1]),'earR':(0,0,-34*max(0,w)+20*L[2]),'t1':(0,30*w,0),'t2':(0,30*w2,0)}
+        if n=='crab': return {'cL':(-10+18*w,0,q(0,18,-26,14)),'cR':(-10-18*w,0,-q(1,18,-26,14)),'kL':(0,0,24*w2),'kR':(0,0,-24*w2),**{f'l{i}{s}':(0,16*w2*d,q(i+1,24,-28,20*(-1)**i)*d) for i in range(3) for s,d in(('L',1),('R',-1))}}
+        if n=='puffer': return {'fL':(0,40*w,24*L[1]),'fR':(0,-40*w,-24*L[1]),'tail':(0,40*w2,0)}
+        if n=='frog': return {'head':(-10+6*w2,0,10*w),'aL':(-30+16*w,0,q(0,40,80,12)),'aR':(-30-16*w,0,-q(1,40,80,12)),'uL':(0,-16+14*w2,q(2,18,26,14)),'uR':(0,16-14*w2,-q(3,18,26,14)),'dL':(0,40-30*L[2]+16*w,0),'dR':(0,-40+30*L[3]+16*w,0)}
+        if n=='bat': return {'wL':(0,-8,10+40*w),'wR':(0,8,-10-40*w),'vL':(0,0,26*w2),'vR':(0,0,-26*w2),'earL':(0,0,-30*L[1]+14*w),'earR':(0,0,30*L[2]+14*w)}
+    return f
 def mouse(at):
     J=dict(body=(None,(0,.32,0)),head=('body',(0,.36,.26)),earL=('head',(.15,.62,.24)),earR=('head',(-.15,.62,.24)),t1=('body',(0,.30,-.42)),t2=('t1',(0,.28,-.68))); legs4(J,.18,.17,.18,-.22); m=Model(at,J)
     G=coat('b8a8c0','dccce0','8a789c',under='f0e4ec')

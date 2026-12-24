@@ -1,6 +1,6 @@
 """The characters of the 3DS versions: the skeletons and moves of the DS ones, but bodies modelled anew, with muzzles, cheeks, haunches, toes, feathers and shells instead of balls and tubes."""
 import hd                                                               # first: it makes the kit fine
-import numpy as np, functools
+import os, numpy as np, functools
 from kit import *
 import kit,shaggy,foes,moves
 sin,cos=np.sin,np.cos; strokes=hd.soft; hair=hd.hair
@@ -14,7 +14,18 @@ def ell(x,y,a,b): return (np.hypot(x/a,y/b)-1)*min(a,b)
 @functools.lru_cache(None)
 def skeleton(f):
     a=kit.Atlas(8,8); a.dry=1; m=f(a); return m.J,m.anims
-def start(at,f): J,A=skeleton(f); m=kit.Model(at,J); m.anims=A; return m
+def start(at,f):
+    """bones and moves of the DS; every painted eye is there a second time, crossed out, a little larger, in the part 'ko'"""
+    J,A=skeleton(f); m=kit.Model(at,J); m.anims=list(A); m.anim('ko',foes.KON,foes.knock(f.__name__),False); s0=m.surf
+    def surf(fn,nu,nv,paint,*a,**k):
+        r=s0(fn,nu,nv,paint,*a,**k)
+        if getattr(paint,'eye',0):
+            U,V_=np.meshgrid(np.linspace(0,1,16,endpoint=False),np.linspace(0,1,9)); c=fn(U,V_).reshape(-1,3); c=(c.min(0)+c.max(0))/2; o,m.cur=m.cur,'ko'; s0(lambda u,v:c+(fn(u,v)-c)*1.09,nu,nv,crossed,*((20,20),)+a[1:],**k); m.cur=o
+        return r
+    m.surf=surf; return m
+def crossed(P,N,A,B):
+    a=((A+.5)%1-.5)*2; l=(B-.5)*2; x=sin(a*pi)*cos(l*pi/2); y=sin(l*pi/2); d=np.minimum(np.abs(x-y),np.abs(x+y))/1.414; return over(mix('fffaf0','c8c0d8',smooth(.5,1.1,np.hypot(x,y-.1))),(cos(a*pi)>0)*edge(d-.15,.06)*edge(np.hypot(x,y)-.80,.06),rgb('2a1440'))
+def iseye(f): f.eye=1; return f
 def carve(f,*B):
     """a surface pushed out (or in) round some points: (place, reach (a number or three), how far)"""
     def g(u,v):
@@ -48,7 +59,7 @@ def eye(look=(0,0),lid=None,iris='e8a820',size=.62,pup=.36,ang=0,slit=1.,white='
         for q,s in((lid,1),(low,-1)):
             if q: h=s*(q[0]+ang*x-(y+look[1])); c=over(c,edge(h,.04),rgb(q[1])); c=over(c,edge(np.abs(h)-.022,.05)*.8,rgb(q[1])*.45)
         return c
-    return f
+    return iseye(f)
 def whiskers(m,x,y,z,bone,n=3,l=.34,c='f4f4ff',w=.0055,dz=-.10):
     s=None
     for i in range(n): q=(i-(n-1)/2); s=m.surf(limb([(x,y-q*.035,z),(x+l*.55,y-q*.075+.02,z+dz*.3),(x+l,y-q*.12-.01,z+dz)],[w,w*.8,w*.3]),3,2,lambda P,N,A,B:np.broadcast_to(rgb(c),P.shape),(4,4),bones=bone,twin=True,share=s,fine=1)
@@ -119,6 +130,9 @@ def eyepaint(state):
             if state=='half': h=ey-.02-.12*ex; c=over(c,edge(r-1.10,w)*edge(-h,w),black(P,N,A,B,46,5.5,1,-1)); c=over(c,edge(r-1.06,w)*edge(np.abs(h)-.09,w),lash)
         elif state=='shut': c=over(c,edge(np.abs(ey+.30-.42*ex*ex)-.11,w)*edge(np.abs(ex)-1,w),rgb('c0c4ec'))
         elif state=='happy': c=over(c,edge(np.abs(ey-.30+.62*ex*ex)-.13,w)*edge(np.abs(ex)-1,w),rgb('e4ff78'))
+        elif state[:5]=='dizzy':      # a spiral on white: two pictures of it, half a turn apart, make it go round
+            c=over(c,edge(r-1.03,w),lash); i=edge(r-.90,w); th=np.arctan2(ey,ex)/(2*pi)+(.5 if state[-1]=='2' else 0); k=np.abs(((r*2.1-th)%1)-.5)*2; c=over(c,i,mix(rgb('ffffff'),rgb('d8f0a0'),smooth(.3,.9,r))); c=over(c,i*smooth(.38,.62,k),rgb('2c2464'))
+        elif state=='cross': d=np.minimum(np.abs(ex-ey),np.abs(ex+ey))/1.414; c=over(c,edge(d-.15,w)*edge(r-.92,w),rgb('f4f4ff'))
         else: c=over(c,edge(np.abs(np.abs(ey)-.42*(1.0-ex)*.9)-.12,w)*edge(np.abs(ex)-.95,w),rgb('f4f4ff'))
         return c
     return f
@@ -134,7 +148,7 @@ def catrig():
     J,L=dsmoves(); a=kit.Atlas(8,8); a.dry=1; m=kit.Model(a,{**J,**moves.PAW}); m.anims=[]; moves.moves(m,L); return m.J,m.anims,m.rate
 def cat(at):
     """Shaggy: big head, big eyes, small round body, big white paws"""
-    J_,A_,r_=catrig(); m=kit.Model(at,J_); m.anims=A_; m.rate=r_; m.ss=4; T=[(0,.63,-.48),(0,.67,-.68),(0,.80,-.83),(0,1.0,-.87),(0,1.20,-.80)]; bk=lambda nu,nv:(lambda P,N,A,B:black(P,N,A,B,nu,nv)); wt=lambda nu,nv:(lambda P,N,A,B:white(P,N,A,B,nu,nv))
+    J_,A_,r_=catrig(); m=kit.Model(at,J_); m.anims=A_; m.rate=r_; m.ss=int(os.environ.get("CATSS",4)); T=[(0,.63,-.48),(0,.67,-.68),(0,.80,-.83),(0,1.0,-.87),(0,1.20,-.80)]; bk=lambda nu,nv:(lambda P,N,A,B:black(P,N,A,B,nu,nv)); wt=lambda nu,nv:(lambda P,N,A,B:white(P,N,A,B,nu,nv))
     def body(P,N,A,B):
         c=black(P,N,A,B,34,8,1,-1); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; an=np.arctan2(P[...,0],np.maximum(z-.05,.01)); tip=np.abs(((an/(2*pi)*13+.5)%1)-.5)*2; bib=np.maximum(np.maximum(x-(.10+.62*np.maximum(0,z-.10)),.505+.050*tip+.70*np.maximum(0,x-.03)-y),.06-z)+tuft(A,B,60,10,.010); bib=np.maximum(bib,(N[...,1]-.55)*.1); return over(c,edge(bib,.012),white(P,N,A,B))
     torso=egg([(.590,-.575,.012,.012,.012),(.605,-.555,.095,.085,.09),(.605,-.46,.182,.145,.165),(.590,-.32,.228,.185,.220),(.580,-.14,.220,.185,.205),(.585,.04,.224,.185,.215),(.605,.18,.230,.190,.230),(.650,.29,.212,.180,.215),(.735,.36,.190,.165,.175),(.87,.39,.158,.14,.145),(.97,.40,.09,.09,.09)])
@@ -152,11 +166,16 @@ def cat(at):
     hl=limb([(.105,.66,-.27),(.148,.52,-.255),(.178,.38,-.270),(.187,.27,-.330),(.186,.185,-.378),(.184,.11,-.372),(.182,.055,-.345)],[(.085,.160),(.116,.196),(.108,.158),(.076,.098),(.059,.069),(.058,.064),(.070,.074)]); m.surf(carve(hl,((.185,.21,-.45),(.05,.05,.05),.010)),10,9,sock(.150),(36,64),bones=['hip',('hip','huL',.6),'huL','huL','huL',('huL','hdL',.35),('huL','hdL',.8),'hdL',('hdL','hpL',.6),'hpL'],twin=True)
     toes(m,.184,.068,-.278,.100,.075,.142,'hpL',lambda P,N,A,B:white(P,N,A,B,k=0),3,tex=(36,28))
     tl=limb([(0,.61,-.42)]+T+[(0,1.375,-.660)],[.076,.082,.092,.106,.116,.108,.006],ref=(1,0,0)); m.surf(tl,10,14,lambda P,N,A,B:over(black(P,N,A,B,20,10),edge(.865+wob(A,12,3,.030)+tuft(A,B,36,12,.012,flow=1)-B,.010),white(P,N,A,B,14,8)),(40,72),bones=['t1']*5+['t2']*3+['t3']*3+['t4']*4)
-    for e in shaggy.EYES:
+    def eyes(e,tx):
         m.cur=e
         def g(u,v): p=headf(u,v); d=p-HC; q=np.exp(-((np.asarray(u,float)*360-31)/14)**2-(((np.asarray(v,float)-.5)*180-4.5)/18)**2); return HC+d*(1.007+.048*q)[...,None]
-        m.surf(g,7,7,eyepaint(e),(64,64),bones='head',sym=False,twin=True,cols=np.linspace(.034,.140,8),rows=np.linspace(.398,.660,8))
-    m.cur='whisk'; w0=onhead(.24,-.41); whiskers(m,w0[0]-.012,w0[1],w0[2]-.012,'head',l=.36,w=.0085); m.cur='main'; return m      # by themselves: from afar they are thinner than a dot, and only flicker
+        m.surf(g,7,7,eyepaint(e),(tx,tx),bones='head',sym=False,twin=True,cols=np.linspace(.034,.140,8),rows=np.linspace(.398,.660,8))
+    for e in shaggy.EYES: eyes(e,64 if e in('open','half') else 44)
+    m.cur='whisk'; w0=onhead(.24,-.41); whiskers(m,w0[0]-.012,w0[1],w0[2]-.012,'head',l=.36,w=.0085)
+    for e in('dizzy','dizzy2','cross'): eyes(e,44 if e=='cross' else 40)
+    m.cur='tongue'; q=[onhead(x,y)+norm(onhead(x,y)-HC)*o for x,y,o in((.06,-.50,-.030),(.12,-.53,.006),(.24,-.575,.020),(.36,-.60,.016),(.44,-.605,.006))]      # knocked out, it lolls over his cheek
+    m.surf(limb(q,[(.030,.010),(.036,.013),(.042,.014),(.038,.012),(.012,.006)],ref=(0,1,0)),8,8,lambda P,N,A,B:over(mix(rgb('ff8ca4'),rgb('d8506c'),smooth(.35,0,B)),edge(np.abs(((A+.25)%.5)-.25)*2-.05,.05)*.5*smooth(.9,.6,B),rgb('c84868')),(24,24),bones='head',sym=False,fine=1)
+    m.cur='main'; return m      # by themselves: from afar they are thinner than a dot, and only flicker
 def mouse(at):
     m=start(at,foes.mouse); S_=lambda t,p=0:sin(2*pi*(t+p)); C_=lambda t,p=0:cos(2*pi*(t+p)); i=[a[0] for a in m.anims].index('walk'); m.anims=list(m.anims)
     m.anim('walk',12,lambda t:{'':((0,0,4*S_(t)),(0,.03*abs(S_(t)),0)),**{n:((-30*S_(t,p),0,0),(0,.05*max(0,C_(t,p)),.08*S_(t,p)+(.02 if n[0]=='f' else -.03))) for n,p in(('fL',0),('fR',.5),('hL',.5),('hR',0))},'head':(5*S_(2*t),0,0),'earL':(8*S_(2*t),0,0),'earR':(8*S_(2*t),0,0),'t1':(0,24*S_(t),0),'t2':(0,30*S_(t,-.15),0)}); m.anims[i]=m.anims.pop(); G=fur('a094b0','d4c8dc','6c607e'); bel=lambda P,N,A,B:P[...,1]-.235-.30*np.maximum(0,P[...,2]-.30)+wob(A,40,2,.012); C_=patch(G,bel,fur('f0e4ea','ffffff','c4b0c4'),.02)
@@ -212,13 +231,16 @@ def robo(at):
     sh_=bays(lathe([(.0005,.075),(.39,.075),(.405,.10),(.412,.14),(.415,.205),(.415,.215),(.411,.258),(.400,.268),(.380,.285)]),*of(.408),.330); m.surf(lathe([(.412,.254),(.4095,.275),(.402,.305),(.390,.338),(.375,.370),(.352,.406),(.325,.440),(.297,.469),(.265,.495),(.195,.530),(.09,.548),(.01,.55)]),24,11,shell,(96,56),bones='body'); m.surf(sh_,sh_.n,8,lambda P,N,A,B:over(shell(P,N,A,B),np.maximum((np.abs(P[...,2])<WZ+.008)&(np.abs(P[...,0])<.40)&(np.abs(P[...,0])>.31)&(P[...,1]<.2625),(P[...,2]>0)&(np.abs(P[...,0])<BX+.004)&(P[...,1]<.214))*.92,rgb('20202c')),(80,32),bones='body')
     bm=bays(lathe([(.395,.095),(.452,.105),(.470,.135),(.470,.175),(.452,.200),(.395,.208)]),*of(.462),.322); bm_=bm; bm=lambda u,v:(lambda P:P-np.where((np.abs(P[...,0])<BX+.004)&(P[...,2]>0),1,0)[...,None]*np.array([0,0,.012]))(bm_(u,v)); m.surf(bm,bm_.n,5,lambda P,N,A,B:over(met('8c96b8','ffffff')(P,N,A,B),edge(np.abs(B-.5)-.10,.05),rgb('3c4258')),(64,16),bones='body')
     m.surf(lathe([(.180,.525),(.180,.575),(.165,.605),(.130,.622),(.125,.606),(.095,.606),(.085,.632),(.01,.640)]),14,7,lambda P,N,A,B:over(met('a8b0cc','ffffff')(P,N,A,B),edge(np.hypot(P[...,0],P[...,2])-.088,.006),mix('38d8a0','c8ffe8',smooth(.60,.64,P[...,1]))),(40,24),bones='body')
-    m.surf(lathe([(.035,.0),(.035,.03),(.022,.05),(.013,.06),(.011,.33),(.01,.34)],c=(-.18,.505,-.14)),8,5,met('5c6484','c8d0e8'),(8,24),bones='ant'); m.surf(ball((-.18,.875,-.14),.055),10,7,lambda P,N,A,B:over(mix('ffc428','ff7c10',smooth(.2,-.7,N[...,1])),edge(np.hypot(P[...,0]+.20,P[...,1]-.90)-.012,.012),rgb('fffce0')),(16,16),bones='ant')
+    m.surf(lathe([(.004,-.025),(.035,-.012),(.035,.03),(.022,.05),(.013,.06),(.011,.33),(.01,.34)],c=(-.18,.505,-.14)),8,5,met('5c6484','c8d0e8'),(8,24),bones='ant'); m.surf(ball((-.18,.875,-.14),.055),10,7,lambda P,N,A,B:over(mix('ffc428','ff7c10',smooth(.2,-.7,N[...,1])),edge(np.hypot(P[...,0]+.20,P[...,1]-.90)-.012,.012),rgb('fffce0')),(16,16),bones='ant')
     wl=lambda P,N,A,B:(lambda r,a:over(over(over(mix('2c2c38','484858',(np.abs(((a*20)%1)-.5)<.25)*(r>.098)),edge(r-.080,.006),rgb('c8cee0')),edge(r-.062,.006)*(np.abs(((a*5)%1)-.5)>.22),rgb('4c5468')),edge(r-.024,.006),rgb('f0f4ff')))(np.hypot(P[...,1]-.12,P[...,2]),np.arctan2(P[...,2],P[...,1]-.12)/(2*pi)+.5)
     m.surf(moved(lathe([(.01,-.055),(.09,-.055),(.112,-.042),(.119,0),(.112,.042),(.09,.052),(.076,.042),(.01,.047)]),rot(0,0,-90),(.420,.12,0)),16,7,wl,(48,48),bones='wL',twin=True,sym=False)
     m.surf(moved(lathe([(.014,-.332),(.016,-.30),(.040,-.298),(.040,.298),(.016,.30),(.014,.332)]),rot(0,0,90),(0,.10,.40)),8,5,skin('f09020','a04c10'),(16,32),bones='br'); s=None
     for i in range(6):
         def br(u,v,i=i): v=np.asarray(v,float); a=i*pi/3+v*pi*.9; return np.stack(np.broadcast_arrays(-.28+.56*v,.10+cos(a)*(.034+.060*np.asarray(u)),.40+sin(a)*(.034+.060*np.asarray(u))),-1)
         k=lambda P,N,A,B:over(mix('ffd048','f0a028',A),(np.abs(((B*40)%1)-.5)<.12)*.6,rgb('a85c10')); s=m.surf(br,1,8,k,(8,48),bones='br',sym=False,share=s,fine=1); m.surf(br,1,8,None,(8,48),bones='br',sym=False,share=s,flip=True,fine=1)
+    def visor(u,v): y=.283+.162*np.asarray(v,float); r=np.interp(y,[.275,.305,.338,.370,.406,.440,.469],[.4095,.402,.390,.375,.352,.325,.297])+.006; q=(np.asarray(u,float)-.5)*2*np.arcsin(.31/.39); return np.stack(np.broadcast_arrays(r*sin(q),y,r*cos(q)),-1)
+    def off(P,N,A,B): x,y=np.abs(P[...,0])-.13,P[...,1]-.362; d=np.minimum(np.abs(x-y),np.abs(x+y))/1.414; return over(over(rgb('140f22')+0*P,edge(d-.030,.03)*edge(np.hypot(x,y)-.070,.02)*.5,rgb('c83018')),edge(d-.014,.008)*edge(np.hypot(x,y)-.060,.008),rgb('ffb040'))
+    m.cur='ko'; m.surf(visor,12,4,off,(64,20),bones='body',sym=False); m.cur='main'
     return m
 def spider(at):
     m=start(at,foes.spider); U=fur('6c3488','b070cc','341a50',50,10); st=patch(U,lambda P,N,A,B:np.maximum(np.abs(P[...,0])-.030-.105*np.abs(((P[...,2]+.62)*4.4)%1-.5),.52-P[...,1]),fur('ffbc30','ffe070','d87c10'),.014)
@@ -294,11 +316,11 @@ def frog(at):
     m=start(at,foes.frog); G=lambda P,N,A,B:over(over(mix('3cac38','8ce060',smooth(.2,.9,N[...,1])*.7),smooth(.60,.66,noise(P,9,5))*smooth(.40,.46,P[...,1])*smooth(.16,.08,P[...,2]),rgb('1c7038')),smooth(-.1,-.7,N[...,1])*.6,rgb('1c6838')); W=skin('fff4d0','d8c888')
     bd=egg([(.20,-.44,.001,.001,.001),(.21,-.41,.09,.07,.07),(.25,-.28,.185,.155,.13),(.30,-.12,.235,.195,.18),(.335,.04,.250,.185,.205),(.36,.18,.225,.165,.195),(.38,.28,.15,.12,.14)]); m.surf(carve(bd,((.09,.45,-.14),(.03,.10,.26),.012),((-.09,.45,-.14),(.03,.10,.26),.012),((.17,.21,-.25),(.09,.10,.13),.025),((-.17,.21,-.25),(.09,.10,.13),.025)),16,12,patch(G,lambda P,N,A,B:np.maximum(P[...,1]-.30-.12*P[...,2],-.12-P[...,2]),W,.03),(48,56),bones='body')
     hd_=egg([(.42,-.06,.04,.04,.04),(.43,-.02,.17,.10,.10),(.435,.10,.275,.130,.130),(.43,.24,.290,.120,.120),(.42,.36,.225,.098,.095),(.41,.43,.115,.060,.055),(.405,.455,.001,.001,.001)]); mouth=lambda P,N,A,B:np.maximum(np.abs(P[...,1]-.412-.30*P[...,0]**2)-.010,.02-P[...,2]); m.surf(carve(hd_,((0,.34,.27),(.16,.05,.12),.022),((.15,.53,.20),(.10,.06,.10),.03),((-.15,.53,.20),(.10,.06,.10),.03)),20,12,patch(patch(patch(G,lambda P,N,A,B:P[...,1]-.412-.30*P[...,0]**2,W,.012),mouth,'20401c',.008),lambda P,N,A,B:np.maximum(ell(np.abs(P[...,0])-.040,P[...,1]-.478,.011,.008),.3-P[...,2]),'184020',.006),(80,56),bones='head')
-    m.surf(ball((.155,.590,.215),(.098,.108,.094),ref=(.36,.10,1)),14,10,lambda P,N,A,B:(lambda e,d:over(e,edge(-d,.01),G(P,N,A,B)))(eye((0,0),(.56,'3cac38'),'f0a828',.70,.40,.10,.85)(P,N,A,B),.215-.35*(P[...,1]-.59)-P[...,2]),(32,28),bones='head',twin=True,sym=False)
+    m.surf(ball((.155,.590,.215),(.098,.108,.094),ref=(.36,.10,1)),14,10,iseye(lambda P,N,A,B:(lambda e,d:over(e,edge(-d,.01),G(P,N,A,B)))(eye((0,0),(.56,'3cac38'),'f0a828',.70,.40,.10,.85)(P,N,A,B),.215-.35*(P[...,1]-.59)-P[...,2])),(32,28),bones='head',twin=True,sym=False)
     m.surf(limb([(.185,.30,.17),(.235,.235,.215),(.262,.145,.225),(.250,.045,.265)],[(.068,.075),(.058,.062),(.042,.046),(.034,.034)]),9,6,G,(20,28),bones='aL',twin=True); s=None
     def foot(x,z,L,b,s,sp=1.):
         for a in(-46,-15,15,46): r=np.radians(a*sp+6); d=V(sin(r),0,cos(r)); p=V(x,.034,z); s=m.surf(limb([p,p+d*L*.55+V(0,.004,0),p+d*L*.86-V(0,.010,0),p+d*L*1.06-V(0,.012,0)],[(.024,.022),(.016,.015),(.030,.020),(.008,.006)],ref=(0,1,0)),6,5,skin('b8e858','6ca030'),(12,20),bones=b,twin=True,share=s,fine=1)
-        w=lambda u,v:(lambda u,v:(lambda r:np.stack([x+sin(r)*v*L*.66,.030+.004*np.cos((u-.5)*6*pi)*v,z+cos(r)*v*L*.66],-1))(np.radians((u-.5)*92*sp+6)))(*np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float))); m.surf(w,6,2,skin('98d048','5c9028'),(16,16),bones=b,twin=True,sym=False,fine=1); return s
+        w=lambda u,v:(lambda u,v:(lambda r:np.stack([x+sin(r)*v*L*.66,.030+.004*np.cos((u-.5)*6*pi)*v,z+cos(r)*v*L*.66],-1))(np.radians((u-.5)*92*sp+6)))(*np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float))); q=m.surf(w,6,2,skin('98d048','5c9028'),(16,16),bones=b,twin=True,sym=False,fine=1); m.surf(lambda u,v:w(u,v)-V(0,.003,0),6,2,None,(16,16),bones=b,twin=True,sym=False,share=q,flip=True,fine=1); return s
     s=foot(.252,.275,.155,'aL',s)
     m.surf(limb([(.170,.245,-.30),(.255,.275,-.255),(.350,.300,-.125),(.405,.275,.045),(.422,.245,.105),(.428,.225,.140)],[(.075,.080),(.105,.115),(.100,.110),(.070,.074),(.050,.050),.002],ref=(0,1,0)),11,8,G,(32,36),bones=['uL']*9,twin=True); m.surf(limb([(.427,.275,.135),(.425,.235,.105),(.430,.155,.02),(.418,.085,-.10),(.405,.050,-.185)],[.004,.050,(.056,.062),.044,.034],ref=(1,0,0)),9,7,G,(20,28),bones='dL',twin=True); foot(.405,-.17,.30,'dL',s,.72); return m
 def bat(at):
