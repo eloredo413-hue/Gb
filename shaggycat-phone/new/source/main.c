@@ -173,10 +173,11 @@ static void sky_(const Mtx *m) {      // from the top of the picture down
     const Band *b = SKY[theme][night]; e_bind(-1); e_world(m); GFX_BEGIN = GL_QUADS; float up = 3.5f * 100 / FAR_ + 1, dn = 12 * 100.f / FAR_; for (int i = 0; i < 4 && b[i].t < 1; i++) { float y0 = up - b[i].t * dn * .729f, y1 = up - b[i + 1].t * dn * .729f; u32 c = rgba_(b[i].c, 255), d = rgba_(b[i + 1].c, 255); vq(-80, y1, 0, d); vq(80, y1, 0, d); vq(80, y0, 0, c); vq(-80, y0, 0, c); if (b[i + 1].t >= 1) { vq(-80, up - dn - 6, 0, d); vq(80, up - dn - 6, 0, d); vq(80, y1, 0, d); vq(-80, y1, 0, d); } }
 }
 #ifdef MODERN
-static int tsky_; static void bodies(void) {      // the sun is brighter than white: the picture blooms round it. stars and moon by night
+static int tsky_; static void bglow(V3 p, int s, u32 c, int al) { e_poly(31, 0, F_ADD | F_BACK); e_bind(tfx); e_quad(p, s, s, 0, 32, 16, 48, 0, c, al, 0); }      // light behind the hills
+static void bodies(void) {      // the sun is brighter than white: the picture blooms round it. stars and moon by night
     static const short OX[6] = { 0, 214, 150, 222, 0, 220 }, OY[6] = { 0, 26, 74, 22, 0, 26 }; V3 p = screen_((OX[theme] + 44) * view_w / 320, OY[theme], 98);
-    if (night) { for (int j = 0; j < 90; j++) { int x = (j * 7919 & 1023) * (view_w + 20) / 1024 - 10, y = (j * 5077 & 1023) * 118 / 1024, s = SIZE(2.2f + j % 4 * .8f, 99) + (sinq(frameno * 160 + j * 3000) >> 2); glow(8, screen_(x, y, 99), s, 0xf0f4ff, 12 + j % 14, 0); } e_boost(1.5f); e_poly(31, 0, F_BACK); e_bind(torb + 2); int s = SIZE(56, 98); e_quad(p, s, s, 0, 0, 64, 64, 0, 0xffffff, 31, 0); e_boost(1); glow(8, p, SIZE(230, 98), 0x90b0ff, 7, 0); return; }
-    static const u32 SC[6] = { 0, 0xfff0d0, 0xffa860, 0xfff4dc, 0, 0xfff4e8 }; for (int i = 0; i < 3; i++) { static const short W[3] = { 40, 130, 420 }; static const float B[3] = { 8, 2, 1 }; e_boost(B[i]); e_poly(31, 0, F_ADD | F_BACK); e_bind(tfx); int s = SIZE(W[i] * (theme == 2 ? 1.35f : 1), 98); e_quad(p, s, s, 0, 32, 16, 48, 0, SC[theme], i ? 14 - i * 5 + (theme == 2) * 3 : 31, 0); } e_boost(1); glow(8, p, SIZE(330, 98), SC[theme], theme == 2 ? 4 : 3, 0);
+    if (night) { for (int j = 0; j < 90; j++) { int x = (j * 7919 & 1023) * (view_w + 20) / 1024 - 10, y = (j * 5077 & 1023) * 118 / 1024, s = SIZE(2.2f + j % 4 * .8f, 99) + (sinq(frameno * 160 + j * 3000) >> 2); bglow(screen_(x, y, 99), s, 0xf0f4ff, 12 + j % 14); } e_boost(1.5f); e_poly(31, 0, F_BACK); e_bind(torb + 2); int s = SIZE(56, 98); e_quad(p, s, s, 0, 0, 64, 64, 0, 0xffffff, 31, 0); e_boost(1); bglow(p, SIZE(230, 98), 0x90b0ff, 7); return; }
+    static const u32 SC[6] = { 0, 0xfff0d0, 0xffa860, 0xfff4dc, 0, 0xfff4e8 }; for (int i = 0; i < 3; i++) { static const short W[3] = { 40, 130, 420 }; static const float B[3] = { 8, 2, 1 }; e_boost(B[i]); e_poly(31, 0, F_ADD | F_BACK); e_bind(tfx); int s = SIZE(W[i] * (theme == 2 ? 1.35f : 1), 98); e_quad(p, s, s, 0, 32, 16, 48, 0, SC[theme], i ? 14 - i * 5 + (theme == 2) * 3 : 31, 0); } e_boost(1); bglow(p, SIZE(330, 98), SC[theme], theme == 2 ? 4 : 3);
 }
 #else
 #define tsky_ tcloud
@@ -395,13 +396,23 @@ static void country(float s) {      // the place, seen from close by, s blocks f
     closecam(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); lights(0); e_gloss(.34f); e_sun(.40f, -.86f, .26f, v3(0, ONE, 0), 6, night || theme == 4 ? .42f : .66f);
     if (stage == BOSS) { e_poly(31, 0, F_BACK); e_bind(thall); for (int i = -1; i < 2; i++) e_quad(v3(F(i * 29 - fmodf(s * .3f, 29)), F(4.9f), F(-9)), F(29), F(14.5f), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
     else {
+#ifdef MODERN
+        if (SKY[theme][night][0].c) { e_poly(31, 0, F_BACK); e_bind(tsky_); float per = 76, ex = s * .12f + frameno * .002f; for (int i = -1; i < 2; i++) e_quad(v3(F(i * per - fmodf(ex, per)), F(per / 4 - 5.5f), F(-62)), F(per), F(per / 2), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
+#else
         if (SKY[theme][night][0].c) { Mtx k; m_yaw(&k, v3(0, F(1.55f), F(7) - 100 * ONE), 0, ONE); k.m[0] = 3 * ONE; k.m[4] = 8400; k.m[10] += 5 * ONE; e_poly(31, 0, F_BACK | F_FLAT | F_TWO); sky_(&k);
             e_poly(31, 0, F_BACK); e_bind(torb + (night ? 2 : theme == 2 ? 1 : 0)); e_quad(v3(F(22), F(19), F(-60)), F(15), F(15), 0, 0, 64, 64, 0, 0xffffff, 31, 0); e_bind(tcloud + (night ? 2 : theme == 2 ? 1 : 0)); for (int k_ = 0; k_ < 5; k_++) e_quad(v3(F(-55 + fmodf(k_ * 25.f + 1000 - s * .3f + frameno * .004f, 125)), F(21.f - k_ * 7 % 5 * 1.8f), F(-58.f)), F(21), F(6.9f), 0, k_ % 3 * 168, 512, k_ % 3 * 168 + 168, 0, 0xffffff, 31, 0); }
+#endif
         strip_(0, -28 - s * .45f, 25.5f, 48, 74); strip_(1, -20 - s * .62f, 16.6f, 24, 46); strip_(2, -10 - s * .8f, 11.6f, 11, 30);
     }
     float a = fmodf(s, 4), W = 3 + 8 * e_wide / 4096.f; u32 c = 0xffffffff; e_world(&m); e_bind(tgr[L_TOP]); e_poly(31, 0, F_FLAT | F_TWO | F_CATCH); GFX_BEGIN = GL_QUADS; for (int x = (int)(-W / 4) - 1; x < W / 4 + 1; x++) for (int z = -3; z < 1; z++) { float X = x * 4 - a, Z = z * 4 + 1.5f; u32 q = z < -1 ? rgba_(0xc8c8d8, 255) : c; e_vtxf(X, 0, Z + 4, 0, 0, c); e_vtxf(X + 4, 0, Z + 4, 1, 0, c); e_vtxf(X + 4, 0, Z, 1, 1, q); e_vtxf(X, 0, Z, 0, 1, q); }
+#ifdef MODERN
+    if (theme == 1 && stage != BOSS) { e_bind(tgr[L_LIP]); e_poly(31, 0, F_FLAT | F_TWO | F_CATCH); GFX_BEGIN = GL_QUADS; int b0 = (int)floorf(s) - (int)W - 2, n = 2 * (int)W + 5; for (int i = 38; i >= 0; i--) for (int x = 0; x < n; x++) {      // the meadow of the stages
+        int q = (b0 + x) & 63, q1 = (q + 1) & 63; float X = b0 + x - s, zz = 5.0f - i * .34f - (i > 20 ? (i - 20) * .16f : 0), o = HN(i, 7) * 3, h0 = .26f + .17f * HN(q, i), h1 = .26f + .17f * HN(q1, i), d0 = i ? (HN(q, i + 40) - .5f) * .34f : 0, d1 = i ? (HN(q1, i + 40) - .5f) * .34f : 0, a0 = q / 4.f + o, a1 = a0 + .25f; if (i > 9 && i < 13) h0 *= .7f, h1 *= .7f;
+        e_vtxf(X, -.03f, zz + d0, a0, .76f, c); e_vtxf(X + 1, -.03f, zz + d1, a1, .76f, c); e_vtxf(X + 1, h1, zz + d1, a1, 1, c); e_vtxf(X, h0, zz + d0, a0, 1, c); } }
+#else
     e_bind(tgr[L_FILL]); e_poly(31, 0, F_FLAT | F_CATCH); GFX_BEGIN = GL_QUADS; for (int x = (int)(-W / 4) - 1; x < W / 4 + 1; x++) { float X = x * 4 - a, z = 1.5f; e_vtxf(X, -4, z, 0, 0, c); e_vtxf(X + 4, -4, z, 1, 0, c); e_vtxf(X + 4, 0, z, 1, 1, c); e_vtxf(X, 0, z, 0, 1, c); }
     e_bind(tgr[L_LIP]); e_poly(31, 0, F_FLAT | F_TWO | F_CATCH); GFX_BEGIN = GL_QUADS; for (int x = (int)(-W / 4) - 1; x < W / 4 + 1; x++) { float X = x * 4 - a, z = 1.54f; e_vtxf(X, -1.5f, z, 0, 0, c); e_vtxf(X + 4, -1.5f, z, 1, 0, c); e_vtxf(X + 4, .5f, z, 1, 1, c); e_vtxf(X, .5f, z, 0, 1, c); }
+#endif
     e_poly(31, 0, F_FLAT);
 }
 static void blob(V3 p, float w, float d, int al) { al = MIN(255, al * 8 / 5); w *= 1.15f; d *= 1.15f; e_poly(31, 0, F_FLAT | F_TWO | F_DECAL); e_bind(tfx); Mtx m; m_yaw(&m, p, 0, ONE); e_world(&m); GFX_BEGIN = GL_QUADS; u32 c = (u32)al << 24 | 0x301008; e_vtxf(-w, .02f, d, .26f, .51f, c); e_vtxf(w, .02f, d, .49f, .51f, c); e_vtxf(w, .02f, -d, .49f, .74f, c); e_vtxf(-w, .02f, -d, .26f, .74f, c); e_poly(31, 0, F_FLAT); }

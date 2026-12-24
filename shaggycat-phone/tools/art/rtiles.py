@@ -35,9 +35,9 @@ def flat(name,col,rough=.9): g=G(name); g.set(col=col,rough=rough,spec=.1); MATS
 def soil():
     if ('soil',) in MATS: return MATS['soil',]
     g=G('soil'); q=g.noise(1.3,14,.70); f=g.noise(9.,12,.75); c=g.mix((.44,.31,.20),(.22,.145,.09),g.map(q,.36,.64)); c=g.mix(c,(.55,.42,.29),g.map(f,.55,.72,0,.7)); c=g.mix(c,(.13,.085,.055),g.map(g.noise(3.4,9,.7),.55,.70,0,.8)); g.set(col=c,rough=.95,spec=.1,nor=g.bump(f,.9,.07,g.bump(q,1.,.22))); MATS['soil',]=g.m; return g.m
-def stone(name,a,b,moss=0,scale=1.6,wet=0,vein=0):
+def stone(name,a,b,moss=0,scale=1.6,wet=0,vein=0,crack=.55):
     if (name,) in MATS: return MATS[name,]
-    g=G(name); R=g.random(); q=g.noise(scale,13,.64,None,.5); f=g.noise(24.,10,.75); c=g.mix(a,b,g.map(q,.32,.70)); c=g.mix(c,tuple(min(1,v*1.30+.03) for v in rgb(a)),g.map(R,0,1,0,.55)); c=g.mix(c,tuple(v*.45 for v in rgb(b)),g.map(g.math('ABSOLUTE',g.math('SUBTRACT',g.noise(scale*.8,10,.6,None,1.),.5)),0.,.022,.55,0.)); c=g.mix(c,tuple(min(1,v*1.2) for v in rgb(a)),g.map(f,.56,.72,0,.5))
+    g=G(name); R=g.random(); q=g.noise(scale,13,.64,None,.5); f=g.noise(24.,10,.75); c=g.mix(a,b,g.map(q,.32,.70)); c=g.mix(c,tuple(min(1,v*1.30+.03) for v in rgb(a)),g.map(R,0,1,0,.55)); c=g.mix(c,tuple(v*.45 for v in rgb(b)),g.map(g.math('ABSOLUTE',g.math('SUBTRACT',g.noise(scale*.8,10,.6,None,1.),.5)),0.,.022,crack,0.)); c=g.mix(c,tuple(min(1,v*1.2) for v in rgb(a)),g.map(f,.56,.72,0,.5))
     if vein: c=g.mix(c,vein,g.map(g.math('ABSOLUTE',g.math('SUBTRACT',g.noise(scale*.6,12,.62,None,1.6),.5)),0.,.030,.85,0.))
     if moss: c=g.mix(c,g.mix((.30,.38,.12),(.16,.23,.07),g.noise(7.,8)),g.map(g.math('ADD',g.noise(1.1,9,.68),g.math('MULTIPLY',g.up(),.10)),.60-.08*moss,.72-.08*moss))
     g.set(col=c,rough=.88,spec=.25,nor=g.bump(f,.55,.035,g.bump(q,.9,.14))); MATS[name,]=g.m; return g.m
@@ -88,9 +88,14 @@ def wave4(seed,k=5,p=1.3,X=4.,Y=4.):
     return lambda x,y:sum(w*np.cos(2*math.pi*(a*x/X+b*y/Y)+f) for a,b,f,w in L)/s
 def blades(name='bl',a=(.42,.54,.15),b=(.24,.36,.08)): return leafmat(name,a,b,.35,.5)
 def bloom_(x,y,z,c,s,up=1):
-    g=leafmat('pet'+c,rgb(c),tuple(v*.8 for v in rgb(c)),.3,.6); 
-    for i in range(7): a=i*6.283/7; o=ball((0,0,0),(1,1,1),g,14); o.matrix_world=Matrix.Translation(B((x,y,z)))@(Matrix.Rotation(math.pi/2*up,4,'X'))@Matrix.Rotation(a,4,'Z')@Matrix.Translation((0,.062*s,0))@Matrix.Rotation(.35,4,'X')@Matrix.Diagonal((.030*s,.052*s,.010*s,1))
-    ball((x,y+(0 if up else .02),z+.02*up),(.026*s,.026*s,.022*s),flat('pist','d8a020'),12)
+    """a small flower with five broad, round petals. up=1: seen from above on the ground, 0: it looks at us (our y is the height)"""
+    r=np.random.RandomState(int(x*90+y*31)%997); n=5; t0=r.uniform(0,6.28); R0=.135*s; z+=.17; e=rgb(c)
+    for i in range(n):
+        a=t0+i*6.283/n; V=[];F=[]; o=0; w=.069*s; q_=(1.,.86,.95,.82,.90)[i]
+        for t_,q in((0,.30),(.22,.72),(.48,1.),(.72,.96),(.90,.66),(1.,.22)):
+            for k in(-1,-.5,0,.5,1): X=k*w*q; Y=R0*(.10+.90*t_); V.append((x+X*math.cos(a)+Y*math.sin(a),y-X*math.sin(a)+Y*math.cos(a),z+.05*s+(i%2)*.006+.05*s*t_*(1-.4*t_)+.016*s*k*k*q))
+        F=[(j*5+k,j*5+k+1,j*5+k+6,j*5+k+5) for j in range(5) for k in range(4)]; C=[tuple(min(1.,v*q_*(.62+.42*(k_//5)/5.)*(1-.13*(k_%5==2))) for v in e) for k_ in range(30)]; m=G('petv'); m.set(col=m.n('VertexColor',layer_name='Col').outputs['Color'],rough=.6,spec=.2); obj('bl_',V,F,m.m,True,np.array(C))
+    ball((x,y,z+.062*s),(.040*s,.040*s,.030*s),mat('stamb','f0c030',.8),12)
 # ------------------------------------------------------------------ fronts
 def fill(t):
     start(t); E=8
@@ -184,8 +189,8 @@ def lip(t):
             x=i/8; d=float(deep_(x)); 
             for o in(-4,0,4): L+=[(x+o,.80,-.05,(.22,.17,.34)),(x+o,.80-d*.5,.20,(.13,.13+d*.42,.13))]
         blob([a for a in L if -.7<a[0]<4.9],flat('cap',(.21,.27,.08)),.05,th=.42).name='wide'; n=2600; x=r.uniform(0,4,n); u=r.uniform(0,1,n); d=deep_(x); a=np.where(u<.40,r.normal(.10,.28,n),r.uniform(.6,2.3,n)); k=np.clip((a-.4)/1.7,0,1); y=np.where(u<.40,.93,.93-k*(d+.16)); z=np.where(u<.40,r.uniform(-.30,.24,n),.20+.14*np.sin(np.clip(k,0,1)*math.pi)); P=np.stack([x,y,z],1); R=np.stack([a,r.normal(0,.25,n),0*a],1); grassy(*round4(P,R,np.where(u<.40,r.uniform(.8,1.45,n),r.uniform(.6,1.05,n)))); 
-        for x,c,s in((.55,'f4f4f0',.95),(1.85,'f0d048',.8),(3.2,'e890b0',.9)): 
-            for o in W4+(0,): bloom_(x+o,.72,.46,c,s,1)
+        for x,y_,c,s in((.42,.70,'f4f4f0',.92),(1.36,.56,'e890b0',.78),(2.62,.74,'f0d048',.76),(3.38,.60,'b8a0f0',.86)): 
+            for o in W4+(0,): bloom_(x+o,y_,.46,c,s,1)
     elif t==0:
         c=wool('ru',(.42,.10,.12)); b=wool('ru2',(.13,.18,.29)); f=wool('fr0',(.80,.72,.55),(.60,.50,.34),2.); box((2,.78,-.30),(12,.42,1.3),c,.14,seg=6); box((2,.655,.352),(12,.12,.012),b,.004); [box((i*.25+.125-.5,.655,.360),(.075,.075,.006),f,.002,roll=45) for i in range(-2,22)]; box((2,.722,.352),(12,.022,.018),f,.004); box((2,.588,.352),(12,.022,.018),f,.004)
         for i in range(-3,51):

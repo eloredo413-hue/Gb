@@ -20,7 +20,7 @@ GRADE={('fill',1):1.25,('top',1):1.45,('lip',1):1.45}
 def ground(j):
     k,t=j; c=load(f'{k}{t}'); s=np.asarray(Image.open(f'{A2}{k}{t}n.webp').convert('RGB'),float)[...,:2]; s=(s-127.5)/127.5*2.2; g=GRADE.get((k,t),1.); q=c.copy(); q[...,:3]=np.clip(((c[...,:3]/255)**2.2*g),0,1)**(1/2.2)*255; al=(c[...,3]<250).any()
     if al: q=bleed(q)
-    phone.tex(f'{R}{k}{t}.tx',q if al else q[...,:3],*SIZE[k],threads=1); MO.marked(f'{R}{k}{t}.tx',ROUGH.get((k,t),.88),THRU.get((k,t),0.)); MO.slopes(f'{R}{k}{t}.nx',s); return k,t
+    phone.tex(f'{R}{k}{t}.tx',q if al else q[...,:3],*SIZE[k],threads=1); MO.marked(f'{R}{k}{t}.tx',ROUGH.get((k,t),.88),THRU.get((k,t),0.)); MO.slopes(f'{R}{k}{t}.nx',s if k not in('fill','top') else s.reshape(s.shape[0]//2,2,s.shape[1]//2,2,2).mean((1,3))); return k,t
 def layer(j):
     l,t,n=j; c=load(f'{l}{t}{n}'); m=c[...,3]; k=c.shape[0]/256; rows=np.where((m>6).any(1))[0]; full=np.where((m<249).any(1))[0]; top=max(0,int(rows[0]/k)-1); solid=int(full[-1])+1 if len(full) else 0; solid=min(256,int(-(-solid//k))+1) if solid else 0
     if solid: c=bleed(c); MO.jpeg(f'{R}{l}{t}{n}.tx',c,512,256,91,1,.9)
@@ -58,7 +58,7 @@ if __name__=='__main__':
         if 'ground' in w: print(p.map(ground,[(k,t) for k in SIZE for t in range(7) if os.path.exists(f'{A2}{k}{t}.webp') and (not os.path.exists(f'{R}{k}{t}.nx') or os.path.getmtime(f'{R}{k}{t}.nx')<max(os.path.getmtime(f'{A2}{k}{t}.webp'),os.path.getmtime(__file__) if 'all' in w else 0))],1))
         if 'layers' in w:
             O={tuple(q[:3]):q[3:] for q in json.load(open(TB))} if os.path.exists(TB) else {}; J=[(l,t,n) for l in('far','mid','near') for t in range(6) for n in(0,1) if os.path.exists(f'{A2}{l}{t}{n}.webp') and ((l,t,n) not in O or not os.path.exists(f'{R}{l}{t}{n}.tx') or os.path.getmtime(f'{R}{l}{t}{n}.tx')<os.path.getmtime(f'{A2}{l}{t}{n}.webp'))]; O.update({tuple(q[:3]):q[3:] for q in p.map(layer,J,1)}); json.dump([[*k,*v] for k,v in O.items()],open(TB,'w')); print(J)
-        if 'hall' in w: c=load('hall60'); MO.jpeg(R+'hall.tx',c[...,:3],512,256,92,1,.9)
+        if 'hall' in w: c=load('hall'); MO.jpeg(R+'hall.tx',c[...,:3],512,256,92,1,.9)
     if 'map' in w: Image.fromarray(np.uint8(worldmap(w[w.index('map')+1])+.5)).save(A2+'mapm.webp',quality=94,method=4,alpha_quality=95)
     if 'map' in w or 'maptx' in w: MO.jpeg(R+'map.tx',bleed(load('mapm')),512,256,92,1,.92)
     if 'skies' in w: [sky(n) for n in SK]

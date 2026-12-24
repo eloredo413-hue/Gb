@@ -22,6 +22,9 @@
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SAY(...) __android_log_print(ANDROID_LOG_INFO, "shaggy", __VA_ARGS__)
 int game_main(void); int dbg_hook;
+#if GLV > 2
+int p_need(void) { return 1; } void *p_gl(const char *n) { return (void *)eglGetProcAddress(n); }
+#endif
 static JavaVM *vm; static jobject act; static jclass cls; static AAssetManager *am; static char dir[300] = "."; static pthread_t th; static int on_; static pthread_mutex_t lk = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static ANativeWindow *win, *cur; static int gone, paused = 1, ww, hh; static float insl, insr, ax_[4]; static unsigned keys_, once_;
 static struct { int id, on, seen, up; float x, y; } f_[8];
@@ -34,7 +37,7 @@ static double at60(void) { return (now() - t0_) * 60 - off; }
 int p_vbl(void) { double n = at60(); if (n - v_ > 1.75) v_ += (int)(n - v_ - .35); return v_; }
 static void config(void) {
     static const int W[5][4] = { { 8, 24, 4, 1 }, { 8, 16, 4, 1 }, { 8, 24, 0, 0 }, { 8, 16, 0, 0 }, { 5, 16, 0, 0 } }; EGLint n = 0;
-    for (int i = 0; i < 5; i++) { EGLint a[] = { EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, W[i][0], EGL_GREEN_SIZE, W[i][0], EGL_BLUE_SIZE, W[i][0], EGL_DEPTH_SIZE, W[i][1], EGL_SAMPLE_BUFFERS, W[i][3], EGL_SAMPLES, W[i][2], EGL_NONE }; if (eglChooseConfig(dp, a, &cf, 1, &n) && n > 0) { SAY("config %d", i); return; } }
+    for (int i = 0; i < 5; i++) { EGLint a[] = { EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, GLV > 2 ? 0x40 : EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, W[i][0], EGL_GREEN_SIZE, W[i][0], EGL_BLUE_SIZE, W[i][0], EGL_DEPTH_SIZE, W[i][1], EGL_SAMPLE_BUFFERS, W[i][3], EGL_SAMPLES, W[i][2], EGL_NONE }; if (eglChooseConfig(dp, a, &cf, 1, &n) && n > 0) { SAY("config %d", i); return; } }
 }
 static const unsigned char SIZES[4] = { 100, 84, 70, 58 }; static int size_; static void picsize(void); extern void (*e_busy)(void);
 static void sizefile(int put) { char b[340]; snprintf(b, sizeof b, "%s/size", dir); FILE *f = fopen(b, put ? "wb" : "rb"); if (!f) return; if (put) fputc('0' + size_, f); else { int c = fgetc(f) - '0'; if (c >= 0 && c < 4) size_ = c; } fclose(f); }

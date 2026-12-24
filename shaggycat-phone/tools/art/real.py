@@ -367,6 +367,77 @@ def far4(W,night):
     ground(mat('cf','8078d8',.35,.5,noise=('5850b0',.8,.6,3),coat=.3),W,-44,10); box((0,9,-44),(W+20,30,.2),glow('a8c0ff' if not night else '7cc0ff',.9),0).name='plane'
     for x,z in((-15,-9),(4,-9),(-6,-19),(14,-19),(-13,-29),(8,-29)): lamp0((x,5.5,z),'ffb060' if not night else '70a0ff',1500,.5)
     haze('8898f8' if not night else '5890f0',-3,-42,.86)
+def hall_(W):
+    """the Rat King's hall: cut stone, a round window of leaded glass, velvet, gold, candles on polished marble. What the game shows lies between x -8 and 8"""
+    r=R_(3); g=G('gild'); d_=g.map(g.noise(5.,8,.65),.52,.80,0,.55); g.set(col=g.mix((.95,.66,.24),(.42,.24,.07),d_),rough=g.map(g.noise(9.,6),.3,.7,.20,.42),metal=1.,nor=g.bump(g.noise(22.,5),.10,.01)); gold=MATS['gild',]=g.m
+    mo=G('hmort'); mo.set(col=(.055,.045,.050),rough=1.,spec=.05); mo=MATS['hmort',]=mo.m; stones=[]
+    for k,(a,b) in enumerate((((.36,.31,.33),(.20,.165,.18)),((.30,.255,.285),(.155,.125,.15)),((.41,.35,.35),(.24,.19,.19)))):
+        q=G(f'hst{k}'); n=q.noise(1.7,12,.62,None,.5); c=q.mix(a,b,q.map(n,.34,.70)); c=q.mix(c,(.10,.08,.09),q.map(q.noise(5.,10,.7),.56,.80,0,.6)); q.set(col=c,rough=.88,spec=.22,nor=q.bump(q.noise(24.,10,.75),.55,.03,q.bump(n,1.,.20))); MATS[f'hst{k}',]=q.m; stones.append(q.m)
+    def marble(k,a,b,v,rough=.10):
+        q=G(k); n=q.noise(.9,12,.62,None,2.2); c=q.mix(a,b,q.map(n,.35,.68)); ve=q.map(q.math('ABSOLUTE',q.math('SUBTRACT',q.noise(1.3,12,.60,None,3.4),.5)),0.,.022,1.,0.); q.set(col=q.mix(c,v,q.math('MULTIPLY',ve,.75)),rough=q.map(q.noise(7.,6),.3,.7,rough*.7,rough*1.6),spec=.5,coat=.5,crough=.03); MATS[k,]=q.m; return q.m
+    white=marble('mwh',(.66,.62,.60),(.42,.38,.40),(.22,.18,.20)); black=marble('mbk',(.050,.038,.055),(.016,.013,.020),(.50,.44,.42)); red=marble('mrd',(.20,.035,.045),(.085,.014,.022),(.55,.42,.38)); velvet=cloth('b01028','70081a'); 
+    Y=9.6; Ri,Ro=4.72,5.85; bh=.98; bw=2.35; hit=lambda x,y,w,h,R:math.hypot(max(abs(x)-w/2,0),max(abs(y-Y)-h/2,0))<R
+    box((0,9,-6.75),(W+20,30,.2),mo,0).name='plane'
+    for j in range(17):
+        o=(.5*(j%2)+r.uniform(-.1,.1))*bw; y=1.5+(j+.5)*bh; x=-W/2-3+o
+        while x<W/2+3:
+            w=bw*r.uniform(.72,1.25); L=[(x+w/2,y,w,bh)] 
+            if hit(x+w/2,y,w,bh,Ri+.1): L=[(x+(a+.5)*w/6,y+(b-1)*bh/3,w/6+.03,bh/3+.03) for a in range(6) for b in range(3)]
+            for X,Y_,w_,h_ in L:
+                if len(L)>1 and hit(X,Y_,w_,h_,Ri+.1): continue
+                box((X,Y_,-6.2+r.uniform(-.05,.05)*(len(L)<2)),(w_-(.05 if len(L)<2 else 0),h_-(.05 if len(L)<2 else 0),1.),stones[r.randrange(3)],.07 if len(L)<2 else .01)
+            x+=w
+    N=28
+    for i in range(N):                                                       # the ring of wedge stones, every seventh one gilded with a rat's head
+        a,b=2*math.pi*i/N+.012,2*math.pi*(i+1)/N-.012; e=.14 if i%7==0 else 0.; A=np.linspace(a,b,4); slab([((Ro+e)*math.sin(t),Y+(Ro+e)*math.cos(t)) for t in A[::-1]]+[(Ri*math.sin(t),Y+Ri*math.cos(t)) for t in A],1.35+e,stones[(i*5+i//3)%3],-5.95,.06)
+    JW=[((.62,.02,.04),(.95,.16,.08)),((.02,.12,.62),(.10,.42,.95)),((.90,.48,.03),(1.,.78,.20)),((.02,.40,.16),(.22,.80,.30)),((.36,.04,.62),(.68,.26,.95)),((.85,.22,.02),(1.,.52,.10))]; gl=[]
+    for k,(a,b) in enumerate(JW):
+        q=G(f'jew{k}'); f=q.map(q.noise(1.1,5,.6,None,1.),.30,.72); c=q.mix(a,b,f); w_=q.map(q.noise(9.,3,.5),.62,.80,0,.35); q.set(col=(.02,.02,.02),rough=.10,spec=.6,emit=q.mix(c,(1.,.95,.85),w_),power=q.math('MULTIPLY',q.map(q.noise(.8,3),.3,.7,.55,1.35),1.7),nor=q.bump(q.noise(7.,4),.4,.03)); MATS[f'jew{k}',]=q.m; gl.append(q.m)
+    lead=G('lead'); lead.set(col=(.05,.05,.055),rough=.45,metal=.9); lead=lead.m; n=12; pol=lambda R,a:(R*math.sin(a),Y+R*math.cos(a)); Z=-6.15; box((0,Y,-6.6),(9.6,9.6,.05),lead,0)
+    def pane(P,k): slab(P,.06,gl[k],Z,0); tube([(x,y,Z+.05) for x,y in P+P[:1]],.022,lead,6)
+    for i in range(n):                                                       # petals within, a wreath of diamonds, round eyes, and narrow lights outside
+        a=2*math.pi*i/n; h=math.pi/n; P=lambda R0,R1,a0,a1,m=5:[pol(R1,t) for t in np.linspace(a1,a0,m)]+[pol(R0,t) for t in np.linspace(a0,a1,m)]
+        pane(P(1.28,1.86,a-h,a+h),(i*2+1)%6); pane(P(1.90,2.62,a-h,a),(i+2)%6); pane(P(1.90,2.62,a,a+h),(i+4)%6)
+        c=pol(3.32,a); R_e=.50; pane([(c[0]+R_e*math.sin(t),c[1]+R_e*math.cos(t)) for t in np.linspace(0,-6.283,18,False)],(i*2)%6); pane([(c[0]+.22*math.sin(t),c[1]+.22*math.cos(t)) for t in np.linspace(0,-6.283,12,False)],2) if 0 else None
+        for s_ in(-1,1): Q=[pol(2.70,a+s_*.02),pol(2.70,a+s_*(h-.02)),pol(3.92,a+s_*(h-.02)),pol(3.92,a+s_*.03),*[(c[0]+.56*math.sin(t),c[1]+.56*math.cos(t)) for t in (a+s_*np.linspace(.12,math.pi-.12,9))]]; pane(Q if s_<0 else Q[::-1],(i+(1 if s_>0 else 5))%6)
+        for q in range(2): a0=a-h+q*h; pane(P(4.00,4.70,a0,a0+h,4),(i*3+q*2+1)%6)
+    for R,w in((1.24,.10),(2.66,.085),(3.96,.10),(4.74,.17)): tube([(*pol(R,a),-5.95) for a in np.linspace(0,6.283,72)],w,gold,12)
+    for i in range(n): a=2*math.pi*(i+.5)/n; tube([(*pol(1.24,a),-5.95),(*pol(2.66,a),-5.95)],.055,gold,8); tube([(*pol(2.66,a),-5.95),(*pol(4.72,a),-5.95)],.065,gold,8); ball((*pol(2.66,a),-5.9),.13,gold,16); ball((*pol(3.96,a),-5.9),.12,gold,16)
+    q=G('jewm'); q.set(col=(.02,.02,.02),rough=.15,emit=q.mix((1.,.80,.42),(1.,.92,.68),q.map(q.noise(2.,4),.3,.7)),power=2.1); slab([pol(1.2,t) for t in np.linspace(0,-6.283,40,False)],.06,q.m,Z,0)
+    q=G('chw'); q.set(col=(.95,.50,.05),rough=.45,emit=(.98,.42,.03),power=.55,nor=q.bump(q.noise(6.,4),.3,.03)); slab([(-.74,9.14),(.74,9.14),(.74,10.16),(-.74,9.74)],.12,q.m,-5.98,.03); q=G('chh'); q.set(col=(.35,.13,.01),rough=.6,emit=(.45,.17,.01),power=.5); [ball((x,y,-5.90),(e,e*.85,.03),q.m,16) for x,y,e in((-.36,9.40,.13),(.12,9.62,.16),(.48,9.36,.11),(.42,9.86,.10))]
+    # below: panelled oak, a moulding, the floor, the steps
+    oak=mat('oak','6a4028',.45,.5,noise=('3a2010',1.,.6,3)); box((0,.75,-5.55),(W+20,1.5,.5),oak,.02); box((0,1.55,-5.45),(W+20,.16,.75),oak,.05); box((0,.12,-5.35),(W+20,.24,.5),oak,.05)
+    for i in range(-9,10): box((i*2.0,.86,-5.27),(1.62,.98,.10),oak,.05); box((i*2.0,.86,-5.20),(1.22,.62,.10),oak,.05)
+    for i,x in enumerate(np.arange(-W/2-2,W/2+3,2)):
+        for j,z in enumerate(np.arange(-4.4,46,2)): box((x,-.25,z),(1.985,.5,1.985),(black,white)[(i+j)%2],.012)
+    [box((0,.18+k*.36,-3.2-k*.45),(9.-k*1.5,.38,3.6-k*.7),white,.05) for k in range(3)]; q=G('runner'); q.set(col=q.mix((.36,.020,.045),(.22,.010,.028),q.map(q.noise(3.,6),.4,.7)),rough=1.,spec=.02,nor=q.bump(q.noise(40.,4),.4,.02)); box((0,.03,20),(3.3,.06,42),q.m,.02); [box((0,.20+k*.36,-3.19-k*.45),(3.3,.42,3.66-k*.7),velvet,.06) for k in range(3)]; [box((s_*1.52,.045,20),(.10,.06,42),gold,.01) for s_ in(-1,1)]; [box((s_*1.52,.21+k*.36,-3.18-k*.45),(.10,.425,3.68-k*.7),gold,.01) for k in range(3) for s_ in(-1,1)]
+    MATS['step',]=white; MATS['step2',]=white; T('throne',(0,1.05,-4.1),0,1.35)
+    for x in(-15.4,-8.45,8.45,15.4):                                         # red marble columns on gilded feet
+        box((x,.45,-3.0),(2.1,.9,2.1),stones[2],.06); lathe([(.98,.9),(1.0,1.05),(.90,1.2),(.96,1.35),(.80,1.5)],gold,(x,0,-3.0),48); lathe([(.74,1.5),(.76,4.),(.66,15.)],red,(x,0,-3.0),48); lathe([(.70,14.8),(.95,15.),(.75,15.2),(1.2,16.)],gold,(x,0,-3.0),48)
+    for x in(-6.75,6.75):                                                    # velvet banners with the crown of rats, in folds
+        V=[];F=[]; nx,ny=26,30
+        for j in range(ny+1):
+            for i in range(nx+1): u=i/nx*2-1; v=j/ny; y=13.6-v*(8.3-1.0*abs(u)); V.append((x+u*.95,y,-4.9+.10*math.sin(u*9.5+x)*(.35+.65*v)+.05*math.sin(u*4+v*5)))
+        F=[(j*(nx+1)+i,(j+1)*(nx+1)+i,(j+1)*(nx+1)+i+1,j*(nx+1)+i+1) for j in range(ny) for i in range(nx)]; obj('flag',V,F,velvet)
+        E=[V[ny*(nx+1)+i] for i in range(nx+1)]; tube([(a,b,c+.02) for a,b,c in E],.05,gold,8); [tube([(a,b,c),(a,b-.22,c+.02)],.018,gold,5) for a,b,c in E]; [tube([(V[j*(nx+1)+i][0]+(.07 if i==0 else -.07),V[j*(nx+1)+i][1],V[j*(nx+1)+i][2]+.03) for j in range(0,ny+1,2)],.028,gold,6) for i in(0,nx)]
+        c=(x,8.0,-4.70); slab([(x-.52,7.62),(x+.52,7.62),(x+.66,8.42),(x+.30,8.02),(x,8.62),(x-.30,8.02),(x-.66,8.42)],.06,gold,-4.68,.02); [ball((x+a,b,-4.68),.075,gold,16) for a,b in((-.66,8.47),(0,8.68),(.66,8.47))]; [ball((x+a,7.80,-4.63),.055,mat('shr','e02040',.15,emit='e02040',power=.3),14) for a in(-.28,0,.28)]
+    for x in(-5.35,5.35):                                                    # tall candle stands
+        z=-2.2; lathe([(.62,0),(.62,.08),(.30,.16),(.12,.34),(.08,.6),(.16,.9),(.07,1.2),(.06,2.6),(.17,2.9),(.06,3.2),(.06,4.1)],gold,(x,0,z),32)
+        for a in(-1.0,-.5,0,.5,1.0):
+            h=4.55-abs(a)*.55; a and tube([(x,3.45-abs(a)*.25,z),(x+a*.55,3.25-abs(a)*.2,z),(x+a,h-.5,z),(x+a,h-.18,z)],.035,gold,8); lathe([(.05,0),(.17,.05),(.15,.09)],gold,(x+a,h-.20,z),20); lathe([(.068,0),(.066,.40),(.05,.44)],mat('wax','fff0d8',.5,sss=.4,emit='ffb870',power=.12),(x+a,h-.12,z),14); fire((x+a,h+.33,z+.05),.24)
+        tube([(x,4.0,z),(x,4.4,z)],.035,gold,8); lamp0((x,4.9,z+1.1),'ffa850',900,.35)
+    for x in(-3.55,3.55): T('cheeses',(x,0,-3.6),0,.92) if 0 else None
+    for x,s_ in((-3.4,1),(3.4,-1)):                                          # what he has gathered: heaps of gold
+        for i in range(260):
+            a=r.uniform(0,6.283); q=abs(r.gauss(0,.42)); h=max(0.,.62-q*.75)*r.uniform(.55,1.); lathe([(.001,0),(.115,0),(.115,.025),(.001,.025)],gold,(x+math.cos(a)*q*1.25,.04+h,-1.05+math.sin(a)*q*.8),14)
+    for x in(-3.4,3.4): lamp0((x*1.05,2.6,.4),'ffc870',260,.4)
+    lamp0((0,9.6,-3.2),'c0a0ff',700,2.); sun((-.25,-.75,-1.0),'ffd8b0',.95,8); sun((.65,-.35,-.5),'8c78e0',.45,20)
+def shafts(p):
+    """light that falls through the coloured glass into the dusty air of the hall: the window smeared downwards to the left"""
+    from PIL import Image; from scipy.ndimage import gaussian_filter,zoom; im=Image.open(p).convert('RGB'); a=(np.asarray(im)/255.)**2.2; H,W_=a.shape[:2]; k=4; b=a[:H//k*k,:W_//k*k].reshape(H//k,k,W_//k,k,3).mean((1,3)); h,w=b.shape[:2]; y,x=np.mgrid[0:h,0:w]; u=(x-w/2)/w*36; ppu=w/36; v=None
+    top=b*np.clip((b.max(-1,keepdims=True)-.22)/.4,0,1); cy=np.argmax(top.sum((1,2))) ; m=(np.hypot(x-w/2,(y-(h/2-(9.6-(190-H0/2)/(W0/36.))*ppu)))<4.8*ppu)[...,None]; top=top*m; o=np.zeros_like(b); n=110; bands=.35+.65*np.clip(np.sin((x-w/2-(y-h/2)*-.45)/ppu*2.1)*.7+np.sin((x-w/2-(y-h/2)*-.45)/ppu*4.7+1)*.5+.25,0,1)[...,None]
+    for i in range(n): dx,dy=int(-i*.085*ppu*1.0*.45),int(i*.085*ppu); q=np.zeros_like(top); q[dy:,:w+dx if dx else w]=top[:h-dy,-dx:] if dy or dx else top; o+=gaussian_filter(q,(.6+i*.05,.6+i*.05,0))*(1-i/n)**.8/n
+    o=o*bands*.62; glow=gaussian_filter(top,(9,9,0))*.10; s=zoom(o+glow,(H/h,W_/w,1),order=1); a=1-(1-np.clip(a,0,1))*(1-np.clip(s,0,1)); yy,xx=np.mgrid[0:H,0:W_]; vg=1-.35*np.clip((np.abs(xx/W_-.5)*36-5.)/6,0,1)[...,None]; Image.fromarray(np.uint8(np.clip((a*vg)**(1/2.2),0,1)*255+.5)).save(p)
 OUT=['.']
 # ------------------------------------------------------------------ sun, sky and film
 def begin(samples=48,view=None):
@@ -406,7 +477,7 @@ def sunflower():
             F+=[(o+j*3+i_,o+j*3+i_+1,o+j*3+i_+4,o+j*3+i_+3) for j in range(4) for i_ in(0,1)]
         obj('pt',V,F,leafmat('spt%d'%k,e,tuple(v*.78 for v in e),.45,.5))
     ball((0,2.15,.09),(.245,.245,.085),mat('seeds','5c3418',.9,noise=('241006',16,.9),bump=(24,.9)),40); m=mat('seedr','8c5c1c',.9,noise=('4c2c0c',20,.8)); P=[(.232*math.sin(a),2.15+.232*math.cos(a),.12) for a in np.linspace(0,6.283,60,False)]; [ball(p,(.022,.022,.03),m,8) for p in P]
-put(fire=fire,leafm=leafm,leaves=leaves,puff=puff,cypress=cypress,cone=cone,flower_=flower_,ground=ground,dome=dome,begin=begin,light=light,haze=haze,far=far)
+put(fire=fire,leafm=leafm,leaves=leaves,puff=puff,cypress=cypress,cone=cone,flower_=flower_,ground=ground,dome=dome,begin=begin,light=light,haze=haze,far=far,hall=hall_)
 if __name__=='__main__':
     import time; d,k=sys.argv[1],int(sys.argv[2]); OUT[0]=d
-    for j in sys.argv[3:]: t0=time.time(); LAY[0]=j[:-2]; T_[:]=int(j[-2]),int(j[-1]); WO.go(d,j[:-2],int(j[-2]),int(j[-1]),k); print(j,round(time.time()-t0,1),'s',flush=True)
+    for j in sys.argv[3:]: t0=time.time(); LAY[0]=j[:-2]; T_[:]=int(j[-2]),int(j[-1]); WO.go(d,j[:-2],int(j[-2]),int(j[-1]),k); j.startswith('hall') and shafts(d+'/hall.png'); print(j,round(time.time()-t0,1),'s',flush=True)

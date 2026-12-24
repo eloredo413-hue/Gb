@@ -10,7 +10,7 @@
 #include <time.h>
 static int W = 1280, H = 720, frame, ticks, argc_, at = 1, waits, tapt; static char **argv_; static unsigned keys_, once; static struct { int on, id; float x, y; } f_[6]; int dbg_hook;
 int game_main(void);
-void *p_asset(const char *n, int *z) { char p[300]; snprintf(p, sizeof p, "%s/%s", getenv("ASSETS") ? getenv("ASSETS") : "assets", n); FILE *f = fopen(p, "rb"); if (!f) return 0; fseek(f, 0, SEEK_END); int k = ftell(f); rewind(f); char *b = malloc(k + 16); k = fread(b, 1, k, f); b[k] = 0; fclose(f); if (z) *z = k; ticks++; return b; }
+void *p_asset(const char *n, int *z) { char p[300]; snprintf(p, sizeof p, "%s/%s", getenv("ASSETS") ? getenv("ASSETS") : "assets", n); FILE *f = fopen(p, "rb"); if (getenv("ASSETLOG")) { FILE *l = fopen(getenv("ASSETLOG"), "a"); if (l) fprintf(l, "%s%s\n", f ? "" : "? ", n), fclose(l); } if (!f) return 0; fseek(f, 0, SEEK_END); int k = ftell(f); rewind(f); char *b = malloc(k + 16); k = fread(b, 1, k, f); b[k] = 0; fclose(f); if (z) *z = k; ticks++; return b; }
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double t0_;
 int p_ready(int *w, int *h) {

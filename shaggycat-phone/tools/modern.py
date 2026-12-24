@@ -30,6 +30,7 @@ def jpeg(path,c,w,h,q=90,mip=1,rough=.8,thru=0.,qa=88):
     a=e(c[...,:3],q); b=e(c[...,3],qa) if al else b''; return write(path,struct.pack('<8H',w,h,c.shape[1],c.shape[0],8,mip,int(al),int(rough*255)|int(thru*255)<<8)+struct.pack('<I',len(a))+a+b)
 def marked(path,rough,thru=0.): b=bytearray(open(path,'rb').read()); b[14:16]=struct.pack('<H',int(rough*255)|int(thru*255)<<8); write(path,bytes(b))
 # ------------------------------------------------------------------ of what things are made
+OWN=('sunflower','tulips')      # flowers of our own: flora.py
 HAIRY={'cat','king','mouse','dog','bat','spider','crow'}
 WOODY={'crate','boxq','post','lift3','table','shelf','clock','barrel','rack','chest','sled','tank','door3','cask','bigtable','boat','boat0','boat1','log3','fence','birdhouse3','bollard','pillar','sofa','stool','doorin','doorout','turned','OAK','NUT'}
 METALLY={'coil','spring','tuna','antenna','dish','acunit','pipes','anchor','lamppost','torchpost','torch3','lantern','robo','node0','node1','node2','node3','spikes','stove','fridge','bell'}
@@ -70,6 +71,7 @@ def of_(n,part,bone,c,P):
     if n=='crab': return (ENAMEL if r>.12 else GLASS),O
     if n=='yarn': return YARN,O
     if n=='cheese' or n=='milk' and v>.9: return (FOOD if n=='cheese' else ENAMEL),O
+    if n in OWN: return (WOOD if .02<h<.13 and .25<s<.95 and y.max()<.45 else SKIN),O
     if n in('snowman','igloo'): return (SNOW if v>.8 and s<.25 else CLOTH if s>.5 else PAINT),O
     if n in('crystals','shardp','shardt','shardv'): return GLASS,O
     if gold and n not in LEAFY|WOODY|STONY|{'carton','carton3','cartonc'}: return GOLD,O
@@ -94,7 +96,7 @@ def coats():
     C.black,C.white=black,white; w0=C.whiskers; C.whiskers=lambda m,x,y,z,b,n=3,l=.34,c='f4f4ff',w=.0055,dz=-.10:w0(m,x,y,z,b,n,l,'fbfaf6',w*.42,dz)
 coats()
 def model_(n):
-    hd.NAME=n; f=B.fn(n)
+    import flora; hd.NAME=n; f=getattr(flora,n) if n in OWN else B.fn(n)
     for s in([(256,256)] if n in('cat','king') else [(64,64),(128,64),(128,128),(128,256),(256,256)]):
         try: at,ms=hd.build([f],*s); break
         except ValueError: continue
@@ -107,7 +109,7 @@ def natural(p,n):
     c=l+(c-l)*k; c=c**1.08*.95; return np.concatenate([np.clip(c*255,0,255),p[...,3:]],-1)
 def model(a):
     from models import specks
-    n,R=a; key=(N.key(n) if N.own(n) else B.key3(n) if n in B.parts()[0] else B.stamp(*[q for q in B.TOOLS if not q.endswith('scene3.py')]))+f'{hd.TS}{hd.SUB}'+hashlib.sha1(open(__file__,'rb').read().split(b'# ---- end of rules')[0]).hexdigest()[:8]
+    n,R=a; key=(N.key(n) if N.own(n) else B.key3(n) if n in B.parts()[0] else B.stamp(*[q for q in B.TOOLS if not q.endswith('scene3.py')]))+f'{hd.TS}{hd.SUB}'+hashlib.sha1(open(__file__,'rb').read().split(b'# ---- end of rules')[0]).hexdigest()[:8]+(hashlib.sha1(open(os.path.dirname(os.path.abspath(__file__))+'/flora.py','rb').read()).hexdigest()[:8] if n in OWN else '')
     b,p,s,levels,sl=B.cached('m_'+n,key,model_,n); z=specks(p.astype(float)); z=natural(z,n); a=(p[...,3]<250).any(); write(f'{CK}/{n}.raw',b); import rounder; rounder.rounded(f'{CK}/{n}.raw',f'{R}/{n}.mdl'); phone.tex(f'{R}/{n}.tx',z if a else z[...,:3],*s); q=np.float64(sl); q=half(q) if q.shape[0]>1024 else q; slopes(f'{R}/{n}.nx',q); return n,levels,len(b)
 # ---- end of rules
 def detail(path):
