@@ -14,7 +14,7 @@ static bool ok;
 static struct { s16 *d; u32 n; } fx[NFX];
 static ndspWaveBuf wb[BUFS], fw[24];
 static s16 *stream;
-static volatile int want = -1, quit; static volatile float vol = 1;
+static volatile int want = -1, quit, back = -1; static volatile float vol = 1;
 static Thread th;
 
 static int now = -1;
@@ -40,31 +40,34 @@ static void player(void *arg) {
         if (want != cur) {
             ndspChnWaveBufClear(0);
             if (open) { ov_clear(&vf); open = false; }
-            cur = now = want;
+            cur = now = want; int at = back; back = -1;
             if (cur >= 0) {
                 char p[40];
                 snprintf(p, sizeof p, "romfs:/%s.ogg", SONG[cur]);
                 FILE *f = fopen(p, "rb");
-                if (f && ov_open(f, &vf, NULL, 0) == 0) { open = true; ndspChnSetRate(0, ov_info(&vf, -1)->rate); for (int i = 0; i < BUFS; i++) fill(&vf, &wb[i]); }
+                if (f && ov_open(f, &vf, NULL, 0) == 0) { open = true; ndspChnSetRate(0, ov_info(&vf, -1)->rate); if (at > 0) ov_pcm_seek(&vf, at); for (int i = 0; i < BUFS; i++) fill(&vf, &wb[i]); }
                 else if (f) fclose(f);
             }
         }
         if (open) for (int i = 0; i < BUFS; i++) if (wb[i].status == NDSP_WBUF_DONE) fill(&vf, &wb[i]);
         svcSleepThread(20000000LL);
     }
-    if (open) ov_clear(&vf);
+    if (open) { back = (int)ov_pcm_tell(&vf); ov_clear(&vf); }
 }
 static void setvol(void) { float m[12] = { .8f * vol, .8f * vol }; ndspChnSetMix(0, m); }
-void snd_init(void) {
+static bool chip(void) {
     if (R_FAILED(ndspInit())) {                                   // no DSP firmware dump on the SD card
         static u8 blank[0x400] __attribute__((aligned(4)));       // emulators accept a stand-in; a console refuses it and stays silent
         memcpy(blank + 0x100, "DSP1", 4);
         *(u32 *)(blank + 0x104) = sizeof blank;
         ndspUseComponent(blank, sizeof blank, 0xff, 0xff);
-        if (R_FAILED(ndspInit())) return;
+        if (R_FAILED(ndspInit())) return false;
     }
-    ok = true;
-    ndspSetOutputMode(NDSP_OUTPUT_STEREO);
+    ndspSetOutputMode(NDSP_OUTPUT_STEREO); return true;
+}
+static void go(void);
+void snd_init(void) {
+    ok = chip(); if (!ok) return;
     for (unsigned i = 0; i < NFX; i++) {
         char p[40];
         snprintf(p, sizeof p, "romfs:/%s.pcm", FXN[i]);
@@ -78,6 +81,9 @@ void snd_init(void) {
     }
     stream = linearAlloc(BUFS * BUFLEN * 4);
     for (int i = 0; i < BUFS; i++) wb[i].data_pcm16 = stream + i * BUFLEN * 2;
+    go();
+}
+static void go(void) {
     ndspChnSetInterp(0, NDSP_INTERP_POLYPHASE);
     ndspChnSetFormat(0, NDSP_FORMAT_STEREO_PCM16);
     setvol();
@@ -86,12 +92,12 @@ void snd_init(void) {
     svcGetThreadPriority(&pr, CUR_THREAD_HANDLE);
     th = threadCreate(player, NULL, 32 * 1024, pr - 1, -2, false);
 }
-void snd_exit(void) {
-    if (!ok) return;
-    quit = 1;
-    if (th) { threadJoin(th, 1000000000ULL); threadFree(th); }
-    ndspExit();
-}
+static void halt(void) { quit = 1; if (th) { threadJoin(th, U64_MAX); threadFree(th); th = NULL; } for (int c = 0; c < 24; c++) ndspChnWaveBufClear(c); ndspExit(); }
+void snd_exit(void) { if (ok) halt(); ok = false; }
+// around a visit to the HOME Menu: no thread and no sound chip are held while the game is away; the tune goes on where it was
+static bool resting;
+void snd_rest(void) { if (!ok) return; back = -1; halt(); ok = false; resting = true; }
+void snd_wake(void) { if (!resting) return; resting = false; ok = chip(); if (!ok) return; quit = 0; memset(fw, 0, sizeof fw); for (int i = 0; i < BUFS; i++) { s16 *d = wb[i].data_pcm16; memset(&wb[i], 0, sizeof wb[i]); wb[i].data_pcm16 = d; } go(); }
 void music(int n) { want = n == 255 ? -1 : n; }
 void snd_volume(int v) { vol = v / 1024.f; if (ok) setvol(); }
 void sfx(int n) {

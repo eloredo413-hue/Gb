@@ -1,3 +1,4 @@
+#include <zlib.h>
 #include "eng.h"
 #include <citro3d.h>
 #include <stdio.h>
@@ -24,7 +25,9 @@ void m_yaw(Mtx *o, V3 p, int yaw, int s) { int c = mulq(cosq(yaw), s), n = mulq(
 void m_scale(Mtx *o, int sx, int sy, int sz) { for (int i = 0; i < 3; i++) { o->m[i] = mulq(o->m[i], sx); o->m[3 + i] = mulq(o->m[3 + i], sy); o->m[6 + i] = mulq(o->m[6 + i], sz); } }
 void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mulq(v.x, m[0]) + mulq(v.y, m[3]) + mulq(v.z, m[6]); o->y = m[10] + mulq(v.x, m[1]) + mulq(v.y, m[4]) + mulq(v.z, m[7]); o->z = m[11] + mulq(v.x, m[2]) + mulq(v.y, m[5]) + mulq(v.z, m[8]); }
 // ------------------------------------------------------------------ files and textures
-void *e_file(const char *n, int *size, int lin) { char p[64]; snprintf(p, sizeof p, "romfs:/%s", n); FILE *f = fopen(p, "rb"); if (!f) return 0; fseek(f, 0, SEEK_END); int z = ftell(f); fseek(f, 0, SEEK_SET); void *b = lin ? linearMemAlign(z + 16, 0x80) : malloc(z + 16); if (b) { setvbuf(f, 0, _IONBF, 0); z = fread(b, 1, z, f); if (lin) GSPGPU_FlushDataCache(b, z); if (size) *size = z; } fclose(f); return b; }
+// a squeezed file (tools/pack3.py), read a piece at a time
+static int unsqueeze(FILE *f, u8 *to, int z) { static u8 in[0x10000]; z_stream s = { 0 }; if (inflateInit(&s) != Z_OK) return 0; s.next_out = to; s.avail_out = z; int r = Z_OK; while (r == Z_OK) { if (!s.avail_in) { s.avail_in = fread(in, 1, sizeof in, f); s.next_in = in; if (!s.avail_in) break; } r = inflate(&s, Z_NO_FLUSH); } z = s.total_out; inflateEnd(&s); return z; }
+void *e_file(const char *n, int *size, int lin) { char p[64]; snprintf(p, sizeof p, "romfs:/%s", n); FILE *f = fopen(p, "rb"); if (!f) return 0; fseek(f, 0, SEEK_END); int z = ftell(f), q = 0; fseek(f, 0, SEEK_SET); setvbuf(f, 0, _IONBF, 0); u32 hd[2] = { 0 }; if (fread(hd, 1, 8, f) == 8 && hd[0] == 0x31305153) q = z - 8, z = hd[1]; else fseek(f, 0, SEEK_SET); void *b = lin ? linearMemAlign(z + 16, 0x80) : malloc(z + 16); if (b) { if (q) z = unsqueeze(f, b, z); else z = fread(b, 1, z, f); if (lin) GSPGPU_FlushDataCache(b, z); if (size) *size = z; } fclose(f); return b; }
 typedef struct { C3D_Tex t; float w, h; int alpha; } Tx; static Tx tex[256]; static void gpu_idle(void); static int ntex, bound = -1, marks[8], nmark;
 // file: width and height in DS dots, real width and height, format, levels, sees through; 16 bytes
 int e_tex(const char *n, int rep) {
@@ -115,7 +118,8 @@ static void corner_(Wv q) { pv[pk < 4 ? pk : 3] = q; pk++; int m = prim; Wv *o;
 void e_vtxf(float x, float y, float z, float s, float t, u32 c) { corner_((Wv){ x * wq[0] + y * wq[3] + z * wq[6] + wq[9], x * wq[1] + y * wq[4] + z * wq[7] + wq[10], x * wq[2] + y * wq[5] + z * wq[8] + wq[11], s, t, 0, 0, c }); }
 void e_vtx(int x, int y, int z) { float s = 0, t = 0; if (bound >= 0) s = (s16)gx_tc / (16 * tex[bound].w), t = 1 - (s16)(gx_tc >> 16) / (16 * tex[bound].h); e_vtxf(qf(x), qf(y), qf(z), s, t, rgba5(gx_col)); }
 static void toview(V3 p, V3 *o) { const int *r = camrot.m; p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; o->x = mulq(p.x, r[0]) + mulq(p.y, r[3]) + mulq(p.z, r[6]); o->y = mulq(p.x, r[1]) + mulq(p.y, r[4]) + mulq(p.z, r[7]); o->z = mulq(p.x, r[2]) + mulq(p.y, r[5]) + mulq(p.z, r[8]); }
-int e_seen(V3 p, int r) { V3 q; toview(p, &q); int z = -q.z; if (z < -r || z > cam.far + r) return 0; int tw = mulq(cam.tanv, e_wide), hx = mulq(z, tw) + r + (r >> 1), hy = mulq(z, cam.tanv) + r + (r >> 1); q.x -= mulq(z, mulq(cam.shiftx, tw)); q.y -= mulq(z, mulq(cam.shifty, cam.tanv)); if (ABS(q.x) > hx || ABS(q.y) > hy) return 0; return MAX(z, 1); }
+int e_zcut = -0x40000000;      // nothing beyond this line is drawn: a hall that lies behind a hill
+int e_seen(V3 p, int r) { if (p.z < e_zcut) return 0; V3 q; toview(p, &q); int z = -q.z; if (z < -r || z > cam.far + r) return 0; int tw = mulq(cam.tanv, e_wide), hx = mulq(z, tw) + r + (r >> 1), hy = mulq(z, cam.tanv) + r + (r >> 1); q.x -= mulq(z, mulq(cam.shiftx, tw)); q.y -= mulq(z, mulq(cam.shifty, cam.tanv)); if (ABS(q.x) > hx || ABS(q.y) > hy) return 0; return MAX(z, 1); }
 void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int al, int id) {
     (void)id; if (al < 1) return; pol.al = MIN(al, 31); pol.fl = (pol.fl & (F_ADD | F_NOZ)) | F_FLAT | F_TWO; float c = qf(cosq(rot)), s = qf(sinq(rot)), W = qf(w) / 2, H = qf(h) / 2, *r = camR; float X[3] = { qf(p.x - eye.x), qf(p.y - eye.y), qf(p.z - eye.z) }, a[3], b[3]; if (-(X[0] * r[2] + X[1] * r[5] + X[2] * r[8]) < znear) return;
     for (int i = 0; i < 3; i++) { float R = r[i * 3], U = r[i * 3 + 1]; a[i] = (R * c + U * s) * W; b[i] = (U * c - R * s) * H; } u32 k = (col >> 16 & 255) | (col & 0xff00) | (col & 255) << 16 | 0xff000000; float S = bound >= 0 ? tex[bound].w : 1, T = bound >= 0 ? tex[bound].h : 1, s0 = u0 / S, s1 = u1 / S, t0 = 1 - v0 / T, t1 = 1 - v1 / T; Wv *o = room(6); if (!o) return;
@@ -178,9 +182,13 @@ static void submit(void) {
     else { C3D_RenderTargetClear(mono, C3D_CLEAR_ALL, cc, 0); C3D_FrameDrawOn(mono); scene(0); over(0, 0); }
     C3D_RenderTargetClear(bot, C3D_CLEAR_COLOR, 0x000000ff, 0); C3D_FrameDrawOn(bot); over(1, 0); C3D_FrameEnd(0); SAY("end\n");
 }
-void snd_exit(void); static void bye(void) { snd_exit(); C3D_Fini(); romfsExit(); gfxExit(); }
+void snd_exit(void); void snd_rest(void); void snd_wake(void); static void bye(void) { snd_exit(); C3D_Fini(); romfsExit(); gfxExit(); }
+// Going to the HOME Menu: everything the game holds is put down first and taken up again afterwards. What still ran while the menu was open could crash the console on the way back.
+int e_away; static void rest(void) { gpu_idle(); C3D_FrameSync(); if (was3d) { gfxSet3D(false); C3D_RenderTargetDetachOutput(eyes[0]); C3D_RenderTargetDetachOutput(eyes[1]); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); was3d = 0; } snd_rest(); irrstExit(); osSetSpeedupEnable(false); gspWaitForVBlank(); }
+static void wake(void) { osSetSpeedupEnable(true); irrstInit(); snd_wake(); for (int i = 0; i < 2; i++) gspWaitForVBlank(); held = down = 0; theld = tdown = 0; }
+static bool alive(void) { bool away = aptShouldJumpToHome() || aptShouldClose() || e_away; if (!away) return aptMainLoop(); e_away = 0; rest(); bool on = aptMainLoop(); if (on) wake(); return on; }
 void e_vsync(int n) {      // shows what was drawn and starts a clean sheet: what is drawn next must not change what the chip still reads
-    SAY("vsync %d cmd %d dv %d fl %d\n", e_vbl(), ncmd, ndv, nfv); static int last; if (!aptMainLoop()) { e_quit = 1; bye(); exit(0); } while (e_vbl() - last < n) gspWaitForVBlank(); last = e_vbl(); submit(); int o = bak; bak ^= 1; memcpy(dv[bak], dv[o], ndv * sizeof(Wv)); memcpy(bf + bak * (NBF / 4), bf + o * (NBF / 4), nbf * 16); for (int i = 0; i < ncmd; i++) if (cmd[i].type == 2) cmd[i].b += (bak - o) * (NBF / 4);
+    SAY("vsync %d cmd %d dv %d fl %d\n", e_vbl(), ncmd, ndv, nfv); static int last; if (!alive()) { e_quit = 1; bye(); exit(0); } while (e_vbl() - last < n) gspWaitForVBlank(); last = e_vbl(); submit(); int o = bak; bak ^= 1; memcpy(dv[bak], dv[o], ndv * sizeof(Wv)); memcpy(bf + bak * (NBF / 4), bf + o * (NBF / 4), nbf * 16); for (int i = 0; i < ncmd; i++) if (cmd[i].type == 2) cmd[i].b += (bak - o) * (NBF / 4);
 }
 void e_init(void) {
     osSetSpeedupEnable(true); gfxInitDefault(); romfsInit(); bool nw = false; APT_CheckNew3DS(&nw); C3D_Init(0x100000); for (int i = 0; i <= 4096; i++) sintab[i] = (s16)lrintf(4096 * sinf(i * 6.28318530718f / 4096)); irrstInit();

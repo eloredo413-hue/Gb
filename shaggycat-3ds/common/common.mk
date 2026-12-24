@@ -11,14 +11,17 @@ CFLAGS := -std=gnu17 -O2 -g -Wall -Wno-unused -Wno-parentheses -Wno-misleading-i
 OBJ := $(patsubst %,build/%.o,$(SRC) eng ui sound skin.shbin flat.shbin)
 MAKEROM ?= /home/user/3dsguy/project_ctr/makerom/bin/makerom
 all: $(NAME).3dsx
-$(NAME).3dsx: build/$(NAME).elf build/$(NAME).smdh $(wildcard romfs/*)
-	3dsxtool $< $@ --smdh=build/$(NAME).smdh --romfs=romfs
-$(NAME).cia: build/$(NAME).elf build/$(NAME).smdh cia.rsf $(wildcard romfs/*)
+$(NAME).3dsx: build/$(NAME).elf build/$(NAME).smdh build/packed
+	3dsxtool $< $@ --smdh=build/$(NAME).smdh --romfs=build/rom
+$(NAME).cia: build/$(NAME).elf build/$(NAME).smdh cia.rsf build/packed
 	$(MAKEROM) -f cia -o $@ -rsf cia.rsf -target t -exefslogo -elf $< -icon build/$(NAME).smdh
+build/packed: $(wildcard romfs/*) ../tools/pack3.py | build
+	python3 ../tools/pack3.py romfs build/rom
+	touch $@
 build/$(NAME).smdh: icon.png | build
 	smdhtool --create "$(TITLE)" "$(TEXT)" "2026" $< $@
 build/$(NAME).elf: $(OBJ)
-	$(CC) -specs=3dsx.specs -g $(ARCH) -Wl,--gc-sections $^ -L$(PORT)/lib -L$(DEVKITPRO)/libctru/lib -lcitro3d -lctru -lvorbisidec -logg -lm -o $@
+	$(CC) -specs=3dsx.specs -g $(ARCH) -Wl,--gc-sections $^ -L$(PORT)/lib -L$(DEVKITPRO)/libctru/lib -lcitro3d -lctru -lvorbisidec -logg -lz -lm -o $@
 build/%.o: source/%.c $(wildcard $(C)/*.h source/*.h gen/*.h) | shaders
 	$(CC) $(CFLAGS) -c $< -o $@
 build/%.o: $(C)/%.c $(wildcard $(C)/*.h gen/*.h) | shaders

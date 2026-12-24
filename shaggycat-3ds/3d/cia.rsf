@@ -13,7 +13,7 @@ Option:
   EnableCrypt: false
   EnableCompress: true
 RomFs:
-  RootPath: romfs
+  RootPath: build/rom
 AccessControlInfo:
   CoreVersion: 2
   DescVersion: 2
