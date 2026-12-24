@@ -5,7 +5,11 @@
 static void corners(int k, GLuint b);
 enum { V_MODEL = 1, V_TEX = 2, V_ALPHA = 4, V_CUT = 8, V_LIGHT = 16, V_SHADOW = 32, V_FOG = 64, V_THROW = 128, V_NRM = 256, V_WAVE = 512, V_FUR = 1024, V_TWO = 2048, V_FLAT = 4096, V_WATER = 8192, V_GLOW = 16384, V_SWAY = 32768 };
 typedef struct { GLuint p; int key; GLint P, S, B, T, U, O, C, sun, sunc, fil, filc, sky, gnd, fog, fogc, gloss, dark, time, fur, mat_, lp, lc, nl, G; } Prog; static Prog prog[64]; static int nprog; static Prog down_, up_, film_, rays_, flat_[3];
-static GLuint piece(GLenum k, const char *d, const char *b) { const char *s[4] = { "#version 300 es\n", d, G_all, b }; GLuint g = glCreateShader(k); glShaderSource(g, 4, s, 0); glCompileShader(g); GLint ok; glGetShaderiv(g, GL_COMPILE_STATUS, &ok); if (!ok) { char l[1500]; glGetShaderInfoLog(g, sizeof l, 0, l); SAY("shader: %s\n%s\n", l, d); } return g; }
+static GLuint piece(GLenum k, const char *d, const char *b) { const char *s[4] = { "#version 300 es\n", d, G_all, b };
+#ifdef SHOWN      /* tests: every shader into a file, for the validator */
+    if (getenv("SHDUMP")) { static int n; char f[300]; snprintf(f, sizeof f, "%s/s%03d.%s", getenv("SHDUMP"), n++, k == GL_VERTEX_SHADER ? "vert" : "frag"); FILE *o = fopen(f, "w"); if (o) { for (int i = 0; i < 4; i++) fputs(s[i], o); fclose(o); } }
+#endif
+    GLuint g = glCreateShader(k); glShaderSource(g, 4, s, 0); glCompileShader(g); GLint ok; glGetShaderiv(g, GL_COMPILE_STATUS, &ok); if (!ok) { char l[1500]; glGetShaderInfoLog(g, sizeof l, 0, l); SAY("shader: %s\n%s\n", l, d); } return g; }
 static void link_(Prog *p, const char *d, const char *vs, const char *fs) {
     p->p = glCreateProgram(); GLuint v = piece(GL_VERTEX_SHADER, d, vs), f = piece(GL_FRAGMENT_SHADER, d, fs); glAttachShader(p->p, v); glAttachShader(p->p, f); glLinkProgram(p->p); GLint ok; glGetProgramiv(p->p, GL_LINK_STATUS, &ok); if (!ok) { char l[800]; glGetProgramInfoLog(p->p, sizeof l, 0, l); SAY("link: %s\n%s\n", l, d); } glDeleteShader(v); glDeleteShader(f);
     #define L(n) p->n = glGetUniformLocation(p->p, #n)
