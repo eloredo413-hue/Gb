@@ -332,6 +332,9 @@ static void torch(const Prop *q, int i) {
     if (z < U(34)) for (int j = 0; j < 4; j++) { int l = (frameno * 2 + j * 37 + i * 29) % 128; glow(8, v3(q->x + (sinq(l * 300 + j * 9000 + i * 5000) >> 4), q->y + U(.6) + l * 52, q->z + (cosq(l * 260 + j * 7000) >> 4)), 460 - l * 2, 0xffc850, MIN(30, 128 - l), 0); }
 }
 static void drawworld(int run) {
+#ifdef BOXCHECK
+    return;
+#endif
     if (THEME == 5) { shaft_ = g.z < -U(44); inside_ = shaft_; } int nk = nightk(); night_ = nk ? mix8(0xffffff, THEME == 2 ? 0x6860a8 : THEME == 5 ? 0x7484c4 : 0x5c70b0, nk) : 0xffffff; e_tint(night_); u32 fogc_ = shaft_ ? 0x3c78c8 : crs == 7 ? 0x2c1a30 : mix8(FOG[THEME], FOGN[THEME], nk);
     look(500); if (!fly_ && cam.eye.y > roofy - U(.45)) cam.eye.y = roofy - U(.45); if (shaft_) cam.far = 240 * ONE; int wet = cam.eye.y < W->water - 200; e_begin(); lit_ = -1; e_gloss(.34f); suns(nk); if (wet) e_fog(crs == 7 ? 0x489010 : THEME == 4 ? 0x187050 : mix8(0x2070d0, 0x0c2050, nk), 1 * ONE, 30 * ONE, 104); else if (THEME == 0) e_fog(0, 0, 0, 0); else if (shaft_) e_fog(fogc_, 34 * ONE, 110 * ONE, 100); else e_fog(fogc_, (crs == 7 ? 34 : THEME == 4 ? 20 : 40) * ONE, (THEME == 4 ? 90 : 190) * ONE, THEME == 4 ? 104 : 74);
 #ifdef MODERN
@@ -389,7 +392,7 @@ static float signy; static int signm = -1;
 static void signcard(void) {      // what a sign, a box or a door says: a card that slides in from above
     int m = g.msgt && g.act != A_WIN && g.act != A_DEAD && g.act != A_ENTER ? g.msg : -1; if (m > 0) signm = m; 
 #ifdef BOXCHECK
-    { static int q; do q = (q + 1) % 105; while (!(q > 0 && q <= (int)(sizeof SIGNS / sizeof *SIGNS)) && !(q > 40 && q < 49) && !(q > 50 && q < 58) && q < 100); m = signm = q; signy = 1; }
+    { static int q; do q = (q + 1) % 105; while (!(q > 0 && q <= (int)(sizeof SIGNS / sizeof *SIGNS)) && !(q > 40 && q < 49) && !(q > 50 && q < 58) && q < 100); if (g.act != A_WIN) m = signm = q, signy = 1; }
 #endif
     float to = m > 0 ? 1 : 0; signy += (to - signy) * (1 - powf(.80f, e_rate)); if (signy < .02f || signm < 0) return; m = signm; char b[80], c[80] = ""; const char *s = b; u32 col = 0x283880; b[0] = 0;
     if (m < 40) s = SIGNS[m - 1]; else if (m == 101) s = "PAW: DIVE DOWN\nJUMP: UP AND OUT\nBLUE: SINK"; else if (m == 102) s = "HOME! WALK IN."; else if (m == 103) s = "OUT INTO THE YARD."; else if (m == 104) s = "YOUR BASKET. A LITTLE REST HEALS ALL YOUR HEARTS."; else if (m == 100) s = "DING! THE CLOCK IS RUNNING. FIND THE GOLDEN FISH!", col = 0xc82030;
@@ -419,13 +422,17 @@ static void mapcard(float x, float y, float w) {
 static void inkfit(float x, float y, const char *s, float z, float w, u32 c) { float k = hud_width(s, z); if (k > w) { float q = z * w / k; y += (z - q) / 2; z = q; } hud_ink(x, y, s, z, c, LEFT); }
 static void page(float x, float y, float w, float h) {
     char b[60]; if (tab == 0) { float mw = MIN(w - 6, (h - 26) * 2); hud_ink(x + w / 2, y + 7, COURSE[crs].name, 11, 0xb85010, MID); mapcard(x + (w - mw) / 2, y + 21 + (h - 26 - mw / 2) / 2, mw); return; }
-    if (tab == 2) { static const char *const T[9][2] = { { "RUN, JUMP 3 TIMES", "EACH ONE IS HIGHER" }, { "BLUE, THEN JUMP", "A HIGH BACKFLIP" }, { "RUN, BLUE + JUMP", "A LONG JUMP" }, { "TURN BACK, JUMP", "A SIDE FLIP" }, { "RUN, PAW", "A DIVE" }, { "IN THE AIR: BLUE", "LANDS WITH A BANG" }, { "AT A WALL: JUMP", "A WALL JUMP" }, { "IN WATER", "PAW: DIVE   JUMP: UP" }, { "ON ICE OR SLIDES", "STEER WITH THE STICK" } }; float z = 8, st = (h - 12) / 9; for (int i = 0; i < 9; i++) { float a = hud_width(T[i][0], z), b = hud_width(T[i][1], z); if (a > w * .43f - 8) z *= (w * .43f - 8) / a; b = hud_width(T[i][1], z); if (b > w * .57f - 14) z *= (w * .57f - 14) / b; } for (int i = 0; i < 9; i++) inkfit(x + 8, y + 8 + i * st, T[i][0], z, w * .43f - 8, 0xb85010), inkfit(x + 8 + w * .43f, y + 8 + i * st, T[i][1], z, w * .57f - 16, 0x283880); return; }
-    if (!crs || crs == 8) { sprintf(b, "%d GOLDEN FISH FOUND", golds_); hud_ink(x + w / 2, y + 7, b, 10.5f, 0xb85010, MID); float st = (h - 26) / 7; for (int i = 1; i < 8; i++) { int k = 0, ok = golds_ >= need[i]; for (int j = 0; j < 8; j++) k += goldbits[i] >> j & 1; float Y = y + 24 + (i - 1) * st; hud_icon(!ok ? 9 : k ? 1 : 10, x + 14, Y + 4, 13, 0); if (ok) { hud_ink(x + 24, Y, COURSE[i].name, 8.5f, 0x283880, LEFT); sprintf(b, "%d/%d", k, COURSE[i].ngold); hud_ink(x + w - 9, Y, b, 8.5f, k == COURSE[i].ngold ? 0xc88000 : 0x283880, RIGHT_); } else { sprintf(b, "NEEDS %d GOLDEN FISH", need[i]); hud_ink(x + 24, Y, b, 8.5f, 0x9890a0, LEFT); } } return; }
+    if (tab == 2) { static const char *const T[9][2] = { { "RUN, JUMP 3 TIMES", "EACH ONE IS HIGHER" }, { "BLUE, THEN JUMP", "A HIGH BACKFLIP" }, { "RUN, BLUE + JUMP", "A LONG JUMP" }, { "TURN BACK, JUMP", "A SIDE FLIP" }, { "RUN, PAW", "A DIVE" }, { "IN THE AIR: BLUE", "LANDS WITH A BANG" }, { "AT A WALL: JUMP", "A WALL JUMP" }, { "IN WATER", "PAW: DIVE   JUMP: UP" }, { "ON ICE OR SLIDES", "STEER WITH THE STICK" } }; float z = 8, st = (h - 12) / 9; if (w < 190) { for (int i = 0; i < 9; i++) inkfit(x + 7, y + 6 + i * st, T[i][0], 6.6f, w - 14, 0xb85010), inkfit(x + 12, y + 13.2f + i * st, T[i][1], 6.6f, w - 19, 0x283880); return; }
+        for (int i = 0; i < 9; i++) { float a = hud_width(T[i][0], z), b = hud_width(T[i][1], z); if (a > w * .43f - 8) z *= (w * .43f - 8) / a; b = hud_width(T[i][1], z); if (b > w * .57f - 14) z *= (w * .57f - 14) / b; } for (int i = 0; i < 9; i++) inkfit(x + 8, y + 8 + i * st, T[i][0], z, w * .43f - 8, 0xb85010), inkfit(x + 8 + w * .43f, y + 8 + i * st, T[i][1], z, w * .57f - 16, 0x283880); return; }
+    if (!crs || crs == 8) { sprintf(b, "%d GOLDEN FISH FOUND", golds_); { float k = MIN(10.5f, 10.5f * (w - 14) / hud_width(b, 10.5f)); hud_ink(x + w / 2, y + 7 + (10.5f - k) / 2, b, k, 0xb85010, MID); } float st = (h - 26) / 7; for (int i = 1; i < 8; i++) { int k = 0, ok = golds_ >= need[i]; for (int j = 0; j < 8; j++) k += goldbits[i] >> j & 1; float Y = y + 24 + (i - 1) * st; hud_icon(!ok ? 9 : k ? 1 : 10, x + 14, Y + 4, 13, 0); if (ok) { sprintf(b, "%d/%d", k, COURSE[i].ngold); inkfit(x + 24, Y, COURSE[i].name, 8.5f, w - 24 - 14 - hud_width(b, 8.5f), 0x283880); hud_ink(x + w - 9, Y, b, 8.5f, k == COURSE[i].ngold ? 0xc88000 : 0x283880, RIGHT_); } else { sprintf(b, "NEEDS %d GOLDEN FISH", need[i]); inkfit(x + 24, Y, b, 8.5f, w - 32, 0x9890a0); } } return; }
     int n = COURSE[crs].ngold; hud_ink(x + w / 2, y + 7, COURSE[crs].name, 11, 0xb85010, MID); float st = MIN((h - 28) / n, 18), z = w < 190 ? 6.6f : 8.2f; for (int i = 0; i < n; i++) { int got = goldbits[crs] >> i & 1; hud_icon(got ? 1 : 10, x + 15, y + 31 + i * st, 14, 0); inkfit(x + 26, y + 31 - z / 2 + i * st, COURSE[crs].gold[i], z, w - 34, got ? 0xc07800 : 0x283880); }
 }
 static void drawworld(int run);
 static int pausemenu(int first) {
     int k = 0, n = crs ? 3 : 2, in = 0, ctrl = ui_ctrl; sfx(S_COUNT); snd_volume(300); ui_ctrl = 0; tab = first; const char *O[3] = { "PLAY ON", crs ? "START AGAIN" : "SAVE AND STOP", crs == 8 ? "OUTSIDE" : "GO HOME" }; static const char *const TB[3] = { "MAP", "LIST", "MOVES" }; int al = al_ > 0; (void)al;
+#ifdef BOXCHECK
+    in = 8;
+#endif
     for (int go = 0; !go;) {
         e_input(); beat_(); al_ = 1; stepd = 0; if (down & KEY_DOWN) k = (k + 1) % n, sfx(S_COUNT); if (down & KEY_UP) k = (k + n - 1) % n, sfx(S_COUNT); if (down & (KEY_RIGHT | KEY_SELECT)) tab = (tab + 1) % 3, sfx(S_COUNT); if (down & KEY_LEFT) tab = (tab + 2) % 3, sfx(S_COUNT); if (down & (KEY_START | KEY_B | DK_BACK)) k = 0, go = 1; if (down & KEY_A) go = 1; if (in < 8) in++;
         hud_begin(); drawworld(0); float dy = (8 - in) * (8 - in) * 1.2f, l = ui_l + 5, r = ui_r - 5, lw = CLAMP((r - l) * .33f, 78, 116), px = l + lw + 9, pw = r - px; hud_plate(0, 0, ui_w, 192, 1, 0x101838, 13 * in); hud_word(l + lw / 2, 20 - dy, "PAUSE", lw < 90 ? 17 : 23, 0xffd848, frameno);
@@ -472,7 +479,7 @@ static int play(int n) {                                                      //
             if (dead) { if (--fd < -16) over = 1; } else if (fd < 0) fd++;
         }
         camx = sx; camy = sy; if (over) break; if (g.enter < 0 && !dead) fade(MAX(-16, g.enter - 2)); else fade(MAX(fd, -16));
-        hud_begin(); stop = counters(ui_ctrl == 3); signcard(); if (intro && intro < 64) { char b[40]; hud_word(ui_w / 2, 54, COURSE[n].name, 27, 0xffd848, (66 - intro) * 2); int k = 0; for (int i = 0; i < 8; i++) k += goldbits[n] >> i & 1; sprintf(b, "%d OF %d GOLDEN FISH", k, COURSE[n].ngold); hud_text(ui_w / 2, 90, b, 11, 0xffffff, MID); }
+        hud_begin(); stop = counters(ui_ctrl == 3); if (!intro) signcard(); if (intro && intro < 64) { char b[40]; hud_word(ui_w / 2, 54, COURSE[n].name, 27, 0xffd848, (66 - intro) * 2); int k = 0; for (int i = 0; i < 8; i++) k += goldbits[n] >> i & 1; sprintf(b, "%d OF %d GOLDEN FISH", k, COURSE[n].ngold); hud_text(ui_w / 2, 90, b, 11, 0xffffff, MID); }
         if (g.act == A_WIN) { hud_word(ui_w / 2, 142, "GOLDEN FISH!", 25, 0xffd848, wt * 2); hud_text(ui_w / 2, 174, COURSE[crs].gold[g.wong], 11, 0xffffff, MID); }
         between(); drawworld(1); real_(); picture();
     }

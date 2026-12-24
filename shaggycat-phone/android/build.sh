@@ -13,7 +13,7 @@ case $G in new) NAME="New Shaggy Cat" ID=shaggy.cat.newshaggy OUT=newshaggycat-s
 if [ "$K" != "$G" ]; then      # the modern one: its own pictures, models and songs laid over those of the other
   MIN=21 GL=0x00030000 GLL="-lGLESv3 -lGLESv2" ID=$ID.modern NAME="$NAME HD" OUT=${OUT%-s3}-modern MI="-DMODERN -DGLV=3 -Imodern/gen_$G -Imodern/gen"; python3 common/glsl.py
   AS=$B/assets; rm -rf "$B/assets"; mkdir -p "$AS"; cp -lf $G/assets/* "$AS/"; [ "$G" = 3d ] && for f in 3d/assets/*.mdl modern/new/font.tx modern/new/icons.tx modern/new/buttons.tx modern/new/logo3.tx modern/new/*.pcm; do b=$(basename "$f"); for e in "$b" "${b%.mdl}.tx" "${b%.mdl}.nx"; do [ ! -f "modern/new/$e" ] || ln -f "modern/new/$e" "$AS/$e"; done; done
-  for f in modern/detail.bin modern/$G/*; do ln -f "$f" "$AS/$(basename "$f")"; done; (cd "$AS"; rm -f $(cat "$R/modern/unused_$G.txt" 2>/dev/null)); fi
+  for f in modern/detail.bin modern/$G/*; do ln -f "$f" "$AS/$(basename "$f")"; done; (cd "$AS"; rm -f $(cat "$R/android/unused_$G.txt" 2>/dev/null)); fi
 for a in $ABIS; do
   case $a in armeabi-v7a) T=armv7a-linux-androideabi21; X="-mfpu=vfpv3-d16 -mfloat-abi=softfp -mthumb" L="-Wl,--no-rosegment -Wl,-z,norelro";; x86) T=i686-linux-android21; X="-mstackrealign" L="-Wl,--no-rosegment -Wl,-z,norelro";; arm64-v8a) T=aarch64-linux-android21; X=;; x86_64) T=x86_64-linux-android21; X=;; esac
   mkdir -p "$B/lib/$a"; [ "$G" = new ] && SRC="new/source/main.c ../shaggycat-ds/new/source/game.c new/gen/stages.c" INC="-Inew/gen -Inew/source -I../shaggycat-ds/new/source" || SRC="$(ls 3d/source/*.c 3d/gen/*.c)" INC="-I3d/gen -I3d/source"
@@ -26,6 +26,6 @@ javac -nowarn --release 8 -cp "$JAR" -d "$B/classes" $(find android/src -name '*
 dalvik-exchange --dex --min-sdk-version=14 --output="$B/classes.dex" "$B/classes"
 aapt package -f -M "$B/AndroidManifest.xml" -S android/res-$K -A $AS -I "$JAR" -0 arsc -0 ogg -0 png -F "$B/raw.apk"
 (cd "$B" && aapt add raw.apk classes.dex $(for a in $ABIS; do echo lib/$a/libgame.so; done) > /dev/null)
-zipalign -f 4 "$B/raw.apk" "$B/aligned.apk"; KEY=${KEYSTORE:-$R/android/shaggy.keystore}; mkdir -p roms
+zipalign -f ${ZOPFLI:+-z} 4 "$B/raw.apk" "$B/aligned.apk"; KEY=${KEYSTORE:-$R/android/shaggy.keystore}; mkdir -p roms
 apksigner sign --ks "$KEY" --ks-pass "pass:${KEYPASS:-android}" --min-sdk-version $MIN --v1-signing-enabled true --v2-signing-enabled true --out roms/${NAMEOUT:-$OUT}.apk "$B/aligned.apk"; rm -f roms/*.idsig
 apksigner verify --min-sdk-version $MIN roms/${NAMEOUT:-$OUT}.apk && ls -la roms/${NAMEOUT:-$OUT}.apk

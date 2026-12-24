@@ -378,6 +378,10 @@ static void closer(void) {
     float q = zoom_ * (g.dead ? 1.15f : .85f), Z = 1 + q, X = (WX(g.X + 8) - cam.eye.x) / (4096 * 6.f * e_wide / 4096), Y = (WY(g.Y + 2 + (g.dead ? fall_ : 0)) - cam.eye.y) / (4096 * 6.f) - cam.shifty / 4096.f; float k = zoom_; cam.shiftx = F(Z * X - X * (1 - k * .75f)); cam.shifty = F(Z * (Y + cam.shifty / 4096.f) - Y * (1 - k * .75f)); cam.tanv = F(6.f / FAR_ / Z);
 }
 static void drawworld(int run) {
+#ifdef BOXCHECK
+    return;
+#endif
+
     int cx = g.cam + HX, cy = g.camy + 96, sh = g.shake ? (g.tick & 1 ? g.shake : -g.shake) * 10 : 0; tilted = 0; flatcam(cx, cy, sh); closer(); e_begin(); e_tint(night ? NIGHT[theme] : 0xffffff); daylight(stage == BOSS ? 6 : theme, night); lights(0); e_gloss(.34f); { float s = zoom_ > .1f ? 9 : view_w / 32.f + 3; e_sun(.40f, -.86f, .26f, v3(zoom_ > .1f ? WX(g.X + 8) : cam.eye.x, zoom_ > .1f ? WY(g.Y) : cam.eye.y - UPEYE, -ONE), s, night || theme == 4 ? .42f : .66f); } behind(); e_poly(31, 0, F_FLAT);
     if (stage == BOSS) { tilted = 1; m_euler(&tiltm, v3(8 * ONE, ONE, 0), 0, 0, -(g.tilt / 2), ONE); }
     int c0 = (g.cam >> 4) - 2, c1 = (g.cam >> 4) + view_w / 16 + 3; if (stage == BOSS) c0 = -10, c1 = 27; drawground(c0, c1); if (stage != BOSS) drawprops(); a_play(&bell_, 0, 0); if (run) a_tick(&bell_, 128); drawthings(c0, c1, run);
@@ -554,7 +558,7 @@ static int worldmap(void) {
 #ifdef BOXCHECK
         int node = frameno % 13; int lives = frameno % 100;
 #endif
-        { char b[40]; float tz = ui_w < 300 ? 10 : 15, w = MAX(MAX(hud_width(NM[node], tz) + 28, tz * 10), node < 12 ? 0 : hud_width("HE STOLE EVERY FISH!", 8) + 22), x = ui_w / 2; hud_card(x - w / 2, 5, w, node < 12 ? 44 : 38, 0x3478d8); hud_text(x, 11 + (15 - tz) / 2, NM[node], tz, 0xffffff, MID); if (node < 12) goldrow(sv.gold[node], x - 24, 38, 18, 24); else hud_text(x, 30, "HE STOLE EVERY FISH!", 8, 0xffd848, MID); hud_icon(5, ui_l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); hud_text(ui_l + 20, 7, b, 10, 0xffffff, LEFT); sprintf(b, "%d/36", golds()); hud_text(ui_r - 3, 7, b, 10, 0xffffff, RIGHT_); hud_icon(1, ui_r - 14 - hud_width(b, 10), 12, 18, 0); hud_plate(ui_w / 2 - (pad_real ? 84 : 128), 174, pad_real ? 168 : 256, 15, 7.5f, 0x101838, 130); if (!pad_real) { hud_text(ui_w / 2, 178, "TOUCH A PLACE, OR: A  PLAY   B  MAIN MENU", 8, 0xffffff, MID); } else hud_text(ui_w / 2, 178, "A  PLAY   B  MAIN MENU", 8, 0xffffff, MID); }
+        { char b[40]; float tz = ui_w < 300 ? 10 : 15, w = MAX(MAX(hud_width(NM[node], tz) + 28, tz * 10), node < 12 ? 0 : hud_width("HE STOLE EVERY FISH!", 8) + 22), x = ui_w / 2; hud_card(x - w / 2, 5, w, node < 12 ? 44 : 38, 0x3478d8); hud_text(x, 11 + (15 - tz) / 2, NM[node], tz, 0xffffff, MID); if (node < 12) goldrow(sv.gold[node], x - 24, 38, 18, 24); else hud_text(x, 30, "HE STOLE EVERY FISH!", 8, 0xffd848, MID); hud_icon(5, ui_l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); hud_text(ui_l + 20, 7, b, 10, 0xffffff, LEFT); sprintf(b, "%d/36", golds()); hud_text(ui_r - 3, 7, b, 10, 0xffffff, RIGHT_); hud_icon(1, ui_r - 14 - hud_width(b, 10), 12, 18, 0); const char *hint = pad_real ? "A  PLAY   B  MAIN MENU" : "TOUCH A PLACE, OR: A  PLAY   B  MAIN MENU"; float hz = 8, hw = hud_width(hint, hz); if (hw > ui_w - 36) hz *= (ui_w - 36) / hw, hw = ui_w - 36; hud_plate(ui_w / 2 - hw / 2 - 11, 174, hw + 22, 15, 7.5f, 0x101838, 130); hud_text(ui_w / 2, 181.6f - hz / 2, hint, hz, 0xffffff, MID); }
         mapscene(ex, ez);
         for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); int k = i > OPEN ? 0 : i == OPEN ? 1 : sv.gold[i] == 7 || (i == BOSS && sv.crown) ? 3 : 2, q = k == 1 ? sinq(frameno * 500) / 12 : 0; V3 o = onmap(n.x / 16.f, n.z / 16.f, .02f); blob(o, .72f, .72f, 90); thing(X_node0 + k, o.x, o.y, o.z, 0, 3500 + q, 0); }
         V3 o = onmap(p.x / 16.f, p.z / 16.f, .16f); blob(v3(o.x, o.y, o.z), .62f, .5f, 100);
