@@ -78,6 +78,8 @@ void bg_layers(const Layer *f, const Layer *n, int night) {
     }
     REG_BG0CNT = BG_PRIORITY(0);
 }
+// the painted land between day (0) and night (32)
+void bg_dusk(const Layer *l, int k) { static u16 p[256]; for (int i = 0; i < 256; i++) { int a = l->p[i], b = l->p[256 + i], o = 0; for (int s = 0; s < 15; s += 5) { int x = a >> s & 31, y = b >> s & 31; o |= (x + ((y - x) * k >> 5)) << s; } p[i] = o; } DC_FlushRange(p, 512); vramSetBankF(VRAM_F_LCD); dmaCopyHalfWords(3, p, (u16 *)VRAM_F + 4096, 512); vramSetBankF(VRAM_F_BG_EXT_PALETTE_SLOT23); }
 void bg_over(const void *t, const void *m, const u16 *p, const u16 *sky) { if (!t) { videoBgDisable(1); bg_sky(sky); return; } lzv(t, BG_TILE_RAM(0) + 6144); lzv(m, BG_MAP_RAM(4)); for (int i = 1; i < 16; i++) BG_PALETTE[i] = p[i]; bg_sky(sky); REG_BG1CNT = BG_TILE_BASE(0) | BG_MAP_BASE(4) | BG_COLOR_16 | BG_64x32 | BG_PRIORITY(2); videoBgEnable(1); }
 void bg_pan(int fx, int fy, int nx, int ny, int sx, int sy) { REG_BG3HOFS = fx & 511; REG_BG3VOFS = fy; REG_BG2HOFS = nx & 511; REG_BG2VOFS = ny; REG_BG1HOFS = sx & 511; REG_BG1VOFS = sy; }
 static int orbx, orby, orbon;

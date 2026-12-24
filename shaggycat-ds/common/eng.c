@@ -2,7 +2,7 @@
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 Cam cam; Mtx camrot; int e_texused, e_palused, e_polys; volatile int vbl; u32 held, down; int tx, ty, tdown, theld;
 static volatile u32 tapped;
-static struct { u32 fmt, pal; u8 su, sv; } tex[128]; static int texm; static int ntex, bound; static struct { int n, at, pat; } marks[8]; static int nmark;
+int e_texlost; static struct { u32 fmt, pal; u8 su, sv; } tex[128]; static int texm; static int ntex, bound; static struct { int n, at, pat; } marks[8]; static int nmark;
 static V3 eye; static int tanh_;
 void gx_wait(void) { while (DMA_CR(0) & DMA_BUSY); }
 #ifdef COUNT                                              // tests: how much of the picture memory one picture asks for
@@ -65,17 +65,24 @@ void unlz(const void *s, void *d) { if (*(const u8 *)s == 0x5a) unz((const u8 *)
 #define LENGTH_(a) (int)(sizeof(a) / sizeof *(a))
 static int l2(int n) { int k = 0; while ((8 << k) < n) k++; return k; }
 int e_texmark(void) { marks[nmark].n = ntex; marks[nmark].at = e_texused; marks[nmark].pat = e_palused; return nmark++; }
-void e_texreset(int m) { ntex = marks[m].n; e_texused = marks[m].at; e_palused = marks[m].pat; nmark = m + 1; bound = -2; }
+void e_texreset(int m) { ntex = marks[m].n; e_texused = marks[m].at; e_palused = marks[m].pat; nmark = m + 1; bound = -2; e_texlost = 0; }
+// the colours of all pictures, once as they were painted and once as they are shown: at night everything turns darker and bluer, and windows light up (colours marked with the highest bit)
+static u16 pal0[6144], pal1[6144]; static int tint_, tintnew;
+static void tinted(int a, int n) {
+    int k = tint_, fr = 256 - k * 5, fg = 256 - k * 4, fb = 256 - k * 3 / 2; for (int i = a; i < a + n && i < 6144; i++) { int c = pal0[i], r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31; if (c >> 15) { if (b >= r) r += (31 - r) * k >> 5, g += (25 - g) * k >> 5, b += (11 - b) * k >> 5; } else r = (r * fr + 128) >> 8, g = (g * fg + 128) >> 8, b = (b * fb + 128) >> 8; pal1[i] = r | g << 5 | b << 10; }
+}
+void e_tint(int k) { if (k == tint_) return; tint_ = k; tinted(0, e_palused / 2); DC_FlushRange(pal1, e_palused); tintnew = 1; }
+static void tintshow(void) { if (!tintnew) return; tintnew = 0; vramSetBankE(VRAM_E_LCD); dmaCopyHalfWords(3, pal1, VRAM_E, MIN(e_palused, 12288)); vramSetBankE(VRAM_E_TEX_PALETTE); }
 int e_tex(const void *lz, int rep) {
     static const u8 bpp[8] = { 0, 8, 2, 4, 8, 2, 8, 16 };
     int n = lzsize(lz); u8 *b = malloc(n + 4); if (!b) return -1; gx_wait();
     unlz(lz, b); DC_FlushRange(b, n);
     u16 *h = (u16 *)b; int w = h[0], hh = h[1], fmt = h[2] & 7, key = h[2] >> 3 & 1, nc = h[3], len = w * hh * bpp[fmt] / 8;
-    if (e_texused + len > 262144) { free(b); return -1; }
+    if (e_texused + len > 262144 || ntex >= LENGTH_(tex)) { free(b); e_texlost += len; return -1; }
     u16 *pal = h + 6; u8 *px = (u8 *)pal + ((nc * 2 + 3) & ~3);
     vramSetBankA(VRAM_A_LCD); vramSetBankB(VRAM_B_LCD); vramSetBankE(VRAM_E_LCD);
     dmaCopyWords(3, px, (u8 *)VRAM_A + e_texused, len);
-    dmaCopyHalfWords(3, pal, (u8 *)VRAM_E + e_palused, nc * 2);
+    { int at = e_palused / 2; if (at + nc <= 6144) { for (int i = 0; i < nc; i++) pal0[at + i] = pal[i]; if (rep & 16) memcpy(pal1 + at, pal0 + at, nc * 2); else { tinted(at, nc); for (int i = 0; i < nc; i++) pal[i] = pal1[at + i]; DC_FlushRange(pal, nc * 2); } } dmaCopyHalfWords(3, pal, (u8 *)VRAM_E + e_palused, nc * 2); }
     vramSetBankA(VRAM_A_TEXTURE_SLOT0); vramSetBankB(VRAM_B_TEXTURE_SLOT1); vramSetBankE(VRAM_E_TEX_PALETTE);
     tex[ntex].fmt = e_texused >> 3 | (rep & 3) << 16 | l2(w) << 20 | l2(hh) << 23 | fmt << 26 | key << 29; tex[ntex].pal = e_palused >> 4;
     e_texused = (e_texused + len + 7) & ~7; e_palused = (e_palused + nc * 2 + 15) & ~15; free(b); bound = -2;
@@ -155,7 +162,7 @@ void e_model(const Model *m, int t, const Mtx *w, int id, int alpha, int fl) { e
 static const u32 *animtab(const Model *m, int a) { return m->tab + m->nlists * 2 + a * 2; }
 static DTCM_BSS s16 pose[NBONE][12];
 static ITCM_CODE ARM_CODE void getpose(const Actor *a, s16 *o) {
-    const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; const s16 *F = (const s16 *)((const u32 *)m + t[0]);
+    const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16 & 1, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; const s16 *F = (const s16 *)((const u32 *)m + t[0]);
     int g = f + 1; if (f >= n) f = loop ? f % n : n - 1; if (g >= n) g = loop ? 0 : n - 1;
     const s16 *p = F + f * len, *q = F + g * len;
     for (int i = 0; i < len; i++) o[i] = p[i] + ((q[i] - p[i]) * k >> 8);
@@ -170,8 +177,8 @@ void a_play(Actor *a, int anim, int blend) {
     if (blend && a->from) { getpose(a, pose[0]); memcpy(a->from, pose, a->m->nb * 24); }
     a->anim = anim; a->pos = 0; a->blend = a->blen = blend;
 }
-void a_tick(Actor *a, int sp) { u32 t = animtab(a->m, a->anim)[1]; int n = (t & 0xffff) << 8; a->pos += sp; if (t >> 16) { while (a->pos >= n) a->pos -= n; while (a->pos < 0) a->pos += n; } else if (a->pos > n - 256) a->pos = n - 256; if (a->blend > 0) a->blend--; }
-int a_done(const Actor *a) { u32 t = animtab(a->m, a->anim)[1]; return !(t >> 16) && a->pos >= ((int)(t & 0xffff) - 1) << 8; }
+void a_tick(Actor *a, int sp) { u32 t = animtab(a->m, a->anim)[1]; int n = (t & 0xffff) << 8; if (t >> 20) sp = sp + (sp > 0) >> 1; a->pos += sp; if (t >> 16 & 1) { while (a->pos >= n) a->pos -= n; while (a->pos < 0) a->pos += n; } else if (a->pos > n - 256) a->pos = n - 256; if (a->blend > 0) a->blend--; }
+int a_done(const Actor *a) { u32 t = animtab(a->m, a->anim)[1]; return !(t >> 16 & 1) && a->pos >= ((int)(t & 0xffff) - 1) << 8; }
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o) {
     getpose(a, pose[0]); const s16 *m = pose[b]; V3 q = { m[9] + ((at.x * m[0] + at.y * m[3] + at.z * m[6]) >> 12), m[10] + ((at.x * m[1] + at.y * m[4] + at.z * m[7]) >> 12), m[11] + ((at.x * m[2] + at.y * m[5] + at.z * m[8]) >> 12) }; m_place(w, q, o);
 }
@@ -191,14 +198,14 @@ int e_seen(V3 p, int r) {
     if (ABS(q.x) > hx || ABS(q.y) > hy) return 0;
     return MAX(z, 1);
 }
-int e_half;                                                               // pictures shown dot for dot are read in the middle of their dots, or a neighbour shows at the rim
+int e_inset, e_half;                                                      // e_inset: how far a cell is read inside its rim, or lines of its neighbours show; pictures shown dot for dot are read in the middle of their dots, or a neighbour shows at the rim
 void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id) {
     if (alpha < 1) return;
     V3 q; toview(p, &q); if (q.z > -cam.near) return;
     int c = cosq(rot), s = sinq(rot); e_poly(alpha, id, F_FLAT | F_TWO);
     int m[12] = { mulq(w, c), mulq(w, s), 0, -mulq(h, s), mulq(h, c), 0, 0, 0, ONE, q.x, q.y, q.z }; load43(m);
     GFX_COLOR = COL5(col); GFX_BEGIN = GL_QUADS;
-    int ku = u1 > u0 ? e_half : -e_half, kv = v1 > v0 ? e_half : -e_half; u0 = (u0 << 4) + ku; u1 = (u1 << 4) + ku; v0 = (v0 << 4) + kv; v1 = (v1 << 4) + kv;
+    int ku = u1 > u0 ? e_half : -e_half, kv = v1 > v0 ? e_half : -e_half; u0 = (u0 << 4) + ku; u1 = (u1 << 4) + ku; v0 = (v0 << 4) + kv; v1 = (v1 << 4) + kv; if (e_inset) u0 += u1 > u0 ? e_inset : -e_inset, u1 -= u1 > u0 ? e_inset : -e_inset, v0 += e_inset, v1 -= e_inset;
     GFX_TEX_COORD = TEXTURE_PACK(u0, v1); e_vtx(-2048, -2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u1, v1); e_vtx(2048, -2048, 0);
     GFX_TEX_COORD = TEXTURE_PACK(u1, v0); e_vtx(2048, 2048, 0); GFX_TEX_COORD = TEXTURE_PACK(u0, v0); e_vtx(-2048, 2048, 0);
 }
@@ -215,4 +222,4 @@ void e_input(void) {
     scanKeys(); u32 h = (keysCurrent() | tapped) & ~KEY_LID, p = held; tapped = 0; held = h; down = h & ~p; int t = theld; theld = !!(keysCurrent() & KEY_TOUCH); tdown = theld && !t;
     if (theld) { touchPosition q; touchRead(&q); if (q.px || q.py) { tx = q.px; ty = q.py; } }
 }
-void e_vsync(int n) { static int last; do swiWaitForVBlank(); while (vbl - last < n); last = vbl; }
+void e_vsync(int n) { static int last; do swiWaitForVBlank(); while (vbl - last < n); last = vbl; tintshow(); }

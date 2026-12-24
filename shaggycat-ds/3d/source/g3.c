@@ -102,6 +102,15 @@ FAST static int blocked(int x, int y, int z, int X, int Y, int Z) {             
     }
     return best;
 }
+// the crown of a tree between the cat and the lens: the lens comes nearer until it is in front of the leaves, so nothing has to be made see-through
+static int crowns(int want, int dx, int dy, int dz) {
+    const Prop *q = (const Prop *)((const uint8_t *)(W + 1) + W->off[7]);
+    for (int i = 0; i < W->nprop; i++, q++) {
+        if (!q->big) continue; int x = q->x - g.tx, z = q->z - g.tz, r = mq(q->s, U(1.7)); if (ABS_(x) > want + r || ABS_(z) > want + r || hyp(x, z) < r + U(.3)) continue; int y = q->y + mq(q->s, U(2.5)) - g.ty, a = mq(x, dx) + mq(y, dy) + mq(z, dz); if (a < 0 || a > want + r) continue;
+        int64_t p = ((int64_t)x * x + (int64_t)y * y + (int64_t)z * z - (int64_t)a * a) >> 12, h = ((int64_t)r * r >> 12) - p; if (h <= 0) continue; int e = a - isq((uint32_t)h << 12) - U(.3); if (e < want) want = MAX_(e, U(2.4));
+    }
+    return want;
+}
 void camera(int snap) {
     int fx = g.x, fy = g.y + U(1.1) + (g.mega ? U(1.2) : 0), fz = g.z;
     if (g.act == A_AIR && g.y - g.floory < U(4) && g.kind != J_SPRING && g.floory < g.y) fy = MAX_(g.floory, g.y - U(2.2)) + U(1.1);
@@ -124,7 +133,7 @@ void camera(int snap) {
 #endif
     if (g.act == A_WIN) g.cy = wrap(g.cy + wrap(g.face - g.cy) / 8);
     if (snap) g.want = far_; g.want += (far_ - g.want) / 8; int want = g.want; g.cp += (pw - g.cp) / 10; int cp = cs(g.cp), X = g.tx + mq(mq(sn(g.cy), cp), want), Y = g.ty + mq(sn(g.cp), want), Z = g.tz + mq(mq(cs(g.cy), cp), want);
-    int k = blocked(g.tx, g.ty, g.tz, X, Y, Z), d = MAX_(U(1.5), mq(want, k)); if (d < g.dist || snap) g.dist = d; else g.dist += (d - g.dist) / 12 + 1;
+    int k = blocked(g.tx, g.ty, g.tz, X, Y, Z), d = crowns(MAX_(U(1.5), mq(want, k)), mq(sn(g.cy), cp), sn(g.cp), mq(cs(g.cy), cp)); if (d < g.dist || snap) g.dist = d; else g.dist += (d - g.dist) / 12 + 1;
     g.ex = g.tx + mq(mq(sn(g.cy), cp), g.dist); g.ey = g.ty + mq(sn(g.cp), g.dist); g.ez = g.tz + mq(mq(cs(g.cy), cp), g.dist);
     if (g.dist < U(4)) g.ey += (U(4) - g.dist) / 4;
 }
@@ -141,7 +150,8 @@ static void hurt(int fx, int fz, int n) {
     g.hp -= n; g.inv = 60; sfx(S_HURT); spark(P_STAR, g.x, g.y + U(.8), g.z, 5, 1); int a = at2(g.x - fx, g.z - fz); g.vx = mq(sn(a), 600); g.vz = mq(cs(a), 600); g.vy = 900; g.ground = 0; act(A_HURT); g.shake = 6; if (g.hp <= 0) { g.hp = 0; act(A_DEAD); music(M_NONE); sfx(S_MEOW); }
 }
 static void lost(void) {                                                   // fell out of the world: back to firm ground, a little sorer
-    g.hp -= 1; sfx(S_HURT); int h = g.hp, i; if (h <= 0) { g.hp = 0; act(A_DEAD); g.vy = 0; g.tm = 20; music(M_NONE); sfx(S_MEOW); return; } i = g.face; place(g.lastx, g.lasty + U(.1), g.lastz, i); g.hp = h; g.inv = 90; g.enter = -12;
+    int i; if (g.act == A_DEAD) { i = g.tm; place(g.lastx, g.lasty, g.lastz, g.face); act(A_DEAD); g.tm = i; return; }      // hurt for the last time over an abyss: he lies where he last stood, once and for all
+    g.hp -= 1; sfx(S_HURT); int h = g.hp; if (h <= 0) { i = g.face; place(g.lastx, g.lasty, g.lastz, i); g.hp = 0; act(A_DEAD); g.enter = -12; music(M_NONE); sfx(S_MEOW); return; } i = g.face; place(g.lastx, g.lasty + U(.1), g.lastz, i); g.hp = h; g.inv = 90; g.enter = -12;
 }
 static int stickm = 4096; static int stick(int *h) {                       // where the pad points in the world
 #ifdef PAD
@@ -284,8 +294,8 @@ static void holding(void) {
         else if (up > 0) { int f = canhang(g.x, g.z, g.y - U(.4), g.wn[0], g.wn[2]); if (f > NOFLOOR) { g.floory = f; act(A_PULL); return; } }
         if (KD_ & K_B) { g.face = at2(g.wn[0], g.wn[2]); g.spd = 760; jump(J_KICK); } else if (KD_ & K_R) { act(A_AIR); g.kind = J_FALL; g.vx = g.wn[0] / 12; g.vz = g.wn[2] / 12; g.vy = 0; }
     } else if (g.act == A_HANG) {
-        int h, s = stick(&h), d = s ? wrap(h - g.face) : 0; if (g.tm > 4) { if (KD_ & K_B || (s && ABS_(d) < 5000 && g.tm > 8)) { act(A_PULL); return; } if ((s && ABS_(d) > 11000) || KD_ & K_R) { act(A_AIR); g.kind = J_FALL; g.vx = g.wn[0] / 14; g.vz = g.wn[2] / 14; g.vy = 0; g.tm = -6; }
-            else if (s) { int k = d > 0 ? 200 : -200, x = g.x + mq(cs(g.face), k), z = g.z - mq(sn(g.face), k); if (canhang(x, z, g.y, g.wn[0], g.wn[2]) == g.floory && ledge(x, z, k > 0 ? -1 : 1) + 0 && ledge(x, z, k > 0 ? 1 : -1)) g.x = x, g.z = z; } }
+        int h, s = stick(&h), d = s ? wrap(h - g.face) : 0; g.vx = 0; if (g.tm > 4) { if (KD_ & K_B || (s && ABS_(d) < 5000 && g.tm > 8)) { act(A_PULL); return; } if ((s && ABS_(d) > 11000) || KD_ & K_R) { act(A_AIR); g.kind = J_FALL; g.vx = g.wn[0] / 14; g.vz = g.wn[2] / 14; g.vy = 0; g.tm = -6; }
+            else if (s) { int k = d > 0 ? 200 : -200, x = g.x + mq(cs(g.face), k), z = g.z - mq(sn(g.face), k); if (canhang(x, z, g.y, g.wn[0], g.wn[2]) == g.floory && ledge(x, z, k > 0 ? -1 : 1) + 0 && ledge(x, z, k > 0 ? 1 : -1)) g.x = x, g.z = z, g.vx = k > 0 ? -1 : 1; } }
     } else {                                                               // pulling up
         int t = g.tm, X = -mq(g.wn[0], U(.95)), Z = -mq(g.wn[2], U(.95)); if (t < 7) g.y += (g.floory - g.y) / (7 - t); else if (t < 12) g.x += X / 5, g.z += Z / 5; else { g.y = g.floory; g.kind = J_FALL; act(A_AIR); g.vy = -100; }
     }
@@ -310,12 +320,9 @@ static void swim(void) {                                                   // A:
 // ------------------------------------------------------------------ things
 static Obj *newobj(int t, int x, int y, int z) { for (Obj *o = ob; o < ob + NO; o++) if (!o->t) { memset(o, 0, sizeof *o); o->t = t; o->x = o->hx = x; o->y = o->hy = y; o->z = o->hz = z; if (o - ob >= nob) nob = o - ob + 1; return o; } return 0; }
 static void fishy(int n) { int was = g.fish; g.fish += n; if (was < 50 && g.fish >= 50) for (Obj *o = ob; o < ob + nob; o++) if (o->t == O_GOLD && o->b == 5 && !o->on) { o->on = 1; o->x = g.x + sn(g.face) * 3; o->z = g.z + cs(g.face) * 3; o->y = g.y + U(1.6);
-#ifdef __3DS__
         o->x = g.x; o->z = g.z; for (int i = 0; i < 8; i++) { int x = o->x + sn(g.face) * 3 / 8, z = o->z + cs(g.face) * 3 / 8; walls(&x, g.y + U(.7), &z, U(.6)); o->x = x; o->z = z; } o->y = MAX_(o->y, floor_at(o->x, g.y + U(2), o->z, 0) + U(1.1));      // never inside a wall
-#endif
         sfx(S_POWER); spark(P_STAR, o->x, o->y, o->z, 8, 0); } }
 static void appear(int kind, int x, int y, int z) { for (Obj *o = ob; o < ob + nob; o++) if (o->t == O_GOLD && o->b == kind && !o->on) { o->on = 1; if (x != NOFLOOR) o->x = x, o->y = y, o->z = z; o->tm = 0; sfx(S_POWER); spark(P_STAR, o->x, o->y, o->z, 10, 0); return; } }
-#ifdef __3DS__
 static void pop(Obj *o) { int n = MAX_(1, o->a), in = o->t == O_USED; for (int i = 0; i < n; i++) { Obj *f = newobj(O_POP, o->x, o->y + (in ? U(1.35) : U(.6)), o->z); if (f) { int a = n > 1 ? i * 32768 / n : in ? at2(g.x - o->x, g.z - o->z) + (rnd() & 4095) - 2048 : 0, v = n > 1 || in ? 280 : 0; f->vy = 1100; f->a = mq(sn(a), v); f->b = mq(cs(a), v); } } }
 // a body that was hit: flies off, but not into walls, and lies on the ground
 static void fallen(Obj *o) {
@@ -326,9 +333,6 @@ static void bounce(Obj *o) {
     o->tm++; o->vy -= G_; int x = o->x + o->a, z = o->z + o->b, X = x, Z = z; walls(&x, o->y, &z, U(.5)); if (x != X || z != Z) o->a = -o->a / 2, o->b = -o->b / 2; int f = floor_at(x, o->y + U(.6), z, 0), q, b = boxfloor(x, o->y + U(.6), z, &q); f = MAX_(f, b); for (int i = 0; i < 4; i++) { int h = floor_at(x + sn(i * 8192) / 2, o->y + U(.6), z + cs(i * 8192) / 2, 0) - U(.25); f = MAX_(f, h); }
     o->x = x; o->z = z; o->y += o->vy; if (o->y < f + U(.42) && o->vy < 0) o->y = f + U(.42), o->vy = -o->vy / 2, o->a /= 2, o->b /= 2;
 }
-#else
-static void pop(Obj *o) { for (int i = 0; i < MAX_(1, o->a); i++) { Obj *f = newobj(O_POP, o->x, o->y + U(.6), o->z); if (f) { int a = i * 32768 / MAX_(1, o->a); f->vy = 1100; f->a = sn(a) / 14 * (o->a > 1); f->b = cs(a) / 14 * (o->a > 1); } } }
-#endif
 static void treat(int t, int x, int y, int z) { Obj *o = newobj(t, x, y, z); if (!o) return; o->on = 1; o->vy = 1150; o->yaw = at2(g.x - x, g.z - z) + 6000; o->a = 0; }
 static void roll(Obj *o) {
     o->tm++; int v = o->on == 1 ? (o->tm > 5 ? 330 : 0) : 270, x = o->x + mq(sn(o->yaw), v), z = o->z + mq(cs(o->yaw), v), f;
@@ -344,7 +348,7 @@ static void beat(Obj *o, int how) {
 }
 static void smash(int r) { for (Obj *o = ob; o < ob + nob; o++) { if (ABS_(o->x - g.x) > r + U(2) || ABS_(o->z - g.z) > r + U(2) || ABS_(o->y - g.y) > U(2)) continue; int d = hyp(o->x - g.x, o->z - g.z); if (foe(o->t) && d < r) beat(o, 1); else if (o->t == O_CRATE && d < r) breakit(o); } }
 static void addbx(int x, int y, int z, int w, int h, int d, int o) { if (nbx < 32) bx[nbx++] = (Bx){ x - w, y, z - d, x + w, y + h, z + d, 0, 0, 0, o }; }
-static void king(Obj *o);
+static void king(Obj *o); static void cheese(Obj *o, int d, int dy);
 static void foes(Obj *o, int d2) {
     static const short SP[] = { 170, 300, 150, 0, 190, 140, 120, 0, 200 }; int k = o->t - O_MOUSE, sp = SP[k], dx = g.x - o->x, dz = g.z - o->z, near = d2 < U(7) && ABS_(g.y - o->y) < U(3), a = o->yaw, vx = 0, vz = 0; o->tm++;
     if (o->t == O_CROW || o->t == O_BAT) {                                  // circles, then swoops
@@ -352,7 +356,7 @@ static void foes(Obj *o, int d2) {
         else { a = at2(dx, dz); if (o->tm < 40) { o->yaw = turn(o->yaw, a, 900); o->y += (g.y + U(.7) - o->y) / 12; } else o->y += 120; o->x += mq(sn(o->yaw), sp + 140); o->z += mq(cs(o->yaw), sp + 140); if (o->tm > 75) o->st = 0, o->tm = 0; }
         return;
     }
-    if (o->t == O_SPIDER) { int y = o->hy - (near || o->st ? MIN_(o->st * 200, o->c ? o->c * 4096 : U(3)) : 0); o->st = near ? MIN_(o->st + 1, 60) : MAX_(0, o->st - 1); o->y += (y - o->y) / 6; return; }
+    if (o->t == O_SPIDER) { int f = floor_at(o->hx, o->hy, o->hz, 0), len = f > NOFLOOR ? MAX_(U(1), o->hy - f - U(.55)) : U(3), y; near = d2 < U(7) && g.y < o->hy + U(1) && g.y > o->hy - len - U(2); y = o->hy - MIN_(o->st * 260, len); o->st = near ? MIN_(o->st + 1, 90) : MAX_(0, MIN_(o->st, len / 260) - 1); o->y += (y - o->y) / 6; return; }
     if (o->t == O_PUFFER) { int q = o->tm * 120; o->x = o->hx + sn(q) * MAX_(2, o->a); o->z = o->hz + cs(q) * MAX_(2, o->a); o->yaw = wrap(q + 8192); o->y = o->hy + (sn(o->tm * 300) >> 3); return; }
     if (o->t == O_FROG) { if (!o->st) { o->yaw = turn(o->yaw, near ? at2(dx, dz) : at2(o->hx - o->x, o->hz - o->z), 700); if (o->tm > 45) o->st = 1, o->tm = 0, o->vy = 1250; } else { o->vy -= G_; vx = mq(sn(o->yaw), 260); vz = mq(cs(o->yaw), 260); } }
     else if (o->t == O_ROBO) { if (o->tm > 110) o->tm = 0, o->yaw = wrap(o->yaw + 16384); vx = mq(sn(o->yaw), sp); vz = mq(cs(o->yaw), sp); }
@@ -366,9 +370,7 @@ static void foes(Obj *o, int d2) {
 static void talk(int n) { g.msg = n; g.msgt = 2; }
 static void hop(int x, int y, int z, int to) { g.hopx = x; g.hopy = y; g.hopz = z; g.spd = g.vx = g.vz = 0; g.ground = 0; act(A_ENTER); g.vy = MAX_(700, (y + U(2.1) - g.y) / 6); g.enter = to + 1; sfx(S_WARP); }
 static void win(Obj *o) { goldbits[crs] |= 1 << o->a; g.wong = o->a; g.won = 1; o->t = O_NONE; g.inv = 90; g.vx = g.vz = g.vy = g.spd = 0; g.timer = 0; act(A_WIN);
-#ifdef __3DS__
     g.face = wrap(g.cy);      // he cheers towards the lens, which sees him already: no turning into a tree or a wall
-#endif
     music(M_CLEAR); sfx(S_GOLD); spark(P_STAR, g.x, g.y + U(1), g.z, 12, 0); }
 static void things(void) {
     nbx = 0; int cx = g.x, cz = g.z, busy = g.act == A_DEAD || g.act == A_WIN || g.act == A_ENTER;
@@ -378,11 +380,8 @@ static void things(void) {
         if (t == O_LIFT) {                                                 // moves for ever, the cat's boxes know how far
             o->tm++; int per = MAX_(2, o->d) * 30, q = o->tm % (per * 2), k = q < per ? q : per * 2 - q; k = (int)((int64_t)k * 4096 / per); k = mq(mq(k, k), 12288 - 2 * k); int x = o->hx + o->a * k, y = o->hy + o->b * k, z = o->hz + o->c * k; if (ABS_(dx) < U(8) && ABS_(dz) < U(8) && nbx < 32) { addbx(x, y - U(.4), z, U(1.5), U(.4), U(1.5), i); bx[nbx - 1].dx = x - o->x; bx[nbx - 1].dy = y - o->y; bx[nbx - 1].dz = z - o->z; } o->x = x; o->y = y; o->z = z; continue; }
         if (ABS_(dx) > U(26) || ABS_(dz) > U(26)) continue; int d = hyp(dx, dz);
-#ifdef __3DS__
         if (t == O_USED + 100) { fallen(o); continue; }
         if (t == O_POP) { bounce(o); if ((o->tm > 12 && d < U(1.3) && ABS_(dy) < U(1.7)) || o->tm > 240) { if (o->tm <= 240) { fishy(1); if (g.hp < 5 && !(g.fish % 5)) g.hp++; sfx(S_FISH); spark(P_STAR, o->x, o->y, o->z, 2, 0); } o->t = O_NONE; } continue; }
-#endif
-        if (t == O_USED + 100) { o->tm++; o->vy -= G_; o->y += o->vy; if (o->st) o->x += sn(at2(dx, dz)) / 16, o->z += cs(at2(dx, dz)) / 16; if (o->tm > 28) o->t = O_NONE; continue; }
         if (t == O_CRATE || t == O_BOX || t == O_USED || t == O_CRUMB) {
             if (d > U(6)) { if (t == O_CRUMB) o->st = 0, o->y = o->hy, o->tm = 0; continue; }
             if (t == O_CRUMB) { if (g.rideo == i && !o->st) o->st = 1, sfx(S_CRACK); if (o->st) o->tm++; if (o->tm > 22) { o->vy -= G_; o->y += o->vy; if (o->tm > 100) o->st = o->tm = 0, o->vy = 0, o->y = o->hy; if (o->tm > 26) continue; } addbx(o->x, o->y - U(.4), o->z, U(1), U(.4), U(1), i); continue; }
@@ -391,7 +390,6 @@ static void things(void) {
             if (t == O_USED && o->tm) o->tm--;
             if (t == O_BOX && o->on >= 2) { o->t = O_USED; o->tm = 8; o->on = 0; spark(P_STAR, o->x, o->y + U(.6), o->z, 5, 0); sfx(S_ITEM); if (o->b == 2) treat(O_MILK, o->x, o->y + U(1.1), o->z); else if (o->b == 3) treat(O_TUNA, o->x, o->y + U(1.1), o->z); else if (o->b == 1) appear(1, o->x, o->y + U(2.3), o->z); else pop(o); } continue;
         }
-        if (t == O_POP) { o->tm++; o->vy -= G_; o->x += o->a; o->z += o->b; int f = floor_at(o->x, o->y + U(.6), o->z, 0); o->y += o->vy; if (o->y < f + U(.4) && o->vy < 0) o->y = f + U(.4), o->vy = -o->vy / 2, o->a /= 2, o->b /= 2; if ((o->tm > 12 && d < U(1.3) && ABS_(dy) < U(1.7)) || o->tm > 240) { if (o->tm <= 240) { fishy(1); if (g.hp < 5 && !(g.fish % 5)) g.hp++; sfx(S_FISH); spark(P_STAR, o->x, o->y, o->z, 2, 0); } o->t = O_NONE; } continue; }
         int touch = d < U(.95) + (g.mega ? U(.8) : 0) && dy < U(1.5) + (g.mega ? U(1.2) : 0) && dy > -U(.9);
         switch (t) {
             case O_FISH: if (touch && !busy) { o->t = O_NONE; fishy(1); if (g.hp < 5 && !(g.fish % 5)) g.hp++; sfx(S_FISH); spark(P_STAR, o->x, o->y, o->z, 2, 0); } continue;
@@ -410,13 +408,13 @@ static void things(void) {
             case O_GATE: if (!o->a || busy || !g.ground || ABS_(dx) > U(1) || ABS_(dz) > U(.95) || ABS_(dy) > U(1)) continue; g.hopy = -1; g.spd = g.vx = g.vz = g.vy = 0; act(A_ENTER); g.face = o->yaw ? 0 : 16384; g.enter = 64 + o->b; sfx(S_WARP); continue;
             case O_BED: if (d < U(3)) { if (d < U(1.2) && g.ground) { if (g.hp < 5 && !(++o->tm % 20)) g.hp++, sfx(S_POWER), spark(P_STAR, g.x, g.y + U(.8), g.z, 3, 0); talk(104); } } continue;
             case O_TROPHY: continue;
-            case O_CHEESE: o->tm++; o->vy -= 70; o->x += o->a; o->z += o->b; o->y += o->vy; if (d < U(.9) && dy > -U(.6) && dy < U(1.2)) hurt(o->x, o->z, 1), o->tm = 99; if (o->tm > 90 || o->y < floor_at(o->x, o->y + U(1), o->z, 0)) { spark(P_SHARD, o->x, o->y, o->z, 3, 1); o->t = O_NONE; } continue;
+            case O_CHEESE: cheese(o, d, dy); continue;
             case O_KING: king(o); continue;
         }
         int big = t == O_BIG, r = big ? U(2) : U(.95), hh = big ? U(2.4) : t == O_SPIDER || t == O_CROW || t == O_BAT ? U(.7) : U(.8);
         if (big) {                                                         // a big one: jump on its head three times
             o->tm++; int f = floor_at(o->x, o->y + U(1), o->z, 0);
-            if (o->st == 8) { if (o->tm % 6 == 3) blast(o->x, o->y + U(1.4), o->z, U(1.2), 2), sfx(o->tm % 12 == 3 ? S_BOOM : S_HIT), g.shake = 4; if (o->tm > 48) { kaboom(o->x, o->y + U(1.5), o->z, U(1.4)); appear(2, o->x, o->y + U(1.6), o->z); o->t = O_NONE; continue; } } else if (o->st == 9) { if (o->tm > 45) o->st = 0, o->tm = 0; } else { int near = d < U(13) && ABS_(dy) < U(2.6), hx = o->hx - o->x, hz = o->hz - o->z, home = !near && hyp(hx, hz) > U(.4); int sp = near ? 210 + (3 - o->hp) * 80 : home ? 200 : 0; if (near && !g.shown) g.shown = 1, music(M_BOSS), sfx(S_ROAR); if (g.shown == 1 && d > U(19)) g.shown = -1; o->yaw = turn(o->yaw, home ? at2(hx, hz) : at2(-dx, -dz), home ? 1500 : 260 + (3 - o->hp) * 60); int x = o->x + mq(sn(o->yaw), sp), z = o->z + mq(cs(o->yaw), sp); int nf = floor_at(x, o->y + U(1), z, 0); if (hyp(x - o->hx, z - o->hz) < o->d * 4096 && nf > f - U(.6)) o->x = x, o->z = z; if (near && o->tm > 70 - (3 - o->hp) * 12) { o->tm = 0; o->vy = 1500; sfx(S_JUMP); } }
+            if (o->st == 8) { if (o->tm % 6 == 3) blast(o->x, o->y + U(1.4), o->z, U(1.2), 2), sfx(o->tm % 12 == 3 ? S_BOOM : S_HIT), g.shake = 4; if (o->tm > 48) { kaboom(o->x, o->y + U(1.5), o->z, U(1.4)); appear(2, o->x, o->y + U(1.6), o->z); o->t = O_NONE; if (g.act != A_DEAD) g.shown = -1; continue; } } else if (o->st == 9) { if (o->tm > 45) o->st = 0, o->tm = 0; } else { int near = d < U(13) && ABS_(dy) < U(2.6), hx = o->hx - o->x, hz = o->hz - o->z, home = !near && hyp(hx, hz) > U(.4); int sp = near ? 210 + (3 - o->hp) * 80 : home ? 200 : 0; if (near && !g.shown) g.shown = 1, music(M_BOSS), sfx(S_ROAR); if (g.shown == 1 && d > U(19)) g.shown = -1; o->yaw = turn(o->yaw, home ? at2(hx, hz) : at2(-dx, -dz), home ? 1500 : 260 + (3 - o->hp) * 60); int x = o->x + mq(sn(o->yaw), sp), z = o->z + mq(cs(o->yaw), sp); int nf = floor_at(x, o->y + U(1), z, 0); if (hyp(x - o->hx, z - o->hz) < o->d * 4096 && nf > f - U(.6)) o->x = x, o->z = z; if (near && o->tm > 70 - (3 - o->hp) * 12) { o->tm = 0; o->vy = 1500; sfx(S_JUMP); } }
             o->vy -= G_; o->y += o->vy; if (o->y <= f) { if (o->vy < -600) { g.shake = 8; sfx(S_BOOM); spark(P_DUST, o->x, f, o->z, 5, 0); } o->y = f; o->vy = 0; }
         } else foes(o, d);
         if (big && o->st == 9 && o->tm < 14) { int a = at2(o->x - g.x, o->z - g.z), x = o->x + sn(a) / 16, z = o->z + cs(a) / 16; if (hyp(x - o->hx, z - o->hz) < o->d * 4096 && floor_at(x, o->y + U(1), z, 0) > o->y - U(.6)) o->x = x, o->z = z; }
@@ -432,26 +430,52 @@ static void things(void) {
         }
     }
 }
-// ------------------------------------------------------------------ the Rat King: he charges; let him run into a pillar, then pound him
+// ------------------------------------------------------------------ the Rat King. He charges, leaps on the cat and throws his cheese, faster with every blow.
+// Dizzy he gets from a pillar, or from a cheese that a paw sends back to him; then it is time to pound him
+#define ROOM U(11.5)
+static void roomy(Obj *o, int x, int z) {                                  // he keeps to his hall, and walks round the pillars
+    for (int i = 0; i < W->ncyl; i++) { const Cyl *c = CY + i; int a = x - c->x, b = z - c->z, q = c->r + U(1.5), d = hyp(a, b); if (d < q) x = c->x + mq(sn(at2(a, b)), q), z = c->z + mq(cs(at2(a, b)), q); } if (hyp(x - o->hx, z - o->hz) < ROOM) o->x = x, o->z = z;
+}
+static void kingto(int s) { g.kst = s; g.ktm = 0; }
+static int kinghit(int n) { g.khp = MAX_(0, g.khp - n); kingto(5); g.inv = MAX_(g.inv, 45); g.shake = 14; sfx(S_ROAR); sfx(S_BOOM); return 0; }
+static void kinghurl(Obj *o, int side) {                                   // one piece of cheese, to where the cat stands or a little beside it
+    Obj *c = newobj(O_CHEESE, o->x + sn(o->yaw) * 3 / 2, o->y + U(3), o->z + cs(o->yaw) * 3 / 2); if (!c) return; int n = 30, a = at2(g.x - c->x, g.z - c->z) + side * 1500, d = MIN_(hyp(g.x - c->x, g.z - c->z), U(16)) / n; c->a = mq(sn(a), d); c->b = mq(cs(a), d); c->vy = 70 * n / 2 - (c->y - g.y) / n; sfx(S_THROW);
+}
 static void king(Obj *o) {
-    int dx = g.x - o->x, dz = g.z - o->z, d = hyp(dx, dz), dy = g.y - o->y, busy = g.act == A_DEAD || g.act == A_WIN; g.kobj = o - ob; g.ktm++; if (!g.khp && !g.kst) g.khp = 5; int hard = 5 - g.khp;
-    switch (g.kst) {
-        case 0: o->yaw = turn(o->yaw, at2(dx, dz), 500); if (g.ktm == 1) music(M_BOSS), sfx(S_ROAR); if (g.ktm > 60) g.kst = 1, g.ktm = 0; break;
-        case 1: o->yaw = turn(o->yaw, at2(dx, dz), 420 + hard * 60); { int v = 190 + hard * 30, x = o->x + mq(sn(o->yaw), v), z = o->z + mq(cs(o->yaw), v); if (hyp(x - o->hx, z - o->hz) < U(11)) o->x = x, o->z = z; }
-            if (hard > 1 && g.ktm % 40 == 20) { Obj *c = newobj(O_CHEESE, o->x, o->y + U(3), o->z); if (c) { int t = 38; c->a = CL(dx / t, -800, 800); c->b = CL(dz / t, -800, 800); c->vy = 1000; sfx(S_THROW); } }
-            if (g.ktm > 90 - hard * 8) g.kst = 2, g.ktm = 0, sfx(S_ROAR); break;
-        case 2: o->yaw = turn(o->yaw, at2(dx, dz), 900); if (g.ktm > 24) g.kst = 3, g.ktm = 0; break;                              // stamps, then runs
-        case 3: { int v = 760 + hard * 60, x = o->x + mq(sn(o->yaw), v), z = o->z + mq(cs(o->yaw), v), hit = 0; o->yaw = turn(o->yaw, at2(dx, dz), 60);
-            for (int i = 0; i < W->ncyl; i++) { const Cyl *c = CY + i; if (hyp(x - c->x, z - c->z) < c->r + U(1.7)) hit = 1; } if (!(g.ktm & 3)) spark(P_DUST, o->x, o->y, o->z, 1, 0);
-            if (hit) { g.kst = 4; g.ktm = 0; g.shake = 12; sfx(S_BOOM); sfx(S_CLANK); spark(P_STAR, o->x, o->y + U(3), o->z, 8, 0); } else if (hyp(x - o->hx, z - o->hz) > U(12) || g.ktm > 70) g.kst = 1, g.ktm = 0; else o->x = x, o->z = z; break; }
-        case 4: if (g.ktm > 130 - hard * 12) g.kst = 1, g.ktm = 0; else if (!(g.ktm % 20)) spark(P_STAR, o->x, o->y + U(3.4), o->z, 2, 0);
-            if (g.swipe > 2 && g.ground && d < U(3.4) && ABS_(wrap(at2(-dx, -dz) - g.face)) < 12000 && ABS_(dy) < U(1.5)) { g.khp--; g.kst = 5; g.ktm = 0; g.inv = 45; g.shake = 10; sfx(S_ROAR); sfx(S_HIT); spark(P_STAR, o->x, o->y + U(2), o->z, 12, 0); break; }
-            if (d < U(2.2) && dy > U(1) && g.vy < 0 && !g.ground) { int pd = g.act == A_POUND; g.khp -= pd ? 2 : 1; if (g.khp < 0) g.khp = 0; g.vy = 1900; g.kind = J_BACK; act(A_AIR); g.kst = 5; g.ktm = 0; g.shake = 14; sfx(S_ROAR); sfx(S_BOOM); spark(P_STAR, o->x, o->y + U(3), o->z, 12, 0); } break;
-        case 5: if (g.ktm > 40) { if (g.khp) g.kst = 1; else { g.kst = 6; music(M_NONE); } g.ktm = 0; } break;
-        case 6: if (g.ktm < 72 && g.ktm % 6 == 3) blast(o->x, o->y + U(2), o->z, U(1.7), 2), sfx(g.ktm % 12 == 3 ? S_BOOM : S_HIT), g.shake = 5; if (g.ktm == 72) kaboom(o->x, o->y + U(2), o->z, U(2)); if (g.ktm > 100) { o->t = O_NONE; appear(2, o->hx, o->hy + U(1.4), o->hz); } break;
+    int dx = g.x - o->x, dz = g.z - o->z, d = hyp(dx, dz), dy = g.y - o->y, busy = g.act == A_DEAD || g.act == A_WIN; g.kobj = o - ob; g.ktm++; if (!g.khp && !g.kst) g.khp = 5; int hard = 5 - g.khp, to = at2(dx, dz);
+    if (g.dizzy) {                                                         // the wave that runs over the floor from where he landed: only a jump helps
+        g.dizzy++; int r = U(.6) + g.dizzy * 700, q = hyp(g.x - g.hopx, g.z - g.hopz); if (!busy && g.dizzy > 4 && g.kst != 5 && g.kst != 6 && ABS_(q - r) < U(.55) && g.y < g.hopy + U(.5) && g.ground) hurt(g.hopx, g.hopz, 1); if (g.dizzy > 35) g.dizzy = 0;
     }
-    if (!busy && g.kst != 4 && g.kst < 5 && d < U(2) && dy < U(2.8) && dy > -U(1)) hurt(o->x, o->z, 1);
-    if (!busy && g.kst == 4 && d < U(1.7) && dy < U(1.2) && g.ground) { int a = at2(-dx, -dz); (void)a; g.x += dx / 8; g.z += dz / 8; }
+    switch (g.kst) {
+        case 0: o->yaw = turn(o->yaw, to, 500); if (g.ktm == 1) music(M_BOSS), sfx(S_ROAR), o->c = o->d = 0; if (g.ktm > 50) kingto(1); break;
+        case 1: o->yaw = turn(o->yaw, to, 640 + hard * 90); { int v = 290 + hard * 45, x = o->x + mq(sn(o->yaw), v), z = o->z + mq(cs(o->yaw), v); roomy(o, x, z); }
+            if (g.ktm > 30 - hard * 4) { static const uint8_t PLAN[5][4] = { { 2, 2, 7, 2 }, { 2, 8, 2, 7 }, { 8, 2, 7, 2 }, { 2, 8, 2, 7 }, { 8, 2, 2, 7 } }; int k = PLAN[hard > 4 ? 4 : hard][o->c++ & 3]; o->d = k == 2 ? hard / 2 : k == 7 ? hard > 1 : 0; kingto(k); sfx(k == 7 ? S_COUNT : S_ROAR); } break;
+        case 2: o->yaw = turn(o->yaw, to, 1100); if (!(g.ktm & 3)) spark(P_DUST, o->x - sn(o->yaw) / 2, o->y + U(.1), o->z - cs(o->yaw) / 2, 1, 0); if (g.ktm > 20 - hard * 2) kingto(3); break;                              // stamps, then runs
+        case 3: { int v = 940 + hard * 75, x = o->x + mq(sn(o->yaw), v), z = o->z + mq(cs(o->yaw), v), hit = 0; if (g.ktm < 14) o->yaw = turn(o->yaw, to, 130 + hard * 20);
+            for (int i = 0; i < W->ncyl; i++) { const Cyl *c = CY + i; if (hyp(x - c->x, z - c->z) < c->r + U(1.6)) { hit = 1; spark(P_SHARD, c->x, o->y + U(3), c->z, 10, 0); } } if (!(g.ktm & 1)) spark(P_DUST, o->x, o->y, o->z, 1, 0);
+            if (hit) { kingto(4); g.shake = 14; sfx(S_BOOM); sfx(S_CLANK); spark(P_STAR, o->x, o->y + U(3), o->z, 8, 0); } else if (hyp(x - o->hx, z - o->hz) > ROOM || g.ktm > 60) { if (o->d > 0) o->d--, kingto(2), g.ktm = 6, sfx(S_ROAR); else kingto(1); } else o->x = x, o->z = z; break; }
+        case 4: if (g.ktm > 105 - hard * 8) kingto(1); else if (!(g.ktm % 20)) spark(P_STAR, o->x, o->y + U(3.4), o->z, 2, 0);
+            if (g.swipe > 2 && g.ground && d < U(3.4) && ABS_(wrap(at2(-dx, -dz) - g.face)) < 12000 && ABS_(dy) < U(1.5)) { kinghit(1); spark(P_STAR, o->x, o->y + U(2), o->z, 12, 0); break; }
+            if (d < U(2.2) && dy > U(1) && g.vy < 0 && !g.ground) { kinghit(g.act == A_POUND ? 2 : 1); g.vy = 1900; g.kind = J_BACK; act(A_AIR); spark(P_STAR, o->x, o->y + U(3), o->z, 12, 0); } break;
+        case 5: if (g.ktm < 12) { int v = 300 - g.ktm * 20, x = o->x - mq(sn(to), v), z = o->z - mq(cs(to), v); roomy(o, x, z); } if (g.ktm > 26) { if (g.khp) { kingto(7); o->d = 0; } else { kingto(6); music(M_NONE); } } break;      // a blow makes him furious: at once he leaps
+        case 6: { int k = MIN_(g.ktm, 20), x = o->x - mq(sn(o->yaw), U(1.4)) * k / 20, z = o->z - mq(cs(o->yaw), U(1.4)) * k / 20, y = o->y + U(2) - U(1.2) * k / 20;      // he falls on his back: that is where it bursts
+            if (g.ktm < 72 && g.ktm % 6 == 3) blast(x, y, z, U(1.2), 2), sfx(g.ktm % 12 == 3 ? S_BOOM : S_HIT), g.shake = 5; if (g.ktm == 72) kaboom(x, y + U(.4), z, U(1.5)); if (g.ktm > 100) { o->t = O_NONE; appear(2, o->hx, o->hy + U(1.4), o->hz); } break; }
+        case 7: if (g.ktm < 12 - hard) { o->yaw = turn(o->yaw, to, 1500); break; }
+            if (!o->hp) { o->hp = 7; o->vy = 2100; sfx(S_JUMP); }
+            if (o->hp == 7) { int n = MAX_(3, (o->vy + 2100) / 190); if (o->vy > 700) g.kx = g.x, g.kz = g.z, o->yaw = turn(o->yaw, to, 900); roomy(o, o->x + CL((g.kx - o->x) / n, -1100, 1100), o->z + CL((g.kz - o->z) / n, -1100, 1100)); o->y += o->vy; o->vy -= 190;
+                if (o->y <= o->hy) { o->y = o->hy; o->vy = 0; o->hp = 8; g.ktm = 60; g.shake = 14; sfx(S_BOOM); spark(P_RING, o->x, o->y + U(.1), o->z, 1, 3); spark(P_DUST, o->x, o->y, o->z, 8, 0); g.dizzy = 1; g.hopx = o->x; g.hopy = o->y; g.hopz = o->z; if (!busy && d < U(1.8) && dy < U(1.4)) hurt(o->x, o->z, 1); } }
+            else if (g.ktm > 70) { o->hp = 0; if (o->d > 0) o->d--, kingto(7); else kingto(1); } break;
+        case 8: o->yaw = turn(o->yaw, to, 1200); { int n = 2 + hard, k = g.ktm - 8; if (k >= 0 && k % 8 == 0 && k / 8 < n) kinghurl(o, k / 8 == 0 ? 0 : k / 8 & 1 ? 1 : -1); if (k > n * 8 + 3) kingto(1); } break;
+    }
+    if (!busy && (g.kst < 4 || g.kst == 8 || (g.kst == 7 && o->vy >= 0)) && d < U(1.9) && dy < U(2.8) && dy > -U(1)) hurt(o->x, o->z, 1);
+    if (!busy && g.kst == 4 && d < U(1.7) && dy < U(1.2) && g.ground) { g.x += dx / 8; g.z += dz / 8; }
+}
+static void cheese(Obj *o, int d, int dy) {
+    o->tm++; o->vy -= 70; o->x += o->a; o->z += o->b; o->y += o->vy; Obj *k = ob + g.kobj;
+    if (!o->on && o->tm > 6 && (g.swipe > 3 || g.act == A_DIVE) && d < U(2.3) && ABS_(dy) < U(2) && k->t == O_KING) { int n = 14; o->on = 1; o->tm = 0; o->a = (k->x - o->x) / n; o->b = (k->z - o->z) / n; o->vy = 70 * n / 2 + (k->y + U(1.8) - o->y) / n; sfx(S_HIT); spark(P_STAR, o->x, o->y, o->z, 5, 0); g.swipe = MAX_(g.swipe, 4); return; }      // back to sender
+    if (o->on) { if (k->t == O_KING && hyp(o->x - k->x, o->z - k->z) < U(1.9) && o->y < k->y + U(3.8)) { spark(P_SHARD, o->x, o->y, o->z, 8, 1); o->t = O_NONE; if ((g.kst < 4 && g.kst) || g.kst == 8) { g.kst = 4; g.ktm = 20; g.shake = 8; sfx(S_CLANK); spark(P_STAR, k->x, k->y + U(3), k->z, 8, 0); } return; } }
+    else if (d < U(.9) && dy > -U(.6) && dy < U(1.2)) hurt(o->x, o->z, 1), o->tm = 99;
+    if (o->tm > 90 || o->y < floor_at(o->x, o->y + U(1), o->z, 0)) { spark(P_SHARD, o->x, o->y, o->z, 3, 1); o->t = O_NONE; }
 }
 // ------------------------------------------------------------------ all together
 void course(const void *data, int n) {
@@ -478,7 +502,6 @@ void step(void) {
     if (g.act != A_SWIM && g.act != A_AIR && ABS_(g.x - px) + ABS_(g.z - pz) == 0 && g.act == A_STAND) g.spd = MIN_(g.spd, 300);
     bits(); camera(0);
 }
-#ifdef __3DS__
 // everything that floats or lies about gets off the ground it touches: also where that is steep, and near walls
 void clear_(void) {
     for (Obj *o = ob; o < ob + nob; o++) {
@@ -487,4 +510,3 @@ void clear_(void) {
         for (int i = 0; i < 8; i++) { int h = floor_at(o->x + mq(sn(i * 4096), r), y + U(.5), o->z + mq(cs(i * 4096), r), 0); if (h > NOFLOOR && y < h + rim) y = h + rim; } if (y > o->y) o->hy += y - o->y, o->y = y;
     }
 }
-#endif

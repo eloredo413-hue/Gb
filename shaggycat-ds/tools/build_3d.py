@@ -1,13 +1,14 @@
 """Makes 3d/gen for Shaggy Cat 3D: python3 tools/build_3d.py (after build_new.py, whose models and pictures it shares)"""
-import struct,re,sys,os,math
+import struct,re,sys,os,math,subprocess
 from kit import *
 from PIL import Image
 from lib2d import *
-import props,soft,softui,mats,courses
-import build_new as BN,scenery3d as S3
+import props,softui,courses
+import build_new as BN,artpack
+H3=os.path.join(H,'../../shaggycat-3ds/tools')
 O=Out(os.path.join(H,'../3d/gen')); NG=os.path.join(H,'../new/gen')
 TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22,gate=23)
-MEAN={}; PACKED=('cat','king')                                 # big ones: unpacked when needed. A flash card's loader gives up on a program of more than about 2.5 MB
+MEAN={}
 class R_: pass
 def one(i): w=courses.ALL[i](); b=w.pack(TY); r=R_(); r.mats=list(w.mats); r.name=w.name; r.gold=[(g[0],) for g in w.gold]; r.count=w.count; r.pic=w.map(MEAN,216,112); return r,b
 FLOORS=('floor','clothr')                                      # indoors the ground is boards and carpets seen from low down: one more step, and all of them sooner
@@ -17,39 +18,65 @@ def levels(c,m):
     c=np.asarray(c,float); s=np.stack([G(c[...,i],7,mode='wrap') for i in range(3)],-1); d=c-s; k=.85 if m in('win','winv','wins','door','books','toy','metal') else .34 if m in FLOORS else .62; c=np.clip(s+np.where(d<0,d*k,d*.85),0,255); o=[c]
     for _ in range(3 if m in FLOORS else 2): h,w=c.shape[:2]; a,b=2 if h>8 else 1,2 if w>8 else 1; c=c.reshape(h//a,a,w//b,b,3).mean((1,3)); f=c.mean((0,1)); o.append(f+(c-f)*((.9,.62,.4) if m in FLOORS else (.95,.85))[_])
     return o
+def glow(t):
+    """marks what lights up at night: panes, and lamps that are lit already"""
+    import zlib,lz; t=zlib.decompressobj(-15).decompress(t[4:]); n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').astype(int); r,g,b=q&31,q>>5&31,q>>10&31; on=((b>=r+2)&(b>14)&(g>11))|((r>27)&(g>21)&(b<21)&(r-b>8)); return lz.pack(t[:12]+(q|on.astype(int)<<15).astype('<u2').tobytes()+t[12+n*2:])
 def mist(c,h):
     c5=[min(31,int(v/8)) for v in c]; a=np.clip(np.round(31*(np.linspace(0,1,h)**1.25)),0,31).astype(np.uint8); import lz
     return lz.pack(struct.pack('<HHHHI',8,h,6,8,0)+struct.pack('<8H',*[c5[0]|c5[1]<<5|c5[2]<<10]*8)+np.repeat(a<<3,8).tobytes())
+#        what stands in each world, number by number. Small things and plants are pictures that turn to the lens, the rest are models
+WORLD=[('sofa','shelf','lamp','table','plant','tv','cattree','clock','aquarium'),('tree','bush','sunflower','fence','cottage','shroom','tulips','birdhouse3','log3'),(None,None,'antenna','acunit',None,'plant'),(None,'boat','barrel',None,'umbrella','bollard','palm'),('rack','lantern',None,None,'bottles','barrel'),('pine','snowman',None,'igloo','rock','lamppost')]      # None: built out of walls and roofs by courses.py
+FOES='mouse crow robo spider dog crab puffer frog bat'.split()
+def other(code,name,*src):
+    """work that needs a Python of its own, because it changes the kit"""
+    def f():
+        out=f'{BN.CK}/{name}_.pkl'; subprocess.run([sys.executable,*code,out],check=True,stdout=subprocess.DEVNULL); return pickle.load(open(out,'rb'))
+    return BN.cached(name,f,*src)
+def models3(): return other([H+'/low.py'],'low','low.py','../art','kit.py','props.py','foes.py','shaggy.py','scenery3d.py',*[H3+'/'+f for f in('hd.py','scene3.py','cast3.py','moves.py')])
+def mats3(): return other(['-c',f'import sys; sys.path[:0]=[{H3!r},{H!r}]; import pickle,mats3; pickle.dump(dict(mats3.make()),open(sys.argv[1],"wb"))'],'mats3',H3+'/mats3.py')
+def small3(a): a=np.asarray(a,float); h,w=a.shape[:2]; return a.reshape(h//4,4,w//4,4,3).mean((1,3))
+def pic4(a): return rgbtex(a[...,:3]*255,a[...,3]>.5,16)
+#        the land far away, once by day and once by night: how high the horizon lies in the picture, and the haze in which its foot is lost
+LAND={1:(176,'b8e8b0','2c4478'),2:(190,'c890b8','4b4895'),3:(168,'a4dcf4','28487c'),5:(188,'dcecfc','4c64a8')}
+def land(t):
+    y0,*hz=LAND[t]; o=[]
+    for n in(0,1):
+        q=artpack.pic(f'far{t}{n}'); up=y0-104; d=np.zeros_like(q); d[:256-up]=q[up:]; d[256-up:]=q[-1:] if q[-1,:,3].min()>.5 else d[256-up:]; c=np.array(rgb(hz[n])); y=np.arange(256)[:,None,None]; k=np.clip((y-(96 if t!=2 else 60))/(56. if t!=2 else 90.),0,1)**1.2; s=y>104; a=np.maximum(d[...,3:],s); d[...,:3]=np.where(d[...,3:]>.5,d[...,:3],c); d[...,:3]=d[...,:3]*(1-k)+c*k; d[...,3:]=a; o.append(d)
+    return artpack.layer(o[0],o[1],(0,32),1024)
 if __name__=='__main__':
     from multiprocessing import Pool
-    R=pickle.load(open(BN.CK+'/models.pkl','rb')); seen=set()
-    for (k,L,_,_),(ms,t) in zip(BN.GR,R):
-        if k.startswith('more') or k.startswith('scene') or k=='foes': continue
-        if k=='cat':                                                      # seen from behind most of the time: the black coat a little lighter, so its shape shows
-            n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').astype(int); c=np.stack([q&31,q>>5&31,q>>10&31],-1).astype(float); l=c.mean(-1,keepdims=True); w_=np.clip((13-l)/9,0,1); c=c*(1+.22*w_)+w_*np.array([1.7,1.7,2.0]); m_=c.mean(-1,keepdims=True); c=c+(m_-c)*.45*w_; c=np.clip(np.round(c),0,31).astype(int); t=t[:12]+(c[:,0]|c[:,1]<<5|c[:,2]<<10).astype('<u2').tobytes()+t[12+n*2:]
-        O.lz('T_'+k,t)
+    LOW,FL=models3(); ALLM={}; seen=set()
+    for k,ms,t,*_ in LOW:
+        O.lz('T_'+k,t); [(ALLM.__setitem__(n if n not in seen else n+'_'+k,b),seen.add(n)) for n,b,_ in ms]
         if k=='items': n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').copy(); q=(q&0x3e0)|(q>>10&31)|(q&31)<<10; O.lz('T_blue',t[:12]+q.astype('<u2').tobytes()+t[12+n*2:])
-        for n,b in ms: nn='M_'+n+('' if n not in seen else '_'+k); O.lz(nn,b) if n in PACKED else O.bin(nn,b,'u32'); seen.add(n)
-    SO,FL=BN.cached('scenery3d',S3.make,'scenery3d.py','kit.py','props.py','foes.py','sprites.py','raster.c'); FN=[f[0] for f in FL]
-    for k,ms,t,_ in SO: O.lz('T_'+k,t); [O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32') or seen.add(n) for n,b in ms]
-    for n,t,_,_ in FL: O.lz('F_'+n,t)
-    O.raw('static const u8 *const FLATT[]={'+','.join('F_'+n for n in FN)+'};\nstatic const short FLATS[][3]={'+','.join('{%d,%d,%d}'%tuple(round(v*512) for v in d) for _,_,d,_ in FL)+'};\nstatic const u8 FLATWH[][2]={'+','.join('{%d,%d}'%(w,h) for _,w,h in S3.FLAT)+'};')
-    P9=[list(w)+[None]*(9-len(w)) for w in S3.WORLD]; O.raw('static const u32 *const SCN[6][9]={'+','.join('{'+','.join('0' if n is None or n in FN else 'M_'+(n if n!='barrel' or i==3 else 'barrel_s4') for n in w)+'}' for i,w in enumerate(P9))+'};\nstatic const signed char SCF[6][9]={'+','.join('{'+','.join(str(FN.index(n)) if n in FN else '-1' for n in w)+'}' for w in P9)+'};')
-    O.raw('static const u8 *const T_scene[6]={'+','.join(f'T_s{i}' for i in range(6))+'};\nstatic const u32 *const M_foe[10]={0,M_mouse,M_crow,M_robo,M_spider,M_dog,M_crab,M_puffer,M_frog,M_bat};\nstatic const u8 *const T_foe[10]={0,T_f_mouse,T_f_crow,T_f_robo,T_f_spider,T_f_dog,T_f_crab,T_f_puffer,T_f_frog,T_f_bat};')
+    NM=list(ALLM); [O.lz('Z_'+n,ALLM[n]) for n in NM]; O.raw('static const u8 *const MZ[]={'+','.join('Z_'+n for n in NM)+'};\nstatic u32 *MD[sizeof MZ/sizeof *MZ];\n'+'\n'.join(f'#define M_{n} MD[{i}]\n#define I_{n} {i}' for i,n in enumerate(NM)))
+    FN=[f[0] for f in FL]; [O.lz('F_'+n,t) for n,t,_,_ in FL]
+    O.raw('static const u8 *const FLATT[]={'+','.join('F_'+n for n in FN)+'};\nstatic const short FLATS[][3]={'+','.join('{%d,%d,%d}'%tuple(round(v*512) for v in d) for _,_,d,_ in FL)+'};\nstatic const u8 FLATWH[][2]={'+','.join('{%d,%d}'%a.shape[1::-1] for _,_,_,a in FL)+f'}};\n#define FLATN {len(FN)}\n#define FLATFOE {FN.index("mouse")-1}')
+    P9=[list(w)+[None]*(9-len(w)) for w in WORLD]; MI=lambda n,i:NM.index(n if n!='barrel' or i==3 else 'barrel_s4'); O.raw('static const short SCN[6][9]={'+','.join('{'+','.join('-1' if n is None or n in FN else str(MI(n,i)) for n in w)+'}' for i,w in enumerate(P9))+'};\nstatic const signed char SCF[6][9]={'+','.join('{'+','.join(str(FN.index(n)) if n in FN else '-1' for n in w)+'}' for w in P9)+'};')
+    O.raw('static const u8 *const T_scene[6]={'+','.join(f'T_s{i}' for i in range(6))+'};\nstatic const u8 FOEI[10]={0,'+','.join(str(NM.index(n)) for n in FOES)+'};\nstatic const u8 *const T_foe[10]={0,'+','.join('T_f_'+n for n in FOES)+'};')
+    # how low the lowest point of the cat comes in each move, in 16 parts (1/128 of a block): the game lifts him by that much. And how high the middle of every enemy is, and half his height
+    import mdl; O.raw(mdl.lows(ALLM['cat'])); O.raw('static const short BODY[10][2]={{0},'+','.join('{%d,%d}'%mdl.body(ALLM[n]) for n in FOES)+'};')
+    # fish, turning: painted by the same hand as in the flat game
+    for n,c in(('fish',8),('gold',12)):
+        P=[artpack.pic(f'{n}{i}') for i in range(c)]; h,w=P[0].shape[:2]; A=np.zeros((32 if n=='gold' else 16,32,4)); X=[]
+        for q in P: a=A.copy(); y=(A.shape[0]-h)//2; x=(32-w)//2; a[y:y+h,x:x+w]=q; X.append(a)
+        X=np.concatenate(X); [O.bin(f'T_{n}{i}',pic4(q)) for i,q in enumerate(np.split(X,c))]
+        if n=='fish': [O.bin(f'T_blue{i}',pic4(np.concatenate([q[...,[2,1,0]]*[.75,1.1,1.1],q[...,3:]],-1).clip(0,1))) for i,q in enumerate(np.split(X,c))]
+        O.raw(f'static const u8 *const T_{n}s[]={{'+','.join(f'T_{n}{i}' for i in range(c))+'};')
+    for n,q,z in(('sun','orb10',64),('sunl','orb20',64),('moon','orb11',64)): a=artpack.pic(q); y,x=np.where(a[...,3]>.02); a=a[y.min():y.max()+1,x.min():x.max()+1]; O.bin('T_'+n,pic4(np.asarray(Image.fromarray(np.uint8(a*255)).resize((z,z),4),float)/255))
+    st=np.zeros((8,8,4)); [st.__setitem__(p_,(1,1,.9,1)) for p_ in((3,3),(3,4),(4,3),(4,4),(2,3),(5,4),(3,2),(4,5))]; O.bin('T_starp',pic4(st))
+    O.raw('static const u8 *const T_blues[]={'+','.join(f'T_blue{i}' for i in range(8))+'};')
     for n,t in(('T_fx','u8'),('FONTB','u8'),('ICOT','u8'),('ICOP','u16'),('BIGICO','u8'),('S_photo','u8')): O.bin(n,open(f'{NG}/{n}.bin','rb').read(),t)
     h=open(NG+'/data.h').read(); O.raw('\n'.join(re.findall(r'#define (?:FONTSTR|NICO) .*',h)))
-    FAR,NEAR,GRD=pickle.load(open(BN.CK+'/paint.pkl','rb')); M=BN.cached('mats',mats.make,'mats.py','soft.py'); T=dict(M)
-    for t in range(6):
-        for n,c in zip('fill lip top brick plank'.split(),GRD[t]): T[n+str(t)]=c
-    def small(c,a):
-        c=np.asarray(c,float); im=Image.fromarray(np.uint8(np.clip(c,0,255))).resize((128,128),1); al=np.asarray(Image.fromarray(np.uint8(np.asarray(a,bool)*255)).resize((128,128),1))>127; q=np.zeros((256,256,3)); m=np.zeros((256,256),bool); im=np.asarray(im,float); q[:128,:128]=q[:128,128:]=im; m[:128,:128]=m[:128,128:]=al; q[128:]=im[-1].mean(0); m[128:]=True; return q,m
-    T['mist']=np.zeros((64,8,3))+np.asarray(small(*FAR[2])[0],float)[200,0]      # clear above, thick below
+    T={k:small3(v) for k,v in mats3().items()}
+    T['mist']=np.zeros((64,8,3))+np.array(rgb(LAND[2][1]))*255      # clear above, thick below
     MEAN.update({m:np.asarray(v,float).reshape(-1,3).mean(0) for m,v in T.items()})
     with Pool(4) as p: A=p.map(one,range(len(courses.ALL)),1)
-    used=sorted({m for w,_ in A for m in w.mats}|{'water'}); [O.bin(f'{k}_{m}',rgbtex(c,None,16)) for m in used if m!='mist' for k,c in zip('XYZV',levels(T[m],m))]; [O.bin(f'{k}_mist',mist(T['mist'][0,0],h)) for k,h in(('X',64),('Y',32),('Z',16))]; O.raw(f'#define MISTMAT {used.index("mist")}'); [O.raw(f'static const u8 *const {k}_[]={{'+','.join(f'{k}_{m}' for m in used)+'};') for k in 'XYZ']; O.raw('static const u8 *const V_[]={'+','.join(f'V_{m}' if m in FLOORS else '0' for m in used)+'};'); O.raw('static const u16 MSIZE[]={'+','.join(str(np.asarray(T[m]).shape[1]|np.asarray(T[m]).shape[0]<<8) for m in used)+'};')
-    # pictures behind: only outdoors
-    for t in(1,2,3,5): f_=small(*FAR[t]); O.raw(f'#define HAZE{t} 0x'+''.join('%02x'%int(v) for v in f_[0][200,0])); O.bg(t,f_,(NEAR[t][0],np.zeros((256,256),bool)),soft.run(soft.SKY[t],192))
-    for n in('far','farm','near','nearm','farp','sky'): O.raw(f'static const {"u16" if n in("farp","sky") else "u8"} *const BG_{n}[6]={{0,B_{n}1,B_{n}2,B_{n}3,0,B_{n}5}};')
+    used=sorted({m for w,_ in A for m in w.mats}|{'water','goo'}); [O.bin(f'{k}_{m}',glow(rgbtex(c,None,16)) if m in('win','winv','wins') else rgbtex(c,None,16)) for m in used if m!='mist' for k,c in zip('XYZV',levels(T[m],m))]; [O.bin(f'{k}_mist',mist(T['mist'][0,0],h)) for k,h in(('X',64),('Y',32),('Z',16))]; O.raw(f'#define MISTMAT {used.index("mist")}'); [O.raw(f'static const u8 *const {k}_[]={{'+','.join(f'{k}_{m}' for m in used)+'};') for k in 'XYZ']; O.raw('static const u8 *const V_[]={'+','.join(f'V_{m}' if m in FLOORS else '0' for m in used)+'};'); O.raw('static const u16 MSIZE[]={'+','.join(str(np.asarray(T[m]).shape[1]|np.asarray(T[m]).shape[0]<<8) for m in used)+'};')
+    # the land and the sky behind: only outdoors, by day and by night
+    for (t,_),(a,m,d,n,_) in zip(LAND.items(),BN.cached('land3',lambda:[land(t) for t in LAND],'../art','artpack.py','build_3d.py')): O.lz(f'B_land{t}',a); O.lz(f'M_land{t}',m); O.bin(f'P_land{t}',np.concatenate([c15(d),c15(n)]).astype('<u2').tobytes(),'u16')
+    O.raw('static const Layer LAND[6]={'+','.join(f'{{B_land{t},M_land{t},P_land{t},1}}' if t in LAND else '{0}' for t in range(6))+'};\nstatic const u32 HAZE[2][6]={'+','.join('{'+','.join('0x'+LAND[t][1+n] if t in LAND else '0' for t in range(6))+'}' for n in(0,1))+'};')
+    SK=BN.SKYS; [O.bin(f'SKY{t}{n}',c15(BN.skyrun(SK[(t,n)])).astype('<u2').tobytes(),'u16') for t in LAND for n in(0,1)]; O.raw('static const u16 *const SKYS[6][2]={'+','.join('{'+','.join(f'SKY{t}{n}' if t in LAND else '0' for n in(0,1))+'}' for t in range(6))+'};')
     big=0; HD='static const struct { const u8 *d; const u8 *map; int ox, oz, k; u8 nmat, ngold; const u8 *mat; const char *name, *gold[6]; } COURSE[9]={'
     COL=[('58c0a0','2c8c80','f09820'),('78d050','309c40','2878e0'),('f8a050','d06030','d83840'),('50b4f8','1c70d0','e89830'),('a868d0','6c3ca4','e87830'),('88c0fc','4484dc','7050d0'),('7870c0','443c8c','389c68'),('b05870','702848','e0a020'),('58c0a0','2c8c80','f09820')]
     for i,(w,b) in enumerate(A):

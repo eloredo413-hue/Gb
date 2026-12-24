@@ -6,7 +6,7 @@ SUN=np.array([.42,.80,.43]); SUN=SUN/np.linalg.norm(SUN)
 SLIDE,HURT,CLIMB,NOGRAB,DEEP=1,2,4,8,16
 def nrm(v): v=np.asarray(v,float); return v/max(1e-9,np.linalg.norm(v))
 class World:
-    def __init__(s,name,theme,mats,water=None,low=-12,amb=('a8b4d8','fff4e0'),inside=False):
+    def __init__(s,name,theme,mats,water=None,low=-12,amb=('ccc6cc','fff2d4'),inside=False):
         s.name,s.theme,s.mats,s.water,s.low,s.inside=name,theme,list(mats),water,low,inside; s.R=[]; s.S=[]; s.cyl=[]; s.props=[]; s.obj=[]; s.gold=[]; s.dark=[]; s.start=(0,0,0); s.amb=C(amb[0])/255; s.sun=C(amb[1])/255; s.glow=[]
     def mat(s,m):
         if m not in s.mats: s.mats.append(m)
@@ -88,7 +88,7 @@ class World:
             if lip: s.quad([p(a,rl,yl),p(b,rl,yl),p(b,r1,y1),p(a,r1,y1)],lip,sfl,uv=[(i*e,16),(i*e+e,16),(i*e+e,0),(i*e,0)],ns=ns,k=k)
             if cap: s.quad([(cx,y1,cz),p(a,r1,y1),p(b,r1,y1)],top,fl,k=k)
             if bot: s.quad([(cx,y0,cz),p(b,r,y0),p(a,r,y0)],side,k=k*.7)
-    def gable(s,x0,z0,x1,z1,y,h,roof,wallm,axis='x',over=.5,fl=0):
+    def gable(s,x0,z0,x1,z1,y,h,roof,wallm,axis='x',over=.5,fl=0,trim=None,attic=None):
         """a pitched roof over a house, ridge along axis: a slab as thick as a plank, with an underside and boards along its edges. The walls end inside it, so nothing shows through and no gap is left"""
         if axis=='x': a0,a1,b0,b1=x0,x1,z0,z1; p=lambda a,y_,b:(a,y_,b)
         else: a0,a1,b0,b1=z0,z1,x0,x1; p=lambda a,y_,b:(b,y_,a)
@@ -96,8 +96,11 @@ class World:
         for b,sg in((b1,1),(b0,-1)):
             e=b+sg*over; l,r=(a0-over,a1+over)[::sg]
             f([p(l,y-q+up,e),p(r,y-q+up,e),p(r,y+h+up,bm),p(l,y+h+up,bm)],roof,fl); f([p(r,y-q-dn,e),p(l,y-q-dn,e),p(l,y+h-dn,bm),p(r,y+h-dn,bm)],wallm,solid=False,k=.62)
-            f([p(l,y-q-dn,e),p(r,y-q-dn,e),p(r,y-q+up,e),p(l,y-q+up,e)],wallm,solid=False,k=1.05)
-            for a,o in((l,1),(r,-1)): f([p(a,y+h-dn,bm),p(a,y-q-dn,e),p(a,y-q+up,e),p(a,y+h+up,bm)][::o],wallm,solid=False,k=1.)
+            f([p(l,y-q-dn,e),p(r,y-q-dn,e),p(r,y-q+up,e),p(l,y-q+up,e)],trim or wallm,solid=False,k=1.05)
+            for a,o in((l,1),(r,-1)): f([p(a,y+h-dn,bm),p(a,y-q-dn,e),p(a,y-q+up,e),p(a,y+h+up,bm)][::o],trim or wallm,solid=False,k=1.)
+        if attic:                                                        # a little window under the ridge
+            w=min(.95,h*.3); c=y+h*.36; U=[(12,57),(52,57),(52,8),(12,8)]
+            for a,o in((a1+.05,1),(a0-.05,-1)): P=[p(a,c-w,bm+w*o),p(a,c-w,bm-w*o),p(a,c+w*1.2,bm-w*o),p(a,c+w*1.2,bm+w*o)]; f(P,attic,solid=False,uv=U if axis=='x' else U[::-1],col=np.ones(3)*.97)
         y-=.12; f([p(a1,y,b1),p(a1,y,b0),p(a1,y+h,bm)],wallm); f([p(a0,y,b0),p(a0,y,b1),p(a0,y+h,bm)],wallm)
     def terrain(s,f,x0,z0,x1,z1,st,mat,steep='fill1',fl=None,cut=.62):
         """a landscape: f(x,z) -> height (nan: hole); mat: name or f(x,z,y)"""
@@ -149,6 +152,7 @@ class World:
         """makes a piece of scenery solid without drawing anything: a number: a thin post; (-r,h): round; (w,h,d): a box. what is not in the list (bushes) can be walked through"""
         q=s.HARD.get(s.theme,{}).get(m)
         if not q: return
+        if s.theme==5 and m==3: s.prism([(x+(a*np.cos(np.radians(yaw))+b*np.sin(np.radians(yaw)))*k,z+(-a*np.sin(np.radians(yaw))+b*np.cos(np.radians(yaw)))*k) for a,b in((-.62,.9),(.62,.9),(.62,1.62),(-.62,1.62))],y-.6,y+.95*k)      # the igloo's doorway sticks out: nobody walks through that
         if not isinstance(q,tuple): s.cyl.append((x,z,q*k,y-.5,y+2.*k,0)); return
         if q[0]<0: r,h=-q[0]*k,q[1]*k; P=[(x+np.sin(i*pi_/4)*r,z+np.cos(i*pi_/4)*r) for i in range(8)]
         else: w,h,d=q[0]*k,q[1]*k,q[2]*k; a=np.radians(yaw); c,n=np.cos(a),np.sin(a); P=[(x+u*c+v*n,z-u*n+v*c) for u,v in((-w,d),(w,d),(w,-d),(-w,-d))]
@@ -261,7 +265,7 @@ class World:
         assert len(gl)<65536 and len(vl)<65536
         # pictures, 16 x 16 blocks to a piece; every shadow is a piece of its own
         s.clean(); ch={}
-        for m,P,U,c in s.R: q=np.mean(P,0); ch.setdefault((int(q[0]//CH),int(q[2]//CH),-1),{}).setdefault(m,[]).append((P,U,c))
+        for m,P,U,c in s.R: q=np.mean(P,0); ch.setdefault((int(q[0]//CH),int(q[2]//CH),-1-(int((q[1]+60)//s.tall) if getattr(s,'tall',0) and q[2]<-44 else 0)),{}).setdefault(m,[]).append((P,U,c))
         for di,(x,y,z,rx,rz,yaw,flat) in enumerate(s.dark): a_=np.radians(yaw); ca,sa=np.cos(a_),np.sin(a_); ch.setdefault((int(x//CH),int(z//CH),di),{}).setdefault(255,[]).extend((q,[(24+((p[0]-x)*ca-(p[2]-z)*sa)/rx*7.9*flat,24+((p[0]-x)*sa+(p[2]-z)*ca)/rz*7.9) for p in q],[np.zeros(3)]*len(q)) for q in s.drape(x,y,z,rx,rz,yaw))
         ch={k:q for k,q in((k,{m:L for m,L in ms.items() if L}) for k,ms in ch.items()) if q}; body=b''; head=[]; total=0
         for key,ms in sorted(ch.items()):

@@ -34,7 +34,7 @@ typedef struct {
     int cy, cp, dist, ex, ey, ez, tx, ty, tz, cman, cbehind;              // camera: heading from the cat to the lens, tilt, distance
     int fish, blue, nblue, timer, timed, won, wong, msg, msgt, enter, shake, tick, shown, under;
     int cv, want, idle, hopx, hopy, hopz;                                  // speed of the turning camera, its leash; hanging about on a wall; the box he hops into
-    int khp, kst, ktm, kobj, dizzy;                                       // the Rat King
+    int khp, kst, ktm, kobj, dizzy, kx, kz;                                       // the Rat King
     int lean; unsigned seed;
 } Game;
 extern Game g; extern Obj ob[NO]; extern Bit bit[NB]; extern Bx bx[32]; extern int nob, nbx; extern const Course *W; extern uint32_t keys, KD_; extern int lives, need[8], golds_, crs; extern uint8_t goldbits[8];

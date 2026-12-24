@@ -148,10 +148,50 @@ def moves(m,ds):
         (.64,{**lie,'p':(0,-.290,0),'r':(4,0,84),'head':(4,4,0),'fl':(.02,.03,.10,40)}),(.80,lie),(1,{**lie,'fl':(.0,.0,.09,50),'hl':(.0,.0,-.08,50)})],0),False)
     def skid(t): b=S(t); c=C(t); return dict(p=(0,-.150+.006*b,-.10),r=(-20+1.2*b,0,1.2*c),hip=(-10,0,1.5*b),chest=(8+1*c,0,-1.5*b),head=(1.5*b-3,0,2*c),fl=(.05,.035+.006*b,.23,-30),fr=(.05,.035-.006*b,.16,-30),hl=(.05,.012+.006*c,.24,-20),hr=(.05,.012-.006*c,.17,-20),eL=(18+5*b,0,8),eR=(18+5*c,0,-8),tail=[(30,8*b,0),(20+5*b,14*S(t,-.12),0),(14+8*S(t,-.1),18*S(t,-.24),0),(6+10*S(t,-.2),22*S(t,-.36),0)])
     make(m,'skid',8,skid)
-    # against a wall: belly to it, claws in, sliding: paws give one after another, the hind legs tread for a hold
+    # ---- on walls, trunks and ledges. The rules keep him .42 of a block from the wall: that is WZ here, and every sole lies exactly in that plane, so he neither hangs in the air nor goes through
+    WZ=.42*4096/2700; FZ=WZ-.10-.262; HZ=WZ-.10+.358; LY=1.05*4096/2700; RZ=WZ-.235+.05                        # how far forward front and hind paws go to touch it; how high the ledge is that he hangs from; how close his belly comes
+    tl=lambda b,k=1.:[(36,8*b*k,0),(22,12*b*k,0),(12,16*b*k,0),(-8,20*b*k,0)]
+    def upright(y,**k): return {**dict(p=(0,y-.56,RZ),r=(-82,0,0),hip=(-4,0,0),chest=(2,0,0),L=0,head=(26,0,0),G=1,eL=(-16,0,-6),eR=(-16,0,6)),**k}
+    def paw(t,on,hi,lo):      # up a wall: the claws hold while the body goes past, then the paw lets go and reaches up
+        t%=1
+        if t<on: return hi+(lo-hi)*t/on,0
+        q=(t-on)/(1-on); return lo+(hi-lo)*(q*q*(3-2*q)),.10*sin(pi*q)
+    def grip(t):
+        Y=.80; d={}; b=S(t,.05)
+        for k,ph in(('fl',0),('hr',.06),('fr',.5),('hl',.56)): h=Y+(.28 if k[0]=='f' else -.24); u,a=paw(t+ph,.54,h+(.35 if k[0]=='f' else .06),h+(-.11 if k[0]=='f' else -.37)); d[k]=(.035 if k[0]=='f' else .05,u-.10,(FZ if k[0]=='f' else HZ)-a,-88+a*160)
+        return upright(Y+.015*C(2*t),r=(-82,0,5*b),hip=(-4,0,-7*b),chest=(2,0,6*b),head=(26+2*C(2*t),0,-5*b),tail=tl(S(t,-.1)),**d)
+    make(m,'grip',12,grip)
+    def across(x0,w,t,on):      # sideways, towards -x
+        t%=1
+        if t<on: return x0-w+2*w*t/on,0
+        q=(t-on)/(1-on); return x0+w-2*w*(q*q*(3-2*q)),.09*sin(pi*q)
+    def side(t):
+        Y=.80; d={}; b=S(t)
+        for k,ph in(('fr',0),('hr',.12),('fl',.5),('hl',.62)): x=1 if k[1]=='l' else -1; u,a=across(0,.105,t+ph,.56); d[k]=(.05+x*u,Y+(.28+.20 if k[0]=='f' else -.24-.16)-.10,(FZ if k[0]=='f' else HZ)-a,-88+a*160)
+        return upright(Y+.012*C(2*t),r=(-82,0,3*b),hip=(-4,0,-4*b),chest=(2,0,3*b),head=(24,0,8),tail=tl(S(t,-.1),1.4),**d)
+    make(m,'side',9,side)
+    # sliding down a wall he has jumped at: claws out, paws slip and catch again, hind legs tread for a hold
     def wall(t):
-        q=about(-74,(0,.10,.10)); b=S(t); c=C(t); slip=lambda p:.045*(((t+p)%1)-.5)*(1-smooth(.80,1,(t+p)%1)*2); return dict(p=(q[0]+.006*b,q[1]+.008*c,q[2]),r=(-74+1.5*c,0,2.5*b),hip=(4,0,-3*b),chest=(-6,0,2*b),head=(-8+2*c,10*S(t,.1),-2*b),L=.55,G=1,fl=(.09,.70-slip(0),-.35,-88),fr=(.09,.76-slip(.5),-.35,-88),hl=(.07,-.12-.04*b,.25-.02*max(0,c),-80),hr=(.07,-.06+.04*b,.25-.02*max(0,-c),-80),eL=(-20,0,-8),eR=(-20,0,8),tail=[(36,8*b,0),(22+4*c,14*S(t,-.1),0),(12,20*S(t,-.2),0),(-8,26*S(t,-.3),0)])
+        Y=.80; b=S(t); c=C(t); sl=lambda p:(lambda q:.075*(q/.8 if q<.8 else 1-smooth(.8,1,q)))((t+p)%1)
+        return upright(Y+.01*c,r=(-80+1.5*c,0,2.5*b),hip=(-2,0,-4*b),head=(20+2*c,10*S(t,.1),-2*b),fl=(.09,Y+.28+.24+sl(0)-.10,FZ,-88),fr=(.09,Y+.28+.29+sl(.5)-.10,FZ,-88),hl=(.09,Y-.24-.20+.05*b-.10,HZ-.03*max(0,c),-84),hr=(.09,Y-.24-.13-.05*b-.10,HZ-.03*max(0,-c),-84),eL=(-24,0,-10),eR=(-24,0,10),tail=[(36,8*b,0),(22+4*c,14*S(t,-.1),0),(12,20*S(t,-.2),0),(-8,26*S(t,-.3),0)])
     make(m,'wall',14,wall)
+    # hanging from a ledge: soles on top of it, belly to the wall, the hind legs feel for a hold one after the other
+    def hang(t): b=S(t); c=C(t); Y=LY-.47; k=lambda p:max(0,S(t,p))**2; return upright(Y+.012*S(2*t),r=(-84,0,1.5*b),hip=(4,0,-3*b),head=(34+2*c,9*b,0),fl=(.0,LY,FZ+.20,0),fr=(.0,LY,FZ+.20,0),hl=(.02,Y-.24-.34+.10*k(0)-.10,HZ-.04*k(0),-66),hr=(.02,Y-.24-.34+.10*k(.5)-.10,HZ-.04*k(.5),-66),eL=(-10,0,-4),eR=(-10,0,4),tail=tl(S(t,-.1),1.8))
+    make(m,'hang',32,hang)
+    def shuffle(t):      # hand over hand along the ledge, the body swinging after
+        d={}; b=S(t); Y=LY-.47
+        for k,ph in(('fr',0),('fl',.5)): x=1 if k[1]=='l' else -1; u,a=across(0,.085,t+ph,.58); d[k]=(.02+x*u,LY+a*.8,FZ+.20-a*.3,-a*200)
+        return upright(Y+.02*C(2*t),r=(-84,0,5*b),hip=(4,0,-9*S(t,-.06)),head=(32,0,6),hl=(.03,Y-.24-.32+.05*b-.10,HZ-.02,-66),hr=(.03,Y-.24-.32-.05*b-.10,HZ-.02,-66),tail=tl(S(t,-.15),2.),**d)
+    make(m,'shuffle',10,shuffle)
+    # up over the edge. The rules lift him in seven ticks and carry him .95 of a block forward in the next five: his front paws stay where they are on the ledge meanwhile, the hind ones run up the wall and hop onto it
+    def climb(t):
+        k=t*11; s=min(1,(k+1)/7); q=np.clip((k-6)/5,0,1); L_=LY*(1-s); e=smooth(0,1,s); X=.95*4096/2700*q; w=smooth(.35,.95,s); n=smooth(0,.9,q)
+        hy=(LY-.47-.24-.34)*(1-s)+(-.30)*s; f=smooth(.38,1,q); g1=smooth(.05,.62,q); g2=smooth(.25,.82,q)
+        fr=lambda o:(.02,L_+.10*sin(pi*smooth(.38+o,1,q)),(FZ+.20-X)*(1-smooth(.38+o,1,q)),12*sin(pi*smooth(.38+o,1,q)))
+        hd=lambda g,o:(.03,(hy+o*(1-s)+.12*max(0,sin(pi*min(1,2*s+o*3)))-.10*0)*(1-g)+.16*sin(pi*g),(HZ-X)*(1-g),-70*(1-w)*(1-g)-30*w*(1-g)+20*sin(pi*g))
+        y=(LY-.47)*(1-s)+.50*s; y=y+.12*sin(pi*s)*0-.05*sin(pi*n)
+        return dict(p=(0,y-.56+.035*n,RZ*(1-w)+.16*w*(1-n)),r=(-84+52*w+32*n,0,3*sin(pi*s)),hip=(4-22*w*(1-n),0,0),chest=(2+10*w*(1-n),0,0),head=(4,0,0),L=w,G=1,fl=fr(0),fr=fr(.08),hl=hd(g1,.08),hr=hd(g2,0),eL=(-20*(1-n),0,0),eR=(-20*(1-n),0,0),tail=[(36-30*w,0,0),(22-14*w,8*sin(pi*s),0),(12,0,0),(-4,0,0)])
+    make(m,'climb',12,climb,False)
     # flat on the ground with his behind in the air, winding himself up for the leap
     def crouch(t): b=S(2*t); c=C(2*t); w=.35+.65*smooth(.0,.25,t)*(1-smooth(.85,1,t)); tr=lambda p:.020*max(0,sin(2*pi*(2*t+p)))*w; return dict(p=(.026*b*w,-.185+.004*c,.0),r=(7,0,0),hip=(6,4*b*w,-7*b*w),chest=(-3,-2*b*w,4*b*w),head=(6,-1.5*b*w,1.5*b*w),fl=(.03,0,.13,-4),fr=(.03,0,.09,-4),hl=(.03,tr(0),.10,8),hr=(.03,tr(.5),.07,8),eL=(-12,0,6),eR=(-12,0,-6),tail=[(-16,8*b*w,0),(-20,10*S(2*t,-.15),0),(2,18*S(2*t,-.3),0),(22,30*S(2*t,-.45),0)])
     make(m,'crouch',24,crouch)
@@ -182,7 +222,7 @@ def moves(m,ds):
     ds=[(n,k,clawfix(g) if n in('claw','claw2') else g,lp) for n,k,g,lp in ds]; done={a[0] for a in m.anims}
     for n,k,g,lp in ds:
         if n not in done: old(m,n,k,g,lp)
-    o=[q[0] for q in ds]; m.anims.sort(key=lambda a:o.index(a[0])); assert [a[0] for a in m.anims]==o
+    o=[q[0] for q in ds]+['side','shuffle']; m.anims.sort(key=lambda a:o.index(a[0])); assert [a[0] for a in m.anims]==o
 # ------------------------------------------------------------------ the Rat King
 def keyed(K):
     """[(t, {joint: (rx, ry, rz) or (rx, ry, rz, x, y, z)})] -> a move in the DS version's way"""

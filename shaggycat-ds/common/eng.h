@@ -48,7 +48,8 @@ int a_done(const Actor *a); void a_reset(Actor *a, int n); extern int a_grown;
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o);          // where a point of a bone is
 void e_list(const u32 *p, int words);
 void e_world(const Mtx *w);                              // set the matrix for lists of our own
-extern int e_half; void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id);       // facing the camera; dots of the bound texture
+void e_tint(int k);                                      // 0 day ... 32 night
+extern int e_half, e_inset; void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int alpha, int id);       // facing the camera; dots of the bound texture
 void e_vtx(int x, int y, int z);
 int e_seen(V3 p, int r);                                 // sphere against the picture; returns depth or 0
 void e_end(void);
