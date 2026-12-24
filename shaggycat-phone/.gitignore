@@ -5,3 +5,4 @@ new/assets/
 *.sav
 __pycache__/
 roms/*.idsig
+*.keystore

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@ID@" android:versionCode="@V@" android:versionName="@V@.0" android:installLocation="auto">
-  <uses-sdk android:minSdkVersion="@MIN@" android:targetSdkVersion="30"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@ID@" android:versionCode="@V@" android:versionName="1.@V@" android:installLocation="auto">
+  <uses-sdk android:minSdkVersion="@MIN@" android:targetSdkVersion="35"/>
   <uses-feature android:glEsVersion="@GL@" android:required="true"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
-  <application android:label="@NAME@" android:icon="@drawable/icon" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:hardwareAccelerated="false" android:allowBackup="true">
+  <application android:label="@NAME@" android:icon="@drawable/icon" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:hardwareAccelerated="false" android:allowBackup="true" android:largeHeap="true" android:isGame="true" android:resizeableActivity="true" android:appCategory="game">
     <meta-data android:name="android.max_aspect" android:value="2.6"/>
     <activity android:name="shaggy.cat.Game" android:exported="true" android:launchMode="singleTask" android:screenOrientation="sensorLandscape" android:configChanges="orientation|keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|uiMode|layoutDirection|fontScale|locale|mcc|mnc">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
