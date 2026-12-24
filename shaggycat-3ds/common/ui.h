@@ -17,5 +17,6 @@ void hud_begin(void); void hud_icon(int n, int x, int y); void hud_text(int x, i
 void hud_at(int k);                                                   // 0: the left edge, 1: the middle, 2: the right edge of the wide screen
 void hud_pic(int tex, int x, int y, int w, int h);
 void sub_icon(int n, int x, int y);
+extern int ui_wait;                                                   // 1: a fade leaves the lower screen alone, for words while something loads
 void fade(int v);                                                     // -16 black .. 0 .. 16 white
 void save_init(const char *file); int sv_load(void *p, int n); void sv_save(const void *p, int n);

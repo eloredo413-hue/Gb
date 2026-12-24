@@ -32,7 +32,7 @@ static const u32 FOG[6] = { 0xf0d8b0, 0xc4e4f4, 0xf0b4b4, 0xcceafa, 0x141028, 0x
 static const u32 KEY_[6] = { 0xfff0d8, 0xfff4e0, 0xffdcb8, 0xfff8e8, 0xe0e4ff, 0xfff8f0 }, AMB[6] = { 0x707068, 0x6c7480, 0x74707c, 0x707884, 0x5c5c78, 0x788090 };
 static const u8 TUNE[9] = { M_HUB, M_GARDEN, M_HOUSE, M_HARBOR, M_ROOF, M_SNOW, M_CELLAR, M_BOSS, M_HOUSE };
 static int cheat, g_n = -1; static void enter_(int n) {
-    char b[32]; g_n = n; e_texreset(mark0); drop(); linearFree(gm); linearFree(wm_); free(cdata); free(lm); wm_ = 0;
+    char b[32]; g_n = n; hud_begin(); hud_end(); ui_panel("title.tx"); ui_center(128, 86, n && n != 8 ? COURSE[n].name : "ONE MOMENT", 2 - (n && n != 8 && ui_width(COURSE[n].name, 2) > 230), 0); ui_wait = 1; fade(-16); e_vsync(1); ui_wait = 0; e_texreset(mark0); drop(); linearFree(gm); linearFree(wm_); free(cdata); free(lm); wm_ = 0;
     #define NAME(...) (snprintf(b, sizeof b, __VA_ARGS__), b)
     cdata = e_file(NAME("c%d.bin", n), 0, 0); gm = e_file(NAME("g%d.bin", n), 0, 1); wm_ = e_file(NAME("w%d.bin", n), 0, 1); lm = e_file(NAME("h%d.bin", n), 0, 0);
     course(cdata, n); memcpy(need, NEED, sizeof need); if (cheat) memset(need, 0, sizeof need); golds_ = count_(); const u8 *q = (const u8 *)(W + 1); CYL = (void *)(q + W->off[6]); PR = (void *)(q + W->off[7]);

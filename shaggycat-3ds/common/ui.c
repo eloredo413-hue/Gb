@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <sys/stat.h>
 typedef struct { s16 x, y, w, h; u8 kind, size; u32 col; char s[60]; } Op; enum { O_PANEL, O_RECT, O_CARD, O_TEXT, O_INK, O_ICON };
-static Op op[2][90]; static int nop[2], cur, tfont, ticon, tpanel, fadev, side; typedef struct { s16 x, y, n; u8 lo, pal, kind, tex, side; s16 w, h; char s[40]; } Hud; static Hud hud[90]; static int nhud;
+static Op op[2][90]; static int nop[2], cur, tfont, ticon, tpanel, fadev, side; int ui_wait; typedef struct { s16 x, y, n; u8 lo, pal, kind, tex, side; s16 w, h; char s[40]; } Hud; static Hud hud[90]; static int nhud;
 static u8 gi[128];
 void ui_init(void) { tfont = e_tex("font.tx", 0); ticon = e_tex("icons.tx", 0); tpanel = e_texnew(8, 8); for (int i = 0; FONTSTR[i]; i++) gi[(int)FONTSTR[i]] = i + 1; }
 static u32 rgba(u32 c, int a) { return (c >> 16 & 255) | (c & 0xff00) | (c & 255) << 16 | (u32)a << 24; }
@@ -50,7 +50,7 @@ void fade(int v) { fadev = v; }
 void u_flush(void) {
     static const u32 P[4] = { 0xffffff, 0xffd848, 0xff7070, 0x98f078 }; e_2d(1); for (int i = 0; i < nop[cur]; i++) drawop(&op[cur][i]); for (int i = 0; i < nhud; i++) if (hud[i].lo) icon(hud[i].n, hud[i].x - 1, hud[i].y - 1, 18, 0xffffffff);
     e_2d(0); for (int i = 0; i < nhud; i++) { Hud *h = hud + i; if (h->lo) continue; float x = h->x + h->side * 32; if (h->kind == 1) letters(x, h->y, h->s, 1, rgba(P[h->pal], 255), 1); else if (h->kind == 2) e_flat(x, h->y, h->w, h->h, 0, 1, 1, 0, h->tex, 0xffffffff); else icon(h->n, x - 1, h->y - 1, 18, 0xffffffff); }
-    if (fadev) { u32 c = (fadev > 0 ? 0xffffff : 0) | (u32)MIN(255, ABS(fadev) * 16) << 24; for (int s = 0; s < 2; s++) e_2d(s), e_flat(0, 0, 320, 192, 0, 0, 0, 0, -1, c); }
+    if (fadev) { u32 c = (fadev > 0 ? 0xffffff : 0) | (u32)MIN(255, ABS(fadev) * 16) << 24; for (int s = 0; s < 2 - ui_wait; s++) e_2d(s), e_flat(0, 0, 320, 192, 0, 0, 0, 0, -1, c); }
 }
 // ------------------------------------------------------------------ saves
 static char fname[64]; void save_init(const char *f) { mkdir("sdmc:/3ds", 0777); snprintf(fname, sizeof fname, "sdmc:/3ds%s", f); }
