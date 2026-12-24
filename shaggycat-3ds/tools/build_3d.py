@@ -47,7 +47,7 @@ def model_(n):
     else: col=None; T=None
     return b,np.uint8(np.clip(p,0,255)),s,m.levels,(T,col)
 def model(n):
-    b,p,s,polys,sh=cached('m_'+n,key3(n) if n in parts()[0] else stamp(*[q for q in TOOLS if not q.endswith('scene3.py')]),model_,n); assets.write(R+n+'.mdl',b); a=(p[...,3]<255).any(); mip=3 if n in CAST else 4; z=assets.tex(R+n+'.tx',p if a else p[...,:3],*s,most=mip)
+    b,p,s,polys,sh=cached('m_'+n,key3(n) if n in parts()[0] else stamp(*[q for q in TOOLS if not q.endswith('scene3.py')]),model_,n); assets.write(R+n+'.mdl',b); a=(p[...,3]<255).any(); mip=3 if n in CAST else 4; z=assets.tex(R+n+'.tx',p if a else p[...,:3],*s,most=mip,fmt='rgb8' if n=='cat' else None)      # his coat is not packed: packing leaves small squares in it
     if n=='fish': q=p.copy(); q[...,:3]=q[...,[2,1,0]]; assets.tex(R+'fishb.tx',q if a else q[...,:3],*s,most=mip)
     return n,polys,len(b),z,s,sh,a
 def lows(n):
@@ -58,8 +58,22 @@ def lows(n):
     return 'enum { NLOW='+str(na)+' }; static const signed char LOW[NLOW][17]={'+','.join('{'+','.join(map(str,r))+'}' for r in o)+'};'
 def mist(): c=panel3.C('efb4b2'); a=np.linspace(0,1,256)**1.25; return np.concatenate([np.ones((256,64,3))*c,np.repeat((a*255)[:,None,None],64,1)],-1)
 def place(P,x,y,z,yaw,s): return P*s@rot(0,yaw,0).T+[x,y,z]
+HANG=('biglamp','lantern','bigclock','boat')
+def settle(w,shape):
+    """everything stands on the ground with its whole foot: on a slope it goes in until the lowest side touches too"""
+    F=np.array([[t[0],t[k],t[k+1]] for t,n,fl,m in w.S if n[1]>.25 for k in range(1,len(t)-1)],float); a,b,c=F[:,0],F[:,1],F[:,2]; D=(b[:,0]-a[:,0])*(c[:,2]-a[:,2])-(b[:,2]-a[:,2])*(c[:,0]-a[:,0]); out=[]
+    def ground(x,z,y):
+        with np.errstate(all='ignore'): u=((x-a[:,0])*(c[:,2]-a[:,2])-(z-a[:,2])*(c[:,0]-a[:,0]))/D; v=((z-a[:,2])*(b[:,0]-a[:,0])-(x-a[:,0])*(b[:,2]-a[:,2]))/D
+        k=(u>-1e-3)&(v>-1e-3)&(u+v<1.001); h=(a[:,1]+u*(b[:,1]-a[:,1])+v*(c[:,1]-a[:,1]))[k]; h=h[h<y+.6]; return h.max() if len(h) else -99
+    for q in w.props:
+        m,x,y,z,yaw,s,big=q; n=WORLD[w.theme][m] if m<100 else None
+        if n and n not in HANG:
+            P=shape(n).reshape(-1,3); P=P[P[:,1]<P[:,1].min()+.06/max(s,1)]; P=np.unique(np.round(place(P,x,y,z,yaw,s),2),axis=0); P=P[::max(1,len(P)//40)]; g=np.array([p[1]-ground(p[0],p[2],p[1]) for p in P]); d=g[g<.75]
+            if len(d): y-=max(d.max() if d.max()-d.min()>.02 and w.theme in(1,3,5) else d.min(),0)
+        out.append((m,x,float(y),z,yaw,s,big))
+    w.props=out
 def course(i):
-    t0=time.time(); w=courses.ALL[i](); w.clean(); T=[];C=[]
+    t0=time.time(); w=courses.ALL[i](); w.clean(); settle(w,lambda n:SHAPE[n][0]); T=[];C=[]
     size=lambda m:SIZE.get(m,(64,64)); G=[(m,Q,n) for m,Q,n in w.F if w.mats[m]!='mist']; gt=[];gm=[];gu=[]
     for m,Q,n in G:
         for a,b,c in world3.tri(Q): gt.append(Q[[a,b,c],:3]); gm.append(m); gu.append(Q[[a,b,c],3:5])

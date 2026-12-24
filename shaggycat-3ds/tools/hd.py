@@ -26,7 +26,7 @@ def inorder(f,n):
 def finer(a,k): a=np.asarray(a,float); return np.concatenate([np.linspace(p,q,k,endpoint=False) for p,q in zip(a[:-1],a[1:])]+[a[-1:]])
 K0=kit.Model
 class Hd(K0):
-    sub=None; tiny=.46; thin=0
+    sub=None; tiny=.46; thin=0; ss=2
     def surf(s,f,nu,nv,paint,tex=(32,32),bones=None,sym=True,twin=False,rows=None,cols=None,hard=False,wrap=True,flip=False,lift=0,share=None,key=False,fine=None):
         k=1 if hard else fine or s.sub or SUB; us=np.linspace(0,1,nu+1) if cols is None else np.array(cols,float); vs=np.linspace(0,1,nv+1) if rows is None else np.array(rows,float); nv=len(vs)-1; U,W=np.meshgrid(finer(us,k),finer(vs,k)); P=f(U,W); small=0 if hard or fine or k<2 else np.ptp(P.reshape(-1,3),axis=0).max()
         if small and (small<s.tiny or s.thin and nu>=14) and nu>=6: k=1; U,W=np.meshgrid(us,vs); P=f(U,W)      # fingers, teeth and studs are fine enough as they are
@@ -34,7 +34,7 @@ class Hd(K0):
         if share is None:
             x0,y0=s.at.place(w,h)
             if not s.at.dry:
-                SS=2; tu=np.clip(((np.arange(w*SS)+.5)/SS-gx)/(w-2*gx),0,1); tv=np.clip(((np.arange(h*SS)+.5)/SS-gy)/(h-2*gy),0,1); lo,hi=us[0],us[-1]; uu=(tu*.5 if sym else lo+(hi-lo)*tu); vv=vs[0]+(vs[-1]-vs[0])*(1-tv); A,B=np.meshgrid(uu,vv); Q=f(A,B); e=2e-3
+                SS=s.ss; tu=np.clip(((np.arange(w*SS)+.5)/SS-gx)/(w-2*gx),0,1); tv=np.clip(((np.arange(h*SS)+.5)/SS-gy)/(h-2*gy),0,1); lo,hi=us[0],us[-1]; uu=(tu*.5 if sym else lo+(hi-lo)*tu); vv=vs[0]+(vs[-1]-vs[0])*(1-tv); A,B=np.meshgrid(uu,vv); Q=f(A,B); e=2e-3
                 va,vb=np.clip(B-e,0,1),np.clip(B+e,0,1); N=norm(np.cross(f(A+e,B)-f(A-e,B),f(A,vb)-f(A,va))); N=-N if flip else N
                 c=np.asarray(paint(Q,N,A,B),float); c=np.broadcast_to(c,Q.shape[:2]+(c.shape[-1],)) if c.ndim<3 else c; c=np.concatenate([c,np.ones(c.shape[:2]+(1,))],-1) if c.shape[-1]==3 else c
                 a=c[...,3:]; q=(c[...,:3]*a).reshape(h,SS,w,SS,3).mean((1,3)); a=a.reshape(h,SS,w,SS,1).mean((1,3)); q=kit.soften(q/np.maximum(a,1e-6),a[...,0]>=.5)*a; s.at.img[y0:y0+h,x0:x0+w]=np.concatenate([q/np.maximum(a,1e-6),a>=.5],-1)
@@ -135,3 +135,15 @@ def strokes(A,B,nu,nv,th=.7,s=0,ln=.75):
         a=A*nu*1.7+k*.5; cu=np.floor(a); x=(a-cu)*2-1; h=kit.hash2(cu,0*cu,s+7+k*31); cv=B*nv*.9+h*9; row=np.floor(cv); t=(cv-row)/max(ln,.2); q=kit.hash2(cu,row,s+k*31); x=x-.45*np.sin(t*2.6+q*6.3)*t; o|=(q>th)&(t<1)&(np.abs(x)<.62*np.clip(np.sin(np.pi*np.clip(t,0,1)**.7),0,1)**.8)
     return o
 shaggy.strokes=strokes
+def soft(A,B,nu,nv,th=.7,s=0,ln=.75):
+    """the same strands with soft edges, 0..1: no steps to be seen from near by"""
+    A,B=np.broadcast_arrays(np.asarray(A,float),np.asarray(B,float)); o=np.zeros(A.shape); th=1-(1-th)*1.25
+    for k in range(2):
+        a=A*nu*1.7+k*.5; cu=np.floor(a); x=(a-cu)*2-1; h=kit.hash2(cu,0*cu,s+7+k*31); cv=B*nv*.9+h*9; row=np.floor(cv); t=(cv-row)/max(ln,.2); q=kit.hash2(cu,row,s+k*31); x=x-.45*np.sin(t*2.6+q*6.3)*t; w=.80*np.clip(np.sin(np.pi*np.clip(t,0,1)**.7),0,1)**.8; o=np.maximum(o,(q>th)*(t<1)*np.clip((w-np.abs(x))/.55,0,1))
+    return o
+def hair(A,B,nu,nv,s=0):
+    """a coat of single hairs that lie over one another, each a little lighter or darker than its neighbours: -1..1. They point to where B grows"""
+    A,B=np.broadcast_arrays(np.asarray(A,float),np.asarray(B,float)); o=np.zeros(A.shape); nu=int(nu)
+    for k in range(3):
+        a=A*nu+k/3; cu=np.floor(a); x=(a-cu)*2-1; i=cu%nu; h=kit.hash2(i,0*i,s+7+k*31); b=B*nv*(.75+.5*h)+h*9; row=np.floor(b); t=b-row; q=kit.hash2(i,row,s+k*31); r=kit.hash2(i,row,s+99+k*31); x=x-.50*(np.sin(t*2.4+q*6.3)-np.sin(q*6.3)); w=.95*np.clip(np.sin(np.pi*t**.6),0,1)**.7; c=np.clip((w-np.abs(x))/.6,0,1); o=o*(1-c)+(r*2-1)*c
+    return o

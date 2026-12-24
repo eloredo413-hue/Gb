@@ -721,10 +721,15 @@ def rack(at):
         for z in(-.40,.40): b=m.box((0,y,z+(.06 if z>0 else -.06)),(3.06,.14,.08),H,(48,6),skip='',share=b)
     wd=lambda P,N,A,B:(lambda k,g:np.clip(mix('b87440','dc9c58',hash2(k,k*0,5))*(1-.45*(np.abs(g-.5)>.44))[...,None]*(.93+.07*np.sin(B*9+k*2.3))[...,None],0,1))(np.floor(A*12).astype(int),(A*12)%1); s=None; h=None; e=None; t=None; ir=plain('8890b4','40466c'); M=rot(90)
     for x in(-.72,.72):
-        for y in(.71,1.83):
+        for y in(.545,1.665):                                                 # they lie on the beams, wedged so that they cannot roll
             c=(x,y-.0,0); s=m.surf(moved(lathe([(.36,-.46),(.42,-.22),(.44,0),(.42,.22),(.36,.46),(.325,.46),(.32,.42)]),M,c),14,6,wd,(56,28),sym=False,share=s,fine=1); e=m.surf(moved(lathe([(.325,.425),(.15,.425),(.001,.425)]),M,c),14,2,lambda P,N,A,B:np.clip(mix('c08048','e4a860',hash2(np.floor(A*6),0*A.astype(int),3))*(1-.25*(B<.10))[...,None]*(.94+.06*np.sin(B*30))[...,None],0,1),(24,16),sym=False,share=e,fine=1); m.surf(moved(lathe([(.362,.455),(.15,.455),(.001,.455)]),rot(-90),c),14,2,None,(24,16),sym=False,share=e,fine=1)
             for z,r in((-.33,.395),(-.14,.437),(.14,.437),(.33,.395)): h=m.surf(moved(lathe([(r-.01,z-.035),(r+.015,z-.032),(r+.015,z+.032),(r-.01,z+.035)]),M,c),14,3,ir,(16,4),sym=False,share=h,fine=1)
             t=m.surf(moved(lathe([(.045,.42),(.040,.56),(.001,.56)]),M,(x,y-.20,0)),7,2,plain('e0b058','845018'),(6,8),share=t,fine=1); m.surf(limb([(x-.05,y-.15,.51),(x+.05,y-.15,.51)],[.018,.018],ref=(0,1,0)),5,1,plain('e0b058','845018'),(4,4),fine=1)
+    k=None
+    for x in(-.72,.72):
+        for y in(.19,1.31):
+            for d in(-.27,.27):
+                for z in(-.46,.46): k=m.box((x+d,y+.05,z),(.11,.12,.075),H,(8,8),share=k)
     m.shade=.9; return m
 def lantern(at):      # hangs from a chain; y=0 is where it is hung
     m=Model(at); ir=plain('7880ac','383c60'); l=None
@@ -890,6 +895,7 @@ def counter(at):
 def stove(at):
     m=Model(at); W=enamel('fff8ec','ccb8a4'); I=plain('4c5068','20222e'); G=plain('f4f8ff','8890a8')
     m.surf(cush((0,.76,-.02),(1.72,1.40,1.42),14),28,7,W,(72,56),sym=False,fine=1); m.surf(cush((0,1.44,0),(1.75,.12,1.50),12),28,5,I,(64,40),sym=False,fine=1)
+    m.box((0,.05,-.02),(1.52,.10,1.22),flat('2c2e40'),(8,4))
     m.surf(cush((0,.62,.70),(1.40,.86,.08),9),24,6,W,(40,24),sym=False,fine=1)
     m.face([(-.52,.32,.743),(.52,.32,.743),(.52,.82,.743),(-.52,.82,.743)],lambda P,N,A,B:(lambda x,y:over(over(np.broadcast_to(rgb('343848'),P.shape)*1.,np.maximum(np.abs(x)/.47,np.abs(y-.57)/.20)<1,np.clip(mix('ffb858','9c3818',np.hypot(x,(y-.44)*2)*1.7),0,1)),(np.abs(x)<.47)&((np.abs(y-.50)<.010)|(np.abs(y-.64)<.010)),rgb('5c3020')))(P[...,0],P[...,1]),(64,32)); handle(m,(-.50,.98,.735),(.50,.98,.735),(0,0,.08))
     k=None
