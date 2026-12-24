@@ -126,7 +126,7 @@ void entities(void) BANKED {
 // ------------------------------------------------------------------ the Rat King
 void king(void) BANKED {
     u8 i, b, t, prop; s16 dx, x; OAM_item_t *o; Ent *e;
-    if (!khp) { if (kt) { kt--; if (!(kt & 7)) { puff(kx + (DIV_REG & 15), (u8)(ky >> 4) + (kt & 15)); sfx(S_HIT); } if (!kt) won = 1; } if (kt & 2) return; }
+    if (!khp) { if (kt) { kt--; if (kt > 44 && !(kt & 7)) { puff(kx + (DIV_REG & 15), (u8)(ky >> 4) + (kt & 15)); sfx(S_HIT); } if (!kt) won = 1; } if (kt < 45 || kt & 2) return; }
     else {
         dx = X + 8 - (kx + 16);
         if (kinv) kinv--;
@@ -145,7 +145,7 @@ void king(void) BANKED {
         else if (dx > -19 && dx < 19 && Y + 15 > t + 4 && Y < t + 30) {
             if (vy > 0 && Y < t + 4) { vy = -56; ground = 0; sprung = 1; b = 1; } else { if (!kinv) hurt(); b = 0; }
         } else b = 0;
-        if (b && !kinv) { khp--; kinv = 80; if (!kjump) kt = 12; earn(20); sfx(S_HIT); if (!khp) { kt = 120; music(M_NONE); sfx(S_BOOM); inv = 200; } }
+        if (b && !kinv) { khp--; kinv = 80; if (!kjump) kt = 12; earn(20); sfx(S_HIT); if (!khp) { kt = 150; music(M_NONE); sfx(S_BOOM); inv = 200; } }
     }
     prop = (kd > 0 ? S_FLIPX : 0) | (kinv & 4 ? S_PALETTE : 0);
     t = kingt + ((kjump || (tick & 16)) && khp ? 16 : 0);

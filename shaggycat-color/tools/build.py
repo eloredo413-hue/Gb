@@ -20,7 +20,7 @@ for i,(g,o,f) in enumerate(cat): D('F_'+SP.ORDER[i].upper(),i); s0+=enc816(g)
 D('T_EYES',len(s0)//16)
 for g,o,f in cat: s0+=enc816(o)
 emit(2,'EYEX',[f for _,_,f in cat])
-add(s0,'T_FISH',SP.GOLD); add(s0,'T_FISH2',SP.FISH2); add(s0,'T_BELL',SP.BELL); add(s0,'T_SPRING',SP.SPRING); add(s0,'T_BASKET',SP.basket()); add(s0,'T_MOVER',SP.MOVER)
+add(s0,'T_FISH',SP.GOLD); add(s0,'T_FISH2',SP.FISH2); add(s0,'T_BELL',SP.BELL); [add(s0,f'T_SPRING{k}',SP.spring(k*3)) for k in(0,1,2)]; add(s0,'T_BASKET',SP.basket()); add(s0,'T_MOVER',SP.MOVER)
 for i,n in enumerate(('Z','SPARK','LEAF','DROP')): add(s0,'T_'+n,SP.BITS[i])
 fo=[SP.outline(SP.A(SP.ALL[n])) for n in SP.FO]
 for n,a in zip('COLR',SP.LETTERS): add(s0,'T_BIG'+n,a)
@@ -29,9 +29,9 @@ add(s1,'T_CROWN',SP.CROWN)
 k1=SP.A(art.KING1); k2=np.vstack([np.zeros((2,32),int),k1[:22],k1[24:]]); k1[:6]=0; k2[:8]=0
 for k,src,dy in((k1,SP.A(art.KING1),0),(k2,SP.A(art.KING1),2)):     # keep the ears, the crown is a sprite of its own
     k[5+dy,:]=np.where((np.arange(32)<7)|(np.arange(32)>16),src[5],0)
-kt=enc816(np.vstack([k1,k2])); D('T_KING',len(s1)//16); assert len(s1)+len(kt)<=2048; emit(2,'KINGT',kt)       # the king's tiles take the place of these:
+kt=enc816(np.vstack([k1,k2]))+enc816(SP.CAPE)+enc816(SP.COLLAR); D('T_KING',len(s1)//16); assert len(s1)+len(kt)<=2048; emit(2,'KINGT',kt); emit(2,'KINGPAL',np.r_[0,c15([(255,236,200),(150,108,160),(48,24,64)])],'uint16_t')       # the king's tiles take the place of these:
 for n in('frog1','frog2','bat1','bat2','bath'): add(s1,'T_'+n.upper(),SP.outline(SP.A(SP.ALL[n])))
-sk=SC.spikes()[:,:8]; add(s1,'T_SPIKE',sk); add(s1,'T_FLAKE',SP.FLAKE)
+sk=SC.spikes()[:,:8]; add(s1,'T_SPIKE',sk); add(s1,'T_FLAKE',SP.FLAKE); add(s1,'T_SNOWMAN',SP.SNOWMAN); add(s1,'T_COLL',SP.COLL); th_=np.zeros((16,8),int); th_[::2,0]=3; th_[1::2,0]=1; add(s1,'T_THREAD',th_)
 emit(2,'SPR0',s0); emit(2,'SPR1',s1); emit(2,'OBJPAL',np.concatenate([np.r_[0,c15(p)] for p in SP.PALS]),'uint16_t')
 # ---------------------------------------------------------------- letters and signs: white on navy, never see-through
 def rows(s): return np.array([[int(c) for c in r] for r in s.split()])
@@ -46,13 +46,13 @@ for i,n in enumerate(('HEART','NOHEART','GOLD','NOGOLD','CLOCK','FACE','ARROW'))
 hdr.append('#define FONTSTR "'+art.FONT+'"\n'); emit(2,'FONTT',sum((enc(t) for t in fnt),[])); assert len(fnt)<=96; emit(2,'HUDPAL',c15(SC.HUD),'uint16_t')
 # ---------------------------------------------------------------- blocks
 FUNC=['empty','top','inner','block','plank','crate','box','milk','used','fish','spikes','spring','crumb','bell','bk1','bk2','life','gold','spikeair','spikepit']
-KIND=dict(empty=0,top=1,inner=1,block=1,plank=2,crate=17,box=33,milk=33,used=1,fish=8,spikes=4,spring=1,crumb=2,bell=64,bk1=128,bk2=128,life=33,gold=8,tuft=0,spikeair=4,spikepit=4)
+KIND=dict(empty=0,top=1,inner=1,block=1,plank=2,crate=17,box=33,milk=33,used=1,fish=8,spikes=4,spring=1,crumb=2,bell=64,bk1=128,bk2=128,life=33,gold=8,tuft=0,snowman=0,spikeair=4,spikepit=4)
 CH={'.':'empty','#':'top','B':'block','=':'plank','C':'crate','?':'box','M':'milk','L':'life','f':'fish','^':'spikes','S':'spring','~':'crumb','K':'bell','G':'bk1','H':'bk2','g':'gold'}
 EN=dict(m=1,c=2,r=3,s=4,d=5,b=6,p=7,j=8,w=9,h=20,v=21)
 VAR={};NV=len(FUNC)
 for n in('top','inner','plank','spikes'):
     for l,r in((1,0),(0,1),(1,1)): VAR[FUNC.index(n),l,r]=NV; FUNC.append(n); NV+=1
-TUFT=NV; FUNC+=['tuft','tuft']; NB=len(FUNC); emit(2,'KINDS',[KIND[n] for n in FUNC])
+TUFT=NV; FUNC+=['tuft','tuft','snowman']; D('B_SNOWMAN',NV+2); NB=len(FUNC); emit(2,'KINDS',[KIND[n] for n in FUNC])
 def bandtiles(Fa,Ne):
     near=[];far=[]                             # eight copies, each a pixel further along: (columns of four tiles)
     for s in range(8):
@@ -63,8 +63,8 @@ def bandtiles(Fa,Ne):
             for r in range(4): far+=enc(f_[r*8:r*8+8,c*8:c*8+8])
     return near,far
 E_=None; prev=[]
-for th in range(6):
-    b=(4,5,6,7,8,12)[th]; Fa,Ne,rw=SC.bands(th)
+for th in range(7):
+    b=(4,5,6,7,8,12,16)[th]; Fa,Ne,rw=SC.bands(th)
     near,far=bandtiles(Fa,Ne)
     emit(b,f'NEAR{th}',near); emit(b,f'FAR{th}',far)
     a,bb=SC.ground(th); q=BK.pawbox(); tf=SC.tufts(th)
@@ -87,7 +87,7 @@ for th in range(6):
         elif n=='used': blk(BK.used(),2,2)
         elif n=='spikes': blk(floor(SC.spikes(l,r)),N,3)
         elif n=='spikepit': blk(pit(SC.spikes()),N,3)
-        elif n=='crumb': blk(SC.crumb(),1,N)
+        elif n=='crumb': blk(SC.crumb(),2,N)
         elif n=='tuft': blk(floor(tf[i-TUFT]),N,3)
         else: blk(e,N,N)
     tl=[];mt=[];ma=[]
@@ -120,6 +120,9 @@ LV=[]; import random
 for i,(th,names) in enumerate(levels.STAGES):
     r=levels.build(names); w=len(r[0]); gm=np.zeros((8,w),int); en=[]
     r=[list(x) for x in r]
+    for x in range(1,w-1):                     # a spider hangs from stones, not from nowhere
+        if r[1][x]=='s' and r[0][x]=='.':
+            for q in(x-1,x,x+1): r[0][q]='B' if r[0][q]=='.' else r[0][q]
     f=[(x,y) for y in range(8) for x in range(w) if r[y][x]=='f']
     if f:                                      # the best hidden fish of each third is golden
         for k in range(3):
@@ -144,6 +147,11 @@ for i,(th,names) in enumerate(levels.STAGES):
     rr=random.Random(i)
     for x in range(3,w-3):
         if names!='boss' and gm[5,x]==0 and FUNC[gm[6,x]]=='top' and rr.random()<.22 and not(gm[5,x-1] or gm[5,x+1]): gm[5,x]=TUFT+rr.randrange(2)
+    if th==5:                                  # snowmen stand here and there, where nothing else is
+        last=0
+        for x in range(8,w-8):
+            if x-last>17 and not gm[2:6,x-2:x+3].any() and all(FUNC[v] in('top','inner') for v in gm[6,x-1:x+2]) and not any(abs(e[0]-x)<3 for e in en): gm[4,x]=FUNC.index('snowman'); last=x
+        print('stage',i,'snowmen',(gm==FUNC.index('snowman')).sum())
     f=gm.reshape(-1); o=[];k=0
     while k<len(f):
         n=1
@@ -155,7 +163,7 @@ paw=np.zeros((16,16),int)
 for y,x,h,w_ in((3,4,3,2),(2,7,3,2),(3,10,3,2),(7,5,4,6),(9,4,3,8)): paw[y:y+h,x:x+w_]=1
 pt=np.zeros((32,32),int); pt[:16,:16]=paw; pt[16:,16:]=paw; pt[:16,16:]=2; pt[16:,:16]=2; pt[16:,:16][paw>0]=3; pt[:16,16:][paw>0]=3
 emit(2,'PAWS',sum((enc(pt[y*8:y*8+8,x*8:x*8+8]) for y in range(4) for x in range(4)),[]))
-emit(2,'PAWPAL',c15([(248,176,72),(255,208,112),(240,152,56),(255,192,96), (96,184,240),(136,208,255),(72,160,224),(112,192,248), (176,136,224),(200,168,240),(152,112,208),(184,144,232), (88,200,176),(128,224,200),(64,176,160),(104,208,184), (240,128,152),(255,160,176),(224,104,136),(248,144,168), (136,184,240),(184,216,255),(112,160,224),(160,200,248)]),'uint16_t')
+emit(2,'PAWPAL',c15([(248,176,72),(255,208,112),(240,152,56),(255,192,96), (96,184,240),(136,208,255),(72,160,224),(112,192,248), (176,136,224),(200,168,240),(152,112,208),(184,144,232), (88,200,176),(128,224,200),(64,176,160),(104,208,184), (240,128,152),(255,160,176),(224,104,136),(248,144,168), (136,184,240),(184,216,255),(112,160,224),(160,200,248), (216,120,152),(240,152,176),(192,96,136),(224,136,168)]),'uint16_t')
 rd,ra=pics.curve(pics.NODES); emit(1,'ROAD',sum(([int(round(x)),int(round(y))] for x,y in rd),[])); emit(1,'STOP',ra,'uint16_t')     # the way over the map, a point for every pixel
 # ---------------------------------------------------------------- music
 SO=music.songs(); D('NSONG',len(SO))

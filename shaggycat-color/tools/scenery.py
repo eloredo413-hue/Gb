@@ -9,7 +9,7 @@ def wrap(w,h,f):                              # draw something so that it joins 
     W,_=L(w*3,h); a=np.zeros((h,w*3),int); im=Image.new('L',(w*3,h),0); d=ImageDraw.Draw(im)
     for k in(0,1,2): f(d,k*w)
     return np.asarray(im)[:,w:2*w].astype(int)
-WORLD=['house','garden','roof','harbor','cellar','snow']
+WORLD=['house','garden','roof','harbor','cellar','snow','hall']
 # palettes: 0 ground, 1 blocks and planks, 2 boxes, 3 spikes and strip 11, 4 sky and far band, 5 near band top, 6 near band bottom
 PAL=[
  [[(255,224,160),(232,168,96),(176,104,64),(72,32,48)],[(255,240,200),(224,88,80),(72,120,176),(56,32,64)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(208,152,104),(240,240,248),(144,144,176),(64,40,56)],
@@ -23,7 +23,9 @@ PAL=[
  [[(184,208,216),(120,152,176),(80,104,136),(32,32,64)],[(232,232,224),(152,168,176),(96,112,144),(32,32,64)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(112,120,152),(240,240,248),(168,168,200),(40,32,64)],
   [(152,184,192),(128,160,176),(184,208,208),(104,136,160)],[(152,184,192),(248,208,96),(184,120,80),(80,56,80)],[(152,184,192),(248,208,96),(184,120,80),(80,56,80)]],
  [[(255,255,255),(176,216,248),(104,144,216),(40,40,96)],[(240,252,255),(136,208,248),(72,144,216),(32,40,96)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(208,228,248),(255,255,255),(136,152,208),(40,48,104)],
-  [(88,152,232),(168,212,248),(255,255,255),(136,172,232)],[(136,172,232),(255,255,255),(40,136,112),(32,56,96)],[(136,172,232),(255,255,255),(40,136,112),(32,56,96)]]]
+  [(88,152,232),(168,212,248),(255,255,255),(136,172,232)],[(136,172,232),(255,255,255),(40,136,112),(32,56,96)],[(136,172,232),(255,255,255),(40,136,112),(32,56,96)]],
+ [[(255,224,232),(208,144,176),(152,88,136),(56,24,64)],[(248,232,240),(192,152,200),(128,96,160),(48,24,72)],[(255,248,184),(248,192,56),(192,112,40),(72,40,40)],[(224,80,96),(255,216,112),(176,48,80),(72,24,56)],
+  [(248,216,208),(232,184,184),(224,80,96),(160,96,136)],[(248,216,208),(255,208,88),(224,80,96),(128,64,112)],[(248,216,208),(255,208,88),(224,80,96),(128,64,112)]]]     # the hall of the Rat King
 HUD=[(224,56,72),(24,24,72),(248,192,64),(255,255,255)]
 def dith(a,b,n):                              # a row that turns from a into b
     t=np.full((8,8),a); B=np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])/16
@@ -151,12 +153,29 @@ def bands(th):
                 d.polygon([(x+a,t),(x+a-h*w//(31-t),t+h),(x+a-h*w//(31-t)//2,t+h-2),(x+a-1,t+h+2),(x+a+h*w//(31-t)//2,t+h-2),(x+a+h*w//(31-t),t+h)],fill=2)
         def near(d,x):
             for a,r in((24,40),(84,34),(120,28)): d.ellipse((x+a-r,32-r*.45,x+a+r,32+r*.45),fill=1)
-            for a,t,s in((14,3,1.),(46,9,.8),(104,1,1.),(122,12,.7)):
+            for a,t,s in((14,3,1.),(46,9,.8),(74,6,.7),(104,1,1.),(122,12,.7)):
                 b=t+int(24*s); d.rectangle((x+a-1,b,x+a+1,b+4),fill=3)
                 for k in range(3):
                     y=t+int(k*7*s); w=int((5+k*2)*s); d.polygon([(x+a,y),(x+a-w,y+int(10*s)),(x+a+w,y+int(10*s))],fill=2); d.line((x+a,y,x+a-w//2,y+int(5*s)),fill=1); d.line((x+a-w,y+int(10*s),x+a-w+3,y+int(10*s)),fill=1)
-            d.ellipse((x+70,16,x+84,30),fill=1,outline=3); d.ellipse((x+72,7,x+82,17),fill=1,outline=3); d.rectangle((x+72,5,x+82,6),fill=3); d.rectangle((x+74,1,x+80,5),fill=3); d.point([(x+75,11),(x+79,11),(x+77,21),(x+77,25)],fill=3); d.line((x+71,17,x+82,17),fill=2); d.line((x+72,18,x+81,18),fill=2)
         rows={0:(F,4),1:(dith(0,1,1),4),6:(F+3,4),11:(None,3)}
+    elif th==6:                                # the lens stands still here: far and near make one picture. Windows and banners, below them a throne, cheese and candles
+        def far(d,x):
+            d.rectangle((x+2,6,x+21,31),fill=3); d.pieslice((x+2,-3,x+21,15),180,360,fill=3); d.rectangle((x+4,6,x+19,31),fill=1); d.pieslice((x+4,-1,x+19,13),180,360,fill=1)
+            for a in(4,12): d.polygon([(x+a+3,8),(x+a+6,14),(x+a+3,20),(x+a,14)],fill=2); d.polygon([(x+a+3,21),(x+a+6,26),(x+a+3,31),(x+a,26)],fill=2)
+            d.rectangle((x+11,-1,x+12,31),fill=3); d.line((x+4,20,x+19,20),fill=3)
+            d.rectangle((x+32,0,x+55,1),fill=3); d.polygon([(x+34,2),(x+53,2),(x+53,27),(x+44,31),(x+43,31),(x+34,27)],fill=2); d.line((x+34,2,x+34,27),fill=3); d.line((x+53,2,x+53,27),fill=3); d.line((x+34,27,x+43,31),fill=3); d.line((x+44,31,x+53,27),fill=3)
+            d.polygon([(x+38,17),(x+38,9),(x+41,12),(x+43,8),(x+44,8),(x+46,12),(x+49,9),(x+49,17)],fill=0); d.line((x+38,19,x+49,19),fill=0)
+        def near(d,x):
+            d.rounded_rectangle((x+66,-4,x+93,31),3,fill=3); d.rounded_rectangle((x+68,-2,x+91,19),2,fill=1); d.rounded_rectangle((x+71,1,x+88,18),2,fill=2); d.rectangle((x+68,20,x+91,24),fill=2); d.line((x+68,20,x+91,20),fill=1); d.rectangle((x+63,14,x+68,31),fill=3); d.rectangle((x+91,14,x+96,31),fill=3); d.rectangle((x+64,15,x+67,29),fill=1); d.rectangle((x+92,15,x+95,29),fill=1); d.rectangle((x+69,26,x+90,29),fill=1)      # the throne
+            for q in(75,80,85): d.point([(x+q,6),(x+q,12)],fill=1)
+            d.rectangle((x+15,10,x+16,29),fill=3); d.rectangle((x+11,30,x+20,31),fill=3); d.line((x+8,12,x+23,12),fill=3); d.line((x+8,9,x+8,12),fill=3); d.line((x+23,9,x+23,12),fill=3)                       # candles
+            for q in(8,15,22): d.rectangle((x+q,5,x+q+1,10),fill=1); d.line((x+q,2,x+q,4),fill=2)
+            for a,b,w in((34,31,16),(46,31,12),(40,22,12)):                        # cheese
+                d.polygon([(x+a,b),(x+a,b-6),(x+a+w,b-9),(x+a+w,b)],fill=3); d.polygon([(x+a+1,b-1),(x+a+1,b-5),(x+a+w-1,b-5),(x+a+w-1,b-1)],fill=1); d.line((x+a+2,b-6,x+a+w-1,b-8),fill=0); d.rectangle((x+a+4,b-4,x+a+5,b-3),fill=3); d.point((x+a+w-3,b-2),fill=3)
+            for a,b,w in((106,31,14),(117,31,9)): d.polygon([(x+a,b),(x+a,b-6),(x+a+w,b-9),(x+a+w,b)],fill=3); d.polygon([(x+a+1,b-1),(x+a+1,b-5),(x+a+w-1,b-5),(x+a+w-1,b-1)],fill=1); d.rectangle((x+a+4,b-4,x+a+5,b-3),fill=3)
+        top=F.copy(); top[0:2]=3; top[2]=2; top[3:5]=1; top[5]=3
+        rail=F.copy(); rail[1]=3; rail[2]=1; rail[3]=3; rail[4,::2]=1; strip=F.copy(); strip[0]=3; strip[1]=1; strip[6]=2
+        rows={0:(top,4),1:(F,4),6:(rail,5),11:(strip,3)}
     else:
         def far(d,x):
             for y in range(0,32,8):
@@ -209,7 +228,7 @@ def ground(th):
     if th==3:
         a=Z(1); a[0]=0; a[7]=3; a[1:7,7]=2; a[1:7,15]=2; a[6]=2; a[3,1:5]=2; a[4,10:13]=2; a[8:]=3; a[8:,2:7]=1; a[8:,2]=0; a[8:,6]=2; a[8:,10:15]=1; a[8:,10]=0; a[8:,14]=2; a[9:11]=np.where(a[9:11]==3,2,a[9:11])
         b=a.copy(); b[:8]=a[8:]; b[1:3]=a[15]; b[8:]=a[8:]; b[9:11]=a[15]; b[4,:]=np.where(b[4]==3,2,b[4]); return a,b
-    if th==4: return BK.ground(3)
+    if th in(4,6): return BK.ground(3)
     if th==5:                                  # snow over blue ice
         d=[4,5,6,5,4,5,7,6,4,5,6,7,5,4,6,5]; a=Z(2); b=Z(2)
         for x in range(16): a[0:d[x],x]=0; a[d[x],x]=1; a[d[x]+1,x]=3 if x%4 in(1,2) else 2
@@ -222,7 +241,7 @@ def iceblock():
     for k in range(4,9): t[k,12-k]=0; t[k,13-k]=0
     for k in range(9,12): t[k,20-k]=0
     return t
-def block(th): return iceblock() if th==5 else BK.block({3:3,4:3}.get(th,th)) if th!=3 else crateblock()
+def block(th): return iceblock() if th==5 else BK.block({3:3,4:3,6:3}.get(th,th)) if th!=3 else crateblock()
 def crateblock():                             # a shipping crate
     t=BK.frame(1); t[2:14,2:14]=1
     for x in(4,7,10): t[2:14,x]=2; t[2:14,x+1]=0
@@ -311,14 +330,14 @@ def tufts(th):                                # plants and things that the cat w
 |  #..........#  |
 |  #++++++++++#  |
 |   ##########   |''')]
-    if th==5: return [A(e+'''|       ##       |
-|      #..#      |
-|      #..#      |
-|     ######     |
-|    #......#    |
-|   #..+..+..#   |
-|   #........#   |
-|    ########    |'''),A(e+'''|                |
+    if th==5: return [A(e+'''|                |
+|      ....      |
+|    ...+....    |
+|   ..+..#+..#   |
+|  #.##+.##.##   |
+|  ##+##+#+##+#  |
+|  #+##+##+##+#  |
+|   ##########   |'''),A(e+'''|                |
 |                |
 |     ....       |
 |   ........ ..  |

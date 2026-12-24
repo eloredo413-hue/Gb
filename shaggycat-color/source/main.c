@@ -130,10 +130,10 @@ static u8 crx[4], crt[4], cry[4];
 u8 khp; u16 kx; s16 ky, kv; s8 kd; u8 kt, kinv, kjump;           // the Rat King
 u8 on;
 
-const u8 THEME[] = { 0, 1, 2, 3, 5, 4, 4 };
-#define SIX(n) { n##0, n##1, n##2, n##3, n##4, n##5 }
-static const u8 *const NEARS[] = SIX(NEAR), *const FARS[] = SIX(FAR), *const TIL[] = SIX(TILES), *const MET[] = SIX(META), *const MAT[] = SIX(MATT), *const ROWS[] = SIX(ROWS);
-static const u16 *const PALS[] = SIX(PAL); static const u16 TILN[] = { TILES0_N, TILES1_N, TILES2_N, TILES3_N, TILES4_N, TILES5_N };
+const u8 THEME[] = { 0, 1, 2, 3, 5, 4, 6 };
+#define SEVEN(n) { n##0, n##1, n##2, n##3, n##4, n##5, n##6 }
+static const u8 *const NEARS[] = SEVEN(NEAR), *const FARS[] = SEVEN(FAR), *const TIL[] = SEVEN(TILES), *const MET[] = SEVEN(META), *const MAT[] = SEVEN(MATT), *const ROWS[] = SEVEN(ROWS);
+static const u16 *const PALS[] = SEVEN(PAL); static const u16 TILN[] = { TILES0_N, TILES1_N, TILES2_N, TILES3_N, TILES4_N, TILES5_N, TILES6_N };
 static const u8 *const LEVEL[] = { LV0, LV1, LV2, LV3, LV4, LV5, LV6, LV7, LV8, LV9, LV10, LV11, LV12 };
 static const u8 *const FOE[] = { EN0, EN1, EN2, EN3, EN4, EN5, EN6, EN7, EN8, EN9, EN10, EN11, EN12 };
 
@@ -164,7 +164,7 @@ static void objects(void) {
     obc = c; obn = 0; m = &map[(u16)c << 3]; n = c;
     for (i = 0; i < 11; i++, n++) for (r = 0; r < 8; r++) {
         c = *m++;
-        if (c >= B_FISH && c <= B_SPIKEAIR && c != B_SPIKES && c != B_CRUMB && c != B_BK2 && c != B_LIFE && c != B_SPIKEPIT && obn < 14) { obx[obn] = n << 4; oby[obn] = r << 4; obt[obn++] = c; }
+        if (c >= B_FISH && c <= B_SPIKEAIR && c != B_SPIKES && c != B_CRUMB && c != B_BK2 && c != B_LIFE && c != B_SPIKEPIT && obn < 14 || c == B_SNOWMAN && obn < 14) { obx[obn] = n << 4; oby[obn] = r << 4; obt[obn++] = c; }
     }
 }
 static void put(u8 c, u8 r, u8 v) {                              // change a block, on screen too
@@ -235,14 +235,20 @@ void hurt(void) {
     if (inv || dead) return;
     hearts--; hudnew = 1; sfx(S_HURT);
     if (!hearts) { dead = 1; return; }
-    inv = 100; vy = -36; vx = face ? 18 : -18;
+    inv = 100; vy = -44; vx = face ? 18 : -18;
 }
-static u8 reached;
+static u8 reached, boing, spx, spy;
+static u8 sink(void) { return boing > 19 || boing == 15 ? 3 : boing > 15 ? 6 : 0; }      // how far a spring's pad is down, under the cat
 static void cat(void) {
     u8 k, k2, e, lim; s16 oy; u16 nx; Mover *m;
     if (ride) { m = &mov[ride - 1]; py = ((s16)m->y - 16) << 4; if (m->t == 20 && m->n && m->n < 201) px += m->d << 4; }     // carried, but not while it rests
     if (down & J_A) buffer = 6; else if (buffer) buffer--;
     if (inv) inv--;
+    if (boing) {                                                 // the pad gives way, then shoots the cat up, and trembles a little
+        boing--;
+        if (boing > 14) return;
+        if (boing == 14) { vy = -88; sprung = 1; ground = coyote = 0; sfx(S_SPRING); }
+    }
     // left and right: B runs, and swipes when it is pressed
     lim = keys & J_B ? 32 : 20;
     if (inv < 84) {
@@ -288,7 +294,7 @@ static void cat(void) {
             Y &= 0xfff0; py = Y << 4; vy = 0; ground = 1; coyote = 5; sprung = 0;
             if (Y >= 0 && Y < 112) {
                 e = *cellp(X + 7, (u8)Y + 16);
-                if (e == B_SPRING) { vy = -88; sprung = 1; ground = coyote = 0; sfx(S_SPRING); }
+                if (e == B_SPRING) { spx = (X + 7) >> 4; spy = (u8)Y + 16; boing = 22; buffer = 0; }
                 else if (e == B_CRUMB) {
                     nx = (X + 7) >> 4;
                     for (k = 0; k < 4; k++) if (crt[k] && crx[k] == (u8)nx) break;
@@ -320,16 +326,17 @@ static void cat(void) {
 }
 static u8 EYE[16];
 static void body(u8 f, u8 flip) {                                // fur, with eyes and nose in their own colours
-    u8 e = EYE[f];
+    u8 e = EYE[f]; s16 Y0 = Y; Y += sink();
     if (f != F_SLEEP) spr1((s16)(X - cam) + (flip ? 8 - e : e), Y, T_EYES + (f << 1), 1 | flip);
     if (crowned && f != F_SLEEP) spr(X + (flip ? 4 - e : e - 5), Y - 6, T_CROWN, V1 | 6 | flip);
-    spr(X, Y, f << 2, flip);
+    spr(X, Y, f << 2, flip); Y = Y0;
 }
 static void draw_cat(void) {
     u8 f; static const u8 WALK[] = { F_WALK1, F_WALK3, F_WALK2, F_STAND };
     if (dust) { dust--; spr1((s16)(dustx - cam) + dust - 6, dusty + 11 - (8 - dust), T_DROP, 0); spr1((s16)(dustx - cam) + 14 - dust, dusty + 11 - (8 - dust), T_DROP, 0); }
-    if (inv > 84) f = F_HURT;
-    else if (swipe > 5) f = F_SWIPE;
+    if (swipe) still = 0;
+    if (inv > 84 || (inv > 60 && !ground)) { body(F_HURT, face ? S_FLIPX : 0); return; }
+    if (swipe > 5) f = F_SWIPE;
     else if (!ground) f = vy < -22 ? F_JUMP : vy < 22 ? F_TOP : F_FALL;
     else if (((keys & J_LEFT) && vx > 8) || ((keys & J_RIGHT) && vx < -8)) { f = F_SKID; if (!dust && (tick & 4)) { dust = 8; dustx = X; dusty = (u8)Y; } }
     else if (vx) { anim += vx > 20 || vx < -20 ? 3 : 2; f = WALK[(anim >> 4) & 3]; still = 0; }
@@ -351,7 +358,11 @@ static void draw_objects(void) {
             case B_FISH: spr(obx[i], oby[i], b ? T_FISH2 : T_FISH, 5); break;
             case B_GOLD: spr(obx[i], oby[i], b ? T_FISH2 : T_FISH, 6); if (tick & 8) spr1((s16)(obx[i] - cam) + ((tick >> 4) & 7), oby[i] + ((tick >> 2) & 8) , T_SPARK, 0); break;
             case B_SPIKEAIR: spr1((s16)(obx[i] - cam), oby[i], T_SPIKE, V1); spr1((s16)(obx[i] - cam) + 8, oby[i], T_SPIKE, V1); break;
-            case B_SPRING: spr(obx[i], oby[i], T_SPRING, 4); break;
+            case B_SPRING:
+                t = T_SPRING0;
+                if (boing && spx == (u8)(obx[i] >> 4) && spy == oby[i]) t = boing > 19 || boing == 15 ? T_SPRING1 : boing > 15 ? T_SPRING2 : boing > 10 || boing < 7 ? T_SPRING0 : T_SPRING1;
+                spr1((s16)(obx[i] - cam), oby[i], t, 4); spr1((s16)(obx[i] - cam) + 8, oby[i], t, 4 | S_FLIPX); break;
+            case B_SNOWMAN: spr(obx[i], oby[i], T_SNOWMAN, V1 | 4); spr(obx[i], oby[i] + 16, T_SNOWMAN + 4, V1 | 4); break;
             case B_BELL: spr(obx[i], oby[i], T_BELL, 6 | (tick & 32 ? S_FLIPX : 0)); break;
             case B_BK1: spr(obx[i], oby[i], T_BASKET, 5); spr(obx[i] + 16, oby[i], T_BASKET + 4, 5); break;
         }
@@ -360,9 +371,9 @@ static void draw_objects(void) {
 
 // ------------------------------------------------------------------ playing a stage
 static void load(void) {
-    const u8 *p; u8 n, v, r, w, b = theme == 5 ? 12 : 4 + theme; u16 c, o;
+    const u8 *p; u8 n, v, r, w, b = theme == 5 ? 12 : theme == 6 ? 16 : 4 + theme; u16 c, o;
     off(); common();
-    if (stage == BOSS) { VBK_REG = 1; vcopy(2, (u8 *)0x8000 + ((u16)T_KING << 4), KINGT, KINGT_N); VBK_REG = 0; }
+    if (stage == BOSS) { VBK_REG = 1; vcopy(2, (u8 *)0x8000 + ((u16)T_KING << 4), KINGT, KINGT_N); VBK_REG = 0; pcopy(KINGPAL_B, 40, KINGPAL, 4); }
     vcopy(b, (u8 *)0x9000, TIL[theme], TILN[theme] > 2048 ? 2048 : TILN[theme]);
     pcopy(b, 0, PALS[theme], 28);
     SWITCH_ROM(b); memcpy(META, MET[theme], 160); memcpy(MATT, MAT[theme], 160); memcpy(ROW, ROWS[theme], 48);
@@ -390,7 +401,7 @@ static void begin(void) {                                        // put the cat 
     next = list; while (*next != 255 && *next < x) next += 3;
     if (check) map[((u16)check << 3) + 5] = map[((u16)check << 3) + 13] = B_EMPTY;
     x <<= 8; px = x; py = 80 << 4; vx = vy = 0; X = px >> 4; Y = 80;
-    hearts = 3; inv = 0; face = 0; swipe = still = anim = dead = won = sprung = buffer = ride = wasair = dust = shake = 0; ground = coyote = 1;
+    hearts = 3; inv = 0; face = boing = 0; swipe = still = anim = dead = won = sprung = buffer = ride = wasair = dust = shake = 0; ground = coyote = 1;
     timer = 300; tsub = 0;
     end = (((u16)width << 4) - 16) << 4;
     khp = stage == BOSS ? 8 : 0; kx = 116; ky = 64 << 4; kt = 90; kinv = kjump = 0; kd = -1;
@@ -437,7 +448,7 @@ static u8 play(void) {                                           // 1 won, 0 los
     shake = 0; parallax();
     if (dead) {
         music(M_NONE); hearts = 0; hud(); sfx(S_HURT); wait(20);
-        if (dead == 1) { vy = -64; while (Y < 140) { frame(); if (vy < 60) vy += 4; py += vy; Y = py >> 4; on = 0; body(F_HURT, tick & 8 ? S_FLIPX : 0); draw_objects(); hide(on); } }
+        if (dead == 1) { vy = -64; while (Y < 140) { frame(); if (vy < 60) vy += 4; py += vy; Y = py >> 4; on = 0; body(F_HURT, (face ? S_FLIPX : 0) | (vy > 0 ? S_FLIPY : 0)); draw_objects(); hide(on); } }
         wait(50); fade_out(); return 0;
     }
     music(M_CLEAR);

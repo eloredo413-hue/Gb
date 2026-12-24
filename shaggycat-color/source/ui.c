@@ -28,7 +28,6 @@ static u8 len(const char *s) { u8 n = 0; while (*s++) n++; return n; }
 static void mid(u8 y, const char *s) { text((20 - len(s)) >> 1, y, s); }
 static void drift(void) { if (tick & 1) { scx++; scy--; } }          // the paw prints wander
 static void pages(void) { frame(); drift(); }
-static void hold(u8 n) { while (n--) { pages(); if (down & (J_START | J_A)) break; } }
 static void walker(u8 x) {                                       // the cat strolls along the top of the frame
     u8 f = x & 128 ? (tick & 32 ? F_SIT : F_SIT2) : (tick & 8 ? F_WALK1 : F_WALK2); x &= 127;
     on = 0; cam = 0; spr1(x + (f == F_SIT || f == F_SIT2 ? 4 : 8), 26, T_EYES + (f << 1), 1); spr(x, 26, f << 2, 0); hide(on);
@@ -40,7 +39,7 @@ static void type(u8 y, const char *s) {                          // letter by le
 static void options(void) {
     static const char *const T[] = { "MUSIC", "SOUND", "ERASE SAVE" };
     u8 row = 0, n[2] = { 0, 0 }, i, sure = 0;
-    music(M_NONE); clean(); mid(2, "OPTIONS"); for (i = 0; i < 3; i++) text(5, 4 + i * 2, T[i]); mid(10, "A PLAY   B LEAVE"); show();
+    music(M_NONE); clean(); mid(2, "OPTIONS"); for (i = 0; i < 3; i++) text(5, 4 + i * 2, T[i]); mid(10, "A PLAY   B LEAVE"); walker(72 | 128); show();
     while (1) {
         for (i = 0; i < 3; i++) { line[0] = i == row ? C_ARROW : 0; cells(3, 4 + i * 2, 1); if (i < 2) { digits(line, n[i] + 1, 2); cells(14, 4 + i * 2, 2); } }
         pages(); walker(72 | 128);
@@ -62,7 +61,7 @@ static void story(void) {
     static const char *const T[] = { "ONE SUNNY MORNING,", "SHAGGY WOKE UP TO", "AN EMPTY FISH BOWL", 0,
         "THE RAT KING HAD", "TAKEN EVERY FISH", "IN TOWN!", 0, "A  JUMP", "B  RUN AND SWIPE", "FIND 3 GOLDEN FISH", "IN EACH STAGE." };
     u8 p, i;
-    theme = 0; clean(); show();
+    theme = 0; clean(); walker(0); show();
     for (p = 0; p < 12; p += 4) {
         for (i = 0; i < 4; i++) { memset(line, 0, 18); cells(1, 2 + (i << 1), 18); }
         for (i = 0; i < 4; i++) if (T[p + i]) { type(2 + (i << 1), T[p + i]); if (down & J_START) goto out; }
@@ -141,7 +140,7 @@ static void scores(const char *s) {
     text(2, 6, "BEST"); digits(line, sv.best, 5); line[5] = 27; cells(12, 6, 6);
     text(2, 8, "GOLDEN FISH"); digits(line, goldcount(), 2); cells(16, 8, 2);
     if (crowned) mid(10, "SHAGGY IS KING!");
-    show(); hold(60); do { pages(); walker(72 | 128); } while (!(down & (J_START | J_A))); fade_out();
+    walker(72 | 128); show(); do { pages(); walker(72 | 128); } while (!(down & (J_START | J_A))); fade_out();
 }
 void gameover(void) BANKED { if (score > sv.best) { sv.best = score; store(); } music(M_OVER); scores("GAME OVER"); }
 void ending(void) BANKED { music(M_END); picture(1); wait(120); do frame(); while (!(down & (J_START | J_A))); fade_out(); scores("THANK YOU SHAGGY!"); }

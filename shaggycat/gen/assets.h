@@ -87,8 +87,8 @@ extern const uint8_t LV5[859];
 #define LV5_N 859
 extern const uint8_t EN5[31];
 #define EN5_N 31
-extern const uint8_t LV6[753];
-#define LV6_N 753
+extern const uint8_t LV6[749];
+#define LV6_N 749
 extern const uint8_t EN6[43];
 #define EN6_N 43
 extern const uint8_t LV7[883];
@@ -99,8 +99,8 @@ extern const uint8_t LV8[679];
 #define LV8_N 679
 extern const uint8_t EN8[31];
 #define EN8_N 31
-extern const uint8_t LV9[781];
-#define LV9_N 781
+extern const uint8_t LV9[777];
+#define LV9_N 777
 extern const uint8_t EN9[28];
 #define EN9_N 28
 extern const uint8_t LV10[827];
