@@ -77,7 +77,7 @@ static void loading(void) {
     lights(256); static Actor c_, m_; if (!c_.m) c_.m = mcat, c_.anim = 2; if (!m_.m) m_.m = mdl[X_mouse]; float j = fmodf(ltick, 74), up = j < 26 ? sinf(j * 3.14159f / 26) : 0; PLAY(&c_, up > 0 ? (j < 13 ? 3 : 4) : 2, 3); TICK(&c_, 330); TICK(&m_, 520); e_poly(31, 0, F_FLAT); m_yaw(&m, v3(-U(1.2) + sinq((int)(ltick * 220)) / 3, up * U(.62), 0), 8192, 3300); e_actor(&c_, tcat, &m, 20, 31, F_CAST); e_part(mcat, 1); e_part(mcat, 6);
     float k = fmodf(ltick + 40, 60); m_yaw(&m, v3(U(1.9) + sinq((int)(ltick * 170) + 6000) / 3, k < 14 ? sinf(k * 3.14159f / 14) * U(.25) : 0, 0), 8192, 4700); e_actor(&m_, mtx[X_mouse], &m, 20, 31, F_CAST); e_bind(tfx);
     e_poly(31, 0, F_FLAT); for (int i = 0; i < 9; i++) { float a = fmodf(ltick * 1.6f + i * 6, 54); if (up > 0 && a < 12) continue; int w = 1300 + a * 60; e_quad(v3(-U(1.9) - a * 330, 260 + a * 22, U(.2) + i % 3 * 300), w, w, 16, 0, 32, 16, a * 300 + i * 3000, 0xffffff, MAX(0, 17 - a / 3), 43); }
-    const char *nm = ln_ ? ln_ == 8 ? "INSIDE THE HOUSE" : COURSE[ln_].name : "SHAGGY CAT 3D"; hud_word(ui_w / 2, 16, nm, 23, 0xffd848, (int)(ltick * 2)); { float w = MIN(ui_w - 60, 268); const char *tp = TIPS[ltip % (sizeof TIPS / sizeof *TIPS)]; int nl = lines(w, tp, 8.5f); hud_plate(ui_w / 2 - w / 2 - 8, 146, w + 16, 38, 9, 0x101838, 165); wrapped(ui_w / 2, nl > 1 ? 151.5f : 159, w, tp, 8.5f, 0xffffff, 0); }
+    const char *nm = ln_ ? ln_ == 8 ? "INSIDE THE HOUSE" : COURSE[ln_].name : "SHAGGY CAT 3D"; hud_word(ui_w / 2, 16, nm, 23, 0xffd848, (int)(ltick * 2)); { float w = MIN(ui_w - 60, 268); const char *tp = TIPS[ltip % (sizeof TIPS / sizeof *TIPS)]; int nl = lines(w, tp, 8.5f); hud_plate(ui_w / 2 - w / 2 - 8, 146, w + 16, 38, 9, 0x101838, 165); wrapped(ui_w / 2, nl > 2 ? 149.5f : nl > 1 ? 151.5f : 159, w, tp, nl > 2 ? 7 : 8.5f, 0xffffff, 0); }
     { static float z; float f = lfull_ ? MIN(1.f, lat_ / (float)lfull_) : 0; z = lat_ < 2 ? 0 : z + (f - z) * .2f; for (int i = 0; i < 10; i++) { int on = i < z * 10; hud_icon(on ? 1 : 10, ui_w / 2 - 67 + i * 15, 135 - (on && i + 1 >= z * 10 ? 3 : 0), 14, 0); } }
     e_end(); e_vsync(1);
 }
@@ -382,7 +382,10 @@ static int pausemenu(int first) {
 }
 // ------------------------------------------------------------------ playing
 static int from_;
-static void back(void) { if (!from_) return; if (from_ == 8) for (int i = 0; i < nob; i++) if (ob[i].t == O_DOOR) { place(ob[i].x, ob[i].y, ob[i].z + U(1.9), 0); g.inv = 0; catyaw = 0; from_ = 0; return; } for (int i = 0; i < nob; i++) if (ob[i].t == O_PORTAL && ob[i].a == from_) { int x = ob[i].x, z = ob[i].z + U(2.6), f = floor_at(x, ob[i].y + U(1), z, 0); if (ABS(f - ob[i].y) < U(1)) { place(x, f, z, 0); g.inv = 0; catyaw = 0; } } from_ = 0; }
+static void out_(int bx, int by, int bz, int r, int only) {      // he comes out of a box or a door on the side with the most room for the camera, and looks at whoever plays
+    static const s8 D[4][2] = { { 0, 1 }, { 1, 0 }, { -1, 0 }, { 0, -1 } }; int best = 0, k_ = -1; for (int m = 1; m < 7 && k_ < 0; m += 5) for (int n = 0; n < 5; n++) { int k = n < 4 ? n : k_; if (k < 0 || (n < 4 && only && n)) continue; int x = bx + D[k][0] * r, z = bz + D[k][1] * r, f = floor_at(x, by + U(1), z, 0); if (ABS(f - by) >= U(m)) continue; place(x, f, z, at2(-D[k][0] * 4096, -D[k][1] * 4096) & 32767); if (n < 4 && g.dist > best + U(.4)) best = g.dist, k_ = k; if (n == 4) g.face = (g.face + 16384) & 32767, g.inv = 0, catyaw = 0; }
+}
+static void back(void) { if (!from_) return; for (int i = 0; i < nob; i++) if (from_ == 8 ? ob[i].t == O_DOOR : ob[i].t == O_PORTAL && ob[i].a == from_) { out_(ob[i].x, ob[i].y, ob[i].z, from_ == 8 ? U(1.9) : U(2.6), from_ == 8); break; } from_ = 0; }
 static void hook(int c, int *res, int *dead) {      // for tests
     if (c == 7) { const char *e = getenv("EYE"); if (e) fly_ = 1, sscanf(e, "%f,%f,%f,%f,%f", fc_, fc_ + 1, fc_ + 2, fc_ + 3, fc_ + 4); return; } if (c == 6) { fly_ = 0; return; }
     if (c >= 10000) { int x = U(c / 100 % 100 - 50), z = U(c % 100 - 50), y = (c / 10000 - 1) * U(4); y = floor_at(x, y > 0 ? y : U(60), z, 0); if (y > -(1 << 25)) { place(x, y, z, 16384); g.inv = 200; g.hp = 5; } }
@@ -428,7 +431,7 @@ static int title(void) {
             float w = MIN((ui_r - ui_l - 20) / 3, 116); int go = down & (KEY_A | KEY_START) && !out; for (int i = 0; i < 9; i++) if (hud_button(mx + (i % 3 - 1.5f) * (w + 4) + 2, 52 + i / 3 * 44, w, 36, !i ? "THE YARD" : i == 8 ? "THE HOUSE" : COURSE[i].name, w < 100 ? 7.5f : 9.5f, i == k, 0x3c68c8) && !out && x > 10) k = i, go = 1; if (go) out = 1, to = k, cheat = 1, sfx(S_MEOW);
         } else {
             float lw = MIN(ui_w * .62f, 212), pop = 1 + sinq(frameno * 200) / 220000.f; hud_pic(tlogo, mx - lw / 2 * pop, 1 + lw / 4 * (1 - pop), lw * pop, lw / 2 * pop, 255); int pick = 0;
-            if (!out) { if (has) { if (down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) sel ^= 1, sfx(S_COUNT); const char *A[2] = { wipe ? "NO, GO BACK" : "CONTINUE", wipe ? "YES, ERASE IT" : "NEW GAME" }; if (wipe) hud_text(mx, 126, "ERASE THE OLD GAME?", 10, 0xffd848, MID); for (int i = 0; i < 2; i++) if (hud_button(mx - 94 + i * 97, 142, 91, 25, A[i], 10, sel == i, 0x3c68c8)) sel = i, pick = 1; } else if (hud_button(mx - 62, 138, 124, 31, "PLAY", 16, 1, 0x3c68c8)) pick = 1; if (down & (KEY_A | KEY_START)) pick = 1; }
+            if (!out) { if (has) { if (down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) sel ^= 1, sfx(S_COUNT); const char *A[2] = { wipe ? "NO, GO BACK" : "CONTINUE", wipe ? "YES, ERASE IT" : "NEW GAME" }; if (wipe) hud_text(mx, 108, "ERASE THE OLD GAME?", 10, 0xffd848, MID); float bw = MIN(116, ui_w - 180), bx = ui_w < 300 ? mx - 6 : mx; for (int i = 0; i < 2; i++) if (hud_button(bx - bw / 2, 121 + i * 27, bw, 24, A[i], 11, sel == i, 0x3c68c8)) sel = i, pick = 1; } else if (hud_button(mx - 62, 138, 124, 31, "PLAY", 16, 1, 0x3c68c8)) pick = 1; if (down & (KEY_A | KEY_START)) pick = 1; }
             if (pick) { if (has && sel == 1 && !wipe) wipe = 1, sel = 0, sfx(S_COUNT); else if (wipe && sel == 0) wipe = 0, sfx(S_COUNT); else out = 1, sfx(S_MEOW); }
         }
         if (out) fd -= e_rate; else if (fd < 0) fd = MIN(0, fd + e_rate); fade(MAX(-16, fd)); if (fd < -17) break; picture();
@@ -454,6 +457,12 @@ static void pinks(void) {
     exit(0);
 }
 #endif
+#ifdef ICON
+static void icon(void) {      // the picture for the app, taken by tools/icon.py
+    home_(); float D = getenv("ID") ? atof(getenv("ID")) : 2.6f, Y = getenv("IY") ? atof(getenv("IY")) : 1.5f, E = getenv("IE") ? atof(getenv("IE")) : -.5f; int W_ = getenv("IW") ? atoi(getenv("IW")) : 2600;
+    for (int i = 0;; i++) { e_input(); hud_begin(); beat_(); al_ = 1; stepd = 1; pose_ = 13; poseeye = 1; g.tick++; int r = U(D); g.tx = g.x; g.ty = g.y + U(Y); g.tz = g.z; g.cy = W_ & 32767; g.dist = r; g.ex = g.tx + mq(sn(g.cy), r); g.ez = g.tz + mq(cs(g.cy), r); g.ey = g.ty + U(E); g.act = A_STAND; g.spd = 0; drawworld(1); pose_ = -1; fade(0); picture(); }
+}
+#endif
 int game_main(void) {
     e_init(); view_w = CLAMP((int)ui_w, 256, 440); ui_init(); fade(-16); mcat = e_mdl("cat.mdl"); tcat = e_tex("cat.tx", 0); tfx = e_tex("fx.tx", 0); tblue = e_tex("fishb.tx", 0); for (int i = 0; i <= X_mouse; i++) if (i != X_king) need_(i), stay[i] = 1; mark0 = e_texmark();
     
@@ -462,6 +471,9 @@ int game_main(void) {
 #endif
     cat_.m = mcat; bell_.m = mdl[X_bell]; fish_.m = mdl[X_fish]; spr_.m = mdl[X_spring];
     save_init("shaggy3d.sav"); if (!sv_load(&sv, sizeof sv) || sv.magic != MAGIC || sv.sum != sum()) { memset(&sv, 0, sizeof sv); sv.magic = MAGIC; } memcpy(goldbits, sv.bits, 8); snd_init();
+#ifdef ICON
+    icon();
+#endif
     for (;;) { int n = title(); lives = 5; for (;;) { int r = play(n); if (r == -1) { home_(); words("GAME OVER", "SHAGGY NEEDS A NAP", 340, M_OVER); break; } if (r == -2) { store(); break; } if (r == -3) { ending(); break; } n = r; } }
 }
 

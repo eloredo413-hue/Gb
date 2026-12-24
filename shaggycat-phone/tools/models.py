@@ -1,7 +1,7 @@
 """Models for the phones, from the same formulas as on the 3DS, but finer, with pictures twice as large: python3 models.py new|3d out_dir [names]"""
 import phone,os,sys,time,pickle,struct,json
 os.environ.setdefault('CATSS','2')
-import hd; hd.TS=8; hd.SUB=3; hd.K0
+import hd; hd.TS=8; hd.SUB=3; hd.EDGE=12
 import numpy as np
 from multiprocessing import Pool
 import assets; assets.CK=phone.CKP

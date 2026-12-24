@@ -139,6 +139,9 @@ void camera(int snap) {
     { static int tilt; tilt += (camy ? camy / 2 - tilt : -tilt) / (camy ? 8 : 20); pw = CL(pw + tilt, 100, 4600); }
 #endif
     { int lid = leaves(); if (lid < 1 << 27) pw = CL(at2(lid - g.ty, MAX_(g.want, U(1))), 60, pw); }
+    if (g.khp > 0 && !ko && ob[g.kobj].t == O_KING) {      // the Rat King stands between the lens and the cat: over his head
+        Obj *o = ob + g.kobj; int ax = sn(g.cy), az = cs(g.cy), rx = o->x - g.tx, rz = o->z - g.tz, t = mq(rx, ax) + mq(rz, az), s = ABS_(mq(rx, az) - mq(rz, ax)); if (t > U(.8) && t < U(10) && s < U(3.6)) pw += (MAX_(pw, 5700) - pw) * (MIN_(U(3.6) - s, U(1.5)) >> 6) / (U(1.5) >> 6);
+    }
     if (g.act == A_WIN) g.cy = wrap(g.cy + wrap(g.face - g.cy) / 8); if (ko) g.cy = wrap(g.cy + wrap(g.face + (ko > 68 ? 4600 : 1800) - g.cy) / (ko > 68 ? 12 : 7));
     if (snap) g.want = far_; g.want += (far_ - g.want) / 8; int want = g.want; g.cp += (pw - g.cp) / 10; int cp = cs(g.cp), X = g.tx + mq(mq(sn(g.cy), cp), want), Y = g.ty + mq(sn(g.cp), want), Z = g.tz + mq(mq(cs(g.cy), cp), want);
     int k = blocked(g.tx, g.ty, g.tz, X, Y, Z), d = crowns(MAX_(U(1.5), mq(want, k)), mq(sn(g.cy), cp), sn(g.cp), mq(cs(g.cy), cp)); if (d < g.dist || snap) g.dist = d; else g.dist += (d - g.dist) / 12 + 1;

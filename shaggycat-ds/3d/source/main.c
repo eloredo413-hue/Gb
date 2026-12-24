@@ -281,7 +281,10 @@ static int pausemenu(void) {
     paused = 0; snd_volume(1024); sfx(S_POWER); panel(); return k;
 }
 static int from_;
-static void back(void) { if (!from_) return; if (from_ == 8) for (int i = 0; i < nob; i++) if (ob[i].t == O_DOOR) { place(ob[i].x, ob[i].y, ob[i].z + U(1.9), 0); g.inv = 0; catyaw = 0; from_ = 0; return; } for (int i = 0; i < nob; i++) if (ob[i].t == O_PORTAL && ob[i].a == from_) { int x = ob[i].x, z = ob[i].z + U(2.6), f = floor_at(x, ob[i].y + U(1), z, 0); if (ABS(f - ob[i].y) < U(1)) { place(x, f, z, 0); g.inv = 0; catyaw = 0; } } from_ = 0; }
+static void out_(int bx, int by, int bz, int r, int only) {      // he comes out of a box or a door on the side with the most room for the camera, and looks at whoever plays
+    static const s8 D[4][2] = { { 0, 1 }, { 1, 0 }, { -1, 0 }, { 0, -1 } }; int best = 0, k_ = -1; for (int m = 1; m < 7 && k_ < 0; m += 5) for (int n = 0; n < 5; n++) { int k = n < 4 ? n : k_; if (k < 0 || (n < 4 && only && n)) continue; int x = bx + D[k][0] * r, z = bz + D[k][1] * r, f = floor_at(x, by + U(1), z, 0); if (ABS(f - by) >= U(m)) continue; place(x, f, z, at2(-D[k][0] * 4096, -D[k][1] * 4096) & 32767); if (n < 4 && g.dist > best + U(.4)) best = g.dist, k_ = k; if (n == 4) g.face = (g.face + 16384) & 32767, g.inv = 0, catyaw = 0; }
+}
+static void back(void) { if (!from_) return; for (int i = 0; i < nob; i++) if (from_ == 8 ? ob[i].t == O_DOOR : ob[i].t == O_PORTAL && ob[i].a == from_) { out_(ob[i].x, ob[i].y, ob[i].z, from_ == 8 ? U(1.9) : U(2.6), from_ == 8); break; } from_ = 0; }
 static int play(int n) {                                                      // -> next course, -1: no lives left, -2: stop, -3: the king is beaten
     enter_(n); if (!n) back(); board = 1; tab = n && n != 8; hold = 0; panel(); music(TUNE[n]); int fd = -16, late = 0, intro = n && n != 8 ? 60 : 0, base = g.cy, won = 0, dead = 0, res = -9;
     for (;;) {

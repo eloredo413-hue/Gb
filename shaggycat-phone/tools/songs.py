@@ -203,6 +203,138 @@ def _(B,t,p):
     if p=='a2': B.lead(t,M,40,vol=.8,pan=54,hold=1,slide=1); B.lead(t,M,60,'horns',.6,80,-12,hold=1)
     if p=='b2': B.lead(t,M,66,vol=.8,pan=60,up=-12,hold=1,slide=1); B.lead(t,M,48,'pad',.6,60,0,hold=1); B.crash(t,49,'5')
     if p=='a3': B.lead(t,M,56,vol=.76,pan=60,up=-12,hold=1,second=.6,ch=c); B.lead(t,M,48,'pad',.68,60,0,hold=1); B.lead(t,M,9,'spark',.42,92,0); B.comp(t,c,52,'0-15.9-6',stem='pad',vol=.5,mid=62,hold=1); B.crash(t,49,'7')
+# ---- Shaggy Cat 3D's own songs: the same cat, other bands
+T.update(
+title3_c="E6:6 D6 C6:4 A5:4 C6:6 A5 F5:4 A5:4 G5:4 C6:4 E6:4 G6:4 D6:12 -:4 E6:6 F6 E6:4 C6:4 A6:6 G6 F6:4 C6:4 F6:4 E6:4 D6:4 A5:4 B5:4 D6:4 G6:4 -:4",
+reel_a="G5 B5:1 G5:1 D5 B5:1 G5:1 D6:1 B5:1 G5:1 B5:1 D5 G5 A5 F#5:1 A5:1 D5 F#5:1 A5:1 D6:1 C6:1 B5:1 A5:1 F#5 A5 G5 E5:1 G5:1 B5 E6 D6:1 B5:1 G5:1 B5:1 E5 G5 C6:1 B5:1 A5:1 G5:1 E5 G5 F#5:1 G5:1 A5:1 C6:1 B5 A5 G5 B5:1 G5:1 D5 B5:1 G5:1 D6:1 B5:1 G5:1 B5:1 D5 G5 A5 F#5:1 A5:1 D5 F#5:1 A5:1 D6:1 C6:1 B5:1 A5:1 F#5 A5 E6 C6:1 E6:1 G6 E6 D6:1 C6:1 B5:1 A5:1 F#5 A5 G5:4 B5:1 A5:1 G5 G5:4 -:4",
+reel_b="E6:3 B5:1 G5 B5 E6:3 F#6:1 G6 E6 F#6:3 D6:1 A5 D6 F#6:3 G6:1 A6 F#6 G6:3 E6:1 C6 E6 G6 F#6:1 E6:1 D6 C6 B5 D6 G6:4 F#6:1 E6:1 D6 B5:4 E6:3 B5:1 G5 B5 E6:3 F#6:1 G6 E6 F#6:3 D6:1 A5 D6 F#6:3 G6:1 A6 F#6 E6 C6 G5:1 C6:1 E6 F#6 D6 A5:1 D6:1 F#6 G6:4 D6 B5 G5:4 -:4",
+rag_a="A5:1 C6:2 A5:1 C6:2 F6:4 E6:1 D6:1 C6 A5 G#5:1 A5:2 F5:1 A5:2 C6:4 A#5:1 A5:1 G5 F5 D6:1 F6:2 D6:1 A#5:2 D6:4 C6:1 A#5:1 G5 A#5 C6:1 A5:2 C6:1 F5:2 A5:6 -:4 A5:1 C6:2 A5:1 C6:2 F6:4 E6:1 D6:1 C6 A5 F#6:1 E6:2 D6:1 C6:2 A5:4 F#5:1 A5:1 C6 D6 B5:1 D6:2 B5:1 G5:2 B5 A#5:1 C6:2 A#5:1 G5:2 E5 F5 A5:1 C6:1 F6:4 F5:4 -:4",
+rag_b="F6:1 E6:1 F6 D6 A5 F5:1 A5:1 D6 F6 E6 E6:1 D#6:1 E6 C#6 A5 G5:1 A5:1 C#6 E6:4 D6:1 C#6:1 D6 A5 F5 D5:1 F5:1 A5 D6 A5 F#5 A5 C6 D#6 D6:4 C6:4 A#5:1 A5:1 A#5 D6 G6 F6:1 D#6:1 D6 A#5 G5 B5:1 A#5:1 B5 D6 F6 G6:1 F6:1 D6 B5 G5 C6:1 B5:1 C6 E6 G6 A#6:3 G6:1 E6 C6 A#5:1 G5:1 E5 G5 A#5 C6:4 -:4",
+ska_c="D6:3 A5:1 F5 A5 D6:4 -:4 A#5:3 F5:1 D5 F5 A#5:4 -:4 C6:3 A5:1 F5 A5 C6 D6 C6 A5 G5:6 E5 G5:4 -:4 D6:3 A5:1 F5 A5 D6 E6 F6:4 F6 D6 A#5 D6 F6:4 D6:4 E6:3 C6:1 G5 C6 E6:4 G6:4 E6 D6 C6 A#5 G5:4 -:4",
+tango_c="F6:3 E6:1 D6 A5 F5:4 A5:4 E6:3 D6:1 C6 A5 E5:4 A5:4 B5 D6 G#6:4 F6:1 E6:1 D6 B5:4 C6:1 B5:1 A5 C6 E6 A6:4 -:4 A6:3 G6:1 F6 D6 A5:4 D6:4 C6:3 B5:1 A5 E5 C6:4 E6:4 D#6 F#6 A6 F#6 D#6 C6 B5 A5 G#5:3 B5:1 D6 F6 E6:4 -:4",
+balkan_c="E6:1 F6:1 E6:1 D6:1 B5:1 D6:1 B5:1 G#5:1 B5 G#5 E5:4 F6:1 G#6:1 F6:1 E6:1 C6:1 E6:1 C6:1 A5:1 C6 A5 F5:4 G#6:1 F6:1 E6:1 D6:1 E6:1 D6:1 B5:1 G#5:1 B5:1 C6:1 D6:1 F6:1 E6:4 F6 C6 A5 C6 F6 A6 G#6:4 A6:1 G#6:1 A6:1 E6:1 C6:1 E6:1 A6:1 G#6:1 F6 E6 C6:4 E6:1 D6:1 C6:1 B5:1 A5:1 B5:1 C6:1 E6:1 A6:4 E6:4 D#6:1 E6:1 F#6:1 D#6:1 B5:1 D#6:1 F#6:1 A6:1 F#6 D#6 B5:4 B5 D#6 F#6 A6 B6:4 -:4",
+hub_c="A5:6 G5 A5 C6 E6:4 D6:6 C6 G#5:4 F5:4 G5:6 B5 D6 B5 G5:4 C6:4 B5:4 A5:8 F5 A5 C6 E6 D6:4 A5:4 B5 D6 F6 D6 B5:4 G5:4 E6:6 G6 E6:4 C6:4 D6 B5 A5 F5 G5:4 -:4",
+slide_c="A5:1 A5:1 A5:1 A5:1 C6:1 C6:1 C6:1 C6:1 E6:1 E6:1 E6:1 E6:1 C6 A5 G#5:1 G#5:1 A5:1 A5:1 B5:1 B5:1 C6:1 C6:1 B5:1 B5:1 A5:1 A5:1 E5:4 D6:1 D6:1 D6:1 D6:1 F6:1 F6:1 F6:1 F6:1 A6:1 A6:1 A6:1 A6:1 F6 D6 E6:1 E6:1 D#6:1 D#6:1 E6:1 E6:1 C6:1 C6:1 A5:4 -:4 G#5:1 G#5:1 B5:1 B5:1 D6:1 D6:1 E6:1 E6:1 F6:1 F6:1 E6:1 E6:1 D6 B5 G#5:1 G#5:1 B5:1 B5:1 E6:4 D6:1 D6:1 B5:1 B5:1 G#5:4 A5 C6 E6 A6 G6 E6 C6 A5 B5 D6 F6 A6 G6:4 -:4",
+)
+@song('title_3d',bpm=120,order=[('i',4),('a',8),('b',8),('a2',8),('c',8),('b2',8),('a3',8)],intro=1,space=(2.4,5200))      # a grand march
+def _(B,t,p):
+    A=CH('C Am7 Em G7 C Am7 Dm7+G7 C'); Bb=CH('F G Em Am Dm7 G C C7'); Cc=CH('Am F C G Am F Dm7 G7'); c={'i':CH('C F G G7'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c); B.key=2 if p=='a3' else 0; big=p[-1] in '23' or p=='c'
+    run='0-.8-7 2-.8-5 3-.8-5 4-.8-6 6-.8-5 7-.8-5 8-.8-7 10-.8-5 11-.8-5 12-.8-6 14-.8-5 15-.8-5'
+    B.comp(t,c,48,run if p!='b' else '0-15.8-6',stem='pad',vol=.52,mid=60,pan=44,hold=p=='b'); B.bass(t,c,43,'1@0-3 1@6-1.4 5@8-3 5@14-1.4/1@0-3 1@6-1.4 5@8-3 n@14-1.4',vol=.86); B.bass(t,c,58,'1@0-3.4 5@8-3.4',stem='horns',vol=.5) if big else None
+    B.drums(t,n,{38:'6.445.3.6.445.55/6.445.3.6.4.6666',36:'7.......6.......'},kit=48,vol=.62 if not big else .8); B.drums(t,n,{47:'7.......5.......',41:'............5.6.'},kit=48,stem='perc',vol=.8); B.crash(t,57,'6')
+    if p=='i': B.lead(t,"G4:1 G4:1 C5 E5 G5 C6:6 G5 A5:1 A5:1 C6 F5 A5 C6:6 F6 G5:1 G5:1 B5 D6 G6 D6:6 B5 D6:3 D6:1 F6:4 G6:4 -:4",56,vol=.86,pan=60,up=0,second=.75,ch=c); B.lead(t,"C5:16 C5:16 D5:16 G5:12 -:4",60,'horns',.85,80,0,hold=1,second=.8,ch=c); return
+    if p=='a': B.lead(t,T['title_a'],60,vol=.86,pan=70,hold=1); B.lead(t,T['title_a'],68,'horns',.55,44,0,hold=1)
+    if p=='a2': B.lead(t,T['title_a'],56,vol=.84,pan=58,second=.62,ch=c,up=0); B.lead(t,T['title_a'],60,'horns',.72,84,-12,hold=1); B.lead(t,T['title_a'],72,'spark',.45,96,12)
+    if p in('b','b2'): B.lead(t,T['title_b'],40 if p=='b' else 48,vol=.78,pan=50,hold=1,up=0); B.lead(t,T['title_b'],73,'spark',.5,90,0 if p=='b' else 12); B.comp(t,c,60,'0-7.6-6 8-7.6-6',stem='horns',vol=.6,pan=80,mid=55,hold=1)
+    if p=='c': B.lead(t,T['title3_c'],57,vol=.86,pan=64,up=-12,second=.6,ch=c); B.lead(t,T['title3_c'],48,'spark',.66,44,0,hold=1); B.comp(t,c,52,'0-15.8-6',stem='horns',vol=.6,mid=60,hold=1)
+    if p=='a3': B.lead(t,T['title_a'],56,vol=.86,pan=60,second=.7,ch=c); B.lead(t,T['title_a'],48,'spark',.62,46,12,hold=1); B.lead(t,T['title_a'],9,'spark',.4,100,12); B.lead(t,T['title_a'],60,'horns',.75,84,-12,hold=1); B.crash(t+64,49,'7')
+    B.drums(t+(n-1)*16,1,{47:'....5.5.5.6.7788'},kit=48,stem='perc')
+@song('hub',bpm=118,order=[('i',4),('a',8),('b',8),('a2',8),('c',8),('b2',8),('a3',8)],intro=1,space=(1.5,5000))      # bossa nova in the yard
+def _(B,t,p):
+    A=CH('CM9 Am9+CM9 FM9 G13 CM9 Am9 Dm9+G13 C6'); Bb=CH('Am9 FM9 Dm9 CM9 Am9 Dm9 D9 G13'); Cc=CH('FM9 Fm6 Em7 Am9 Dm9 G13 CM9 G13'); c={'i':CH('CM9 Am9 Dm9 G13'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c)
+    B.comp(t,c,24,'0-1.4-b6 0-2-t6 3-1.6-t5 6-1.6-t6 8-1.4-b5 10-1.6-t5 13-1.4-t5/0-1.4-b6 2-1.6-t5 6-1.6-t6 8-1.4-b5 9-1.6-t4 12-1.8-t6',vol=.74,pan=36,mid=58,strum=.05,lvl=106); B.bass(t,c,32,'1@0-2.8 5@3-.8 5@4-3 5@11-.8 1@12-3/1@0-2.8 5@3-.8 5@4-3 n@14-1.6',vol=.84)
+    if p!='i': B.comp(t,c,4,'0-6-4 6-8-5/2-4-4 8-6-5',vol=.40,pan=92,mid=62)
+    if p=='i': B.lead(t,"G5 B5 D6 E6 D6:4 B5:4 C6 B5 A5 G5 E5:8 F5 A5 C6 E6 D6:4 A5:4 B5:3 A5:1 G5 F5 E5:4 D5:4",11,'spark',.66,76)
+    if p=='a': B.lead(t,T['hub_a'],73,vol=.80,pan=62,hold=1)
+    if p=='a2': B.lead(t,T['hub_a'],11,vol=.86,pan=66); B.lead(t,T['hub_a'],24,'spark',.5,44,0); B.comp(t,c,48,'0-15.8-4',stem='pad',vol=.46,mid=66,hold=1)
+    if p in('b','b2'): B.lead(t,T['hub_b'],66 if p=='b' else 59,vol=.78,pan=58,up=0 if p=='b' else 0,hold=1,slide=1); B.comp(t,c,48,'0-15.8-5',stem='pad',vol=.48,mid=66,hold=1); B.comp(t,c,73,'2-2-t5 10-2-t4',stem='spark',vol=.42,pan=96,mid=76)
+    if p=='c': B.lead(t,T['hub_c'],0,vol=.80,pan=60); B.lead(t,T['hub_c'],73,'horns',.5,86,0,hold=1); B.comp(t,c,53,'0-15.8-4',stem='pad',vol=.42,mid=64,hold=1)
+    if p=='a3': B.lead(t,T['hub_a'],73,vol=.76,pan=56,hold=1,second=.45,ch=c); B.lead(t,T['hub_a'],66,'horns',.58,86,-12,hold=1); B.lead(t,T['hub_a'],11,'spark',.42,96,0); B.comp(t,c,48,'0-15.8-5',stem='pad',vol=.5,mid=66,hold=1)
+    B.drums(t,n,{37:'5..5..5...5..5..',36:'6..46..46..46..4',42:'4.4.4.4.4.4.4.4.'},kit=40,vol=.74); B.drums(t,n,{70:'5343534353435343',75:'................' if p in('i','a','c') else '..4...4....4..4.',64:'....4.44....4.4.'},stem='perc'); B.drums(t+n*16-16,1,{47:'........4.4.5.56'},kit=40)
+@song('slide',bpm=166,order=[('i',4),('a',8),('b',8),('a2',8),('c',8),('b2',8),('a3',8)],intro=1,space=(1.9,4600))      # surf rock
+def _(B,t,p):
+    A=CH('C Am F C C F+C Dm7+G7 C'); Bb=CH('Am G F C Am G Dm7 G7'); Cc=CH('Am Am Dm Am E7 E7 Am G7'); c={'i':CH('Am G F E7'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c)
+    B.bass(t,c,33,'1@0-1.7 1@2-1.7 5@4-1.7 1@6-1.7 1@8-1.7 1@10-1.7 5@12-1.7 6@14-1.7/1@0-1.7 1@2-1.7 5@4-1.7 1@6-1.7 8@8-1.7 6@10-1.7 5@12-1.7 n@14-1.7',vol=.9); B.comp(t,c,26,'2-1-7 6-1-8 10-1-7 14-1-8',vol=.60,pan=100,mid=60,strum=.04); B.comp(t,c,27,'0-1.6-b6 2-.8-t5 3-.8-t4 6-1.4-t7 10-.8-t5 11-.8-t4 14-1.4-t7',vol=.42,pan=28,mid=55)
+    if p=='i': B.lead(t,"E6:1 E6:1 E6:1 E6:1 D6:1 D6:1 D6:1 D6:1 C6:1 C6:1 C6:1 C6:1 B5:1 B5:1 A5:1 A5:1 D6:1 D6:1 D6:1 D6:1 C6:1 C6:1 C6:1 C6:1 B5:1 B5:1 B5:1 B5:1 A5:1 A5:1 G5:1 G5:1 C6:1 C6:1 C6:1 C6:1 B5:1 B5:1 B5:1 B5:1 A5:1 A5:1 A5:1 A5:1 G5:1 G5:1 F5:1 F5:1 E5 G#5 B5 D6 E6:4 -:4",27,vol=.86,pan=60,up=-12,lvl=112)
+    if p=='a': B.lead(t,T['slide_a'],27,vol=.88,pan=58,up=-12,slide=1,lvl=112); B.lead(t,T['slide_a'],26,'spark',.46,84,0)
+    if p=='a2': B.lead(t,T['slide_a'],66,vol=.80,pan=60,up=-12,slide=1,second=.5,ch=c); B.lead(t,T['slide_a'],27,'horns',.72,88,-12); B.comp(t,c,16,'0-7.6-5 8-7.6-5',stem='pad',vol=.42,mid=62,hold=1)
+    if p in('b','b2'): B.lead(t,T['slide_b'],27 if p=='b' else 29,vol=.80,pan=60,up=-12,hold=1,slide=1,lvl=110); B.comp(t,c,16,'0-7.6-6 8-7.6-6',stem='pad',vol=.46,mid=62,hold=1); B.lead(t,T['slide_b'],66,'horns',.6,88,-12) if p=='b2' else None
+    if p=='c': B.lead(t,T['slide_c'],27,vol=.90,pan=60,up=-12,lvl=114); B.lead(t,T['slide_c'],28,'spark',.5,90,0); B.comp(t,c,18,'0-15.6-4',stem='pad',vol=.36,mid=60,hold=1)
+    if p=='a3': B.lead(t,T['slide_a'],27,vol=.86,pan=54,up=-12,slide=1,lvl=112); B.lead(t,T['slide_a'],56,'horns',.7,84,0,second=.6,ch=c); B.lead(t,T['slide_a'],66,'spark',.5,40,-12); B.comp(t,c,18,'0-7.6-6 8-7.6-6',stem='pad',vol=.44,mid=62,hold=1)
+    B.drums(t,n,{36:'8...7...8.7.7...',38:'....8..7....8...' if p!='c' else '....8..7..7.8...',42:'5.4.5.4.5.4.5.4.'} if p!='c' else {36:'8...8...8...8...',45:'7.55....7.55....',43:'....7.55....7.55'},vol=.92); B.drums(t,n,{54:'....6.......6...',39:'....6.......6...' if p in('a','a3') else '................'},stem='perc'); B.crash(t); B.fill(t+(n-1)*16,2 if p in('i','b') else 3)
+@song('garden_3d',bpm=112,mx=dict(drums=.45),sw16=.12,order=[('i',2),('a',8),('b',8),('c',8),('a2',8),('b2',8),('a3',8)],intro=1,space=(1.6,5400))      # a reel on the green
+def _(B,t,p):
+    A=CH('G D Em C+D G D C+D G'); Bb=CH('Em D C G Em D C+D G'); Cc=CH('G D7 GM7 D7+G Em7 D7 C+D7 G'); c={'i':CH('G D'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c); full=p in('a2','b2','a3','b')
+    B.comp(t,c,25,'0-2-7 2-1-t4 4-1.5-7 6-1-t5 8-2-7 10-1-t4 12-1.5-7 14-1-t5 15-1-t4' if p!='c' else '0-3-5 6-2-4 8-3-5 14-2-4',vol=.62,pan=34,mid=57,strum=.07,lvl=104); B.drums(t,n,{45:'7..45.4.6..45.44' if p!='c' else '5.......4.......',42:'................' if not full else '3.5.3.5.3.5.3.5.'},kit=48,vol=.72,stem='perc'); B.drums(t,n,{54:'....6.......6...' if full else '................',39:'....5.......5...' if p in('b2','a3') else '................'},vol=.8)
+    if p=='i': B.lead(t,"D5:1 G5:1 B5:1 D6:1 G6:4 D6:1 B5:1 G5:1 D5:1 B5:4 D5:1 F#5:1 A5:1 D6:1 F#6:4 D6:1 C6:1 A5:1 F#5:1 D5:4",46,'spark',.72,80); return
+    B.bass(t,c,32,'1@0-3 5@4-2 1@8-3 5@12-2' if p!='c' else '1@0-7 5@8-7',vol=.84); B.comp(t,c,21,'0-15.6-4',stem='pad',vol=.40,pan=86,mid=60,hold=1)
+    if p=='a': B.lead(t,T['reel_a'],110,vol=.80,pan=56,slide=0); 
+    if p=='a2': B.lead(t,T['reel_a'],78,vol=.62,pan=64,up=0,lvl=98); B.lead(t,T['reel_a'],110,'horns',.62,40,0); B.lead(t,T['reel_a'],105,'spark',.5,96,-12)
+    if p=='b': B.lead(t,T['reel_b'],78,vol=.60,pan=60,hold=1,lvl=98); B.lead(t,T['reel_b'],15,'spark',.44,92,0)
+    if p=='b2': B.lead(t,T['reel_b'],110,vol=.80,pan=52,second=.45,ch=c); B.lead(t,T['reel_b'],21,'horns',.60,88,-12)
+    if p=='c': B.lead(t,T['garden_a'],73,vol=.76,pan=60,hold=1); B.comp(t,c,46,'0-3-07 2-3-15 4-3-26 6-3-35 8-3-46 10-3-35 12-3-25 14-3-15',stem='spark',vol=.62,pan=92,mid=55); B.comp(t,c,48,'0-15.8-5',stem='pad',vol=.5,pan=50,mid=62,hold=1)
+    if p=='a3': B.lead(t,T['reel_a'],110,vol=.80,pan=52,second=.4,ch=c); B.lead(t,T['reel_a'],78,'spark',.50,80,0); B.lead(t,T['reel_a'],21,'horns',.58,92,-12); B.comp(t,c,48,'0-15.8-5',stem='pad',vol=.42,mid=66,hold=1)
+    B.crash(t,55,'5') if full else None
+@song('house_3d',bpm=98,mx=dict(perc=.42),order=[('i',2),('a',8),('b',8),('a2',8),('c',8),('b2',8),('a3',8)],intro=1,space=(1.0,5200))      # ragtime
+def _(B,t,p):
+    A=CH('F F A# F F D7 G7+C7 F'); Bb=CH('Dm A7 Dm D7 Gm G7 C7 C7'); Cc=CH('C6 G7+C6 C6 D9+G7 FM7+C6 G7+C6 G7 C6'); c={'i':CH('F C7'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c); B.key=5 if p=='c' else 0
+    st='0-1.5-b7 2-1.2-t6 4-1.5-b6 6-1.2-t6 8-1.5-b7 10-1.2-t6 12-1.5-b6 14-1.2-t6'; B.comp(t,c,3,st,vol=.58,pan=52,mid=53,lvl=100)
+    B.bass(t,c,58 if p in('a2','a3','b2') else 32,'1@0-1.6 5@4-1.6 1@8-1.6 5@12-1.6/1@0-1.6 5@4-1.6 8@8-1.6 n@12-1.6',vol=.80)
+    if p=='i': B.lead(t,"C5:1 F5:1 A5:1 C6:1 F6:1 C6:1 A5:1 F5:1 G#5:1 A5:1 C6:2 F5:4 E5:1 G5:1 A#5:1 C6:1 E6:1 C6:1 A#5:1 G5:1 C6:4 -:4",3,vol=.8,pan=64); return
+    if p=='a': B.lead(t,T['rag_a'],3,vol=.84,pan=70)
+    if p=='a2': B.lead(t,T['rag_a'],71,vol=.80,pan=56,art=.86); B.lead(t,T['rag_a'],3,'spark',.55,84); B.comp(t,c,57,'6-1-6 14-1-6',stem='horns',vol=.5,pan=90,mid=55)
+    if p=='b': B.lead(t,T['rag_b'],71,vol=.80,pan=58,hold=1,slide=1); B.lead(t,T['rag_b'],3,'spark',.45,84,-12)
+    if p=='b2': B.lead(t,T['rag_b'],59,vol=.80,pan=60,slide=1); B.lead(t,T['rag_b'],71,'horns',.6,40,0,second=.5,ch=c); B.lead(t,T['rag_b'],13,'spark',.42,96,0)
+    if p=='c': B.lead(t,T['house_a'],72,vol=.62,pan=62,art=.8,lvl=98); B.lead(t,T['house_a'],24,'spark',.55,86,-12); B.comp(t,c,45,'0-1-5 4-1-5 8-1-5 12-1-5',stem='pad',vol=.6,pan=40,mid=60)
+    if p=='a3': B.lead(t,T['rag_a'],59,vol=.82,pan=56,second=.6,ch=c); B.lead(t,T['rag_a'],3,'spark',.6,84); B.lead(t,T['rag_a'],71,'horns',.56,36,0); B.comp(t,c,57,'2-1-5 6-1-7 10-1-5 14-1-7',stem='horns',vol=.52,pan=92,mid=55)
+    B.drums(t,n,{38:'..5..55...5..555' if p!='c' else '..3...3...3...3.',36:'6.......6.......',44:'..4...4...4...4.'},kit=40 if p in('c','a') else 0,vol=.66); B.drums(t,n,{76:'....5.......5...' if p=='c' else '................',56:'......5.......5.' if p in('b','a3') else '................',77:'..4.....4.......' if p=='c' else '................'},stem='perc'); B.fill(t+(n-1)*16,0,.6) if p!='c' else None
+@song('harbor_3d',bpm=138,order=[('i',4),('a',8),('b',8),('a2',8),('c',8),('b2',8),('a3',8)],intro=1,space=(1.7,4800))      # ska by the pier
+def _(B,t,p):
+    A=CH('F A# C F A# F C7 F'); Bb=CH('A# C Am Dm Gm C7 F F7'); Cc=CH('Dm A# F C Dm A# C7 C7'); c={'i':CH('F Dm A# C7'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c); dub=p=='c'
+    B.bass(t,c,33,'1@0-3.6 3@4-3.6 5@8-3.6 6@12-3.6/8@0-3.6 6@4-3.6 5@8-3.6 n@12-3.4' if not dub else '1@0-2.6 1@3-.8 5@6-3 8@10-1.6 5@12-1.6/1@0-2.6 1@3-.8 3@6-3 5@10-1.6 n@14-1.6',vol=.94)
+    B.comp(t,c,27,'2-.8-8 6-.8-8 10-.8-8 14-.8-8',vol=.60,pan=96,mid=62,strum=.03); B.comp(t,c,16,'2-1-7 6-1-7 10-1-7 14-1-7' if not dub else '2-1-6 3-.6-4 6-1-6 10-1-6 11-.6-4 14-1-6',vol=.50,pan=30,mid=62)
+    br='0-1.4-8 6-1-7/3-1-7 6-1.4-8 14-1-7'
+    if p=='i': B.lead(t,"F5:3 F5:1 A5 C6 F6:4 -:4 D6:3 D6:1 A5 F5 D5:4 -:4 A#5:3 A#5:1 D6 F6 A#5:4 -:4 C6 D6 E6 G6 C6:4 -:4",56,vol=.86,pan=58,second=.7,ch=c); B.lead(t,"F5:3 F5:1 A5 C6 F6:4 -:4 D6:3 D6:1 A5 F5 D5:4 -:4 A#5:3 A#5:1 D6 F6 A#5:4 -:4 C6 D6 E6 G6 C6:4 -:4",57,'horns',.75,84,-24)
+    if p=='a': B.lead(t,T['harbor_a'],57,vol=.86,pan=60,up=-12,slide=1); B.comp(t,c,65,'/14-1-7',stem='horns',vol=.5,pan=84,mid=62)
+    if p in('a2','a3'): B.lead(t,T['harbor_a'],56,vol=.82,pan=56,second=.6,ch=c); B.lead(t,T['harbor_a'],66,'horns',.66,88,-12); B.lead(t,T['harbor_a'],57,'horns',.62,40,-24); B.comp(t,c,18,'0-15.6-5',stem='pad',vol=.34,mid=64,hold=1) if p=='a3' else None
+    if p in('b','b2'): B.lead(t,T['harbor_b'],66 if p=='b' else 56,vol=.80,pan=60,up=-12 if p=='b' else 0,hold=1,slide=1,second=None if p=='b' else .55,ch=c); B.comp(t,c,61,br,stem='horns',vol=.60,pan=82,mid=60); B.lead(t,T['harbor_b'],22,'spark',.5,40,0) if p=='b2' else None
+    if dub: B.lead(t,T['ska_c'],22,vol=.84,pan=62,hold=1); B.comp(t,c,18,'0-15.6-3',stem='pad',vol=.36,mid=60,hold=1); B.lead(t+6,T['ska_c'].rsplit(' ',4)[0],22,'spark',.26,104,0)
+    B.drums(t,n,{36:'........8.......' if dub else '8...8...8...8...',38:'........7.......' if dub else '....7.......7..3',37:'....5..5......5.' if dub else '................',42:'5.6.5.6.5.6.5.6.' if not dub else '6.446.446.446.44'},vol=.9); B.drums(t,n,{54:'..5...5...5...5.' if not dub else '................',63:'......5..5......',64:'..........5.5...',70:'................' if not dub else '5343534353435343'},stem='perc'); B.crash(t); B.fill(t+(n-1)*16,1 if p in('a','c') else 3)
+@song('roof_3d',bpm=116,order=[('i',4),('a',8),('b',8),('a2',8),('c',8),('b2',8),('a3',8)],intro=1,space=(1.8,4400))      # a tango over the roofs
+def _(B,t,p):
+    A=CH('Am Dm6 Am Dm6 F Dm6+E7 Bm7b5+E7 Am'); Bb=CH('F G Em Am F G Am E7'); Cc=CH('Dm Am E7 Am Dm Am B7 E7'); c={'i':CH('Am Dm6 E7 Am'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c)
+    mar='0-1.2-8 4-1.2-6 8-1.2-7 12-1.2-6 14-.8-5'; sin_='0-1.2-9 3-1.2-7 6-1.2-7 8-1.2-6 11-1.2-7 14-1-7'; q=mar+'/'+sin_ if p!='b' else '0-3-6 6-1.5-5 8-3-6 14-1.5-5'
+    B.comp(t,c,0,q,vol=.56,pan=46,mid=52); B.comp(t,c,48,q,stem='pad',vol=.55,pan=74,mid=60) if p!='b' else B.comp(t,c,48,'0-15.8-5',stem='pad',vol=.52,mid=62,hold=1); B.bass(t,c,43,'1@0-1.6 5@4-1.6 1@8-1.6 5@12-1.6/1@0-1.6 1@3-1.4 5@6-1.6 8@8-1.6 5@11-1.4 n@14-1.4',vol=.9)
+    if p=='i': B.lead(t,"E6:3 D#6:1 E6:4 C6:4 A5:4 F6:3 E6:1 D6:4 A5:4 F5:4 G#5 B5 D6 F6 E6:4 D6:4 C6:3 B5:1 A5:6 -:6",21,vol=.84,pan=58,hold=1)
+    if p=='a': B.lead(t,T['roof_a'],23,vol=.86,pan=60,up=12,art=.86,hold=1)
+    if p=='a2': B.lead(t,T['roof_a'],40,vol=.80,pan=54,up=12,hold=1,slide=1); B.lead(t,T['roof_a'],23,'horns',.62,88,0,second=.55,ch=c,art=.85)
+    if p in('b','b2'): B.lead(t,T['roof_b'],40 if p=='b' else 23,vol=.80,pan=60,up=0,hold=1,slide=p=='b'); B.comp(t,c,24,'0-2-07 2-2-15 4-2-26 6-2-35 8-2-16 10-2-25 12-2-36 14-2-25',stem='spark',vol=.60,pan=96,mid=55); B.lead(t,T['roof_b'],42,'horns',.62,40,-12,hold=1) if p=='b2' else None
+    if p=='c': B.lead(t,T['tango_c'],40,vol=.82,pan=60,hold=1,slide=1); B.lead(t,T['tango_c'],0,'spark',.5,90,-12); B.comp(t,c,21,'0-1.2-7 3-1.2-6 6-1.2-7 8-1.2-6 11-1.2-6 14-1-7',stem='horns',vol=.52,pan=36,mid=60)
+    if p=='a3': B.lead(t,T['roof_a'],23,vol=.84,pan=60,up=12,art=.86,hold=1,second=.5,ch=c); B.lead(t,T['roof_a'],40,'horns',.62,40,12,hold=1); B.lead(t,T['roof_a'],0,'spark',.55,92,0); 
+    B.drums(t,n,{37:'5.......5.....4.' if p[0]!='b' else '....4.......4...',36:'6...4...6...4...',42:'..3...3...3...33'},kit=40,vol=.66); B.drums(t,n,{75:'6..6..6...6.6...' if p in('a2','c','a3') else '................',70:'3.3.3.3.3.3.3.3.'},stem='perc',vol=.8); B.drums(t+(n-1)*16,1,{38:'........3.4.5566'},kit=40)
+@song('snow_3d',bpm=104,order=[('i',4),('a',8),('b',8),('a2',8),('c',8),('b2',8),('a3',8)],intro=1,space=(3.0,5600))      # northern lights: bells, warm chords and a soft beat
+def _(B,t,p):
+    A=CH('CM9 FM9 CM9 G Am9 FM9 G7 C'); Bb=CH('FM9 G Em7 Am9 Dm9 G CM9 C7'); Cc=CH('Am9 FM9 C G Am9 FM9 Dm9 G7'); c={'i':CH('CM9 FM9 Am9 G'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c)
+    B.comp(t,c,89,'0-15.9-6',stem='pad',vol=.62,mid=60,hold=1); B.comp(t,c,5,'0-1.6-06 3-1.6-25 6-1.6-36 8-1.6-15 11-1.6-35 14-1.6-26',vol=.62,pan=34,mid=64); B.comp(t,c,11,'2-1.4-25 5-1.4-34 10-1.4-45 13-1.4-34',vol=.44,pan=98,mid=66)
+    if p!='i': B.bass(t,c,38,'1@0-5.4 1@6-1.6 5@8-3 8@12-1.6 5@14-1.4/1@0-5.4 1@6-1.6 5@8-4 n@14-1.6',vol=.62)
+    if p=='i': B.lead(t,"E6:4 G6:4 B6:4 G6:4 A6:4 G6:4 E6:4 C6:4 E6:4 G6:4 C7:4 B6:4 D6:8 G5:8",98,'spark',.62,70); B.drums(t,4,{83:'4...3...4...3...'},stem='perc',vol=.6); return
+    if p=='a': B.lead(t,T['snow_a'],98,vol=.74,pan=62); B.lead(t,T['snow_a'],10,'spark',.5,84,0)
+    if p=='b': B.lead(t,T['snow_b'],75,vol=.74,pan=58,hold=1); B.comp(t,c,48,'0-15.8-5',stem='horns',vol=.46,mid=66,hold=1)
+    if p=='a2': B.lead(t,T['snow_a'],4,vol=.86,pan=60,up=0); B.lead(t,T['snow_a'],98,'spark',.46,90,0); B.comp(t,c,52,'0-15.8-5',stem='horns',vol=.5,mid=64,hold=1)
+    if p=='c': B.lead(t,T['snow_c'],53,vol=.76,pan=62,hold=1); B.lead(t,T['snow_c'],49,'horns',.6,80,-12,hold=1); B.comp(t,c,46,'0-2-06 1-2-14 2-2-25 3-2-34 4-2-46 5-2-54 6-2-65 7-2-74 8-2-66 9-2-54 10-2-45 11-2-34 12-2-26 13-2-34 14-2-25 15-2-14',stem='spark',vol=.55,pan=88,mid=58)
+    if p in('b2','a3'): M=T['snow_b' if p=='b2' else 'snow_a']; B.lead(t,M,80,vol=.50,pan=60,hold=1,lvl=92); B.lead(t,M,98,'spark',.55,90,0); B.lead(t,M,49,'horns',.62,44,0,hold=1); B.comp(t,c,52,'0-15.8-5',stem='horns',vol=.4,pan=80,mid=60,hold=1)
+    B.drums(t,n,{36:'8.....4.7..4....',38:'....5.......5...' if p!='c' else '................',42:'3.453.443.453.45'},kit=25,vol=.72 if p in('a','c') else .84); B.drums(t,n,{83:'3...3...3...3...',39:'....5.......5...' if p[-1] in '23' else '................',70:'3232323232323232'},stem='perc',vol=.7); B.crash(t,55,'4'); B.drums(t+(n-1)*16,1,{39:'..........4.5.56'},kit=25)
+@song('cellar_3d',bpm=86,sw16=.20,order=[('i',2),('a',8),('b',8),('a2',8),('c',4),('b2',8),('a3',8)],intro=1,space=(2.6,3200))      # smoke and slow drums
+def _(B,t,p):
+    A=CH('Em9 CM9 Em9 B7b9+Em9 CM9+D9 Em9 Am9+B7b9 Em9'); Bb=CH('Am9 Em9 B7b9 Em9+B7b9 Am9 Em9 F#7 B7b9'); Cc=CH('Em9 CM9 Am9 B7b9'); c={'i':CH('Em9 Em9'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c)
+    B.bass(t,c,32,'1@0-2.6 1@3-.9 5@6-1.6 8@7.5-1 7@10-2.4 5@13-.9 n@14.5-1.3/1@0-2.6 8@3-.9 5@6-2.4 1g@9-.6 1@10-2 n@14-1.6',vol=.96,lo=28); B.comp(t,c,4,'0-6-6 7-2-5 10-5-5/0-3-5 3-8-6 14-1.6-5',vol=.62,pan=46,mid=58)
+    if p=='i': B.lead(t,"B5:1 -:3 E6:1 -:3 D6:1 -:3 B5:1 -:3 A#5:1 -:3 B5:1 -:11",11,'spark',.6,80); B.drums(t,2,{42:'5354535453545355'},kit=8,vol=.7); return
+    if p=='a': B.lead(t,T['cellar_a'],59,vol=.82,pan=60,hold=1,slide=1)
+    if p=='a2': B.lead(t,T['cellar_a'],66,vol=.80,pan=58,up=0,hold=1,slide=1); B.lead(t,T['cellar_a'],11,'spark',.45,92,0); B.comp(t,c,44,'0-15.8-5',stem='pad',vol=.5,mid=62,hold=1)
+    if p in('b','b2'): B.lead(t,T['cellar_b'],11 if p=='b' else 59,vol=.84,pan=62,hold=p!='b'); B.comp(t,c,48,'0-15.8-5',stem='pad',vol=.5,mid=60,hold=1); B.lead(t,T['cellar_b'],42,'horns',.62,44,-24,hold=1) if p=='b2' else B.comp(t,c,28,'2-.5-t5 7-.5-t5 10-.5-t4 15-.5-t5',stem='spark',vol=.5,pan=98,mid=64)
+    if p=='c': B.lead(t,"E6:1 -:5 D6:1 -:1 B5:4 G5:4 E5:12 -:4 C6:1 -:3 B5:1 -:3 A5:4 G5 E5 F#5:6 D#5 B4:4 -:4",0,vol=.72,pan=64); B.comp(t,c,52,'0-15.8-5',stem='pad',vol=.55,mid=57,hold=1)
+    if p=='a3': B.lead(t,T['cellar_a'],59,vol=.80,pan=56,hold=1,slide=1,second=.5,ch=c); B.lead(t,T['cellar_a'],45,'spark',.6,92,0,art=.6); B.comp(t,c,48,'0-3-6 6-1.4-5 10-4-6',stem='pad',vol=.55,mid=62)
+    B.drums(t,n,{36:'8..3....3.7.....' if p!='c' else '8...............',38:'....7..2.2..7..3' if p!='c' else '............5...',42:'5354535453545355'},kit=8,vol=.82); B.drums(t,n,{46:'..............4.'},kit=8,vol=.7); B.drums(t,n,{70:'2323232323232323',76:'......4.......4.' if p in('b','b2') else '................',69:'....3.......3...'},stem='perc'); B.crash(t,51,'5')
+@song('boss_3d',bpm=150,order=[('i',4),('a',8),('a2',8),('b',8),('c',8),('a3',8),('b2',8)],intro=1,space=(1.7,4200),loud=.165)      # the Rat King's brass band
+def _(B,t,p):
+    A=CH('E F E E Am G B7 E'); Bb=CH('C D Em Em C D B7 B7'); Cc=CH('E F E F Am Am B7 B7'); c={'i':CH('E F E B7'),'a':A,'b':Bb,'c':Cc}[p[0]]; n=len(c)
+    B.bass(t,c,58,'1@0-1.7 5@4-1.7 1@8-1.7 5@12-1.7/1@0-1.7 5@4-1.7 1@8-1.7 3@10-1.4 5@12-1.7 n@14-1.4',vol=.96); B.comp(t,c,57,'2-.9-8 6-.9-8 10-.9-8 14-.9-8' if p[0]!='b' else '0-1-8 3-1-7 6-1-8 8-1-7 11-1-7 14-1-8',vol=.62,pan=36,mid=54); B.comp(t,c,21,'2-.9-7 3-.9-5 6-.9-7 7-.9-5 10-.9-7 11-.9-5 14-.9-7 15-.9-5',vol=.52,pan=98,mid=60)
+    if p=='i': M="E5:1 F5:1 G#5:1 A5:1 B5 G#5 E5:4 -:4 F5:1 G#5:1 A5:1 C6:1 D6 A5 F5:4 -:4 E6:1 D6:1 B5:1 G#5:1 B5 D6 E6:4 -:4 D#6 F#6 A6 F#6 B5:4 -:4"; B.lead(t,M,56,vol=.88,pan=54,second=.75,ch=c); B.lead(t,M,71,'horns',.7,88,0); B.comp(t,c,19,'0-15.6-7',stem='pad',vol=.42,mid=55,hold=1)
+    if p=='a': B.lead(t,T['boss_a'],56,vol=.86,pan=60,art=.82,second=.6,ch=c); 
+    if p in('a2','a3'): B.lead(t,T['boss_a'],56,vol=.84,pan=56,art=.82,second=.6,ch=c); B.lead(t,T['boss_a'],71,'horns',.7,88,12 if p=='a3' else 0,art=.85); B.lead(t,T['boss_a'],57,'horns',.66,36,-24,art=.8); B.comp(t,c,19,'0-15.6-6',stem='pad',vol=.36,mid=58,hold=1) if p=='a3' else None
+    if p in('b','b2'): B.lead(t,T['boss_b'],56,vol=.84,pan=60,hold=1,slide=1,second=.5,ch=c); B.lead(t,T['boss_b'],60,'horns',.7,84,-12,hold=1); B.comp(t,c,19,'0-15.6-7',stem='pad',vol=.42,mid=58,hold=1); B.comp(t,c,48,'0-.8-7 2-.8-5 3-.8-5 4-.8-6 6-.8-5 7-.8-5 8-.8-7 10-.8-5 11-.8-5 12-.8-6 14-.8-5 15-.8-5',stem='spark',vol=.52,pan=44,mid=62) if p=='b2' else None
+    if p=='c': B.lead(t,T['balkan_c'],71,vol=.86,pan=60); B.lead(t,T['balkan_c'],40,'spark',.6,92,0); B.comp(t,c,61,'/6-1-7 8-1-6 11-1-7 14-1-8',stem='horns',vol=.6,pan=40,mid=58)
+    B.drums(t,n,{36:'9...8...9...8...',38:'..5.4.55..5.4.55' if p[0]!='b' else '7..7..7.7..7..77',42:'................'},kit=48,vol=.9); B.drums(t,n,{64:'8..6..6.8..6..6.',63:'..55.55...55.555',54:'..6...6...6...6.',47:'8.......6.......'},stem='perc',vol=.82); B.crash(t); B.crash(t+(n//2)*16,57,'7'); B.drums(t+(n-1)*16,1,{38:'....5.5.66667788'},kit=48,vol=.95)
 def render(n,path,q=5,only=None):
     f,o=S[n]; key=o.get('key',0); B=Band(o['bpm'],o.get('swing',0),o.get('sw16',0),seed=len(n)*7+3); t=0; at=[]; L=o['order']; I=o.get('intro',0); once=o.get('once'); L2=L if once else L+[L[I]]
     if not once: n4=sum(b*4 for _,b in L[I:]); B.q=round(n4*B.q*SR/64)*64/(n4*SR)                # whole blocks of the synthesizer: the second time round sounds exactly like the first

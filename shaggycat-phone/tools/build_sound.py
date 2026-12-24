@@ -7,6 +7,6 @@ LISTS['3d']='title house garden roof harbor cellar snow boss clear over end map 
 if __name__=='__main__':
     t=time.time(); k=sys.argv[1]; L=LISTS[k]; W=sys.argv[2:]; R=f'{H}/../{k}/assets'; os.makedirs(R,exist_ok=True); os.makedirs(R+'/../gen',exist_ok=True); st=os.path.join(H,'../build/again_'+k+'.txt'); ag=dict((a,int(b)) for a,b in (x.split() for x in open(st))) if os.path.exists(st) else {}; J=[n for n in L if not W or n in W]
     with Pool(int(os.environ.get('PROCS','3'))) as p:
-        for n,(s,a) in zip(J,p.starmap(Q.render,[(Q.name(n,k),f'{R}/{n}.ogg') for n in J],1)): ag[n]=a; print(s)
+        for n,(s,a) in zip(J,p.starmap(Q.render,[(Q.name(n,k),f'{R}/{n}.ogg',{'3d':2}.get(k,5)) for n in J],1)): ag[n]=a; print(s)
     open(st,'w').write('\n'.join(f'{a} {b}' for a,b in ag.items())); (not W or 'fx' in W) and fx.write(R)
     open(R+'/../gen/sounds.h','w').write('#define SONGS '+','.join(f'"{n}"' for n in L)+'\n#define EFFECTS '+','.join(f'"{n}"' for n in fx.NAMES)+'\n#define ONCES '+','.join(str(int(bool(Q.S[Q.name(n,k)][1].get('once')))) for n in L)+'\n#define AGAINS '+','.join(str(ag.get(n,0)) for n in L)+'\n'); print(round(time.time()-t),'s')

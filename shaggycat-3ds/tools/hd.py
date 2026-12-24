@@ -25,12 +25,14 @@ def inorder(f,n):
     ix=np.ascontiguousarray(f.ravel(),np.uint32); d=np.zeros(len(ix),np.uint32); mo.optimize_vertex_cache(d,ix,vertex_count=n); return d.reshape(-1,3).astype(int)
 def finer(a,k): a=np.asarray(a,float); return np.concatenate([np.linspace(p,q,k,endpoint=False) for p,q in zip(a[:-1],a[1:])]+[a[-1:]])
 K0=kit.Model
+EDGE=0                                                                    # phones: up to so many dots of margin, their large pictures shrink a lot
+def edge(q): return max(4 if q>=48 else 2 if q>=24 else 1,min(EDGE,int(q*.03)))
 class Hd(K0):
     sub=None; tiny=.46; thin=0; ss=2
     def surf(s,f,nu,nv,paint,tex=(32,32),bones=None,sym=True,twin=False,rows=None,cols=None,hard=False,wrap=True,flip=False,lift=0,share=None,key=False,fine=None):
         k=1 if hard else fine or s.sub or SUB; us=np.linspace(0,1,nu+1) if cols is None else np.array(cols,float); vs=np.linspace(0,1,nv+1) if rows is None else np.array(rows,float); nv=len(vs)-1; U,W=np.meshgrid(finer(us,k),finer(vs,k)); P=f(U,W); small=0 if hard or fine or k<2 else np.ptp(P.reshape(-1,3),axis=0).max()
         if small and (small<s.tiny or s.thin and nu>=14) and nu>=6: k=1; U,W=np.meshgrid(us,vs); P=f(U,W)      # fingers, teeth and studs are fine enough as they are
-        w,h=[max(8,q*TS) for q in tex]; gx,gy=[4 if q>=48 else 2 if q>=24 else 1 for q in (w,h)]      # a margin round every picture: neighbours never bleed into it when it shrinks
+        w,h=[max(8,q*TS) for q in tex]; gx,gy=[edge(q) for q in (w,h)]      # a margin round every picture: neighbours never bleed into it when it shrinks
         if share is None:
             x0,y0=s.at.place(w,h)
             if not s.at.dry:
@@ -40,7 +42,7 @@ class Hd(K0):
                 a=c[...,3:]; q=(c[...,:3]*a).reshape(h,SS,w,SS,3).mean((1,3)); a=a.reshape(h,SS,w,SS,1).mean((1,3)); q=kit.soften(q/np.maximum(a,1e-6),a[...,0]>=.5)*a; s.at.img[y0:y0+h,x0:x0+w]=np.concatenate([q/np.maximum(a,1e-6),a>=.5],-1)
             share=(x0,y0,w,h)
         if s.at.dry: return share
-        x0,y0,w,h=share; gx,gy=[4 if q>=48 else 2 if q>=24 else 1 for q in (w,h)]; fu,fv=finer(us,k),finer(vs,k); tcu=(1-np.abs(1-2*fu) if sym else (fu-us[0])/(us[-1]-us[0])); tcv=1-(fv-vs[0])/(vs[-1]-vs[0]); TX,TY=np.meshgrid(x0+gx+tcu*(w-2*gx),y0+gy+tcv*(h-2*gy))
+        x0,y0,w,h=share; gx,gy=[edge(q) for q in (w,h)]; fu,fv=finer(us,k),finer(vs,k); tcu=(1-np.abs(1-2*fu) if sym else (fu-us[0])/(us[-1]-us[0])); tcv=1-(fv-vs[0])/(vs[-1]-vs[0]); TX,TY=np.meshgrid(x0+gx+tcu*(w-2*gx),y0+gy+tcv*(h-2*gy))
         b=np.array([s.bi(q[0] if isinstance(q,tuple) else q) for q in bones]) if isinstance(bones,(list,tuple)) else np.full(nv+1,s.bi(bones) if bones else 0); i=np.arange(nv*k+1); b0=b[np.minimum(i//k,nv)]; b1=b[np.minimum(i//k+1,nv)]; t=(i%k)/k; t=t*t*(3-2*t)
         if isinstance(bones,(list,tuple)) and any(isinstance(q,tuple) for q in bones):      # (bone, bone, share of the second): wide soft bends
             D=[{q[0]:1-q[2],q[1]:q[2]} if isinstance(q,tuple) else {q:1.} for q in bones]; b0,b1,t=np.zeros(nv*k+1,int),np.zeros(nv*k+1,int),np.zeros(nv*k+1)

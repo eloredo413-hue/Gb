@@ -26,7 +26,7 @@ static JavaVM *vm; static jobject act; static jclass cls; static AAssetManager *
 static ANativeWindow *win, *cur; static int gone, paused = 1, ww, hh; static float insl, insr, ax_[4]; static unsigned keys_, once_;
 static struct { int id, on, seen, up; float x, y; } f_[8];
 static EGLDisplay dp = EGL_NO_DISPLAY; static EGLContext cx = EGL_NO_CONTEXT; static EGLSurface sf = EGL_NO_SURFACE; static EGLConfig cf;
-void *p_asset(const char *n, int *z) { AAsset *a = AAssetManager_open(am, n, AASSET_MODE_STREAMING); if (!a) return 0; int k = (int)AAsset_getLength(a), at = 0; char *b = malloc(k + 16); while (b && at < k) { int r = AAsset_read(a, b + at, k - at); if (r <= 0) break; at += r; } AAsset_close(a); if (at < k) { free(b); return 0; } *z = k; return b; }
+void *p_asset(const char *n, int *z) { AAsset *a = AAssetManager_open(am, n, AASSET_MODE_STREAMING); if (!a) return 0; int k = (int)AAsset_getLength(a), at = 0; char *b = malloc(k + 16); while (b && at < k) { int r = AAsset_read(a, b + at, k - at); if (r <= 0) break; at += r; } AAsset_close(a); if (!b || at < k) { free(b); return 0; } b[k] = 0; if (z) *z = k; return b; }
 // ---- time: 60 a second, not counting the time in the background. As long as the screen keeps up, every picture is exactly one step
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double t0_, off; static int v_;
