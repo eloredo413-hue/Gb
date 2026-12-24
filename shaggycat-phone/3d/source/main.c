@@ -326,6 +326,11 @@ static void torch(const Prop *q, int i) {
 static void drawworld(int run) {
     if (THEME == 5) { shaft_ = g.z < -U(44); inside_ = shaft_; } int nk = nightk(); night_ = nk ? mix8(0xffffff, THEME == 2 ? 0x6860a8 : THEME == 5 ? 0x7484c4 : 0x5c70b0, nk) : 0xffffff; e_tint(night_); u32 fogc_ = shaft_ ? 0x3c78c8 : crs == 7 ? 0x2c1a30 : mix8(FOG[THEME], FOGN[THEME], nk);
     look(500); if (!fly_ && cam.eye.y > roofy - U(.45)) cam.eye.y = roofy - U(.45); if (shaft_) cam.far = 240 * ONE; int wet = cam.eye.y < W->water - 200; e_begin(); lit_ = -1; e_gloss(.34f); suns(nk); if (wet) e_fog(crs == 7 ? 0x489010 : THEME == 4 ? 0x187050 : mix8(0x2070d0, 0x0c2050, nk), 1 * ONE, 30 * ONE, 104); else if (THEME == 0) e_fog(0, 0, 0, 0); else if (shaft_) e_fog(fogc_, 34 * ONE, 110 * ONE, 100); else e_fog(fogc_, (crs == 7 ? 34 : THEME == 4 ? 20 : 40) * ONE, (THEME == 4 ? 90 : 190) * ONE, THEME == 4 ? 104 : 74);
+#ifdef MODERN
+    { static const float DAY[6] = { 1.22f, 1.38f, 1.20f, 1.36f, 1.12f, 1.14f }; float n = nk / 32.f, d = shaft_ || crs == 7 ? 1.08f : DAY[THEME]; e_exp = d + (1 - d) * n; e_sat = 1.10f - .06f * n; e_con = inside_ || THEME == 4 ? .08f : .10f * n;      // by day the eye sees a bright, sunny place
+      float along = ((cam.eye.x >> 4) * -1761.f + (cam.eye.z >> 4) * 1720.f) / (256.f * 2462) * .05f; static const u32 SUN[6] = { 0, 0xfff0c0, 0xffc484, 0xfff2d0, 0, 0xfff6e4 };
+      if (wet && crs != 7) e_rays(.5f + sinq(-cam.yaw) / 9000.f, 1.35f, .30f - .18f * n, mix8(0xb0f4ff, 0x6090e0, nk), 0, 2.f, along * 3); else if (!inside_ && THEME != 4 && crs != 7) e_sunrays(1720, 3277, 1761, .60f - .44f * n, mix8(SUN[THEME], 0x98b8ff, nk), .55f - .3f * n, 2.1f, along); }
+#endif
     if (!inside_ && !wet) sky(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); int mist = 0;
 #ifdef MODERN
     lights(256);

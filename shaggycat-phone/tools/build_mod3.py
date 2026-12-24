@@ -136,7 +136,7 @@ def panorama(j):
         q=Image.open(f'{BM.A2}{l}{t}{n}.webp').convert('RGBA'); w=W_//k; h=int(1024*w/2048*tall); a=np.asarray(q,float); a=np.concatenate([a[...,:3]*(a[...,3:]/255),a[...,3:]],-1); P_=32; a=np.concatenate([a[:,-P_*2048//w:],a,a[:,:P_*2048//w]],1); a=np.stack([np.asarray(Image.fromarray(np.float32(a[...,i])).resize((w+2*(P_*2048//w)*w//2048,h),Image.LANCZOS)) for i in range(4)],-1).clip(0,255); a=a[:,(a.shape[1]-w)//2:][:,:w]; al=a[...,3:]; c=a[...,:3]*255/np.maximum(al,1)
         if l=='far' and t in(1,5):                                               # peaks that the picture cut off get a ridge of their own
             R_=np.random.RandomState(5+t); u=np.arange(w)/w; z=sum(np.interp(u*m%1*32,np.arange(33),(lambda v:np.append(v,v[0]))(R_.uniform(-1,1,32)))*.5**e for e,m in enumerate((1,2,4,8,16))) if 0 else sum(np.interp(u*m,np.arange(m+1),(lambda v:np.append(v,v[0]))(R_.uniform(-1,1,m)))*g for m,g in((7,1.),(17,.6),(40,.32),(97,.16),(230,.08))); z=(z-z.min())/np.ptp(z); e=.012*h+z*.105*h; al=al*np.clip((np.arange(h)[:,None]-e[None])/1.5+.5,0,1)[...,None]
-        g=np.clip((base-np.arange(h)/h)/max(base,.01),0,1)[:,None,None]; hh=haze*(1-.45*g**1.5); c=c*(1-hh)+hz*hh; y=int(HZ-h*base)
+        g=np.clip((base-np.arange(h)/h)/max(base,.01),0,1)[:,None,None]; hh=haze*(1-.45*g**1.5); m_=c.mean(-1,keepdims=True) if not n else 0; c=(np.clip((m_+(c-m_)*1.12)/255,0,1)**.74*255 if not n else c)*(1-hh)+hz*hh; y=int(HZ-h*base)
         for i in range(k):
             x=i*w+ph; xs=np.arange(x,x+w)%W_; y1=min(H_,y+h); y0=max(0,y); q=al[y0-y:y1-y]/255; o[y0:y1,xs]=o[y0:y1,xs]*(1-q)+c[y0-y:y1-y]*q
         z=int(y+h*.955); o[z:]=np.stack([__import__('scipy.ndimage').ndimage.gaussian_filter1d(o[z-6:z].mean(0)[:,i],40,mode='wrap') for i in range(3)],-1) if z<H_ else o[z:]
@@ -162,8 +162,11 @@ if __name__=='__main__':
     if c:
         MT={m:(np.asarray(Image.fromarray(np.uint8(np.clip(M[m][0][...,:3],0,255))).resize((v.shape[1],v.shape[0]),Image.LANCZOS),float) if m in M else v) for m,v in M0.items()}; o_=C.inspect.getsource; import builtins
         ps=inspect.getsource(C.prepare).replace('exec(s,B.__dict__)','SRC_[0]=s; exec(s,B.__dict__)'); C.SRC_=SRC; exec(ps,C.__dict__); prep(MT); only=[int(i) for i in c[0][8:].split(',') if i] or [1,3,5,7,2,4,6,0,8]
-        with Pool(PR) as p: A=p.map(B.course,only,1)
-        D=pickle.load(open(TMP+'a_cat3m','rb')) if os.path.exists(TMP+'a_cat3m') else {}; D.update({a[0]:a for a in A}); pickle.dump(D,open(TMP+'a_cat3m','wb')); [print(*a[:6],round(a[10]),'s') for a in sorted(A)]; say('courses')
+        from concurrent.futures import ProcessPoolExecutor as PP,as_completed as done      # says so when a helper dies; every finished course is kept at once
+        with PP(PR) as p:
+            for q in done([p.submit(B.course,i) for i in only]):
+                a=q.result(); D=pickle.load(open(TMP+'a_cat3m','rb')) if os.path.exists(TMP+'a_cat3m') else {}; D[a[0]]=a; pickle.dump(D,open(TMP+'a_cat3m','wb')); print(*a[:6],round(a[10]),'s',flush=True)
+        say('courses')
     if 'skies' in w:
         J=[(t,n) for t in(1,2,3,5) for n in(0,1) if os.path.exists(f'{H}/../art2/far{t}{n}.webp') and os.path.exists(f'{H}/../art2/mid{t}{n}.webp')]
         with Pool(PR) as p: print(p.map(panorama,J,1)); say('skies')

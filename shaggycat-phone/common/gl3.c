@@ -93,6 +93,9 @@ static void scene(void) {
 static struct { float x, y, power, need, reach, seed; u32 c; } ry_;
 // rays of light that can be seen in the air: x, y: where the light is on the screen (0 1: the upper left corner; it may lie outside), need 1: only where the way to it is bright, seed: which gaps the light falls through
 void e_rays(float x, float y, float power, u32 c, float need, float reach, float seed) { ry_.x = x; ry_.y = y; ry_.power = power; ry_.c = c; ry_.need = need; ry_.reach = reach; ry_.seed = seed; }
+void e_sunrays(float x, float y, float z, float power, u32 c, float need, float reach, float seed) {      // the same, from a sun far away in the direction x, y, z: strongest when one looks towards it
+    float l = 1 / sqrtf(x * x + y * y + z * z), *r = camR; x *= l; y *= l; z *= l; float X = x * r[0] + y * r[3] + z * r[6], Y = x * r[1] + y * r[4] + z * r[7], D = -(x * r[2] + y * r[5] + z * r[8]), k = CLAMP((D + .7f) / .95f, 0, 1); k = k * k * (3 - 2 * k); D = MAX(D, .25f);
+    e_rays(.5f + .5f * CLAMP(X / (D * tanx_), -1.9f, 1.9f), .5f + .5f * CLAMP(Y / (D * tany_), -2.f, 1.7f), power * (.42f + .58f * k), c, need, reach, seed); }
 static const float QU[4][3] = { { -1, -1, 0 }, { 1, -1, 0 }, { -1, 1, 0 }, { 1, 1, 0 } };
 static void film(void) {      // the glow of all that is brighter than white, then the exposure
     glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); glBindBuffer(GL_ARRAY_BUFFER, 0); corners(-1, 0); for (int i = 1; i < 4; i++) glDisableVertexAttribArray(i); glVertexAttribPointer(0, 3, GL_FLOAT, 0, 12, QU); use(-1); tex_(-1, 0);

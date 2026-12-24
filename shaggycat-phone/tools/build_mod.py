@@ -23,6 +23,7 @@ def ground(j):
     phone.tex(f'{R}{k}{t}.tx',q if al else q[...,:3],*SIZE[k],threads=1); MO.marked(f'{R}{k}{t}.tx',ROUGH.get((k,t),.88),THRU.get((k,t),0.)); MO.slopes(f'{R}{k}{t}.nx',s if k not in('fill','top') else s.reshape(s.shape[0]//2,2,s.shape[1]//2,2,2).mean((1,3))); return k,t
 def layer(j):
     l,t,n=j; c=load(f'{l}{t}{n}'); m=c[...,3]; k=c.shape[0]/256; rows=np.where((m>6).any(1))[0]; full=np.where((m<249).any(1))[0]; top=max(0,int(rows[0]/k)-1); solid=int(full[-1])+1 if len(full) else 0; solid=min(256,int(-(-solid//k))+1) if solid else 0
+    if n==0 and t in(1,3,5): g={'far':.74,'mid':.84,'near':.92}[l]; q=c[...,:3]; m_=q.mean(-1,keepdims=True); c[...,:3]=np.clip((m_+(q-m_)*(1.22 if t<5 else 1.45))/255,0,1)**g*255      # full sun on the land
     if solid: c=bleed(c); MO.jpeg(f'{R}{l}{t}{n}.tx',c,512,256,91,1,.9)
     else: MO.jpeg(f'{R}{l}{t}{n}.tx',c[...,:3],512,256,91,1,.9)
     return [l,t,n,top,solid]

@@ -109,9 +109,10 @@ void main() {
 #elif defined(WATER)
     // the skin of water: small waves run over it, it mirrors the sky at a flat angle and shows its own depth from above; vl: how deep it is there (blocks), and whether that is known
     float dep = vl.x, shore = step(.5, vl.y); vec2 q = vt * mix(3., 1.1, shore); vec3 w1 = texture(s6, vec3(q + time * vec2(.031, .017), 1.)).xyz, w2 = texture(s6, vec3(q * 1.9 - time * vec2(.023, .041), 1.)).xyz, w3 = texture(s6, vec3(q * .31 + time * vec2(-.011, .013), 1.)).xyz; vec2 e = (w1.xy + w2.xy - 1.) * .75 + (w3.xy - .5) * .8 * shore; vec3 G = normalize(cross(dFdx(va), dFdy(va))); if (dot(G, V) < 0.) G = -G; vec3 N = normalize(G + vec3(e.x, 0., e.y)); float f = .03 + .97 * pow(1. - max(dot(N, V), 0.), 5.);
-    c = vc * T; vec3 b = lin(c.rgb), d, s; float a = shade(G); lit(sun, sunc * a, N, V, .10, .4, d, s, vec3(.03)); vec3 mir = env(reflect(-V, N), .1) * f * 1.4 + s * .8, o;
+    c = vc * T; vec3 b = lin(c.rgb), d, s; float a = shade(G); lit(sun, sunc * a, N, V, .10, .4, d, s, vec3(.03)); a = mix(.72, 1., a); d = max(d, sunc * max(sun.y, .4) * .55); s = max(s - .35, 0.) * .8;      // the sun glitters on the crests; it does not lie on the whole water like milk
+    vec3 mir = env(reflect(-V, N), .1) * f * 1.4 + s * .8, o;
     if (shore > .5) {
-        float k = 1. - exp(-max(dep, 0.) * .85), cw = 1. - abs(w1.z + w2.z - 1.) * 5.; b = mix(b * vec3(1.25, 1.3, 1.2), b, k); o = b * (sky.rgb * .8 + d * .5 + .10) + b * sunc * a * pow(max(cw, 0.), 3.) * .5 * exp(-max(dep, 0.) * .8);
+        float k = 1. - exp(-max(dep, 0.) * 1.5), cw = 1. - abs(w1.z + w2.z - 1.) * 5.; b = mix(b * vec3(1.25, 1.3, 1.2), b, k); o = b * (sky.rgb * .8 + d * .5 + .10) + b * sunc * a * pow(max(cw, 0.), 3.) * .5 * exp(-max(dep, 0.) * .8);
         float n = w1.z * .5 + w3.z * .5, wa = .10 * sin(time * 1.1 + vt.x * 5. + vt.y * 4.), fo = smoothstep(.34, .06, dep + wa + (n - .5) * .55), l2 = dep - .62 - .16 * sin(time * .7 + vt.x * 3.), ring = exp(-l2 * l2 * 160.) * smoothstep(.42, .62, n) * .6; fo = clamp(fo * smoothstep(.22, .55, n + fo * .35) + ring, 0., 1.) * step(-.9, dep);
         float al2 = mix(.30, .93, k); al2 = max(al2 * c.a / .92, fo * .92); o = mix(o, (sky.rgb * .9 + sunc * a * .55) * .85, fo * .9); float A = clamp(al2 + (1. - al2) * f * 1.3, 0., 1.); o = (o * al2 + mir * (1. - fo * .7)) / max(A, .05); c.a = A;
     } else o = b * (sky.rgb * .8 + d * .5 + .12) + mir;

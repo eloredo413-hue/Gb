@@ -48,7 +48,7 @@ static void lights(int k) {      // 0: the usual light, 1: he glows (his power),
     e_amb(0xa0a0a0, k == 2 ? 0xffffff : k == 1 ? 0xa88898 : AMB[theme]); e_shine(d ? 2900 : 2100, 4096);
 }
 #ifdef MODERN
-static void daylight(int t, int ni) { static const float DAY[7] = { 1.28f, 1.56f, 1.30f, 1.50f, 1.12f, 1.16f, 1.10f }; e_exp = ni ? 1 : DAY[t]; e_sat = ni ? 1.04f : 1.12f; e_con = ni || t == 4 || t == 6 ? .10f : .0f; }      // how far the eye opens: a sunny day is bright
+static void daylight(int t, int ni) { static const float DAY[7] = { 1.28f, 1.56f, 1.30f, 1.50f, 1.12f, 1.16f, 1.10f }; e_exp = ni ? (t == 4 || t == 6 ? 1 : 1.14f) : DAY[t]; e_sat = ni ? 1.04f : 1.12f; e_con = ni || t == 4 || t == 6 ? .10f : .0f; }      // how far the eye opens: a sunny day is bright
 #else
 #define daylight(t, n) (void)0
 #endif
@@ -577,7 +577,7 @@ static void title(void) {
     ui_ctrl = 0; if (!has || wipe) { memset(&sv, 0, sizeof sv); sv.magic = MAGIC; } node = sv.open;
 }
 static void show(int an, int eye, int i) {      // he alone, in the middle of it: dancing, asleep, or sitting there
-    mown = 1; country(0); mown = 0; Mtx m; int Z = F(1.7f), Y = MODERN_ ? F(.20f) : 0; if (stage == BOSS) Z = F(1), Y = 0; blob(v3(0, 60 + Y, Z), .75f, .5f, 100); m_yaw(&m, v3(0, Y, Z), an == 14 ? 3400 : 1200 + sinq(i * 60) / 5, 5400); a_play(&cat_, an, 8); a_tick(&cat_, 128); e_actor(&cat_, tcat, &m, 20, 31, F_CAST); e_part(cat_.m, eye); e_part(cat_.m, 6);
+    mown = 1; country(0); mown = 0; Mtx m; int Z = F(1.7f), Y = MODERN_ ? F(.20f) : 0; if (stage == BOSS) Z = F(1), Y = 0; blob(v3(0, 60 + Y, Z), .75f, .5f, 100); m_yaw(&m, v3(0, Y, Z), an == 14 ? 3400 : 1200 + sinq(i * 60) / 5, 5000); a_play(&cat_, an, 8); a_tick(&cat_, 128); e_actor(&cat_, tcat, &m, 20, 31, F_CAST); e_part(cat_.m, eye); e_part(cat_.m, 6);
     if (an == 15) { for (int j = 0; j < 7; j++) { int q = i * 110 + j * 4681; V3 p = v3(cosq(q) * 24 / 10, F(1.35f) + sinq(i * 300 + j * 6000) / 4, Z - F(1.9f) + sinq(q) * 8 / 10); Mtx w; m_yaw(&w, p, 32768 - q + 16384, 7200); put_(X_gold, &w, 0); } for (int j = 0; j < 40; j++) { static const u32 C[5] = { 0xff5868, 0xffd040, 0x58c8ff, 0x70e070, 0xe080ff }; int y = (i * 2 + j * 37) % 150; sprite(2, v3(F(-6) + (j * 5077 % 49152) + (sinq(i * 200 + j * 3000) >> 3), F(4.6f) - y * 130, Z - F(1)), 700, C[j % 5], 31, i * 500 + j * 4000); } }
     if (an == 14) for (int j = 0; j < 3; j++) { int l = (i + j * 40) % 120; sprite(4, v3(F(.9f) + l * 26, F(1.2f) + l * 60, Z + F(.4f)), 900 + l * 16, 0xffffff, MIN(31, (120 - l) / 2), 0); }
 }
