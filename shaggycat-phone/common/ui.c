@@ -10,8 +10,13 @@ static u32 rgba(u32 c, int a) { return (c >> 16 & 255) | (c & 0xff00) | (c & 255
 static u32 mixc(u32 a, u32 b, int k) { u32 o = 0; for (int s = 0; s < 24; s += 8) o |= ((((a >> s & 255) * (16 - k) + (b >> s & 255) * k) >> 4) & 255) << s; return o; }
 static Op *put(int k, float x, float y) { static Op none; Op *o = nop < 260 ? op + nop++ : &none; memset(o, 0, sizeof *o); o->kind = k; o->x = x; o->y = y; return o; }
 void hud_begin(void) { nop = 0; float l, r; p_inset(&l, &r); ui_l = MAX(l * ui_w, 3); ui_r = ui_w - MAX(r * ui_w, 3); }
+#ifdef MODERN
+#define GAP .075f
+#define SPC .34f
+#else
 #define GAP .10f
 #define SPC .46f
+#endif
 float hud_width(const char *s, float z) { float w = 0; for (int c; (c = *s & 127); s++) w += (gi[c] ? (float)GLY[gi[c] - 1].w / LH + GAP : SPC) * z; return w; }
 static float from(float x, const char *s, float z, int at) { return at == LEFT ? x : x - hud_width(s, z) * (at == MID ? .5f : 1); }
 float hud_text(float x, float y, const char *s, float z, u32 c, int at) { x = from(x, s, z, at); Op *o = put(O_TEXT, x, y); o->z = z; o->col = c; snprintf(o->s, sizeof o->s, "%s", s); return x + hud_width(s, z); }
@@ -39,7 +44,12 @@ static void drawop(const Op *o) {
         case O_TEXT: letters(o->x, o->y, o->s, o->z, rgba(o->col, 255), 1); break; case O_INK: letters(o->x, o->y, o->s, o->z, rgba(o->col, 255), 0); break;
         case O_WORD: { float x = from(o->x, o->s, o->z, MID); char b[2] = { 0 }; int i = 0; for (const char *s = o->s; *s; s++, i++) { b[0] = *s & 127; float p = o->a < 0 ? 0 : sinf((o->a - i * 5) * .11f), y = o->y - (p > .3f ? (p - .3f) * .56f * o->z : 0); x = letters(x, y, b, o->z, rgba(o->col, 255), 1); } break; }
         case O_ICON: { float u = (o->n % 4) / 4.f, v = 1 - (o->n / 4) / 4.f, z = o->z; e_flat(o->x - z / 2, o->y - z / 2, z, z, u + .002f, v - .002f, u + .248f, v - .248f, ticon, o->col ? rgba(o->col, 255) : ~0u); break; }
+#ifdef MODERN
+        case O_CARD: { u32 c = o->col; float x = o->x, y = o->y, w = o->w, h = o->h, r = MIN(h * .5f, 9); int hot = c == 0xf89018; round_(x - 1, y - .2f, w + 2, h + 2.4f, r + 1, rgba(0x000000, 34), rgba(0x000000, 60)); round_(x, y, w, h, r, rgba(0xffffff, hot ? 235 : 120), rgba(0xffffff, hot ? 150 : 46));      // dark glass with a bright rim; what is chosen glows
+            if (hot) round_(x + .6f, y + .6f, w - 1.2f, h - 1.2f, r - .6f, rgba(0xffb640, 255), rgba(0xe87410, 255)); else round_(x + .6f, y + .6f, w - 1.2f, h - 1.2f, r - .6f, rgba(mixc(c, 0x141c2c, 9), 214), rgba(mixc(c, 0x0a0f1a, 13), 226)); break; }
+#else
         case O_CARD: { u32 c = o->col; float x = o->x, y = o->y, w = o->w, h = o->h, r = MIN(h * .36f, 11); round_(x, y + 2.2f, w, h, r, rgba(0x101030, 90), rgba(0x101030, 90)); round_(x, y, w, h, r, ~0u, rgba(0xdce6ff, 255)); round_(x + 1.4f, y + 1.4f, w - 2.8f, h - 2.8f, r - 1.4f, rgba(mixc(c, 0, 5), 255), rgba(mixc(c, 0, 6), 255)); round_(x + 1.9f, y + 1.9f, w - 3.8f, h - 4.4f, r - 1.9f, rgba(mixc(c, 0xffffff, 6), 255), rgba(c, 255)); round_(x + 3.4f, y + 2.8f, w - 6.8f, MIN(h * .38f, 12), r - 3, rgba(0xffffff, 96), rgba(0xffffff, 14)); break; }
+#endif
         case O_PLATE: round_(o->x, o->y, o->w, o->h, o->z, o->col, o->col); break; case O_PIC: turned(o); break; case O_SIGN_: btn_(o->n, o->x, o->y, o->z, o->col); break;
     }
 }
@@ -54,8 +64,17 @@ static void btn(int k, float x, float y, float r, u32 c, int al) { btn_(k, x, y,
 typedef struct { float x, y, r; u32 key, col; int sign; } B3; static B3 b3[3]; static float sx0, sy0; static int stick_;
 static void places3(void) { places(); float R = acx + 32; b3[0] = (B3){ R - 31, 148, 25, DK_B, 0xf04848, 2 }; b3[1] = (B3){ R - 80, 161, 19, DK_A, 0x30c850, 3 }; b3[2] = (B3){ R - 66, 119, 16.5f, DK_R, 0x3c78f0, 8 }; }
 static void pad3(void) {
-    places3(); float x = stick_ ? sx0 : pcx, y = stick_ ? sy0 : pcy; btn(0, x, y, PAD_R, 0x203060, stick_ ? 120 : 85); btn(5, x + dirx * 26, y - diry * 26, 16, stick_ ? 0xffe8b0 : 0xffffff, stick_ ? 215 : 130);
-    for (int i = 0; i < 3; i++) { B3 *b = b3 + i; int on = !!(lit & b->key); btn(0, b->x, b->y, b->r + on, b->col, on ? 235 : 160); btn(b->sign, b->x, b->y, b->r * .66f, 0xffffff, on ? 255 : 215); }
+#ifdef MODERN
+#define TINT(c) mixc(c, 0xffffff, 9)
+#define PADC 0xf0f6ff
+#define PADA(a) ((a) * 3 / 2)
+#else
+#define TINT(c) (c)
+#define PADC 0x203060
+#define PADA(a) (a)
+#endif
+    places3(); float x = stick_ ? sx0 : pcx, y = stick_ ? sy0 : pcy; btn(0, x, y, PAD_R, PADC, PADA(stick_ ? 120 : 85)); btn(5, x + dirx * 26, y - diry * 26, 16, stick_ ? 0xffe8b0 : 0xffffff, stick_ ? 215 : 130);
+    for (int i = 0; i < 3; i++) { B3 *b = b3 + i; int on = !!(lit & b->key); btn(0, b->x, b->y, b->r + on, on ? b->col : TINT(b->col), on ? 235 : PADA(160)); btn(b->sign, b->x, b->y, b->r * .66f, 0xffffff, on ? 255 : 215); }
 }
 static void touch3(float *px, float *py) {
     places3(); stick_ = 0; static struct { int id, what; float x, y, far; int t; } h[6]; ui_dx = ui_dy = 0; ui_tap = 0;      // what: 1 the stick, 2 a button, 3 the lens
@@ -70,10 +89,10 @@ static void touch3(float *px, float *py) {
     if (dirx || diry) *px = dirx, *py = diry;
 }
 static void pad(void) {
-    if (!ui_ctrl || pad_real) return; if (ui_ctrl == 3) { pad3(); return; } places(); int al = 150; btn(0, pcx, pcy, PAD_R + 6, 0x203060, 105); static const u32 K[4] = { DK_UP, DK_RIGHT, DK_DOWN, DK_LEFT };
+    if (!ui_ctrl || pad_real) return; if (ui_ctrl == 3) { pad3(); return; } places(); int al = 150; btn(0, pcx, pcy, PAD_R + 6, PADC, PADA(105)); static const u32 K[4] = { DK_UP, DK_RIGHT, DK_DOWN, DK_LEFT };
     for (int i = 0; i < 4; i++) { float a = i * 1.5708f, x = pcx + sinf(a) * 22, y = pcy - cosf(a) * 22, p[8], s = 13; static const signed char Q[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }; int on = !!(lit & K[i]); for (int j = 0; j < 4; j++) { float X = Q[j][0] * s, Y = Q[j][1] * s; p[j * 2] = x + X * cosf(a) - Y * sinf(a); p[j * 2 + 1] = y + X * sinf(a) + Y * cosf(a); } e_flat4(p, .252f, .998f, .498f, .752f, tbtn, rgba(on ? 0xffe070 : 0xffffff, on ? 240 : al)); }
     if (dirx || diry) btn(1 + 4, pcx + dirx * 21, pcy - diry * 21, 13, ui_run && ui_ctrl == 1 ? 0xffb030 : 0xffffff, 120);
-    int a = !!(lit & DK_A), b = !!(lit & (DK_B | DK_Y)); btn(0, acx, acy, A_R + (a ? 1 : 0), 0x30c850, a ? 235 : 170); btn(ui_ctrl == 1 ? 2 : 6, acx, acy, 15, 0xffffff, a ? 255 : 215); btn(0, bcx, bcy, B_R + (b ? 1 : 0), 0xf04848, b ? 235 : 170); btn(ui_ctrl == 1 ? 3 : 7, bcx, bcy, 13, 0xffffff, b ? 255 : 215);
+    int a = !!(lit & DK_A), b = !!(lit & (DK_B | DK_Y)); btn(0, acx, acy, A_R + (a ? 1 : 0), a ? 0x30c850 : TINT(0x30c850), a ? 235 : PADA(150)); btn(ui_ctrl == 1 ? 2 : 6, acx, acy, 15, 0xffffff, a ? 255 : 215); btn(0, bcx, bcy, B_R + (b ? 1 : 0), b ? 0xf04848 : TINT(0xf04848), b ? 235 : PADA(150)); btn(ui_ctrl == 1 ? 3 : 7, bcx, bcy, 13, 0xffffff, b ? 255 : 215);
 }
 void u_touch(u32 *keys, float *px, float *py) {
     lit = 0; dirx = diry = 0; ui_run = 0; ui_dx = ui_dy = 0; ui_tap = 0; if (!ui_ctrl) { return; } if (ui_ctrl == 3) { if (!pad_real) touch3(px, py), *keys |= lit; return; } places(); static int own[2] = { -1, -1 }; for (int k = 0; k < 2; k++) { int on = 0; for (int i = 0; i < 6; i++) if (fin[i].on && fin[i].id == own[k]) on = 1; if (!on) own[k] = -1; }

@@ -26,34 +26,38 @@ NO=C+A(0,-.072,.372)                                                            
 EU=nrm(np.cross(A(0,1,0),GZ)); EV=np.cross(GZ,EU)
 def eyeloc(P): q=P-E; return q@EU,q@EV,q@GZ
 def almond(P,grow=0.):
-    """<0 within the opening of the lids: round, a little pointed at both ends, the outer end higher"""
-    x,y,z=eyeloc(P); a=.16; X=x*cos(a)+y*sin(a); Y=-x*sin(a)+y*cos(a); w=.106+grow; up=.071+grow; lo=.082+grow; t=np.clip(np.abs(X)/w,0,1.4); h=np.where(Y>0,up,lo)*np.sqrt(np.clip(1-t**2.3,0,1)); d=np.where(t<1,np.abs(Y)-h,np.hypot(np.abs(X)-w,Y)); return d*.8
+    """<0 within the opening of the lids: a clean round line, the outer end a little higher"""
+    x,y,z=eyeloc(P); a=.13; X=x*cos(a)+y*sin(a); Y=-x*sin(a)+y*cos(a); w=.107+grow; h=np.where(Y>0,.079,.088)+grow; k0=np.hypot(X/w,Y/h); k1=np.hypot(X/(w*w),Y/(h*h)); return k0*(k0-1)/np.maximum(k1,1e-6)*.9
 EAR0,EAR1=C+A(.182,.205,-.045),C+A(.292,.590,-.070); EUP=nrm(EAR1-EAR0); EFW=nrm(A(.36,-.05,1.)-EUP*(A(.36,-.05,1.)@EUP)); ESD=np.cross(EUP,EFW); ELEN=float(np.linalg.norm(EAR1-EAR0))
 def earloc(P): q=P-EAR0; return q@ESD,q@EUP/ELEN,q@EFW                                         # across, up (0..1), forward
 def ear(P):
     s,t,f=earloc(P); tt=np.clip(t,-.35,1.); w=.138*np.clip(1-tt,0,1)**.62*(1+.10*sin(np.clip(tt,0,1)*pi))+.004; w=np.where(t<0,.138+.10*t,w); s0=.030*sin(np.clip(tt,0,1)*2.4); x=(s-s0)/np.maximum(w,.02); bowl=-.062*(1-np.clip(tt,0,1)*.6)*np.clip(1-x*x,-.6,1)+.030                       # hollow in front
     th=.017*(1-.45*np.clip(tt,0,1)); d=smax(np.abs(f-bowl)-th,(np.abs(s-s0)-w)*.85,.018); return np.where(t>1,np.maximum(d,np.linalg.norm(P-EAR1,axis=-1)-.004),d)*.80
 def head(P):
-    d=ell(P,C+A(0,.055,-.030),(.312,.286,.290)); d=smin(d,ell(P,C+A(.154,-.072,.035),(.174,.142,.172)),.12); d=smin(d,ell(P,C+A(.115,.150,.120),(.150,.090,.130)),.10)
+    d=ell(P,C+A(0,.055,-.030),(.314,.290,.294)); d=smin(d,ell(P,C+A(.138,-.066,.035),(.180,.150,.180)),.17); d=smin(d,ell(P,C+A(.115,.150,.120),(.150,.090,.130)),.10)
     d=smin(d,cone(P,C+A(0,.030,.225),C+A(0,-.070,.318),.074,.050),.09); jaw=ell(P,C+A(0,-.196,.215),(.092,.050,.100)); d=smin(d,jaw,.06)                                      # bridge of the nose; the lower jaw stays small and lies behind the puffs
     d=smin(d,ell(P,E-GZ*.004,(RE_+.022,)*3),.060); d=smin(d,puff(P),.030); d=smax(d,-ell(P,C+A(0,-.150,.372),(.010,.075,.040)),.016)                                                                            # the groove below the nose
     return d
 def puff(P): return ell(P,C+A(.052,-.140,.302),(.076,.060,.070),yaw=18)
-def neck(P): return chain(P,[(0,.640,.150),(0,.800,.265),(0,.930,.340)],[.172,.176,.176])
+def neck(P): return chain(P,[(0,.640,.150),(0,.800,.265),(0,.930,.340)],[.222,.208,.190])
 def torso(P):
-    d=ell(P,(0,.585,.145),(.172,.188,.225)); d=smin(d,ell(P,(0,.592,-.110),(.166,.158,.260)),.10); d=smin(d,ell(P,(0,.590,-.330),(.168,.172,.180)),.10); d=smin(d,neck(P),.09); d=smin(d,ell(P,(0,.675,.300),(.150,.185,.115)),.09); return d
-FL=[(.108,.560,.195),(.128,.430,.225),(.146,.290,.232),(.153,.170,.246),(.157,.080,.262)]; HL=[(.118,.560,-.280),(.150,.420,-.225),(.166,.315,-.290),(.178,.205,-.385),(.180,.120,-.378),(.180,.065,-.335)]
-def foot(P,x,z,l,w=.071):
-    d=ell(P,(x,.050,z),(w,.050,l)); f=z+l*.66
-    for i in range(4): u=(i-1.5)/1.5; d=smin(d,ell(P,(x+u*w*.68,.037,f+.028*(1-u*u)),(.0205,.036,.040),yaw=u*14),.006)
+    d=ell(P,(0,.580,.125),(.252,.250,.272)); d=smin(d,ell(P,(0,.570,-.110),(.256,.232,.310)),.16); d=smin(d,ell(P,(0,.580,-.320),(.246,.238,.235)),.16); d=smin(d,neck(P),.13); d=smin(d,ell(P,(0,.660,.300),(.196,.215,.138)),.12); return d
+FL=[(.128,.560,.190),(.146,.430,.220),(.160,.290,.230),(.166,.170,.244),(.169,.080,.260)]; HL=[(.138,.560,-.285),(.166,.420,-.230),(.180,.315,-.290),(.190,.205,-.380),(.192,.120,-.374),(.192,.065,-.333)]
+def foot(P,x,z,l,w=.080):
+    d=ell(P,(x,.054,z),(w,.054,l)); f=z+l*.66
+    for i in range(4): u=(i-1.5)/1.5; d=smin(d,ell(P,(x+u*w*.68,.037,f+.028*(1-u*u)),(.0225,.038,.042),yaw=u*14),.007)
     return smax(d,-(P[...,1]-.004),.012)
-def fleg(P): d=chain(P,FL,[.082,.066,.050,.045,.048],.05); d=smin(d,ell(P,(.112,.560,.190),(.078,.150,.105)),.05); return smin(d,foot(P,.160,.298,.090),.035)
-def hleg(P): d=smin(ell(P,(.124,.490,-.290),(.094,.182,.170),pitch=-14),chain(P,HL,[.080,.092,.064,.041,.040,.044],.045),.06); return smin(d,foot(P,.181,-.295,.105),.035)
-TL=[(0,.630,-.440),(0,.645,-.560),(0,.690,-.700),(0,.800,-.825),(0,.950,-.895),(0,1.110,-.895),(0,1.250,-.830),(0,1.350,-.735)]; TR=[.052,.048,.049,.053,.058,.060,.050,.020]
-def tail(P): return chain(P,TL,TR,.05)
+def fleg(P): d=chain(P,FL,[.108,.094,.074,.064,.063],.08); d=smin(d,ell(P,(.140,.560,.185),(.096,.170,.130)),.08); return smin(d,foot(P,.171,.296,.098),.045)
+def hleg(P): d=smin(ell(P,(.140,.490,-.285),(.120,.206,.205),pitch=-14),chain(P,HL,[.102,.120,.090,.060,.056,.058],.07),.08); return smin(d,foot(P,.193,-.292,.112),.045)
+TL=[(0,.630,-.440),(0,.645,-.560),(0,.690,-.700),(0,.800,-.825),(0,.950,-.895),(0,1.110,-.895),(0,1.250,-.830),(0,1.350,-.735)]; TR=[.062,.058,.058,.061,.065,.066,.056,.024]
+def flow(L,R,n=22):
+    """the same line in many small steps, so that no bend has a corner"""
+    from scipy.interpolate import CubicSpline as cs; L=np.array(L,float); s=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]); t=np.linspace(0,s[-1],n); return [tuple(p) for p in cs(s,L)(t)],list(cs(s,R)(t))
+TL,TR=flow(TL,TR)
+def tail(P): return chain(P,TL,TR,.03)
 def groups(P): return dict(head=head(P),ear=ear(P),torso=torso(P),fl=fleg(P),hl=hleg(P),tail=tail(P))
 def body(P,g=None,cut=1):
-    g=g or groups(P); d=smin(g['torso'],g['fl'],.07); d=smin(d,g['hl'],.075); d=smin(d,g['tail'],.05); d=smin(d,g['head'],.055); d=smin(d,g['ear'],.045)
+    g=g or groups(P); d=smin(g['torso'],g['fl'],.10); d=smin(d,g['hl'],.11); d=smin(d,g['tail'],.07); d=smin(d,g['head'],.075); d=smin(d,g['ear'],.045)
     if cut: x,y,z=eyeloc(P); d=smax(d,-smax(almond(P),-(z+.0),.004),.010)
     return d
 def grid(f,lo,hi,v):
@@ -92,7 +96,7 @@ def white(P,N,Cm):
     t,_=tailparam(P); L.append(np.where(w['tail']>.5,(t-.86)*1.1+e*1.6,-1)); return np.max(np.stack(L,-1),-1)
 def length(P,N):
     """0..1"""
-    w,g=which(P); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; X,Y,Z=x,y-C[1],z-C[2]; cheek=sm(.15,.27,X)*sm(.10,-.06,Y)*sm(-.30,-.20,Y); hf=.15+.15*sm(.20,-.10,Z)+.75*cheek; mz=np.minimum(sm(.0,.10,np.linalg.norm(P-NO,axis=-1)-.035),1); hf=hf*(.30+.70*sm(.02,.18,np.linalg.norm(P-(C+A(0,-.10,.33)),axis=-1)-.05)); ey=almond(P); ex,ey_,ez=eyeloc(P); hf=np.where(ez>0,hf*np.clip((ey-.010)/.030,0,1),hf)*mz; under=sm(-.17,-.24,Y); hf=hf*(1-under)+.40*under
+    w,g=which(P); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; X,Y,Z=x,y-C[1],z-C[2]; cheek=sm(.15,.27,X)*sm(.10,-.06,Y)*sm(-.30,-.20,Y); hf=.15+.15*sm(.20,-.10,Z)+.42*cheek; mz=np.minimum(sm(.0,.10,np.linalg.norm(P-NO,axis=-1)-.035),1); hf=hf*(.30+.70*sm(.02,.18,np.linalg.norm(P-(C+A(0,-.10,.33)),axis=-1)-.05)); ey=almond(P); ex,ey_,ez=eyeloc(P); hf=np.where(ez>0,hf*np.clip((ey-.010)/.030,0,1),hf)*mz; under=sm(-.17,-.24,Y); hf=hf*(1-under)+.40*under
     s,t,f=earloc(P); inn=(N@EFW>.15); tuft=sm(.55,.05,t)*sm(.115,.03,np.abs(s+.045)); ef=np.where(inn,.07+.75*tuft,.17)*np.clip((1.02-t)*6,.25,1); bib=sm(.16,.27,z)*sm(.40,.50,y); tf=np.maximum(.33+.10*sm(.55,.42,y),bib*1.); lf=np.clip(.18+.24*sm(.02,-.05,z-np.where(z>0,.235,-.36))*sm(.10,.2,y)+.16*sm(.38,.52,y),0,1); tp,_=tailparam(P); tt=(.38+.40*sm(.05,.5,tp))*np.clip((1.0-tp)*9+.35,0,1); o=hf*w['head']+ef*w['ear']+tf*w['torso']+lf*(w['fl']+w['hl'])+tt*w['tail']; pad=sm(.016,.006,y); return np.clip(np.where(y<.11,np.minimum(o,.07),o)*(1-pad),0,1)
 def coat(P,N):
     Cm=comb(P,N); w,g=which(P); a=wisps(P,Cm,46,1); b=wisps(P,Cm,120,2,.07); q=kn(P,7,4); blk=rgb('121115')+(rgb('2b2a30')-rgb('121115'))*np.clip((a-.42)*2.2,0,1)[...,None]*.8; blk=blk*(1-.45*np.clip((.45-b)*3,0,1))[...,None]+rgb('3a3942')*np.clip((b-.66)*3,0,1)[...,None]*.5; blk=blk+(rgb('1a1716')-rgb('121115'))*(np.clip((q-.55)*3,0,1)*.5)[...,None]
@@ -101,9 +105,9 @@ def coat(P,N):
     ez=eyeloc(P)[2]; rim=np.where(ez>0,sm(.050,.012,almond(P)),0)[...,None]; c=c*(1-rim)+rgb('08070a')*rim
     X,Y,Z=np.abs(P[...,0]),P[...,1]-C[1],P[...,2]-C[2]; ft=(Z>.22)&(w['head']>.4); lips=sm(.012,.003,np.abs(puff(P)-.0)+3*np.maximum(0,Y+.150))*(Y<-.150); gr=np.where(ft&(Y<-.095)&(Y>-.205),sm(.0085,.003,X),0); c=c*(1-.92*gr[...,None])+rgb('0c090b')*.92*gr[...,None]
     for dx,dy in((.040,-.118),(.066,-.126),(.090,-.128),(.052,-.143),(.078,-.150)): d=np.hypot(X-dx,Y-dy); k=np.where(ft,sm(.0055,.002,d),0)*.6; c=c*(1-k[...,None])+rgb('4a4448')*k[...,None]
-    for bx,bz,rx,rz in((.160,.300,.030,.024),(.181,-.300,.030,.028)):
+    for bx,bz,rx,rz in((.171,.298,.033,.026),(.193,-.298,.033,.030)):
         d=np.hypot((P[...,0]-bx)/rx,(P[...,2]-bz)/rz)-1
-        for i in range(4): u=(i-1.5)/1.5; f_=bz+(.090 if bz>0 else .105)*.70; d=np.minimum(d,np.hypot((P[...,0]-bx-u*.043)/.013,(P[...,2]-f_-.026*(1-u*u))/.017)-1)
+        for i in range(4): u=(i-1.5)/1.5; f_=bz+(.090 if bz>0 else .105)*.70; d=np.minimum(d,np.hypot((P[...,0]-bx-u*.048)/.0145,(P[...,2]-f_-.026*(1-u*u))/.017)-1)
         k=sm(.25,-.05,d)*sm(.020,.010,P[...,1]); c=c*(1-k[...,None])+rgb('b57a78')*k[...,None]
     return np.clip(c,0,1)
 def iris(P,state='open'):

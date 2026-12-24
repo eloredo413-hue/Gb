@@ -41,6 +41,8 @@ def of(n,part,bone,c,P):
 def of_(n,part,bone,c,P):
     """(material, how long the hairs are at every corner)"""
     h,s,v=colorsys.rgb_to_hsv(*np.clip(c,0,1)); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; r=np.ptp(P.reshape(-1,3),axis=0).max(); gold=.08<h<.17 and s>.45 and v>.5; pink=(h>.88 or h<.045) and s>.22 and v>.6; O=np.zeros(P.shape[:-1])
+    if n in('mouse','king') and v>.8 and s<.24 and np.sort(np.ptp(P.reshape(-1,3),axis=0))[1]<(.12 if n=='mouse' else .10): return ENAMEL,O                    # whiskers, eyelights
+    if n=='king' and bone=='head' and v>.8 and s<.24: return ENAMEL,O                # whiskers, teeth
     if n in HAIRY:
         if part not in('main',):
             if n=='cat' and part not in('whisk','tongue'): q=P-np.array([0,1.04,.42]); e=np.hypot((np.abs(q[...,0])-.165)/.115,(q[...,1]-.030)/.120); return GLASS,np.clip((1.06-e)*7,0,1)*(part!='shut')      # wet inside the eye, dull round it
@@ -62,6 +64,7 @@ def of_(n,part,bone,c,P):
         if r<.12 or pink: return (GLASS if v<.35 or r<.16 and s<.25 else SKIN),O
         if n=='crow' and gold: return ENAMEL,O
         if n=='dog' and s>.7 and (h<.04 or h>.55): return CLOTH,O
+        if n=='mouse' and bone=='head': e=np.sqrt(((x-.112)/.062)**2+((y-.445)/.080)**2+((P[...,2]-.40)/.09)**2); return FUR,.62*np.clip((e-1.05)*1.6,0,1)*np.clip((.60-P[...,2])*6,.1,1)
         return FUR,np.full(P.shape[:-1],.8 if r>.4 else .4)
     if n in('frog','fish','gold','puffer','whale'): return (GOLD if n=='gold' else WET if r>.12 else GLASS),O
     if n=='crab': return (ENAMEL if r>.12 else GLASS),O
@@ -98,11 +101,14 @@ def model_(n):
     m=ms[0]; b=m.pack(); return b,np.uint8(np.clip(hd.picture(at),0,255)),s,m.levels,np.float16(getattr(at,'slope',np.zeros(at.img.shape[:2]+(2,))))
 def natural(p,n):
     """paint as it is outdoors: less sweet"""
-    c=p[...,:3]/255.; l=(c@np.array([.3,.59,.11]))[...,None]; k=1. if n in('cat',) else .84; c=l+(c-l)*k; c=c**1.08*.95; return np.concatenate([np.clip(c*255,0,255),p[...,3:]],-1)
+    c=p[...,:3]/255.; l=(c@np.array([.3,.59,.11]))[...,None]; k=1. if n in('cat',) else .84
+    if n=='gold': y=np.clip((c[...,:1]-c[...,2:])*2.2,0,1); c=c*(1-y)+y*np.stack([.55+.45*l[...,0]**.6,.98*l[...,0]**.95*.80,.55*l[...,0]**2.2*.45],-1)        # real gold is warm, not green
+    if n=='crow': c=c*.45+.55*l*np.array([.50,.60,1.05])            # a crow: nearly black, blue where the light catches it
+    c=l+(c-l)*k; c=c**1.08*.95; return np.concatenate([np.clip(c*255,0,255),p[...,3:]],-1)
 def model(a):
     from models import specks
     n,R=a; key=(N.key(n) if N.own(n) else B.key3(n) if n in B.parts()[0] else B.stamp(*[q for q in B.TOOLS if not q.endswith('scene3.py')]))+f'{hd.TS}{hd.SUB}'+hashlib.sha1(open(__file__,'rb').read().split(b'# ---- end of rules')[0]).hexdigest()[:8]
-    b,p,s,levels,sl=B.cached('m_'+n,key,model_,n); z=specks(p.astype(float)); z=natural(z,n); a=(p[...,3]<250).any(); write(f'{R}/{n}.mdl',b); phone.tex(f'{R}/{n}.tx',z if a else z[...,:3],*s); q=np.float64(sl); q=half(q) if q.shape[0]>1024 else q; slopes(f'{R}/{n}.nx',q); return n,levels,len(b)
+    b,p,s,levels,sl=B.cached('m_'+n,key,model_,n); z=specks(p.astype(float)); z=natural(z,n); a=(p[...,3]<250).any(); write(f'{CK}/{n}.raw',b); import rounder; rounder.rounded(f'{CK}/{n}.raw',f'{R}/{n}.mdl'); phone.tex(f'{R}/{n}.tx',z if a else z[...,:3],*s); q=np.float64(sl); q=half(q) if q.shape[0]>1024 else q; slopes(f'{R}/{n}.nx',q); return n,levels,len(b)
 # ---- end of rules
 def detail(path):
     """eight fine surfaces, 256 dots square, that repeat: worn paint, skin, wood, stone, brushed metal, cloth, leaf, wool. slope x, slope y, height, roughness"""

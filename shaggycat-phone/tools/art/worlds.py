@@ -174,7 +174,7 @@ def mid(t,W,night):
             box((x,.4,-2.4),(3.3,.9,2.8),m[2],.15); box((x,17.2,-2.4),(3.6,1.,3.),m[2],.15); s=metal('505480',.4); box((x,6.3,-1.35),(.34,1.2,.34),s,.06); lathe([(.12,0),(.36,.5),(.40,.62)],s,(x,6.6,-.95),20); fire((x,7.15,-.95),1.15); lamp0((x,8.0,.4),'ffa040' if not night else 'ff9040',420,.4)
         for x0,n in((-10,1),(10,0)):
             for j in range(3):
-                for i in range(3-j): T('barrel',(x0+(i-(2-j)/2)*1.75,.0+j*1.6,-2.0),0,1.25)
+                for i in range(3-j): T('barrel',(x0+(i-(2-j)/2)*1.36,.0+j*1.6,-2.0),0,1.25)
         T('chest',(0,0,-1.6),0,1.45); T('bottles',(-1.9,0,-2.2),0,1.3); T('jar',(2.4,0,-1.7),0,1.4)
         for x,l in((-12.4,5),(-7.6,3.6),(7.4,4.6),(12.6,3.4),(0,5.4)): [tube([(x+(.12*math.sin(a) if i%2 else 0),18-i*.42+.27*math.cos(a),-1.6+(0 if i%2 else .12*math.sin(a))) for a in np.linspace(0,6.283,14)],.055,metal('9098c0',.35),6) for i in range(int(l/.42))]
         haze('6c7cf0' if not night else '4878e0',0,-9,.10)

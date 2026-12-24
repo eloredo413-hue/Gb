@@ -64,8 +64,10 @@ def rocks(n,m,seed,rs,z=-.05,flat_=.55,fam=6,X=4.,Y=4.,keep=None):
     """stones that lie half in the earth, no two over one another; they go on at all sides"""
     from kit import noise as kn
     r=np.random.RandomState(seed); SH=[]
-    U,V=np.meshgrid(np.linspace(0,2*math.pi,24,endpoint=False),np.linspace(-math.pi/2,math.pi/2,13)); d=np.stack([np.cos(V)*np.cos(U),np.sin(V),np.cos(V)*np.sin(U)],-1).reshape(-1,3); F=[(j*24+i,(j+1)*24+i,(j+1)*24+(i+1)%24,j*24+(i+1)%24) for j in range(12) for i in range(24)]
-    for f in range(fam*len(m)): e=np.sign(d)*np.abs(d)**.82*(1+.34*(kn(d*1.3+f*5.1,1,f)-.5)[:,None]+.16*(kn(d*3.1+f*3.7,1,f+9)-.5)[:,None]); o=obj(f'ro{seed}_{f}',[tuple(p) for p in e],F,m[f%len(m)],sub=1); SH.append(o)
+    g_=(1+5**.5)/2; d=np.array([(-1,g_,0),(1,g_,0),(-1,-g_,0),(1,-g_,0),(0,-1,g_),(0,1,g_),(0,-1,-g_),(0,1,-g_),(g_,0,-1),(g_,0,1),(-g_,0,-1),(-g_,0,1)]); d/=np.linalg.norm(d,axis=1,keepdims=True); F=np.array([(0,11,5),(0,5,1),(0,1,7),(0,7,10),(0,10,11),(1,5,9),(5,11,4),(11,10,2),(10,7,6),(7,1,8),(3,9,4),(3,4,2),(3,2,6),(3,6,8),(3,8,9),(4,9,5),(2,4,11),(6,2,10),(8,6,7),(9,8,1)])
+    for _ in range(3): e=np.sort(np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]),1); u,i=np.unique(e,axis=0,return_inverse=True); i=i.ravel().reshape(3,-1)+len(d); q=d[u].sum(1); d=np.concatenate([d,q/np.linalg.norm(q,axis=1,keepdims=True)]); F=np.concatenate([np.stack(k,1) for k in((F[:,0],i[0],i[2]),(F[:,1],i[1],i[0]),(F[:,2],i[2],i[1]),(i[0],i[1],i[2]))])
+    F=[tuple(int(v) for v in f) for f in F]
+    for f in range(fam*len(m)): q=np.random.RandomState(f+77); e=np.sign(d)*np.abs(d)**.82*(1+sum(h*np.sin(d@q.normal(0,k,3)+q.uniform(0,6.28)) for h,k in((.10,1.6),(.09,2.2),(.05,3.6),(.035,6.),(.018,11.))))[:,None]; o=obj(f'ro{seed}_{f}',[tuple(p) for p in e],F,m[f%len(m)]); SH.append(o)
     L=[]; t=0
     while len(L)<n and t<n*60:
         t+=1; x,y=r.uniform(0,X),r.uniform(0,Y); s=rs[0]+(rs[1]-rs[0])*r.uniform()**2.2*(1-.55*len(L)/n); 
@@ -87,8 +89,8 @@ def wave4(seed,k=5,p=1.3,X=4.,Y=4.):
 def blades(name='bl',a=(.42,.54,.15),b=(.24,.36,.08)): return leafmat(name,a,b,.35,.5)
 def bloom_(x,y,z,c,s,up=1):
     g=leafmat('pet'+c,rgb(c),tuple(v*.8 for v in rgb(c)),.3,.6); 
-    for i in range(7): a=i*6.283/7; o=ball((0,0,0),(.055*s,.020*s,.085*s),g,10); o.matrix_world=Matrix.Translation(B((x,y,z)))@(Matrix.Rotation(math.pi/2*up,4,'X'))@Matrix.Rotation(a,4,'Z')@Matrix.Translation((0,.075*s,0))@Matrix.Rotation(.35,4,'X')@Matrix.Diagonal((1,1,.3,1))
-    ball((x,y+(0 if up else .02),z+.02*up),(.035*s,.035*s,.03*s),flat('pist','d8a020'),12)
+    for i in range(7): a=i*6.283/7; o=ball((0,0,0),(1,1,1),g,14); o.matrix_world=Matrix.Translation(B((x,y,z)))@(Matrix.Rotation(math.pi/2*up,4,'X'))@Matrix.Rotation(a,4,'Z')@Matrix.Translation((0,.062*s,0))@Matrix.Rotation(.35,4,'X')@Matrix.Diagonal((.030*s,.052*s,.010*s,1))
+    ball((x,y+(0 if up else .02),z+.02*up),(.026*s,.026*s,.022*s),flat('pist','d8a020'),12)
 # ------------------------------------------------------------------ fronts
 def fill(t):
     start(t); E=8
@@ -130,12 +132,13 @@ def fill(t):
         for i in range(-1,5):
             for j in range(-1,5): box((i+.5,j+.5,-.3),(.955,.955,.5),A if (i+j)%2 else D,.03,seg=4)
     bpy.context.view_layer.update(); 
-    if t not in(0,2,6): TI.BL.again(Y=W4)
+    if t not in(0,1,2,6): TI.BL.again(Y=W4)      # the stones in the soil went round by themselves
     picture(0,0,64,64,f'fill{t}',E,E)
 def pebble2(c,gap,m,i):
     """a wall stone: its outline from the packing, its face uneven"""
     m0=c.mean(0); d=np.linalg.norm(c-m0,axis=1,keepdims=True); c=m0+(c-m0)*np.clip(1-gap/np.maximum(d,.05),.2,1); r=np.random.RandomState(i)
-    for _ in range(2): n=np.roll(c,-1,0); c=np.stack([c*.82+n*.18,c*.18+n*.82],1).reshape(-1,2)
+    for _ in range(3): n=np.roll(c,-1,0); c=np.stack([c*.80+n*.20,c*.20+n*.80],1).reshape(-1,2)
+    n=np.roll(c,-1,0); c=np.concatenate([c+(n-c)*q for q in np.linspace(0,1,10,endpoint=False)])
     a=np.arctan2(c[:,1]-m0[1],c[:,0]-m0[0]); o=np.argsort(a); n=72; T=np.linspace(-math.pi,math.pi,n,endpoint=False); R=np.interp(T,a[o],np.linalg.norm(c-m0,axis=1)[o],period=2*math.pi); R*=1+.03*np.sin(T*5+i)+.02*np.sin(T*11+i*3); V=[];F=[]; prof=[(1.,-.30),(1.,-.06),(.985,-.005),(.95,.045),(.88,.085),(.76,.105),(.58,.115),(.36,.12),(.16,.12)]; w=[r.uniform(0,6.28) for _ in range(4)]; tl=r.uniform(-.05,.05,2)
     for q,z in prof:
         for k in range(n): x,y=math.cos(T[k])*R[k]*q,math.sin(T[k])*R[k]*q; V.append((m0[0]+x,m0[1]+y,-.24+z+(.030*math.sin(x*4+w[0])*math.sin(y*5+w[1])+.018*math.sin(x*9+w[2]+y*7)+tl[0]*x+tl[1]*y)*(1 if z>0 else 0)))
@@ -163,9 +166,9 @@ def top(t):
     elif t==3:
         w=[timber(f'dk{i}',(.52,.43,.33),(.33,.25,.18),1.,.55) for i in range(3)]; k=iron()
         for i in range(-2,11): y=(i+.5)*.5; L_=[-4,-1.4,.6+(i%2),2.6,4.6+(i%2),6.6]; [ (box(((a+b)/2,y,-.2),(b-a-.03,.465,.3),w[(i%8+q)%3],.03,seg=4),[ball((a+.12,y+s*.13,-.045),(.028,.028,.012),k,10) for s in(-1,1)]) for q,(a,b) in enumerate(zip(L_[:-1],L_[1:]))]
-        E=8
+        box((2,2,-.62),(9,9,.3),stone('undk',(.10,.085,.07),(.06,.05,.04)),0); E=8
     elif t==4:
-        m=[stone(f'fl{i}',a,b,moss=.10) for i,(a,b) in enumerate((((.50,.46,.43),(.33,.30,.28)),((.45,.43,.42),(.29,.28,.28)),((.54,.49,.43),(.37,.33,.28))))]; sheet(lambda x,y:-.16+0*x,stone('jo',(.24,.21,.18),(.14,.12,.10),moss=.6),n=8)
+        m=[stone(f'fl{i}',a,b,moss=.10) for i,(a,b) in enumerate((((.50,.46,.43),(.33,.30,.28)),((.45,.43,.42),(.29,.28,.28)),((.54,.49,.43),(.37,.33,.28))))]; sheet(lambda x,y:-.29+0*x,stone('jo',(.24,.21,.18),(.14,.12,.10),moss=.6),n=8)
         for i,c in enumerate(packed(9,17,sx=1.1)): pebble2(c,.030,m[i%3],i+120)
     elif t==5:
         w=wave4(5,6,1.1); g=G('snowt'); q=g.noise(1.2,6); g.set(col=g.mix((.94,.96,.99),(.86,.90,.97),g.map(q,.35,.7)),rough=.6,spec=.3,nor=g.bump(g.noise(60.,6,.8),.35,.02,g.bump(g.noise(7.,8,.6),.35,.04))); MATS['snowt',]=g.m; sheet(lambda x,y:.055*w(x,y),g.m)
@@ -189,7 +192,7 @@ def lip(t):
             x=(i+.5)/12+r.uniform(-.008,.008) if 0<=i<48 else (i+.5)/12; [tube([(x+q*.006,.56,.30),(x+q*.016,.46,.335+.01*abs(q)),(x+q*.030+.01*math.sin(i*2.4),.32+.02*math.sin(i*1.7),.33)],[.012,.011,.006],f,6) for q in(-2,-1,0,1,2)]; ball((x,.535,.32),(.030,.024,.028),f,10)
     elif t==2:
         m=[RE.mat(f'rt{i}',c) for i,c in enumerate(('c86844','b85c3c','d07c50','a85038'))]; box((2,.56,-.45),(12,.26,1.2),stone('eav',(.66,.55,.42),(.46,.36,.26)),.04)
-        for i in range(-1,10): x=(i+.5)*.5; lathe([(.235,-1.),(.235,.0),(.205,.0),(.205,-.5)],m[(i%8*3)%4],(x,.76,.36),32,pitch=80); lathe([(.225,-1.),(.225,.0),(.195,.0),(.195,-.5)],m[(i%8*5+1)%4],(x+.25,.645,.33),32,pitch=98); ball((x,.70,.12),(.20,.12,.16),stone('mort',(.62,.56,.48),(.46,.40,.33)),16)
+        for i in range(-1,10): x=(i+.5)*.5; lathe([(.240,-1.),(.240,-.015),(.232,.0),(.205,.0),(.198,-.012),(.198,-.10)],m[(i%8*3)%4],(x,.755,.42),40,pitch=84); lathe([(.215,-.055),(.10,-.050),(.002,-.045)],stone('mort',(.62,.56,.48),(.46,.40,.33)),(x,.755,.42),32,pitch=84); lathe([(.185,-1.),(.185,-.012),(.178,.0),(.158,.0),(.152,-.012),(.152,-.10)],m[(i%8*5+1)%4],(x+.25,.665,.30),36,pitch=94); lathe([(.17,-.05),(.08,-.045),(.002,-.04)],stone('mort2',(.34,.28,.23),(.24,.19,.15)),(x+.25,.665,.30),28,pitch=94)
         box((2,.38,.02),(12,.12,.50),stone('eav2',(.72,.62,.48),(.52,.42,.31)),.03)
     elif t==3:
         w=[timber(f'dk{i}',(.52,.43,.33),(.33,.25,.18),1.,.55) for i in range(3)]; k=iron(); 

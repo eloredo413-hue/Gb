@@ -159,7 +159,7 @@ def shell(L,rnd,per=52.,back=-.55,squash=1.):
         P.append(p[ok]); D.append(d[ok])
     return np.concatenate(P),np.concatenate(D)
 def leaves(L,m,n=260,size=.17,seed=1,p=(0,0,0),light=None):
-    rnd=RS(seed+11); P,D=shell(L,rnd); D=D+rnd.normal(0,.45,D.shape)+np.array([0,.25,0]); k=G_dark(); [ball((x+p[0],y+p[1],z+p[2]),(q*.74,q*.72,q*.74),k,20) for x,y,z,q in L]; return scatter(m,'leaf',P+np.array(p),rnd,size/.17,3,face=D)
+    rnd=RS(seed+11); P,D=shell(L,rnd); D=D+rnd.normal(0,.45,D.shape)+np.array([0,.25,0]); k=G_dark(); [ball((x+p[0],y+p[1],z+p[2]),(q*.62,q*.60,q*.62),k,20) for x,y,z,q in L]; return scatter(m,'leaf',P+np.array(p),rnd,size/.17,3,face=D)
 def G_dark(): 
     if ('dark',) not in MATS: g=G('dark'); g.set(col=(.07,.11,.045),rough=1.,spec=0); MATS['dark',]=g.m
     return MATS['dark',]
@@ -200,9 +200,30 @@ def pine(sn=1,c='',d=''): fir(sn)
 def cone(x,y,z,s=1.,sn=1,c='2f9a78',d='145c50'): TH.ALL['pine']((x,y,z),(x*77)%360,s*.98,sn=sn)
 def petalmat(c): return leafmat('petal'+c,nat(c,.92,.97,.97),nat(c,.98,.80),.35,.5)
 def flower_(p,s,c,m='ffe060',n=5,pitch=70):
-    V=[];F=[]; n=11 if n<7 else n; s*=1.35; r=R_(int(p[0]*97+p[1]*31)%1000); T=Matrix.Rotation(math.radians(90-pitch),3,'X'); 
-    for i in range(n): leafshape(V,F,0,0,0,i*6.283/n+r.uniform(-.1,.1),1.25+r.uniform(-.12,.12),0,s*1.25,s*.50,.12)
-    e=math.radians(pitch); V=[(p[0]+x,p[1]+y*math.cos(e)*1.+-z*-math.cos(1.57-e)*0+z*0+(-z)*math.sin(e)*-1*0+ (y*0)+ (z*-math.sin(e)) ,p[2]+y*math.sin(e)+z*math.cos(e)) for x,y,z in V]; obj('fl',V,F,petalmat(c)); ball((p[0],p[1]+.02*s,p[2]+.10*s),(s*.42,s*.42,s*.26),mat('stam'+m,m,.9,bump=(9,.5)),12)
+    """broad, round petals that overlap, bent like a shallow cup; it looks at us and a little up"""
+    V=[];F=[]; r=R_(int(p[0]*97+p[1]*31)%1000); n=r.choice((5,6)); s*=1.35; t=math.radians(r.uniform(28,52)); t0=r.uniform(0,1.2); R0=s*1.18; ct,st_=math.cos(t),math.sin(t); low=pitch!=70; y0=p[1]+(R0*ct+.16 if low else .03); z0=p[2]+(0 if low else .16)
+    at=lambda x,y,z:(p[0]+x,y0+y*ct+z*st_,z0-y*st_+z*ct)
+    if low: tube([(p[0],p[1]-.2,z0-.02),(p[0],y0,z0-.02)],.022,mat('leafst','4c9c34',.6))
+    for i in range(n):
+        a=t0+i*6.283/n+r.uniform(-.06,.06); o=len(V); w=s*(.62 if n==5 else .54)*r.uniform(.95,1.05); up=(i%2)*.05*s
+        for t_,q in((0,.30),(.22,.72),(.48,1.),(.72,.96),(.90,.66),(1.,.22)):
+            R=R0*(.10+.90*t_); z=up+s*(.05+.34*t_-.20*t_*t_)
+            for k in(-1,-.5,0,.5,1): x=k*w*q; y=R-(.10*s*(t_>.95)*(k==0)); V.append(at(x*math.cos(a)+y*math.sin(a),-x*math.sin(a)+y*math.cos(a),z+.10*s*k*k*q))
+        F+=[(o+j*5+k,o+j*5+k+1,o+j*5+k+6,o+j*5+k+5) for j in range(5) for k in range(4)]
+    obj('fl',V,F,petalmat(c)); q=at(0,0,.12*s); ball(q,(s*.30,s*.30,s*.22),mat('stam'+m,m,.9,bump=(9,.5)),12)
+def flameimg():
+    """tongues of fire, painted: white hot inside, orange and red outside"""
+    if 'flame' in bpy.data.images: return bpy.data.images['flame']
+    w,h=256,384; u,v=np.meshgrid(np.linspace(-1,1,w),np.linspace(0,1,h)); nz=lambda a,b,k:kit.noise(np.stack([u*a+k,v*b,u*0+k*3.1],-1))-.5
+    x=u+(nz(1.6,2.6,3.)*1.0+nz(4.,6.,7.)*.35)*v; H=.60+.36*np.exp(-(x*2.6)**2)+(kit.noise(np.stack([x*3.4+9,v*.6,x*0],-1))-.5)*.75; e=np.clip(v/np.maximum(H,.12),0,1.2); wd=.80*(np.clip(e+.03,0,1)**.30)*np.clip(1-e,0,1)**.62+1e-3; d=np.clip(1-np.abs(x)/wd,0,1)*(e<1)
+    st=np.clip(d*2.3,0,1); st=st*st*(3-2*st); k=np.clip(d*1.35*(1.12-.75*e),0,1)[...,None]; C=np.array([(.80,.13,.02),(1.,.42,.04),(1.,.74,.16),(1.,.94,.58),(1.,.98,.86)]); f=k*4; a_=np.clip(f.astype(int),0,3)[...,0]; c=C[a_]*(1-(f-a_[...,None]))+C[a_+1]*(f-a_[...,None]); a=st*(.55+.45*np.clip(d*3,0,1))*np.clip(v*14,0,1)
+    im=bpy.data.images.new('flame',w,h,alpha=True); im.alpha_mode='CHANNEL_PACKED'; im.pixels.foreach_set(np.concatenate([c,a[...,None]],-1).astype(np.float32).ravel()); im.pack(); return im
+def fire(p,s=1.):
+    x,y,z=p; k=('glow_fire',)
+    if k not in MATS:
+        m=bpy.data.materials.new('glow_fire'); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; o=N['Material Output']; t=N.new('ShaderNodeTexImage'); t.image=flameimg(); t.extension='CLIP'; e=N.new('ShaderNodeEmission'); e.inputs[1].default_value=2**-EXPO[0]*1.25; L.new(t.outputs[0],e.inputs[0]); q=N.new('ShaderNodeBsdfTransparent'); X=N.new('ShaderNodeMixShader'); L.new(t.outputs[1],X.inputs[0]); L.new(q.outputs[0],X.inputs[1]); L.new(e.outputs[0],X.inputs[2]); L.new(X.outputs[0],o.inputs[0]); MATS[k]=m
+    for a,d,q in((0,.30,1.),): 
+        w,h=.80*s*q,2.05*s*q; o=obj('fire',[(x+a-w,y-.10*s,z+d*s),(x+a+w,y-.10*s,z+d*s),(x+a+w,y+h,z+d*s),(x+a-w,y+h,z+d*s)],[(0,1,2,3)],MATS[k],False); u=o.data.uv_layers.new(name='u'); u.data.foreach_set('uv',[0,0,1,0,1,1,0,1])
 def grassmat():
     if ('gblade',) in MATS: return MATS['gblade',]
     m=leafmat('gblade',(.470,.600,.160),(.270,.440,.085),.5,.4); return m
@@ -276,7 +297,7 @@ def far(t,W,night):
     if t==0: WO_far(t,W,night); return view_(night)
     if t==3: return far3(W,night)
     if t==4:
-        WO_far(t,W,night)
+        far4(W,night)
         for o in bpy.context.scene.collection.objects:      # the end of the hall: only a little light falls there
             if o.type=='MESH' and len(o.data.materials) and o.data.materials[0].name.startswith('glow') and max(o.dimensions)>30:
                 g=G('glow_end'); z=g.n('SeparateXYZ'); g.link(g.pos,z.inputs[0]); g.set(col=(0,0,0),spec=0,emit=g.mix((.10,.12,.17) if not night else (.05,.09,.20),(.52,.50,.46) if not night else (.22,.36,.66),g.map(z.outputs[2],-1,16)),power=.75); o.data.materials.clear(); o.data.materials.append(g.m)
@@ -320,6 +341,32 @@ def far3(W,night):
         rnd=RS(i); k=rnd.randint(8,n-8,(900,2)); ok=(gr[k[:,0],k[:,1]]>.6)&(rnd.uniform(0,1,900)<.55); k=k[ok]; P=np.stack([x+X[k[:,0],k[:,1]]*w,y[k[:,0],k[:,1]]-.05,z+Z[k[:,0],k[:,1]]*w*.8],1); R=np.stack([0*P[:,0],0*P[:,0],rnd.uniform(0,6.28,len(P))],1); [many(treeshape(q),P[j::3],R[j::3],rnd.uniform(.5,1.05,len(P[j::3]))) for j,q in enumerate(('oak','lime','oak'))]
     for x,z,s_,a,c in((-20,-30,1.0,20,'e05848'),(-8,-24,1.2,-15,'e8a038'),(10,-32,.95,30,'4890d0'),(20,-26,1.1,10,'e05848'),(1,-46,.8,160,'40a070')): boat((x,-.35,z),a,s_,st=c)
     haze(0,-16,-84,1.05)
+def far4(W,night):
+    """a vaulted hall: round pillars, arches of wedge stones, brickwork above them, row behind row into the mist"""
+    c='7068d0' if not night else '5468c8'; m=[mat(f'ca{i}',tuple(v*q for v in rgb(c)),.85,noise=(tuple(v*q*.7 for v in rgb(c)),1.1,.6,3),bump=(3,.3)) for i,q in enumerate((.80,.92,1.06))]; r=R_(44)
+    dark=G('camort'); dark.set(col=(.085,.072,.062),rough=.95,spec=.1); MATS['camort',]=dark.m; dark=dark.m; Y=8.86; top=19.5
+    for k,z in enumerate((-34,-24,-14,-5)):
+        n=5 if k<3 else 4; w=W/n; off=(k%2)*w/2+(w/2 if k==3 else 0); Ro=w/2-.03; Ri=Ro-(.95 if k<3 else 1.1); C=[-W/2+i*w+off+w/2 for i in range(-2,n+2)]
+        for cx in C[2:-2]:                                                   # once round only: wrap() repeats them on both sides
+            lathe([(1.15,0),(1.15,.7),(.85,1.0),(.80,1.3),(.80,8.2),(.95,8.5),(1.25,8.9),(1.25,9.4)],m[1],(cx-w/2,-.5,z),24)
+            N=13
+            for j in range(N):
+                a,b=math.pi*j/N+.012,math.pi*(j+1)/N-.012; A=np.linspace(a,b,4); e=.16 if j==N//2 else 0.; P=[(cx+Ri*math.cos(q),Y+Ri*math.sin(q)) for q in A[::-1]]; O=[(cx+(Ro+e)*math.cos(q),Y+(Ro+e)*math.sin(q)) for q in A]
+                slab(O+P,1.7+2*e,m[int(r.integers(3)) if hasattr(r,'integers') else r.randint(0,2)],z,.05)
+            Rm=(Ri+Ro)/2; X=np.linspace(-w/2,w/2,41); H=np.where(np.abs(X)<Rm,np.sqrt(np.maximum(Rm*Rm-X*X,0)),0.); V=[];F=[]
+            for i,(x,h) in enumerate(zip(X,H)): V+=[(cx+x,Y+h-.1,z+.42),(cx+x,top,z+.42)]; i<40 and F.append((2*i,2*i+2,2*i+3,2*i+1))
+            obj('spandrel',V,F,dark,False)
+        bh,bw=(.62,1.5); Z=int((top-Y)/bh)+1; cols=int(round(W/bw)); bw=W/cols
+        for j in range(Z):
+            for i in range(cols):
+                x=-W/2+(i+.5*(j%2))*bw; y=Y+(j+.5)*bh; near=min(math.hypot(max(abs(x-cx)-bw/2,0),max(y-Y-bh/2,0)) for cx in C)
+                L=[(x,bw)] if near>=Ri+.12 else [(x+(q-1.5)*bw/4,bw/4) for q in range(4)]
+                for x,b_ in L:
+                    if len(L)>1 and min(math.hypot(max(abs(x-cx)-b_/2,0),max(y-Y-bh/2,0)) for cx in C)<Ri+.05: continue
+                    box((x,y,z+.12),(b_-(.05 if len(L)<2 else 0),bh-.05,1.0+r.uniform(-.05,.05)),m[(i*7+j*3+(i*j)%5)%3],.06)
+    ground(mat('cf','8078d8',.35,.5,noise=('5850b0',.8,.6,3),coat=.3),W,-44,10); box((0,9,-44),(W+20,30,.2),glow('a8c0ff' if not night else '7cc0ff',.9),0).name='plane'
+    for x,z in((-15,-9),(4,-9),(-6,-19),(14,-19),(-13,-29),(8,-29)): lamp0((x,5.5,z),'ffb060' if not night else '70a0ff',1500,.5)
+    haze('8898f8' if not night else '5890f0',-3,-42,.86)
 OUT=['.']
 # ------------------------------------------------------------------ sun, sky and film
 def begin(samples=48,view=None):
@@ -344,7 +391,22 @@ def light(t,night,l):
     elif t==2: truesky(9,215,.12,dust=1.2); sky2('8c90c8',.55); sun((-.80,-.46,-.62),'ffc898',3.5,1.2)
     elif t==5: truesky(28,140,.09); sun((.70,-.62,-.55),'fff0dc',3.6,.8)
     else: truesky(36,140,.10); sun((.55,-.85,-.75),'fff0d6',4.6,.8)
-put(leafm=leafm,leaves=leaves,puff=puff,cypress=cypress,cone=cone,flower_=flower_,ground=ground,dome=dome,begin=begin,light=light,haze=haze,far=far)
+@thing
+def sunflower():
+    """two rows of pointed petals that bend back, a dark face full of seeds"""
+    g=leafmat('sfl',(.34,.50,.13),(.20,.34,.07),.4); st=mat('leafst','4c9c34',.6); tube([(0,-.1,0),(.05,.9,0),(0,1.95,.05)],.045,st); r=R_(4)
+    for y,a in((.55,0),(.85,3.3),(1.2,.6),(.32,3.8)): V=[];F=[]; leafshape(V,F,.03,y,.03,1.57+a,.75,0,.62,.36,.18,4); obj('lf',V,F,g)
+    for k,(n,l,e) in enumerate(((21,.40,(.98,.52,.03)),(19,.36,(.99,.66,.05)))):
+        V=[];F=[]
+        for i in range(n):
+            o=len(V); a=(i+.5*k)*6.283/n+r.uniform(-.06,.06); L_=l*r.uniform(.9,1.1); w=.135; up=r.uniform(.05,.12)
+            for t,q in((0,.45),(.3,.95),(.62,.80),(.88,.36),(1.,0.)):
+                R0=.20+L_*t; z=.10+k*.035+up*math.sin(t*2.6)-.10*t*t
+                for s_ in(-1,0,1): x=s_*w*q*.5; V.append((R0*math.sin(a)+x*math.cos(a),2.15+R0*math.cos(a)-x*math.sin(a),z+(.018 if s_==0 else 0.)))
+            F+=[(o+j*3+i_,o+j*3+i_+1,o+j*3+i_+4,o+j*3+i_+3) for j in range(4) for i_ in(0,1)]
+        obj('pt',V,F,leafmat('spt%d'%k,e,tuple(v*.78 for v in e),.45,.5))
+    ball((0,2.15,.09),(.245,.245,.085),mat('seeds','5c3418',.9,noise=('241006',16,.9),bump=(24,.9)),40); m=mat('seedr','8c5c1c',.9,noise=('4c2c0c',20,.8)); P=[(.232*math.sin(a),2.15+.232*math.cos(a),.12) for a in np.linspace(0,6.283,60,False)]; [ball(p,(.022,.022,.03),m,8) for p in P]
+put(fire=fire,leafm=leafm,leaves=leaves,puff=puff,cypress=cypress,cone=cone,flower_=flower_,ground=ground,dome=dome,begin=begin,light=light,haze=haze,far=far)
 if __name__=='__main__':
     import time; d,k=sys.argv[1],int(sys.argv[2]); OUT[0]=d
     for j in sys.argv[3:]: t0=time.time(); LAY[0]=j[:-2]; T_[:]=int(j[-2]),int(j[-1]); WO.go(d,j[:-2],int(j[-2]),int(j[-1]),k); print(j,round(time.time()-t0,1),'s',flush=True)

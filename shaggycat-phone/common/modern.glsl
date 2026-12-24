@@ -118,7 +118,7 @@ void main() {
     vec3 lie = vec3(0., -.42, -.62); vec3 H = normalize(N + (N * dot(N, V) - V) * -.0 + normalize(Ng + vec3(.0, -.35, .0)) * .4); open *= mix(.42, 1.12, lay); al *= .72 + .75 * r2; c.a = cov;
 #endif
 #else
-    al = lin(c.rgb * T.rgb) * vc.rgb; N = normalize(cross(dFdx(va), dFdy(va))); if (dot(N, V) < 0.) N = -N; vec3 Ng = N; rough = mat_.y; spec = 1.; thru = mat_.z; open = 1.;
+    al = lin(c.rgb * T.rgb) * vc.rgb; N = normalize(cross(dFdx(va), dFdy(va))); if (dot(N, V) < 0.) N = -N; vec3 Ng = N; rough = mat_.y; spec = 1.; thru = mat_.z; open = 1.; if (thru > .42) { N = normalize(N * .55 + vec3(0., 1., .15)); Ng = N; spec = .45; }      // blades of grass
 #ifdef NRM
     { vec2 e = texture(s4, u).rg * 2. - 1.; N = normalize(frame(N, va, u) * vec3(e, sqrt(max(0., 1. - dot(e, e))))); }
 #endif
