@@ -118,6 +118,31 @@ def prep(MT):
         ("assets.tex(f'{R}l{i}_{k}.tx',np.clip(I[k]*127.5+D*5,0,255),1024,1024,'rgb565',mip=False)","page_m(i,k,I[k])")): s=r(s,a,c)
     B.plant=plant; B.GI_C=H+'/gi.c'; B.chart=chart_m; exec(s,B.__dict__)
 SRC=[None]
+# ------------------------------------------------------------------ water: two squares to a block, and every corner knows how deep it is there; the foam and the waves are the shader's
+def deepwater():
+    import inspect; q=inspect.getsource(B.water)
+    for a,b in(('st=1.;','st=.5; DEP=[9.];'),('x/5.7+.3,z/5.7+.1,','DEP[0],1.,'),('id_[j,i]=vert(X[i],Z[j],c[j,i],a[j,i])','DEP[0]=float(np.clip(dep[j,i],-1,9)); id_[j,i]=vert(X[i],Z[j],c[j,i],a[j,i])'),('range(0,ok.shape[0],16)','range(0,ok.shape[0],32)'),('range(0,ok.shape[1],16)','range(0,ok.shape[1],32)'),('min(J+16,','min(J+32,'),('min(I+16,','min(I+32,'),('    if far:   ','    DEP[0]=9.\n    if far:   '),('8. if far else 30)).reshape(GX.shape);','8. if far else 30)); o2=o.copy(); o2[:,1]+=1.6; h2,n2,k2=shot(o2,-1); dep=np.where(~hd_&k2&(n2>0)&(h2<1.61),-h2,dep).reshape(GX.shape);')): assert q.count(a)==1,a; q=q.replace(a,b)
+    exec(q,B.__dict__)
+deepwater()
+# ------------------------------------------------------------------ what lies round the courses: true clouds, and land from the rendered layers of New Shaggy Cat
+def panorama(j):
+    """half a turn wide; the horizon at .703 of the height"""
+    import build_mod as BM
+    from PIL import Image
+    t,n=j; W_,H_,HZ=4096,2048,1440; b=H+'/../build/clouds'; k,s=((2,5),(0,11),(1,3),(4,8),0,(3,9))[0 if n else t]; f=f'{H}/../build/cl3_{"n" if n else t}.pfm'
+    if not os.path.exists(f): subprocess.check_call([b,f,str(W_),str(H_),str(k),str(s)])
+    lin=BM.pfm(f).astype(float)[H_-HZ:]; c=BM.srgb(BM.neutral(lin))*255; o=np.concatenate([c,np.repeat(c[-1:],H_-HZ,0)]); hz=c[-60:].mean((0,1))
+    def lay(l,k,base,tall,haze,ph,low=.35):
+        q=Image.open(f'{BM.A2}{l}{t}{n}.webp').convert('RGBA'); w=W_//k; h=int(1024*w/2048*tall); a=np.asarray(q,float); a=np.concatenate([a[...,:3]*(a[...,3:]/255),a[...,3:]],-1); P_=32; a=np.concatenate([a[:,-P_*2048//w:],a,a[:,:P_*2048//w]],1); a=np.stack([np.asarray(Image.fromarray(np.float32(a[...,i])).resize((w+2*(P_*2048//w)*w//2048,h),Image.LANCZOS)) for i in range(4)],-1).clip(0,255); a=a[:,(a.shape[1]-w)//2:][:,:w]; al=a[...,3:]; c=a[...,:3]*255/np.maximum(al,1)
+        if l=='far' and t in(1,5):                                               # peaks that the picture cut off get a ridge of their own
+            R_=np.random.RandomState(5+t); u=np.arange(w)/w; z=sum(np.interp(u*m%1*32,np.arange(33),(lambda v:np.append(v,v[0]))(R_.uniform(-1,1,32)))*.5**e for e,m in enumerate((1,2,4,8,16))) if 0 else sum(np.interp(u*m,np.arange(m+1),(lambda v:np.append(v,v[0]))(R_.uniform(-1,1,m)))*g for m,g in((7,1.),(17,.6),(40,.32),(97,.16),(230,.08))); z=(z-z.min())/np.ptp(z); e=.012*h+z*.105*h; al=al*np.clip((np.arange(h)[:,None]-e[None])/1.5+.5,0,1)[...,None]
+        g=np.clip((base-np.arange(h)/h)/max(base,.01),0,1)[:,None,None]; hh=haze*(1-.45*g**1.5); c=c*(1-hh)+hz*hh; y=int(HZ-h*base)
+        for i in range(k):
+            x=i*w+ph; xs=np.arange(x,x+w)%W_; y1=min(H_,y+h); y0=max(0,y); q=al[y0-y:y1-y]/255; o[y0:y1,xs]=o[y0:y1,xs]*(1-q)+c[y0-y:y1-y]*q
+        z=int(y+h*.955); o[z:]=np.stack([__import__('scipy.ndimage').ndimage.gaussian_filter1d(o[z-6:z].mean(0)[:,i],40,mode='wrap') for i in range(3)],-1) if z<H_ else o[z:]
+    L={1:(('far',2,.80,.78,.30,0),('mid',3,.74,.95,.12,500)),2:(('far',2,.86,.80,.34,0),('mid',3,.80,.95,.12,420)),3:(('far',3,.385,1.,.20,300),('mid',2,.57,.75,.06,900)),5:(('far',2,.86,.80,.22,0),('mid',3,.78,.95,.08,460))}[t]
+    for l in L: lay(*l[:4],l[4]*(.5 if n else 1),l[5])
+    f=np.clip((np.arange(H_)-HZ-20)/220,0,1)[:,None,None]; o=o*(1-f*.8)+hz*f*.8; o+=np.random.RandomState(1).uniform(-.6,.6,o.shape[:2]+(1,)); MO.jpeg(f'{R3}/sky{t}{"n" if n else ""}.tx',np.clip(o,0,255),1024,512,91 if not n else 88,0,.9); Image.fromarray(np.uint8(np.clip(o,0,255))).resize((1024,512),Image.LANCZOS).save(f'{H}/../build/art/pan{t}{n}.png'); return t,n,[int(v) for v in hz]
 if __name__=='__main__':
     t0=time.time(); w=sys.argv[1:]; say=lambda *s:print(*s,round(time.time()-t0),'s',flush=True); os.makedirs(A3,exist_ok=True); os.makedirs(R3,exist_ok=True); os.makedirs(G3,exist_ok=True); PR=int(os.environ.get('PROCS','2')); THR=int(os.environ.get('THR','2'))
     if w[0]=='keep':
@@ -139,6 +164,9 @@ if __name__=='__main__':
         ps=inspect.getsource(C.prepare).replace('exec(s,B.__dict__)','SRC_[0]=s; exec(s,B.__dict__)'); C.SRC_=SRC; exec(ps,C.__dict__); prep(MT); only=[int(i) for i in c[0][8:].split(',') if i] or [1,3,5,7,2,4,6,0,8]
         with Pool(PR) as p: A=p.map(B.course,only,1)
         D=pickle.load(open(TMP+'a_cat3m','rb')) if os.path.exists(TMP+'a_cat3m') else {}; D.update({a[0]:a for a in A}); pickle.dump(D,open(TMP+'a_cat3m','wb')); [print(*a[:6],round(a[10]),'s') for a in sorted(A)]; say('courses')
+    if 'skies' in w:
+        J=[(t,n) for t in(1,2,3,5) for n in(0,1) if os.path.exists(f'{H}/../art2/far{t}{n}.webp') and os.path.exists(f'{H}/../art2/mid{t}{n}.webp')]
+        with Pool(PR) as p: print(p.map(panorama,J,1)); say('skies')
     if 'data' in w:
         [phone.write(f'{R3}t{i}.bin',b'\0'*8) for i in range(9) if not os.path.exists(f'{R3}t{i}.bin')]
         D=pickle.load(open(TMP+'a_cat','rb')); D.update(pickle.load(open(TMP+'a_cat3m','rb'))); C.R=H+'/../3d/assets/'; C.OUT=G3+'tmp'; os.makedirs(G3+'tmp/gen',exist_ok=True); C.data(list(D.values()),None); os.replace(G3+'tmp/gen/data.h',G3+'data.h'); say('data')

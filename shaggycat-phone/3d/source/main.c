@@ -49,7 +49,13 @@ typedef struct { int np, nl, ni, nv, pad[4]; Piece p[]; } Mesh; typedef struct {
 static Mesh *gm, *wm_; static int gmesh = -1, wmesh = -1; static u8 *cdata; static struct { int x0, z0, nx, nz; s16 c[][3][2]; } *lm;
 static const Lst *lists(const Mesh *m) { return (const Lst *)(m->p + m->np); } static const u16 *index_(const Mesh *m) { return (const u16 *)(lists(m) + m->nl); } static const Wv *corners(const Mesh *m) { return (const Wv *)(index_(m) + ((m->ni + 1) & ~1)); }
 
+
+#ifdef MODERN
+static const u32 FOG[6] = { 0xf0d8b0, 0x9ec1e6, 0xeea774, 0xa7cdeb, 0x141028, 0xbed3eb }, FOGN[6] = { 0xf0d8b0, 0x102b51, 0x102b51, 0x102b51, 0x141028, 0x102b51 };
+#else
 static const u32 FOG[6] = { 0xf0d8b0, 0xc4e4f4, 0xf0b4b4, 0xcceafa, 0x141028, 0xe4eefc }, FOGN[6] = { 0xf0d8b0, 0x2c4070, 0x3c2c5c, 0x24406c, 0x141028, 0x3c5080 };
+#endif
+
 // the time of day goes on wherever the cat is outside: 100 seconds of day, an evening, a minute of night, a morning
 static u32 mix8(u32 a, u32 b, int k) { u32 o = 0; for (int s = 0; s < 24; s += 8) { int x = a >> s & 255, y = b >> s & 255; o |= (u32)(x + ((y - x) * k >> 5)) << s; } return o; }
 static int nightk(void) { int t = tod % 5700; return inside_ ? 0 : t < 3000 ? 0 : t < 3480 ? (t - 3000) / 15 : t < 5220 ? 32 : (5700 - t) / 15; }
@@ -344,7 +350,11 @@ static void drawworld(int run) {
     if (THEME == 2) { e_bind(-1); for (int i = 0; i < 5; i++) { m_yaw(&m, v3(cam.eye.x, -U(4.4) - i * U(1.9) + (sinq(frameno * 60 + i * 9000) >> 5), cam.eye.z), 0, 8 * ONE); if (cam.eye.y < m.m[10] + U(.5)) continue; e_poly(5 + i * 4, 34 + i, F_FLAT | F_TWO | F_NOZ); e_bind(-1); e_world(&m); GFX_COLOR = COL5(fogc_); GFX_BEGIN = GL_QUADS; int w = U(24); e_vtx(-w, 0, w); e_vtx(w, 0, w); e_vtx(w, 0, -w); e_vtx(-w, 0, -w); }      // a sea of fog lies between the houses, thicker the deeper one looks
         e_poly(31, 0, F_FLAT); for (int i = 0; i < 16; i++) { int a = i * 5077 & 32767, X = ((i * 9241 & 1023) - 512) * U(.11) + (sinq(frameno * 5 + a) * 5), Z = ((i * 6007 & 1023) - 512) * U(.11) + (cosq(frameno * 4 + a) * 5), y = -U(5.2) - (i % 4) * U(1.4); if (cam.eye.y > y + U(3)) sprite(1, v3(X, y, Z), U(13) + (i % 5) * U(2), mix8(0xffd8d0, 0x584878, nk), 7, 44, a); } e_poly(31, 0, F_FLAT); }      // and banks of it drift by
     // water: two pictures that slide over each other
+#ifdef MODERN
+    if (wm_) { int goo = crs == 7; float t = frameno * .0004f; if (goo) e_scroll(t, t * .6f, 0, 0); else lights(256); m_yaw(&m, v3(0, W->water + (sinq(frameno * 90) >> 7), 0), 0, ONE); for (int i = 0; i < wm_->np; i++) { const Piece *p = wm_->p + i; if (!e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(wm_) + p->first; e_poly(goo ? 31 : 30, 0, F_FLAT); e_ground(wmesh, l->at, l->n, goo ? twater : -1, -1, &m, F_FLAT | F_TWO | F_FOG | F_CATCH | (goo ? 0 : F_WAVE | F_NOZ)); } e_scroll(0, 0, 0, 0); }
+#else
     if (wm_) { float t = frameno * (crs == 7 ? .0004f : .0011f); e_scroll(t, t * .6f, -t * .7f, t * .45f); e_poly(30, 0, F_FLAT); m_yaw(&m, v3(0, W->water + (sinq(frameno * 90) >> 6), 0), 0, ONE); for (int i = 0; i < wm_->np; i++) { const Piece *p = wm_->p + i; if (!e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(wm_) + p->first; if (crs == 7) e_poly(31, 0, F_FLAT); e_ground(wmesh, l->at, l->n, twater, crs == 7 ? -1 : twater, &m, F_FLAT | F_TWO | F_FOG | F_WAVE | (crs == 7 ? F_BRIGHT : F_NOZ)); } e_scroll(0, 0, 0, 0); }
+#endif
     if (crs == 7 && !wet) for (int i = 0; i < 18; i++) { int t = (frameno + i * 37) % 150, n = (frameno + i * 37) / 150 * 7 + i * 13, a = n * 5077 & 32767, r = U(15.6) + (n * 977 & 8191) * 3; V3 p = v3(mulq(sinq(a), r), W->water, i & 1 ? mulq(cosq(a), r) : U(12) + (n * 3331 & 32767) * 3); if (t > 104 || ABS(p.x) > U(23) || (ABS(p.x) < U(6) && p.z > U(12))) continue; int w = t < 90 ? 900 + t * 38 : 4300 + (t - 90) * 160; p.y += t < 90 ? w / 3 : U(.5); sprite(t < 90 ? 6 : 10, p, w, t < 90 ? 0xc8ff50 : 0xe8ffa0, t < 90 ? 31 : 28 - (t - 90) * 2, 44, 0); }      // bubbles swell in the goo, and burst
     // sparks
     e_poly(31, 0, F_FLAT);
