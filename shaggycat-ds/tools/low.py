@@ -8,35 +8,39 @@ class Sheet(A0):
     """remembers where every dot lies on the model, for the shade"""
     def __init__(s,*a): super().__init__(*a); s.dots=[]
 class Low(K0):
-    tiny=.46; thin=0; shade=1.; hidden=(); rate={}; sub=None; ts=1.
+    tiny=.46; thin=0; headw=1.; koeyes=0; shade=1.; hidden=(); rate={}; sub=None; ts=1.; claws=0
     def surf(s,f,nu,nv,paint,tex=(32,32),bones=None,sym=True,twin=False,rows=None,cols=None,hard=False,wrap=True,flip=False,lift=0,share=None,key=False,fine=None):
-        us=np.linspace(0,1,nu+1) if cols is None else np.array(cols,float); vs=np.linspace(0,1,nv+1) if rows is None else np.array(rows,float); nu,nv=len(us)-1,len(vs)-1; U,W=np.meshgrid(us,vs); P=f(U,W); w,h=[max(4,int(round(q*s.ts/2))*2) for q in tex]
+        us=np.linspace(0,1,nu+1) if cols is None else np.array(cols,float); vs=np.linspace(0,1,nv+1) if rows is None else np.array(rows,float); nu,nv=len(us)-1,len(vs)-1; U,W=np.meshgrid(us,vs); P=f(U,W); pq=getattr(paint,'__qualname__',''); decal=pq.startswith('eyepaint'); w,h=[max(4,int(round(q*s.ts*(1.30 if pq=='headpaint' else .80 if decal else 1.)/2))*2) for q in tex]
         def nrm(A,B): e=2e-3; va,vb=np.clip(B-e,0,1),np.clip(B+e,0,1); n=norm(np.cross(f(A+e,B)-f(A-e,B),f(A,vb)-f(A,va))); return -n if flip else n
         if share is None:
             x0,y0=s.at.place(w,h); share=(x0,y0,w,h)
             if not s.at.dry:
                 SS=4; tu=np.clip(((np.arange(w*SS)+.5)/SS-.5)/max(w-1,1),0,1); tv=np.clip(((np.arange(h*SS)+.5)/SS-.5)/max(h-1,1),0,1); lo,hi=us[0],us[-1]; uu=(tu*.5 if sym else lo+(hi-lo)*tu); vv=vs[0]+(vs[-1]-vs[0])*(1-tv); A,B=np.meshgrid(uu,vv); Q=f(A,B); N=nrm(A,B)
-                c=np.asarray(paint(Q,N,A,B),float); c=np.broadcast_to(c,Q.shape[:2]+(c.shape[-1],)) if c.ndim<3 else c; c=np.concatenate([c,np.ones(c.shape[:2]+(1,))],-1) if c.shape[-1]==3 else c
+                c=np.asarray(paint(Q,N,A,B),float); c=np.concatenate([c,(np.abs(c-cast3.headpaint(Q,N,A,B)).max(-1,keepdims=True)>.03)*1.],-1) if decal else c; c=np.broadcast_to(c,Q.shape[:2]+(c.shape[-1],)) if c.ndim<3 else c; c=np.concatenate([c,np.ones(c.shape[:2]+(1,))],-1) if c.shape[-1]==3 else c
                 a=c[...,3:]; q=(c[...,:3]*a).reshape(h,SS,w,SS,3).mean((1,3)); a=a.reshape(h,SS,w,SS,1).mean((1,3)); s.at.img[y0:y0+h,x0:x0+w]=np.concatenate([q/np.maximum(a,1e-6),a>=.5],-1); g=(slice(SS//2,None,SS),slice(SS//2,None,SS)); s.at.dots.append((s,x0,y0,w,h,Q[g],N[g]))
-        if s.at.dry: return share
+        def crossed():                                                        # the same eye once more, crossed out, a little larger
+            if not(s.koeyes and getattr(paint,'eye',0) and s.cur=='main'): return
+            c=P[:,:-1].reshape(-1,3); c=(c.min(0)+c.max(0))/2; s.cur='ko'; s.surf(lambda u,v:c+(f(u,v)-c)*1.09,nu,nv,cast3.crossed,(20,20),bones=bones,twin=twin,sym=False); s.cur='main'
+        if s.at.dry: crossed(); return share
         x0,y0,w,h=share; tcu=(1-np.abs(1-2*us) if sym else (us-us[0])/(us[-1]-us[0])); tcv=1-(vs-vs[0])/(vs[-1]-vs[0]); TX=x0+.5+tcu*(w-1); TY=y0+.5+tcv*(h-1)
         pick=lambda q:(q[0] if q[2]<.5 else q[1]) if isinstance(q,tuple) else q; b=np.array([s.bi(pick(q)) for q in bones]) if isinstance(bones,(list,tuple)) else np.full(nv+1,s.bi(bones) if bones else 0)
         N=nrm(U,W); bad=~np.isfinite(N).all(-1)|(np.linalg.norm(N,axis=-1)<.5)
         if not hard: # where a surface runs to a point its direction comes from the ring beside it
             for j,k in((0,1),(nv,nv-1)):
                 if np.linalg.norm(P[j]-P[j].mean(0),axis=1).max()<1e-4 and nv>1: N[j]=norm(np.broadcast_to(np.nan_to_num(N[k]).mean(0)+1e-9,N[j].shape))
-        N=np.nan_to_num(N); T=[P]; cap=[]
+        N=np.nan_to_num(N); P=P+N*.013 if decal else P; T=[P]; cap=[]
         if getattr(f,'cap',0) and np.abs(P[:,0]-P[:,-1]).max()<1e-6 and not hard:
             for i,j in((0,1),(-1,-2)):
                 g=P[i]; c=g[:-1].mean(0); r=np.linalg.norm(g-c,axis=1).max()
-                if r>=.004: d=norm(c-P[j][:-1].mean(0)); cap.append((i,c+d*r*.40,d))
+                if r>=.004 and (f.cap>=1 or r<f.cap): d=norm(c-P[j][:-1].mean(0)); cap.append((i,c+d*r*.40,d))
         for side in((1,-1) if twin else (1,)):
             m=np.array([side,1,1]); bb=b if side==1 or not s.names else np.array([s.bi(s.names[i][:-1]+'R' if s.names[i].endswith('L') else s.names[i]) for i in b])
-            s.lists.setdefault(s.cur,[]).append(dict(whole=fine==2,face=('eye' in getattr(paint,'__qualname__','')) or (bones=='head' and not twin and abs(P[...,0].mean())<.01 and np.ptp(P[...,0])<.3 and nu>5 and P[...,2].mean()>.5),P=P*m,N=N*m,TX=TX.copy(),TY=TY.copy(),b=bb,flip=(side<0)^flip,hard=hard,back=flip,sym=sym,cap=[(i,c*m,d*m) for i,c,d in cap],twin=twin,mate=len(s.lists.get(s.cur,[]))-1 if side<0 else None))
+            s.lists.setdefault(s.cur,[]).append(dict(wt=s.headw if bones=='head' else 1.,whole=fine==2,face='eye' in pq or getattr(paint,'eye',0) or pq=='crossed' or (bones=='head' and not twin and abs(P[...,0].mean())<.01 and np.ptp(P[...,0])<.3 and nu>5 and P[...,2].mean()>.5),P=P*m,N=N*m,TX=TX.copy(),TY=TY.copy(),b=bb,flip=(side<0)^flip,hard=hard,back=flip,sym=sym,cap=[(i,c*m,d*m) for i,c,d in cap],twin=twin,mate=len(s.lists.get(s.cur,[]))-1 if side<0 else None))
+        crossed()
         return share
-    def tris(s):
+    def tris(s,only=None):
         T=[]
-        for L in s.lists.values():
+        for L in ([s.lists[only]] if only else s.lists.values()):
             for q in L: P=q['P']; a,b,c,d=P[:-1,:-1],P[:-1,1:],P[1:,1:],P[1:,:-1]; T+=[np.stack([a,b,c],2).reshape(-1,3,3),np.stack([a,c,d],2).reshape(-1,3,3)]
         T=np.vstack(T); return T[np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)>1e-9]
     def _normals(s,parts):
@@ -63,7 +67,7 @@ class Low(K0):
             o=[]; nu=q['P'].shape[1]-1; C=q['C']; R=q['R']
             if q['whole'] or q['hard'] and cost(q)<2: return o
             for j in R[1:-1]:
-                e=err(q['P'],R,j,0,C); i=R.index(j); e+=.02*size*(q['b'][j]!=q['b'][R[i-1]])*(q['b'][j]!=q['b'][R[i+1]])      # a bone is not lost
+                e=err(q['P'],R,j,0,C)*q['wt']; i=R.index(j); e+=.02*size*(q['b'][j]!=q['b'][R[i-1]])*(q['b'][j]!=q['b'][R[i+1]])      # a bone is not lost
                 o.append((e/np.sqrt(len(C)-1),('R',(j,)),len(C)-1,e))
             closed,lc,lr=q['lim']
             if len(R)-1<=lr: o=[]
@@ -72,7 +76,7 @@ class Low(K0):
                 J=(j,nu-j) if q['sym'] and j*2!=nu else (j,)
                 if q['sym'] and j*2>nu or any(k not in C for k in J): continue
                 if len(C)-1-len(J)<lc: continue
-                e=max(err(q['P'],C,k,1,R) for k in J); n=len(J)*(len(R)-1); o.append((e/np.sqrt(n),('C',J),n,e))
+                e=max(err(q['P'],C,k,1,R) for k in J)*q['wt']; n=len(J)*(len(R)-1); o.append((e/np.sqrt(n),('C',J),n,e))
             return o
         main=[q for q in L if q['mate'] is None]; mult={id(q):1 for q in main}
         for l in s.lists.values():
@@ -105,14 +109,34 @@ class Low(K0):
 def shade(at):
     """how much of the sky each dot sees, painted into the picture"""
     for m in {id(d[0]):d[0] for d in at.dots}.values():
-        D=[d for d in at.dots if d[0] is m]; T=m.tris(); reach=min(.9,np.linalg.norm(T.reshape(-1,3),axis=1).max()*.45); P=np.concatenate([d[5].reshape(-1,3) for d in D]); N=np.nan_to_num(np.concatenate([d[6].reshape(-1,3) for d in D])); o,_=hd.light(T,P+N*.012,N,64,reach); k=np.clip((.42+.58*np.clip(o*1.12,0,1))*m.shade+(1-m.shade),0,1); i=0
+        D=[d for d in at.dots if d[0] is m]; T=m.tris('main' if m.shade==.40 else None); reach=min(.9,np.linalg.norm(T.reshape(-1,3),axis=1).max()*.45); P=np.concatenate([d[5].reshape(-1,3) for d in D]); N=np.nan_to_num(np.concatenate([d[6].reshape(-1,3) for d in D])); o,_=hd.light(T,P+N*.012,N,64,reach); k=np.clip((.42+.58*np.clip(o*1.12,0,1))*m.shade+(1-m.shade),0,1); i=0
         for _,x,y,w,h,_,_ in D: at.img[y:y+h,x:x+w,:3]*=k[i:i+w*h].reshape(h,w,1); i+=w*h
 kit.Model=Low; kit.Atlas=A0; hd.Base=Low
 import scene3,cast3,props,shaggy,foes,scenery3d as S3
 for m_ in(scene3,cast3,props,shaggy,foes,S3): m_.Model=Low if hasattr(m_,'Model') else None      # hd has loaded some of them already
 CAST='cat mouse crow robo spider dog crab puffer frog bat king'.split()
 LIKED='mouse crow robo crab puffer'.split()                                   # these stay as they always were on the DS, only with soft shade
-def fn(n): return props.lantern if n=='lantern' else next(getattr(m,n) for m in((foes,) if n in LIKED else (cast3,) if n in CAST else (scene3,S3,props)) if hasattr(m,n))
+def fn(n): return getattr(props,n) if n in 'lantern milk tuna basket crate boxq used spring bell cheese spikes'.split() and hasattr(props,n) else next(getattr(m,n) for m in((foes,) if n in LIKED else (cast3,) if n in CAST else (scene3,S3,props)) if hasattr(m,n))
+def tagged(f,cap=0):
+    def g(*a,**k):
+        r=f(*a,**k)
+        if cap: r.cap=cap                                                       # no tube with an open end
+        else: r.eye=1 if f.__name__=='eyeball' else getattr(a[0],'eye',0)     # which paints are eyes: beaten, they are crossed out
+        return r
+    g.__name__=f.__name__; return g
+foes.eyeball,foes.when,foes.limb=tagged(foes.eyeball),tagged(foes.when),tagged(foes.limb,1)
+for m_ in(props,S3):
+    for n_ in('limb','lathe'):
+        if hasattr(m_,n_) and not getattr(getattr(m_,n_),'capped',0): setattr(m_,n_,tagged(getattr(m_,n_),.055)); getattr(m_,n_).capped=1      # the point in the middle of a lid; wide openings stay open
+_toes=cast3.toes
+def toes(*a,**k): b=__import__('inspect').signature(_toes).bind(*a,**k); b.arguments['claw']=b.arguments.get('claw') if Low.claws else None; return _toes(*b.args,**b.kwargs)      # claws as fine as a dot would hang in front of the paws
+cast3.toes=toes
+def settled(m):
+    """on his back or pressed flat: no limb reaches further out than the body does, or it would be in the ground"""
+    if not m.anims or m.anims[-1][0]!='ko': return
+    n,A,l=m.anims[-1]; A=np.array(A,float); Q=m.lists['main']; R=np.concatenate([q['P'][...,1].ravel() for q in Q]); lo,hi=min(0,R.min()),R.max()
+    for k in range(len(A)): Y=np.concatenate([(np.einsum('rci,ri->rc',q['P'],A[k][q['b'],:3,1])+A[k][q['b'],3,1][:,None]).ravel() for q in Q]); A[k][:,3,1]+=max(0,lo-Y.min())-(max(0,Y.max()-hi) if k>12 else 0)
+    m.anims[-1]=(n,A,l)
 def use(M):
     kit.Model=M
     for m_ in(scene3,cast3,props,shaggy,foes,S3): m_.Model=M if hasattr(m_,'Model') else None
@@ -215,21 +239,35 @@ def tank(at):
 OWN=dict(tank=tank,barrel=barrel,rack=rack,igloo=igloo,chimney=chimney)
 PROXY=dict(**OWN,cottage=house('cottage'),shack=house('shack'),cabin=house('cabin',2.13,1.63),tower=tower,shelf=shelf)
 #        sheet, (model, most faces) ..., size of the picture
-SHEETS=[('cat',[('cat',620)],128,256),('king',[('king',1000)],256,256),('items',[(n,m) for n,m in dict(milk=60,tuna=64,basket=80,crate=6,boxq=26,used=26,spring=90,bell=90,cheese=5,spikes=24).items()],128,128),
-  ('s0',[('sofa',130),('shelf',90),('table',70),('tv',90),('cattree',100),('clock',80),('aquarium',90)],256,256),('s1',[('fence',40),('cottage',190),('log3',40)],256,128),('s2',[('acunit',40)],64,64),('s3',[('boat',160),('barrel',80)],256,128),('s4',[('rack',280),('barrel',70)],256,128),('s5',[('igloo',150)],128,128),
-  ('sign',[('sign3',14)],64,64),('doors',[('doorout',26),('doorin',26),('carton3',22),('cartonc',12)],256,128)]+[('f_'+n,[(n,m)],0,0) for n,m in dict(mouse=400,crow=400,robo=400,spider=330,dog=440,crab=400,puffer=400,frog=390,bat=280).items()]
+SHEETS=[('cat',[('cat',int(os.environ.get('CATN',820)))],256,256),('king',[('king',1000)],256,256),('items',[(n,m) for n,m in dict(milk=60,tuna=64,basket=84,crate=6,boxq=26,used=26,spring=110,bell=90,cheese=5,spikes=24).items()],128,128),
+  ('s0',[('sofa',150),('shelf',90),('table',70),('tv',150),('cattree',100),('clock',80),('aquarium',90)],256,256),('s1',[('fence',40),('cottage',190),('log3',40)],256,128),('s2',[('acunit',40)],64,64),('s3',[('boat',160),('barrel',80)],256,128),('s4',[('rack',280),('barrel',70)],256,128),('s5',[('igloo',150)],128,128),
+  ('sign',[('sign3',14)],64,64),('doors',[('doorout',26),('doorin',26),('carton3',22),('cartonc',12)],256,128)]+[('f_'+n,[(n,m)],0,0) for n,m in dict(mouse=400,crow=400,robo=400,spider=430,dog=580,crab=400,puffer=400,frog=540,bat=350).items()]
+def few(a,n=(6,3,3,3)):
+    """sixteen colours for a cat: so many for his dark fur, the white, what is pink and what is green"""
+    from scipy.cluster.vq import kmeans2
+    on=a.img[...,3]>.5; px=a.img[on][:,:3]; r,g,b=px.T; mx,mn=px.max(1),px.min(1); gr=(g>b*1.25)&(g>r*1.02)&(mx>.25); pk=~gr&(r>b*1.12)&(r>g*1.22)&(mx>.3); li=~gr&~pk&(mn>.42); L=[~gr&~pk&~li,li,pk,gr]
+    a.pal=np.clip(np.concatenate([kmeans2(px[m],k,40,minit='++',seed=5)[0] for m,k in zip(L,n)]),0,1)
 def sheet(g):
-    k,L,w,h=g; F=[PROXY.get(n) or fn(n) for n,_ in L]; out=None; Low.ts=1.
+    k,L,w,h=g; F=[PROXY.get(n) or fn(n) for n,_ in L]; out=None; Low.ts=1.; cols=256
+    if k=='cat': Low.ts=1.9; cols=int(os.environ.get('CATC',16))      # few colours, but fine dots: just as many bytes as 128 x 256 in 256 colours
+    Low.headw=2.2 if k=='cat' else 1.7 if k=='f_dog' else 1.; Low.claws=k=='king'; Low.koeyes=k[2:] in LIKED
     if not w: w=h=128
     while 1:
         try:
-            p=Sheet(w,h,256); p.dry=1; [f(p) for f in F]; a=Sheet(w,h,256); o=sorted(range(len(p.sh)),key=lambda i:p.sh[i],reverse=True); pl=[None]*len(o)
+            p=Sheet(w,h,cols); p.dry=1; [f(p) for f in F]; a=Sheet(w,h,cols); o=sorted(range(len(p.sh)),key=lambda i:p.sh[i],reverse=True); pl=[None]*len(o)
             for i in o: pl[i]=a.fit(p.sh[i][1],p.sh[i][0])
             break
         except ValueError as e:
             if 'atlas full' not in str(e): raise
             Low.ts*=.94
-    a.plan=pl; M=[f(a) for f in F]; shade(a); out=[]
+    a.plan=pl; M=[f(a) for f in F]
+    if k=='cat': M[0].shade=.40                                        # only a breath of shade: fur is dark enough
+    for (n,_),m in zip(L,M):
+        if k[:2]=='f_': m.shade=.62
+        if n in LIKED: K=foes.knock(n); m.anim('ko',foes.KON,K if n!='mouse' else lambda t:{b:(v[0]*.8,v[1],v[2]*.42) if b[0] in 'fh' and len(b)==2 else v for b,v in K(t).items()},False)      # the mouse has feet but no legs: flung out far they would come off
+        settled(m)
+    shade(a); out=[]
+    if cols==16: few(a)
     for (n,most),m in zip(L,M):
         if m.names: m.tidy()
         m.slim(most); out.append((n,m.pack(),m.count))

@@ -360,9 +360,7 @@ static void beat(Obj *o, int how) {
     if (o->t == O_BIG) { if (o->st > 7) return; o->hp--; o->st = 9; o->tm = 0; sfx(S_ROAR); g.shake = 8; spark(P_STAR, o->x, o->y + U(2), o->z, 8, 0); if (!o->hp) { o->st = 8; music(M_NONE); } return; }
     o->was = o->t; o->t = O_USED + 100; o->tm = 0; o->vy = how ? 1300 : 300; o->st = how; sfx(S_HIT); spark(P_STAR, o->x, o->y + U(.6), o->z, 4, 0); o->a = 1; pop(o);
 }
-#ifdef HOOK
 void beat_(Obj *o, int how) { beat(o, how); }
-#endif
 static void smash(int r) { for (Obj *o = ob; o < ob + nob; o++) { if (ABS_(o->x - g.x) > r + U(2) || ABS_(o->z - g.z) > r + U(2) || ABS_(o->y - g.y) > U(2)) continue; int d = hyp(o->x - g.x, o->z - g.z); if (foe(o->t) && d < r) beat(o, 1); else if (o->t == O_CRATE && d < r) breakit(o); } }
 static void addbx(int x, int y, int z, int w, int h, int d, int o) { if (nbx < 32) bx[nbx++] = (Bx){ x - w, y, z - d, x + w, y + h, z + d, 0, 0, 0, o }; }
 static void king(Obj *o); static void cheese(Obj *o, int d, int dy);

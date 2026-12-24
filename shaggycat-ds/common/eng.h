@@ -12,7 +12,7 @@
 typedef struct { int x, y, z; } V3;
 typedef struct { int m[12]; } Mtx;                      // x axis, y axis, z axis, place
 typedef struct { int nb, scale, nlists, radius, nanim, tex, polys, pad; u32 tab[]; } Model;
-typedef struct { const Model *m; s16 (*from)[12]; int anim, pos, blend, blen, bones; } Actor;      // pos: Q8 frames
+typedef struct { const Model *m; s16 (*from)[12]; int anim, pos, blend, blen, bones, turn; } Actor;      // pos: Q8 frames
 #define NBONE 28
 static inline int mulq(int a, int b) { return (int)(((s64)a * b) >> 12); }
 static inline int sinq(int a) { return sinLerp(a); }     // a full turn is 32768
@@ -42,6 +42,7 @@ void e_poly(int alpha, int id, int flags);
 void e_model(const Model *m, int tex, const Mtx *w, int id, int alpha, int flags);
 void e_part(const Model *m, int n);                      // list n of the model just drawn
 void e_actor(Actor *a, int tex, const Mtx *w, int id, int alpha, int flags);
+int a_step(const Actor *a); void a_at(Actor *a, int anim, int step);      // steps of the game; a move below 0 counts from the end
 void a_play(Actor *a, int anim, int blend);              // blend: frames the change takes
 void a_tick(Actor *a, int speed);                        // Q8
 int a_done(const Actor *a); void a_reset(Actor *a, int n); extern int a_grown;

@@ -6,6 +6,7 @@ SUN=np.array([.42,.80,.43]); SUN=SUN/np.linalg.norm(SUN)
 SLIDE,HURT,CLIMB,NOGRAB,DEEP=1,2,4,8,16
 def nrm(v): v=np.asarray(v,float); return v/max(1e-9,np.linalg.norm(v))
 class World:
+    crumb=1e-4                                                                 # pieces of ground smaller than this are left out; larger ones would show as pinholes
     def __init__(s,name,theme,mats,water=None,low=-12,amb=('ccc6cc','fff2d4'),inside=False):
         s.name,s.theme,s.mats,s.water,s.low,s.inside=name,theme,list(mats),water,low,inside; s.R=[]; s.S=[]; s.cyl=[]; s.props=[]; s.obj=[]; s.gold=[]; s.dark=[]; s.start=(0,0,0); s.amb=C(amb[0])/255; s.sun=C(amb[1])/255; s.glow=[]
     def mat(s,m):

@@ -10,7 +10,22 @@ O=Out(os.path.join(H,'../3d/gen')); NG=os.path.join(H,'../new/gen')
 TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22,gate=23)
 MEAN={}
 class R_: pass
-def one(i): w=courses.ALL[i](); b=w.pack(TY); r=R_(); r.mats=list(w.mats); r.name=w.name; r.gold=[(g[0],) for g in w.gold]; r.count=w.count; r.pic=w.map(MEAN,216,112); return r,b
+def offwalls(w,r=.52):
+    """no fish hangs half in a wall: what is nearer to one than half a block moves away from it"""
+    L=[(np.array(t,float),np.array(n,float)) for t,n,*_ in w.S if abs(n[1])<.3]; out=[]
+    for o in w.obj:
+        if o[0] in('fish','blue',1,2):
+            p=np.array(o[1:4],float); p0=p.copy()
+            for _ in range(3):
+                for t,n in L:
+                    d=float((p-t[0])@n)
+                    if not -.4<d<r or not t[:,1].min()-.1<p[1]<t[:,1].max()+.1: continue
+                    ax=0 if abs(n[2])>abs(n[0]) else 2; q=p-n*d; A=t[:,[ax,1]]; B=np.roll(A,-1,0); e=B-A; s=e[:,0]*(q[1]-A[:,1])-e[:,1]*(q[ax]-A[:,0]); l=np.hypot(e[:,0],e[:,1])+1e-9
+                    if (s/l>-.12).all() or (s/l<.12).all(): p+=np.array([n[0],0,n[2]])*(r-d)
+            if np.abs(p-p0).max()>.02: o=(o[0],*[float(v) for v in p],*o[4:])
+        out.append(o)
+    w.obj=out
+def one(i): w=courses.ALL[i](); offwalls(w); b=w.pack(TY); r=R_(); r.mats=list(w.mats); r.name=w.name; r.gold=[(g[0],) for g in w.gold]; r.count=w.count; r.pic=w.map(MEAN,216,112); return r,b
 FLOORS=('floor','clothr')                                      # indoors the ground is boards and carpets seen from low down: one more step, and all of them sooner
 def levels(c,m):
     """the surface, and two smaller ones for pieces further away: without them fine lines glitter as the view turns. Dark lines are a little paler than in the flat game"""

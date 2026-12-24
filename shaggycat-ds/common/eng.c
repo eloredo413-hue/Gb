@@ -161,12 +161,15 @@ void e_model(const Model *m, int t, const Mtx *w, int id, int alpha, int fl) { e
 // ------------------------------------------------------------------ animation
 static const u32 *animtab(const Model *m, int a) { return m->tab + m->nlists * 2 + a * 2; }
 static DTCM_BSS s16 pose[NBONE][12];
+// heads over: turns a whole pose about the middle of the body. Going from one pose to one that lies the other way round, the body turns; mixed number by number it would be pressed flat on the way
+static int tilt(const s16 *m) { int y = -m[7], z = m[8], ay = ABS(y), az = ABS(z), a; if (!ay && !az) return 0; a = MIN(ay, az) * 4096 / MAX(ay, az); a = a * (5344 - (a * 1248 >> 12)) >> 12; if (ay > az) a = 8192 - a; if (z < 0) a = 16384 - a; return y < 0 ? -a : a; }
+static void tip(s16 (*p)[12], int n, int a) { int c = cosq(a), s = sinq(a); for (; n--; p++) for (int k = 0; k < 4; k++) { s16 *v = *p + k * 3; int o = k == 3 ? 2600 : 0, y = v[1] - o, z = v[2]; v[1] = ((y * c - z * s) >> 12) + o; v[2] = (y * s + z * c) >> 12; } }
 static ITCM_CODE ARM_CODE void getpose(const Actor *a, s16 *o) {
     const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16 & 1, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; const s16 *F = (const s16 *)((const u32 *)m + t[0]);
     int g = f + 1; if (f >= n) f = loop ? f % n : n - 1; if (g >= n) g = loop ? 0 : n - 1;
     const s16 *p = F + f * len, *q = F + g * len;
     for (int i = 0; i < len; i++) o[i] = p[i] + ((q[i] - p[i]) * k >> 8);
-    if (a->blend > 0 && a->from) { const s16 *z = a->from[0]; int w = a->blend * 256 / a->blen; for (int i = 0; i < len; i++) o[i] += (z[i] - o[i]) * w >> 8; }
+    if (a->blend > 0 && a->from) { const s16 *z = a->from[0]; int w = a->blend * 256 / a->blen; static s16 zz[NBONE][12]; if (a->turn) { memcpy(zz, z, len * 2); tip(zz, m->nb, -a->turn); z = zz[0]; } for (int i = 0; i < len; i++) o[i] += (z[i] - o[i]) * w >> 8; if (a->turn) tip((s16 (*)[12])o, m->nb, a->turn * w >> 8); }
 }
 int a_grown;
 void a_reset(Actor *a, int n) { for (; n--; a++) { s16 (*f)[12] = a->from; memset(a, 0, sizeof *a); a->from = f; } }
@@ -175,8 +178,12 @@ void a_play(Actor *a, int anim, int blend) {
     if (!a->from) a->from = calloc(NBONE, 24);            // room for any model: an actor may become somebody else
     if (a->bones != a->m->nb) { if (a->bones && a->bones < a->m->nb) a_grown++; if (a->bones) blend = 0; a->bones = a->m->nb; }
     if (blend && a->from) { getpose(a, pose[0]); memcpy(a->from, pose, a->m->nb * 24); }
-    a->anim = anim; a->pos = 0; a->blend = a->blen = blend;
+    a->anim = anim; a->pos = 0; a->blend = 0; a->turn = 0;
+    if (blend && a->from) { getpose(a, pose[0]); int t = tilt(a->from[0]) - tilt(pose[0]); t = (s16)(t * 2) >> 1; if (ABS(t) > 4700) a->turn = t; }
+    a->blend = a->blen = blend;
 }
+int a_step(const Actor *a) { return a->pos >> (8 - (animtab(a->m, a->anim)[1] >> 20)); }      // how many steps of the game the move has run
+void a_at(Actor *a, int anim, int step) { a->anim = anim < 0 ? a->m->nanim + anim : anim; a->blend = 0; a->pos = step << (8 - (animtab(a->m, a->anim)[1] >> 20)); }
 void a_tick(Actor *a, int sp) { u32 t = animtab(a->m, a->anim)[1]; int n = (t & 0xffff) << 8; if (t >> 20) sp = sp + (sp > 0) >> 1; a->pos += sp; if (t >> 16 & 1) { while (a->pos >= n) a->pos -= n; while (a->pos < 0) a->pos += n; } else if (a->pos > n - 256) a->pos = n - 256; if (a->blend > 0) a->blend--; }
 int a_done(const Actor *a) { u32 t = animtab(a->m, a->anim)[1]; return !(t >> 16 & 1) && a->pos >= ((int)(t & 0xffff) - 1) << 8; }
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o) {

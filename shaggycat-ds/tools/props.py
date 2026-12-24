@@ -134,7 +134,7 @@ def post(at):
     m.anim('sway',20,lambda t:{'flag':(0,0,10*S(t))}); return m
 def spring(at):
     m=Model(at,dict(low=(None,(0,0,0)),top=('low',(0,.34,0)))); p=when(coat('e84868','ff90a0','982850',16,4,.85),lambda P,N,A,B:np.abs(B-.5)<.07,'ffd048'); m.surf(limb([(0,.0,0),(0,.02,0),(0,.20,0),(0,.42,0),(0,.44,0)],[.05,(.42,.42),(.52,.52),(.40,.40),.02],ref=(0,0,1),pw=3.4),12,7,p,(32,20),bones=['low']*4+['top']*4,sym=False); m.surf(ball((0,.45,0),(.07,.04,.07)),6,3,plain('ffd048'),(8,8),bones='top')
-    m.anim('still',1,lambda t:{}); m.anim('boing',12,lambda t:{'top':((0,0,0),(0,.42*sin(t*3.5*pi)*(1-t),0))},False); return m
+    m.anim('still',1,lambda t:{}); m.anim('boing',12,lambda t:{'top':((0,0,0),(0,max(-.15,.42*sin(t*3.5*pi)*(1-t)),0))},False); return m
 def cheese(at):
     m=Model(at); p=lambda P,N,A,B:over(np.broadcast_to(rgb('ffd040'),P.shape).copy(),noise(P,6.5,4)>.68,rgb('d88c18')); a,b,c=(-.28,-.2,.24),(.28,-.2,.24),(0,-.2,-.34); u=lambda q:(q[0],.18,q[2]); m.face([a,b,u(b),u(a)],p,(16,16)); m.face([b,c,u(c),u(b)],p,(16,16)); m.face([c,a,u(a),u(c)],p,(16,16)); m.face([u(a),u(b),u(c),u(c)],p,(16,16)); m.face([c,c,b,a][::1],p,(16,16)); return m
 def spikes(at):
