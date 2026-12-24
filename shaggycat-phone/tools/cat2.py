@@ -91,7 +91,7 @@ def white(P,N,Cm):
     x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; X,Y,Z=x-C[0],y-C[1],z-C[2]; e=(wisps(P,Cm,34,3)-.5)*.030+(wisps(P,Cm,90,5)-.5)*.016; w,g=which(P); hd_=(w['head']>.35)&(z>.45); L=[]
     bl=.004+.030*sm(.165,.02,Y)+.034*sm(.02,-.075,Y); L.append(np.where(hd_&(Y>-.110)&(Y<.175),(bl-x)*1.0+e*.35,-1))                                             # blaze: thin above, wider at the nose
     L.append(np.where(hd_,.006-puff(P)+e*.25-3.*np.maximum(0,-.196-Y),-1))                                                                        # the two puffs, nothing below them
-    top=.905-.35*np.maximum(0,.33-z)-.55*x; low=.455+.95*np.maximum(0,x-.02)+.28*np.maximum(0,.30-z); nk=(z>.115+.30*np.maximum(0,.70-y))&(w['fl']<.75)&(w['head']<.80); L.append(np.where(nk,np.minimum(np.minimum(top-y,y-low),(z-.135)*.9)+e*1.2,-1))      # scarf
+    top=.905-.35*np.maximum(0,.33-z)-.55*x; low=.525+.75*np.maximum(0,x-.02)+.28*np.maximum(0,.30-z); nk=(z>.115+.30*np.maximum(0,.70-y))&(w['fl']<.75)&(w['head']<.80); L.append(np.where(nk,np.minimum(np.minimum(top-y,y-low),(z-.135)*.9)+e*1.2,-1))      # scarf
     L.append(np.where(z>0,.150-y,.140+.10*sm(-.36,-.30,z)-y)+e*.9)                                                        # paws
     t,_=tailparam(P); L.append(np.where(w['tail']>.5,(t-.86)*1.1+e*1.6,-1)); return np.max(np.stack(L,-1),-1)
 def length(P,N):
@@ -131,10 +131,15 @@ def bones(P,names,side):
     _,et,_=earloc(P); q=sm(.10,.42,et); O['ear'+L]+=w['ear']*q; O['head']+=w['ear']*(1-q)
     seq(w['fl'],-y,[('chest',-.52,.075),('fu'+L,-.255,.060),('fd'+L,-.110,.030),('fp'+L,None,0)]); seq(w['hl'],-y+.0*z,[('hip',-.52,.09),('hu'+L,-.255,.060),('hd'+L,-.110,.030),('hp'+L,None,0)])
     tp,_=tailparam(P); seq(w['tail'],tp,[('t1',.27,.09),('t2',.44,.08),('t3',.62,.09),('t4',None,0)]) if 't4' in names else None; return np.stack([O[n] for n in names],-1)
-def two(W,F,n_=2):
+def two(W,F,n_=2,P=None,names=()):
     """softened over the net, then the two strongest"""
     n=len(W); a=np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]); from scipy.sparse import coo_matrix as cm; M=cm((np.ones(len(a)*2),(np.concatenate([a[:,0],a[:,1]]),np.concatenate([a[:,1],a[:,0]]))),(n,n)).tocsr(); M.data[:]=1; dg=np.asarray(M.sum(1)).ravel()
     for _ in range(n_): W=.5*W+.5*(M@W)/np.maximum(dg,1)[:,None]
+    if P is not None:      # where his two halves meet nothing may hang on a leg or an ear, or the seam opens when he lifts his arms
+        k=sm(.0,.045,np.abs(P[:,0])); cut=np.zeros(n)
+        for i,m in enumerate(names):
+            if m[-1:]in'LR': cut+=W[:,i]*(1-k); W[:,i]*=k
+        f=sm(-.12,.06,P[:,2]); W[:,names.index('chest')]+=cut*f; W[:,names.index('hip')]+=cut*(1-f)
     o=np.argsort(-W,1)[:,:2]; a,b=np.take_along_axis(W,o,1).T; return o[:,0],o[:,1],a/np.maximum(a+b,1e-9)
 # ------------------------------------------------------------------ the picture of his skin
 def unwrap(P,F,N,res,scale=None):
@@ -191,7 +196,7 @@ def make(path):
         add(name,P,F,N,uv,b0,b1,w,cl,fl,Cm,lean); M=A(-1,1,1); add(name,P*M,F[:,::-1],N*M,uv,sw[b0],sw[b1],w,cl,fl,Cm*M,lean)
     one=lambda P,b:(np.full(len(P),names.index(b)),np.full(len(P),names.index(b)),np.ones(len(P)))
     P,F,N=mesh(body,(0,-.03,-1.03),(.56,1.72,.88),VOX,TRIS); say('body',len(P),len(F)); v,f,uv=unwrap(P,F,N,2048); say('unwrapped',len(v)-len(P),'at seams'); P,N=P[v],N[v]; F=f; asp=uv.max(0); uv=uv/asp if asp.max()>1.5 else uv; uv=uv*A(1,bh/T8)*.998+A(.001,strip/T8)
-    W=bones(P,names,1); u,inv=np.unique(np.round(P,5),axis=0,return_inverse=True); inv=inv.ravel(); i0=np.zeros(len(u),int); i0[inv]=np.arange(len(P)); b0,b1,w=[q[inv] for q in two(W[i0],inv[F])]; Cm,cl_=comb(P,N,1); fl=length(P,N); lean=np.clip(.55+.30*sm(.25,.7,fl),0,1)*sm(.10,.50,cl_); fl=fl*(.45+.55*sm(.05,.45,cl_)); both('main',P,F,N,uv,b0,b1,w,MO.FUR,fl,Cm,lean); say('bones')
+    W=bones(P,names,1); u,inv=np.unique(np.round(P,5),axis=0,return_inverse=True); inv=inv.ravel(); i0=np.zeros(len(u),int); i0[inv]=np.arange(len(P)); b0,b1,w=[q[inv] for q in two(W[i0],inv[F],2,P[i0],list(names))]; Cm,cl_=comb(P,N,1); fl=length(P,N); lean=np.clip(.55+.30*sm(.25,.7,fl),0,1)*sm(.10,.50,cl_); fl=fl*(.45+.55*sm(.05,.45,cl_)); both('main',P,F,N,uv,b0,b1,w,MO.FUR,fl,Cm,lean); say('bones')
     bake(P,F,uv,N,T8,T8,coat,img); say('coat')
     # the strip: squares of its height
     def patch(k,P,F,N,q,fn,w=1.): u=q*A(strip*w-8,strip-8)/T8+A(k*strip+4,4)/T8; bake(P,F,u,N,T8,T8,fn,img); return u

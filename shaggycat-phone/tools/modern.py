@@ -104,7 +104,7 @@ def model_(n):
 def natural(p,n):
     """paint as it is outdoors: less sweet"""
     c=p[...,:3]/255.; l=(c@np.array([.3,.59,.11]))[...,None]; k=1. if n in('cat',) else .84
-    if n=='gold': y=np.clip((c[...,:1]-c[...,2:])*2.2,0,1); c=c*(1-y)+y*np.stack([.55+.45*l[...,0]**.6,.98*l[...,0]**.95*.80,.55*l[...,0]**2.2*.45],-1)        # real gold is warm, not green
+    if n=='gold': y=np.clip((c[...,:1]-c[...,2:])*9-.15,0,1); c=c*(1-y)+y*np.stack([.55+.45*l[...,0]**.6,.98*l[...,0]**.95*.80,.55*l[...,0]**2.2*.45],-1)        # real gold is warm, not green
     if n=='crow': c=c*.45+.55*l*np.array([.50,.60,1.05])            # a crow: nearly black, blue where the light catches it
     c=l+(c-l)*k; c=c**1.08*.95; return np.concatenate([np.clip(c*255,0,255),p[...,3:]],-1)
 def model(a):

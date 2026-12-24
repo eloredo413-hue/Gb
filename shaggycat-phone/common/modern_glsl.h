@@ -122,6 +122,7 @@ static const char G_fs[] =
 "#ifdef MODEL\n"
 "al = lin(c.rgb * T.rgb); int k = int(cls + .5); vec4 m1 = M1[k], m2 = M2[k]; N = normalize(vn); vec3 Ng = N; rough = m1.x; metal = m1.y; spec = m1.z; thru = m2.z; sheen = m2.w; if (k == 8) { float w = smoothstep(.55, .95, fl); rough = mix(.8, rough, w); spec *= w; al *= mix(.55, 1., w); }\n"
 "#ifdef TWO\n"
+"if (k == 7) { vec2 px = fwidth(u) * vec2(textureSize(s0, 0)); float far = smoothstep(2., 7., max(px.x, px.y)), g = dot(al, vec3(.3, .6, .1)); al = max(mix(al, (vec3(g) + (al - g) * 1.4) * 1.32, far), 0.); }      // small leaves blend into grey: from afar a crown keeps its own colour\n"
 "if (!gl_FrontFacing && k != 7) N = -N;      // leaves are lit as if the whole crown were round\n"
 "#endif\n"
 "#ifdef NRM\n"
@@ -185,10 +186,22 @@ static const char G_down[] =
 static const char G_up[] =
 "in vec2 u; layout(location = 0) out vec4 o; uniform sampler2D s0; uniform vec4 T; void main() { vec2 d = T.xy; vec3 c = texture(s0, u + vec2(-d.x * 2., 0.)).rgb + texture(s0, u + vec2(d.x * 2., 0.)).rgb + texture(s0, u + vec2(0., d.y * 2.)).rgb + texture(s0, u - vec2(0., d.y * 2.)).rgb + (texture(s0, u + d).rgb + texture(s0, u - d).rgb + texture(s0, u + vec2(d.x, -d.y)).rgb + texture(s0, u - vec2(d.x, -d.y)).rgb) * 2.; o = vec4(c / 12. * T.z, 1.); }\n"
 ;
+static const char G_rays[] =
+"in vec2 u; layout(location = 0) out vec4 o; uniform sampler2D s0; uniform vec4 T, G; uniform vec3 C;\n"
+"float h1(float x) { return fract(sin(x * 91.3458) * 47453.5453); }\n"
+"float n1(float x) { float i = floor(x), f = x - i; f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }\n"
+"void main() {\n"
+"vec2 v = (u - T.xy) * vec2(T.z, 1.); float r = length(v), a = atan(v.x, -v.y), q = a * 7. + T.w, t = G.w;\n"
+"float b = n1(q + t * .05) * .55 + n1(q * 2.7 - t * .07 + 9.) * .30 + n1(q * 6.1 + t * .11 + 31.) * .15; b = smoothstep(.36, .74, b);\n"
+"float k = 0., w = 0., j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));\n"
+"for (int i = 0; i < 14; i++) { float x = (float(i) + j) / 14., e = 1. - x * .6; vec2 p = mix(u, T.xy, x * .92); k += smoothstep(.22, .85, dot(texture(s0, clamp(p, .002, .998)).rgb, vec3(.3, .55, .15))) * e; w += e; }\n"
+"float fade = smoothstep(G.z, G.z * .12, r), s = fade * mix(1., k / w, G.y) * (.16 + .84 * b) + exp(-r * 4.2) * .45; o = vec4(C * s * G.x * (.45 + .55 * smoothstep(.0, .24, u.y)), 1.);\n"
+"}\n"
+;
 static const char G_film[] =
-"in vec2 u; layout(location = 0) out vec4 o; uniform sampler2D s0, s1; uniform vec4 T, G;\n"
+"in vec2 u; layout(location = 0) out vec4 o; uniform sampler2D s0, s1, s2; uniform vec4 T, G;\n"
 "vec3 tone(vec3 c) { const float a = .86; float p = max(c.r, max(c.g, c.b)); if (p < a) return c; float d = 1. - a, n = 1. - d * d / (p + d - a); c *= n / p; float g = 1. - 1. / (.12 * (p - n) + 1.); return mix(c, vec3(n), g); }\n"
-"void main() { vec3 c = texture(s0, u).rgb; vec2 d = T.xy; vec3 b = texture(s0, u + vec2(d.x, 0.)).rgb + texture(s0, u - vec2(d.x, 0.)).rgb + texture(s0, u + vec2(0., d.y)).rgb + texture(s0, u - vec2(0., d.y)).rgb; c = max(c + clamp((c - b * .25) * .22, -.06, .06), 0.); c += texture(s1, u).rgb * T.z; vec2 q = u - .5; c *= 1. - dot(q, q) * T.w; float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, G.x), 0.); c = tone(c * G.y);\n"
+"void main() { vec3 c = texture(s0, u).rgb; vec2 d = T.xy; vec3 b = texture(s0, u + vec2(d.x, 0.)).rgb + texture(s0, u - vec2(d.x, 0.)).rgb + texture(s0, u + vec2(0., d.y)).rgb + texture(s0, u - vec2(0., d.y)).rgb; c = max(c + clamp((c - b * .25) * .22, -.06, .06), 0.); c += texture(s1, u).rgb * T.z; { vec3 ry = texture(s2, u).rgb; c = c * (1. - min(.3, ry.g * .3)) + ry; } vec2 q = u - .5; c *= 1. - dot(q, q) * T.w; float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, G.x), 0.); c = tone(c * G.y);\n"
 "c = mix(c * 12.92, 1.055 * pow(max(c, 1e-6), vec3(1. / 2.4)) - .055, step(.0031308, c)); c = mix(c, c * c * (3. - 2. * c), G.z); c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.; o = vec4(c, 1.); }\n"
 ;
 static const char G_flatfs[] =

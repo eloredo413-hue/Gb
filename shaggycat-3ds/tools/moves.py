@@ -243,7 +243,7 @@ def keyed(K):
     """[(t, {joint: (rx, ry, rz) or (rx, ry, rz, x, y, z)})] -> a move in the DS version's way"""
     J=sorted({j for _,d in K for j in d}); t=[k[0] for k in K]; V=np.array([np.concatenate([np.r_[np.asarray(d.get(j,(0,)*6),float),np.zeros(6)][:6] for j in J]) for _,d in K]); f=PchipInterpolator(t,V)
     return lambda x:(lambda v:{j:(tuple(v[i*6:i*6+3]),tuple(v[i*6+3:i*6+6])) for i,j in enumerate(J)})(f(x))
-CAPE=[(0,1.72,-.76),(0,1.40,-.93),(0,1.05,-1.01),(0,.72,-1.075),(0,.40,-1.12)]
+CAPE=[(0,1.72,-.88),(0,1.40,-.96),(0,1.05,-1.01),(0,.72,-1.075),(0,.40,-1.12)]
 def king(J,ds):
     """-> joints, moves, rates. The cape is a chain of four, moved by its weight, the air and his body, which it cannot get into"""
     J={k:v for k,v in J.items() if k not in('c1','c2')}

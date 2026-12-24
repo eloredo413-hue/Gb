@@ -107,7 +107,7 @@ void e_lod(int k);
 // ---- the modern version only (elsewhere these say nothing)
 extern float e_key, e_fill, e_hairs; void e_boost(float f);
 #ifdef MODERN
-extern float e_sat, e_exp, e_con, e_bloom, e_vig; void e_point(V3 p, u32 rgb, float power, float reach);      // a lamp that lights whatever is near it
+extern float e_sat, e_exp, e_con, e_bloom, e_vig; void e_rays(float x, float y, float power, u32 c, float need, float reach, float seed); void e_point(V3 p, u32 rgb, float power, float reach);      // a lamp that lights whatever is near it
 #else
 static inline void e_point(V3 p, u32 c, float a, float r) { (void)p; (void)c; (void)a; (void)r; }
 #endif

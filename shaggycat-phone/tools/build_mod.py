@@ -16,7 +16,7 @@ def bleed(c):
 ROUGH={('fill',0):.45,('fill',6):.16,('fill',2):.80,('top',2):.62,('top',5):.55,('lip',5):.5,('fill',4):.62,('top',4):.60,('fill',3):.60,('top',3):.72,('fill',5):.45}
 THRU={('top',1):.45,('lip',1):.55,('top',5):.35,('lip',5):.4,('fill',5):.15}
 SIZE=dict(fill=(64,64),top=(64,64),lip=(64,32),brick=(16,32),plank=(64,8))
-GRADE={('fill',1):1.25,('top',1):1.45,('lip',1):1.45}
+GRADE={('fill',1):1.35,('top',1):np.array([2.25,2.05,1.5]),('lip',1):np.array([2.25,2.05,1.5])}      # sunlit grass
 def ground(j):
     k,t=j; c=load(f'{k}{t}'); s=np.asarray(Image.open(f'{A2}{k}{t}n.webp').convert('RGB'),float)[...,:2]; s=(s-127.5)/127.5*2.2; g=GRADE.get((k,t),1.); q=c.copy(); q[...,:3]=np.clip(((c[...,:3]/255)**2.2*g),0,1)**(1/2.2)*255; al=(c[...,3]<250).any()
     if al: q=bleed(q)

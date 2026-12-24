@@ -12,7 +12,8 @@ if [ "$G" = helper ]; then      # the little app that checks the copies of the g
 case $G in new) NAME="New Shaggy Cat" ID=shaggy.cat.newshaggy OUT=newshaggycat-s3;; 3d) NAME="Shaggy Cat 3D" ID=shaggy.cat.cat3d OUT=shaggycat3d-s3;; esac
 if [ "$K" != "$G" ]; then      # the modern one: its own pictures, models and songs laid over those of the other
   MIN=21 GL=0x00030000 GLL="-lGLESv3 -lGLESv2" ID=$ID.modern NAME="$NAME HD" OUT=${OUT%-s3}-modern MI="-DMODERN -DGLV=3 -Imodern/gen_$G -Imodern/gen"; python3 common/glsl.py
-  AS=$B/assets; rm -rf "$B/assets"; mkdir -p "$AS"; cp -lf $G/assets/* "$AS/"; for f in modern/detail.bin modern/$G/*; do ln -f "$f" "$AS/$(basename "$f")"; done; (cd "$AS"; rm -f $(cat "$R/modern/unused_$G.txt" 2>/dev/null)); fi
+  AS=$B/assets; rm -rf "$B/assets"; mkdir -p "$AS"; cp -lf $G/assets/* "$AS/"; [ "$G" = 3d ] && for f in 3d/assets/*.mdl modern/new/font.tx modern/new/icons.tx modern/new/buttons.tx modern/new/logo3.tx modern/new/*.pcm; do b=$(basename "$f"); for e in "$b" "${b%.mdl}.tx" "${b%.mdl}.nx"; do [ ! -f "modern/new/$e" ] || ln -f "modern/new/$e" "$AS/$e"; done; done
+  for f in modern/detail.bin modern/$G/*; do ln -f "$f" "$AS/$(basename "$f")"; done; (cd "$AS"; rm -f $(cat "$R/modern/unused_$G.txt" 2>/dev/null)); fi
 for a in $ABIS; do
   case $a in armeabi-v7a) T=armv7a-linux-androideabi21; X="-mfpu=vfpv3-d16 -mfloat-abi=softfp -mthumb" L="-Wl,--no-rosegment -Wl,-z,norelro";; x86) T=i686-linux-android21; X="-mstackrealign" L="-Wl,--no-rosegment -Wl,-z,norelro";; arm64-v8a) T=aarch64-linux-android21; X=;; x86_64) T=x86_64-linux-android21; X=;; esac
   mkdir -p "$B/lib/$a"; [ "$G" = new ] && SRC="new/source/main.c ../shaggycat-ds/new/source/game.c new/gen/stages.c" INC="-Inew/gen -Inew/source -I../shaggycat-ds/new/source" || SRC="$(ls 3d/source/*.c 3d/gen/*.c)" INC="-I3d/gen -I3d/source"

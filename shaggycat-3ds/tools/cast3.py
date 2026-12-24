@@ -392,7 +392,7 @@ def king(at):
     for x,z in((.150,.98),(.195,.84),(.245,.70)): m.surf(tooth(x,2.17,z,-.10,.028,.02,.9),6,3,IV,(8,12),bones='jaw',twin=True,fine=1)
     tag('face'); m.surf(ball((.250,2.705,.735),(.128,.135,.090),ref=(.36,.16,1)),12,9,eye((-.10,-.08),(.24,'54405f'),'ffb418',.56,.26,.55,.75,'fff4dc',(-.72,'54405f')),(32,28),bones='head',twin=True,sym=False)
     brow=[onto(skull,x,y,k) for x,y,k in((.050,2.700,.020),(.150,2.765,.022),(.270,2.815,.026),(.380,2.815,.030),(.455,2.770,.045))]; m.surf(limb(brow,[(.030,.035),(.052,.052),(.058,.054),(.044,.044),(.006,.006)],ref=(0,1,0)),10,10,fur('3c2c48','6c5878','1c1028',14,10),(20,32),bones='head',twin=True); s=None
-    for y,l,z in((2.52,.24,.30),(2.40,.30,.34),(2.28,.25,.36)): s=m.surf(limb([(.44,y,z),(.58,y-.05,z-.05),(.54+l,y-.15,z-.14)],[(.07,.11),(.06,.10),.006],ref=(0,1,0)),8,3,G,(16,16),bones='head',twin=True,share=s)
+    for y,l,z in((2.60,.17,.24),(2.52,.19,.27),(2.44,.15,.30)): s=m.surf(limb([(.44,y,z),(.55,y+.005,z-.05),(.52+l,y+.01,z-.15)],[(.06,.10),(.05,.085),.006],ref=(0,1,0)),8,3,G,(16,16),bones='head',twin=True,share=s)      # cheek fur: short, and always above the ruff
     cupear(m,[(.36,2.70,.14),(.47,2.80,.14),(.60,2.95,.13),(.70,3.10,.11),(.75,3.20,.10),(.77,3.235,.095)],[(.10,.09),(.23,.10),(.310,.10),(.27,.09),(.16,.07),(.01,.01)],16,G,lambda P,N,A,B:over(over(skin('f09ca8','a84c68')(P,N,A,B),edge(np.abs(np.abs(((A+.5)%1)-.5)-.06-.10*B)-.008,.02)*.35,rgb('c05874')),strokes(A,B,40,3,.7,2)*edge(B-.30,.2)*.6,rgb('d8c4dc')),'earL',ref=(.22,0,1),depth=.42,tex=(32,28),rows=9,root=('head',.12,.62))
     # crown
     tag('crown'); cc=V(0,0,.20); m.surf(lathe([(.300,2.86),(.352,2.855),(.360,2.875),(.350,2.895),(.352,2.985),(.366,3.005),(.360,3.025),(.315,3.025)],c=cc),20,8,GOLD,(52,16),bones='crown'); m.surf(ball(cc+V(0,2.95,0),(.315,.17,.315)),12,7,velvet('c01c3c','ff6478','700c24'),(32,24),bones='crown'); s=None
@@ -407,7 +407,7 @@ def king(at):
     m.surf(limb([(0,1.60,.80),(0,1.54,.835),(0,1.40,.86),(0,1.27,.86),(0,1.245,.855)],[(.03,.02),(.09,.035),(.125,.045),(.08,.035),.005],ref=(0,0,1)),12,7,lambda P,N,A,B:over(GOLD(P,N,A,B),edge(np.maximum(ell(P[...,0],P[...,1]-1.41,.070,.085),.88-P[...,2]),.01),gem('e02848')(P,N,A,B)),(28,28),bones='chest')
     # arms
     tag('arm'); ar=limb([(.60,1.70,-.02),(.79,1.66,.0),(1.00,1.55,.0),(1.17,1.40,.02),(1.25,1.27,.09),(1.255,1.13,.21),(1.235,1.0,.33),(1.22,.92,.40)],[.14,(.225,.24),(.245,.25),(.215,.22),(.205,.205),(.225,.225),(.185,.185),(.13,.13)]); m.surf(carve(ar,((1.05,1.62,.22),(.16,.16,.14),.045),((1.26,1.32,-.12),(.10,.10,.10),.04)),14,13,G,(36,44),bones=['uL']*7+['dL']*7,twin=True)
-    m.surf(limb([(1.215,1.30,-.10),(1.24,1.26,-.24),(1.23,1.16,-.36)],[(.09,.09),(.06,.07),.004],ref=(1,0,0)),8,3,G,(16,20),bones='dL',twin=True)
+    m.surf(limb([(1.215,1.30,-.10),(1.235,1.27,-.17),(1.23,1.21,-.215)],[(.09,.09),(.06,.07),.004],ref=(1,0,0)),8,3,G,(16,20),bones='dL',twin=True)
     m.surf(limb([(1.252,1.115,.225),(1.247,1.081,.255),(1.235,.999,.327),(1.230,.965,.357)],[(.222,.222),(.240,.240),(.222,.222),(.196,.196)],cap=False),16,5,lambda P,N,A,B:over(over(GOLD(P,N,A,B),edge(np.abs(np.abs(B-.5)-.30)-.03,.02),rgb('985410')),edge(np.hypot((((A*8)%1)-.5)*1.5,(B-.5)*1.6)-.20,.05),gem('38a8f0')(P,N,A,B)),(48,20),bones='dL',twin=True)
     # hands: palm with a heel and knuckles, four fingers in three joints, a thumb across
     W_=V(1.222,.925,.395); D_=norm(V(-.04,-.72,.69)); X_=V(1,0,0); K_=norm(np.cross(X_,D_)); K_=K_ if K_[2]>0 else -K_      # D: along the hand, K: back of the hand (forward and up)
@@ -425,15 +425,15 @@ def king(at):
     for x,sp,L,w in((-.150,-.10,.20,.062),(-.052,.0,.25,.064),(.050,.10,.25,.062),(.150,.22,.20,.056)):
         b=V(.565+x,.075,.60); d=V(sp,0,1); m.surf(limb([b,b+d*L*.5+V(0,.030,0),b+d*L*.95-V(0,.012,0),b+d*L*1.12-V(0,.02,0)],[(w,.055),(w*1.02,.056),(w*.95,.048),.005],ref=(0,1,0)),9,6,lambda P,N,A,B:over(SK(P,N,A,B),edge(np.abs(B-.48)-.01,.04)*smooth(0,.8,N[...,1])*.4,rgb('a04c64')),(20,24),bones='fL',twin=True); e=b+d*L; m.surf(limb([e+V(0,.012,0),e+d*.09+V(0,-.004,0),e+d*.17-V(0,.055,0)],[(.036,.030),(.028,.024),.003],ref=(0,1,0)),7,4,IV,(8,12),bones='fL',twin=True,fine=1)
     tag('tail'); m.surf(limb([(0,.62,-.50),(0,.42,-.88),(.0,.25,-1.25),(.05,.20,-1.60),(.13,.42,-1.96),(.12,.74,-2.10),(.06,.95,-2.06)],[.20,.155,.125,.095,.066,.040,.006],ref=(1,0,0)),12,22,lambda P,N,A,B:over(over(SK(P,N,A,B),edge(np.abs(((B*34+.04*sin(A*2*pi*3))%1)-.5)-.10,.12)*.45,rgb('a04862')),smooth(.10,.0,B),G(P,N,A,B)),(16,84),bones=['t1']*8+['t2']*8+['t3']*7)
-    # cape: hangs from under the ruff behind the arms, split round the tail, with folds and a fur hem
-    TOP,FORK,LOW=1.90,1.16,.38; wide=lambda y:np.interp(y,[.38,.8,1.2,1.6,1.9],[1.16,1.13,1.04,.86,.60]); slit=lambda y:.50*np.sqrt(np.clip((FORK-y)/(FORK-LOW),0,1))**1.3
-    def cl(x,y): q=x/wide(y); k=np.interp(y,[.38,.8,1.1,1.45,1.75,1.92],[1.12,1.06,1.00,.92,.74,.50]); z=-k+np.abs(q)**2.6*np.interp(y,[.38,1.2,1.9],[.20,.24,.22])-.045*cos(q*pi*5)*np.clip((TOP-y)/1.5,0,1)**.8*(1-.3*np.abs(q)); return np.stack([x,y,z],-1)
+    # cape: hangs out of the ruff itself, well clear of his back, behind the arms, split round the tail, with folds and a fur hem
+    TOP,FORK,LOW=2.07,1.16,.38; wide=lambda y:np.interp(y,[.38,.8,1.2,1.6,1.86,2.07],[1.16,1.13,1.04,.90,.76,.63]); slit=lambda y:.50*np.sqrt(np.clip((FORK-y)/(FORK-LOW),0,1))**1.3
+    def cl(x,y): q=x/wide(y); k=np.interp(y,[.38,.8,1.1,1.45,1.75,1.92,2.07],[1.12,1.06,1.01,.95,.875,.80,.72]); z=-k+np.abs(q)**2.6*np.interp(y,[.38,1.2,1.9],[.20,.24,.22])-.045*cos(q*pi*5)*np.clip((TOP-y)/1.5,0,1)**.8*(1-.3*np.abs(q)); return np.stack([x,y,z],-1)
     def cb(y):      # which piece of the chain cloth at this height hangs on
         for b,lo,up in((.72,'c4','c3'),(1.05,'c3','c2'),(1.40,'c2','c1'),(1.72,'c1','chest')):
             if y<b+.17: w=float(smooth(b-.17,b+.17,y)); return lo if w<.01 else (lo,up,w)
         return 'chest'
     tag('cape'); vel=velvet('c02038','f05468','6c0c24'); lining=velvet('7c1838','a83858','4c0820'); cpt=lambda P,N,A,B:over(vel(P,N,A,B),smooth(.45,-.6,cos(P[...,0]/wide(P[...,1])*pi*5))*.55,rgb('5c0820'))
-    Y0=np.array([.38,.52,.66,.80,.93,1.05,FORK]); Y1=np.array([FORK-.018,1.28,1.40,1.53,1.66,1.78,TOP])
+    Y0=np.array([.38,.52,.66,.80,.93,1.05,FORK]); Y1=np.array([FORK-.018,1.29,1.43,1.57,1.71,1.88,TOP])
     for n_,Y,sd,tx in((20,Y1,0,(48,20)),(10,Y0,1,(24,24)),(10,Y0,-1,(24,24))):
         def cp(u,v,Y=Y,sd=sd): u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); y=Y[0]+(Y[-1]-Y[0])*v; w=wide(y); return cl(w*(1-2*u) if not sd else (slit(y)+(w-slit(y))*(1-u) if sd>0 else -(slit(y)+(w-slit(y))*u)),y)
         r=(Y-Y[0])/(Y[-1]-Y[0]); B_=[cb(y) for y in Y]; m.surf(cp,n_,6,cpt,tx,bones=B_,sym=False,rows=r); m.surf(cp,n_,6,lining,(tx[0]//2,12),bones=B_,sym=False,flip=True,rows=r)
