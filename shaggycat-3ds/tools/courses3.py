@@ -130,7 +130,7 @@ def garden():
     w.prop(0,0,-60,size=5.5,r=1.55,h=12); w.drum(0,-60,7,6.4,7,14,'floor','wood',lip='lip1' if 0 else None,bot=True)
     for a in(45,135,225,315): x,z=sin(np.radians(a))*5.6,-60+cos(np.radians(a))*5.6; w.box(x-.35,-.4,z-.35,x+.35,6.4,z+.35,'wood','wood',skip='t')
     w.steps(0,-60,6.95,9.8,-.1,.23,14,0,.5,.5,'plank1','wood',base=-.4)
-    w.prop(4,0,-65.2,size=.85,top=8); w.box(-5.4,7,-60.4,-3.8,8.6,-58.8,'wood','wood'); w.drum(0,-60,3.3,10.2,10.7,10,'floor','wood',bot=True); w.golden('THE TREE HOUSE',0,-57.5,top=11.5)
+    w.box(-5.4,7,-60.4,-3.8,8.6,-58.8,'wood','wood'); w.drum(0,-60,3.3,10.2,10.7,10,'floor','wood',bot=True); w.golden('THE TREE HOUSE',0,-57.5,top=11.5)
     for i,(x,z) in enumerate(((-17.5,-57),(-22.4,-61.6),(-24.6,-56.4),(-17.8,-64))): w.drum(x,z,1.5,-.95,-.45,20,'top1','fill1',a0=i*.4)
     for z in(-50,-56,-62,-68): w.box(15,-.4,z-1.1,29,.7,z+1.1,'fill1','wood',ltop=.5); [w.prop((2,6,2,5)[int(-z-50)//6],x,z,yaw=x*7,size=(1.05,.95,1.1,1.)[int(-z-50)//6],top=2) for x in(17,20.4,23.8,27)]
     for x,z in((-31,-44),(30.6,-43),(-9.6,-75),(12,-75.4),(-31,-72),(31,-75)): tree(w,x,z)
@@ -140,7 +140,7 @@ def garden():
     w.put('box',-10,-52,dy=2.4,b=2); w.put('milk',33,-59)
     # the hill: three terraces
     w.drum(0,-12,18,-.6,4,16,'grass','fill1','lip1'); w.drum(0,-12,12.4,4,9,14,'grass','fill1','lip1'); w.drum(0,-12,8.6,9,14,14,'top1','fill1','lip1')
-    w.ramp(-2.6,5,2.6,18,4,-.05,'z','path','fill1',base=-.2,land=1.5); w.spiral(0,-12,12.1,16.2,50,122,4,9,'path','fill1',4); w.spiral(0,-12,8.3,11.9,-40,-122,9,14,'path','fill1',9)
+    w.ramp(-2.6,5,2.6,18,4,-.05,'z','path','fill1',base=-.2,land=1.5); w.spiral(0,-12,12.1,16.2,50,122,4,9,'path','fill1',4,n=18); w.spiral(0,-12,8.3,11.9,-40,-122,9,14,'path','fill1',9,n=18)
     w.box(-3.4,14,-19,3.4,14.5,-15,'path','cobble')
     # the ivy tower and its bridge
     w.box(-31,-.5,-31,-25,12,-25,'grass','cobble','lip1',sfl=NOGRAB,skip='rf')                  # a stone tower; trellises on the two sides that face the garden, flush with the top, so that he climbs straight up over the edge

@@ -13,8 +13,9 @@ MAKEROM ?= /home/user/3dsguy/project_ctr/makerom/bin/makerom
 all: $(NAME).3dsx
 $(NAME).3dsx: build/$(NAME).elf build/$(NAME).smdh build/packed
 	3dsxtool $< $@ --smdh=build/$(NAME).smdh --romfs=build/rom
-$(NAME).cia: build/$(NAME).elf build/$(NAME).smdh cia.rsf build/packed
-	$(MAKEROM) -f cia -o $@ -rsf cia.rsf -target t -exefslogo -elf $< -icon build/$(NAME).smdh
+BNR := $(wildcard banner.bnr)
+$(NAME).cia: build/$(NAME).elf build/$(NAME).smdh cia.rsf build/packed $(BNR)
+	$(MAKEROM) -f cia -o $@ -rsf cia.rsf -target t -exefslogo -elf $< -icon build/$(NAME).smdh $(if $(BNR),-banner $(BNR))
 build/packed: $(wildcard romfs/*) ../tools/pack3.py | build
 	python3 ../tools/pack3.py romfs build/rom
 	touch $@

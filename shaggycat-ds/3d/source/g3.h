@@ -46,7 +46,7 @@ static inline int sn(int a) { return SIN[(a >> 5) & 1023]; }
 static inline int cs(int a) { return SIN[((a >> 5) + 256) & 1023]; }
 int at2(int x, int z);                                                   // heading of a direction
 int isq(uint32_t v); int hyp(int x, int z);
-void course(const void *data, int n); void step(void); void camera(int snap); void place(int x, int y, int z, int face);
+void course(const void *data, int n); void step(void); void clear_(void); void camera(int snap); void place(int x, int y, int z, int face);
 int floor_at(int x, int y, int z, const Poly **p); int ceil_at(int x, int y, int z); void drape(int x, int y, int z, int r, void (*f)(int (*)[3], int));
 void spark(int t, int x, int y, int z, int n, int col); unsigned rnd(void);
 enum { M_TITLE, M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW, M_BOSS, M_CLEAR, M_OVER, M_END, M_MAP, M_MEGA, M_SLIDE, M_HUB, M_NONE = 255 };

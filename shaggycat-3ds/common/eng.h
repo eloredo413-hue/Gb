@@ -67,7 +67,7 @@ void e_poly(int alpha, int id, int flags);
 void e_model(const Model *m, int tex, const Mtx *w, int id, int alpha, int flags);
 void e_part(const Model *m, int n);
 void e_actor(Actor *a, int tex, const Mtx *w, int id, int alpha, int flags);
-void a_play(Actor *a, int anim, int blend); void a_tick(Actor *a, int speed); int a_done(const Actor *a); void a_reset(Actor *a, int n); extern int a_grown;
+void a_play(Actor *a, int anim, int blend); void a_tick(Actor *a, int speed); int a_done(const Actor *a); void a_reset(Actor *a, int n); extern int a_grown, e_rate; extern float e_detail;
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o);
 typedef struct { float x, y, z, s, t, ls, lt; u32 col; } Wv;                                  // a corner of the ground: place in its piece, picture, baked light (second picture), colour
 extern int e_zcut; void e_ground(const Wv *v, const u16 *ix, int n, int tex, int light, const Mtx *w, int flags);      // both in linear memory

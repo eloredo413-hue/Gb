@@ -45,11 +45,17 @@ def model_(n):
         T,U=np.concatenate(T),np.concatenate(U); k=np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)>1e-6; T,U=T[k],U[k]; c=U.mean(1).astype(int); c=p[np.clip(c[:,1],0,Hh-1),np.clip(c[:,0],0,W-1)]; k=np.ones(len(T),bool)
         col=c[:,:3]/255; T=T.astype(np.float32)
     else: col=None; T=None
-    return b,np.uint8(np.clip(p,0,255)),s,m.polys,(T,col)
+    return b,np.uint8(np.clip(p,0,255)),s,m.levels,(T,col)
 def model(n):
     b,p,s,polys,sh=cached('m_'+n,key3(n) if n in parts()[0] else stamp(*[q for q in TOOLS if not q.endswith('scene3.py')]),model_,n); assets.write(R+n+'.mdl',b); a=(p[...,3]<255).any(); mip=3 if n in CAST else 4; z=assets.tex(R+n+'.tx',p if a else p[...,:3],*s,most=mip)
     if n=='fish': q=p.copy(); q[...,:3]=q[...,[2,1,0]]; assets.tex(R+'fishb.tx',q if a else q[...,:3],*s,most=mip)
     return n,polys,len(b),z,s,sh,a
+def lows(n):
+    """how low the lowest point of a character comes, for each move in 16 parts (1/128 of a block): the game lifts it by that much, so that nothing sinks into the ground"""
+    b=open(R+n+'.mdl','rb').read(); nb,_,nl,_,na,vo,_,nv=struct.unpack('<8I',b[:32]); v=np.frombuffer(b,np.dtype([('p','<f4',3),('t','<f4',2),('n','i1',4),('b','u1',4)]),nv,vo); P=np.c_[v['p'],np.ones(nv)]; w=v['b'][:,3:4]/255.; o=[]
+    for a in range(na):
+        at,f=struct.unpack_from('<2I',b,32+(nl*8+a*2)*4); f&=0xffff; M=np.frombuffer(b,'<i2',f*nb*12,at*4).reshape(f,nb,4,3)/4096.; y=np.array([((np.einsum('ni,ni->n',P,q[v['b'][:,0]//3,:,1]))*(1-w[:,0])+np.einsum('ni,ni->n',P,q[v['b'][:,1]//3,:,1])*w[:,0]).min() for q in M]); o.append([f//4]+[int(np.clip(np.floor(y[int(k*f/16):max(int(k*f/16)+1,int(np.ceil((k+1)*f/16)))].min()*128),-127,127)) for k in range(16)])
+    return 'enum { NLOW='+str(na)+' }; static const signed char LOW[NLOW][17]={'+','.join('{'+','.join(map(str,r))+'}' for r in o)+'};'
 def mist(): c=panel3.C('efb4b2'); a=np.linspace(0,1,256)**1.25; return np.concatenate([np.ones((256,64,3))*c,np.repeat((a*255)[:,None,None],64,1)],-1)
 def place(P,x,y,z,yaw,s): return P*s@rot(0,yaw,0).T+[x,y,z]
 def course(i):
@@ -147,7 +153,7 @@ if __name__=='__main__':
     for m,c in MT.items(): h,w=c.shape[:2]; f=min(8,h//8,w//8); TINY[m]=c[...,:3].reshape(h//f,f,w//f,f,3).mean((1,3))
     names=ITEMS+CAST+SC
     with Pool(4) as p: ML=p.map(model,sorted(names,key=lambda n:n not in('cat','king','tree')),1)
-    SHAPE={m[0]:m[5] for m in ML if m[0] in SC}; print('models',round(time.time()-t0),'s; faces:',' '.join(f'{m[0]}:{m[1]}' for m in ML))
+    SHAPE={m[0]:m[5] for m in ML if m[0] in SC}; print('models',round(time.time()-t0),'s; faces:',' '.join(f'{m[0]}:'+'/'.join(map(str,m[1])) for m in ML))
     with Pool(4) as p: A=p.map(course,only or [2,1,3,4,5,6,7,0,8],1); used=sorted({m for a in A for m in a[7]}|{'water','wood'})
     for a in sorted(A): print(*a[:6],round(a[10]),'s')
     with Pool(4) as p:
@@ -163,6 +169,6 @@ if __name__=='__main__':
         t.append('enum { '+', '.join('X_'+n for n in N)+' }; static const char *const MDL[]={'+','.join(f'"{n}"' for n in N)+'};'); t.append('static const short SCN[6][20]={'+','.join('{'+','.join('X_'+n for n in w+[w[-1]]*(20-len(w)))+'}' for w in WORLD)+'};')
         o='static const struct { int ox, oz, k; unsigned char nmat, ngold, npage; const unsigned char mat[24]; const char *name, *gold[8]; } COURSE[9]={'
         for a in sorted(A): o+='{%d,%d,%d,%d,%d,%d,{%s},"%s",{%s}},\n'%(*a[8],len(a[7]),len(a[6]),a[4],','.join(str(used.index(m)) for m in a[7]),a[1],','.join(f'"{g}"' for g in a[6]))
-        t.append(o+'};'); t.append('static const int NEED[8]={'+','.join(map(str,courses.NEED))+'};'); t.append('static const char *const SIGNS[]={'+','.join('"'+s.replace('|','\\n')+'"' for s in courses.SIGNS)+'};'); assets.write(O+'/gen/data.h','\n'.join(t).encode()+b'\n')
+        t.append(o+'};'); t.append('static const int NEED[8]={'+','.join(map(str,courses.NEED))+'};'); t.append('static const char *const SIGNS[]={'+','.join('"'+s.replace('|','\\n')+'"' for s in courses.SIGNS)+'};'); t.append(lows('cat')); assets.write(O+'/gen/data.h','\n'.join(t).encode()+b'\n')
         assets.write(O+'/gen/sin.c',('#include <stdint.h>\nextern const int16_t SIN[1024]; const int16_t SIN[1024]={'+','.join(str(round(4096*math.sin(i*2*math.pi/1024))) for i in range(1024))+'};\n').encode())
     print(round(time.time()-t0),'s,',sum(os.path.getsize(R+f) for f in os.listdir(R))>>20,'MB')

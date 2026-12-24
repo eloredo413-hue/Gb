@@ -87,7 +87,7 @@ static void go(void) {
     ndspChnSetInterp(0, NDSP_INTERP_POLYPHASE);
     ndspChnSetFormat(0, NDSP_FORMAT_STEREO_PCM16);
     setvol();
-    for (int c = 1; c < 24; c++) { ndspChnSetInterp(c, NDSP_INTERP_LINEAR); ndspChnSetRate(c, 22050); ndspChnSetFormat(c, NDSP_FORMAT_MONO_PCM16); float m[12] = { .8f, .8f }; ndspChnSetMix(c, m); }
+    for (int c = 1; c < 24; c++) { ndspChnSetInterp(c, NDSP_INTERP_POLYPHASE); ndspChnSetRate(c, 32000); ndspChnSetFormat(c, NDSP_FORMAT_MONO_PCM16); float m[12] = { .8f, .8f }; ndspChnSetMix(c, m); }
     s32 pr = 0x30;
     svcGetThreadPriority(&pr, CUR_THREAD_HANDLE);
     th = threadCreate(player, NULL, 32 * 1024, pr - 1, -2, false);

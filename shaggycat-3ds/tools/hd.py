@@ -13,6 +13,16 @@ def light(T,P,N,rays=48,length=1.,sun=None,sr=0,soft=.05,bias=.004):
     """T: triangles n 3 3; how open each point is, and how much sun it gets"""
     L=clib(); T=np.ascontiguousarray(T,np.float32); P=np.ascontiguousarray(P,np.float32); N=np.ascontiguousarray(N,np.float32); o=np.zeros(len(P),np.float32); s=np.zeros(len(P),np.float32); u=np.array(sun if sun is not None else (0,1,0),np.float32); t=L.tree(T.ctypes.data,len(T))
     L.open_(t,P.ctypes.data,N.ctypes.data,len(P),rays,length,u.ctypes.data,sr,soft,bias,o.ctypes.data,s.ctypes.data); L.untree(t); return o,s
+def fewer(V,f,part,err,out):
+    """the same shape with fewer faces, for the distance (pip install meshoptimizer). V: place, picture, direction. The corners stay where they are, only some are left out"""
+    import meshoptimizer as mo; from meshoptimizer._loader import lib; v,z=ctypes.c_void_p,ctypes.c_size_t; lib.meshopt_simplifyWithAttributes.argtypes=[v,v,z,v,z,z,v,z,v,z,v,z,ctypes.c_float,ctypes.c_uint,v]; lib.meshopt_simplifyWithAttributes.restype=z
+    if len(f)<13: return f
+    P=np.ascontiguousarray(V[:,:3],np.float32); A=np.ascontiguousarray(np.c_[V[:,5:8],V[:,3:5]],np.float32); ix=np.ascontiguousarray(f.ravel(),np.uint32); d=np.zeros(len(ix),np.uint32); n=mo.simplify_with_attributes(d,ix,P,A,np.float32([.25]*3+[.5]*2),target_index_count=max(12,int(len(f)*part))*3,target_error=err,options=mo.SIMPLIFY_PRUNE if out else 0); return d[:n].reshape(-1,3).astype(int)
+def inorder(f,n):
+    """faces in the order in which the chip can use the corners it has just worked out once more"""
+    import meshoptimizer as mo
+    if len(f)<3: return f
+    ix=np.ascontiguousarray(f.ravel(),np.uint32); d=np.zeros(len(ix),np.uint32); mo.optimize_vertex_cache(d,ix,vertex_count=n); return d.reshape(-1,3).astype(int)
 def finer(a,k): a=np.asarray(a,float); return np.concatenate([np.linspace(p,q,k,endpoint=False) for p,q in zip(a[:-1],a[1:])]+[a[-1:]])
 K0=kit.Model
 class Hd(K0):
@@ -99,6 +109,7 @@ class Hd(K0):
         nl=len(F); F+=Lo
         V=np.vstack(V); K=np.round(V*np.array([4096]*3+[4096]*2+[127]*3+[1,1,255])).astype(np.int64); _,fi,inv=np.unique(K,axis=0,return_index=True,return_inverse=True); inv=inv.ravel(); V=V[fi]; assert len(V)<65536,len(V)
         F=[inv[f] for f in F]; F=[f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])] for f in F]; F=[f[np.linalg.norm(np.cross(V[f[:,1],:3]-V[f[:,0],:3],V[f[:,2],:3]-V[f[:,0],:3]),axis=1)>1e-9] if len(f) else f for f in F]
+        low=[fewer(V,f,.5,.006,0) for f in F[:nl]]; low=[a if len(a)<len(b) else b for a,b in zip(low,F[nl:])]; less=lambda a,b:[p if len(p)<len(q) else q for p,q in zip(a,b)]; far=less([fewer(V,f,.16,.022,1) for f in F[:nl]],low); F=F[:nl]+low+far+less([fewer(V,f,.05,.07,1) for f in F[:nl]],far); s.levels=[sum(map(len,F[k*nl:k*nl+nl])) for k in range(4)]; F=[inorder(f,len(V)) for f in F]
         reach=float(np.linalg.norm(V[:,:3],axis=1).max()); o,_=light(allT,V[:,:3]+V[:,5:8]*.012,V[:,5:8],64,min(.9,reach*.45)); ao=np.clip((.30+.70*np.clip(o*1.12,0,1))*s.shade+(1-s.shade),0,1)
         nb=len(s.names); head=[nb,4096,nl,int(reach*4096),len(s.anims),0,sum(map(len,F[:nl])),len(V)]; at=8+2*len(F)+2*len(s.anims); t=[]; body=b''
         for f in F: t+=[at*4+len(body),f.size]; body+=f.astype('<u2').tobytes(); body+=b'\0'*(-len(body)%4)

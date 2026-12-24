@@ -6,6 +6,15 @@ CH=16.
 #            sun, sky, light from the ground, how far corners darken, how much sun is left in the shade
 SKY={0:('ffe8c8','fff0e0','e8c8a8',9,0),1:('fff2d4','b8d0f4','a8c890',10,.0),2:('ffd0a0','b8b0e8','c8a0b0',12,.0),3:('fff4d8','b8d8f8','d8c8a0',12,.0),4:('c8d8ff','8088b8','605868',7,0),5:('fff4e8','b8d0fc','d8e4fc',12,.0)}
 rgb=lambda h:np.array([int(h[i:i+2],16) for i in(0,2,4)],float)/255
+def bent(v,p,q,f,W):
+    """places on a piece that is not flat: on the very triangle that is drawn there. On a plane laid through its corners half of them would lie under the ground, and black"""
+    if len(q)<4 or np.abs(np.c_[q,np.ones(len(q))]@W[:,:3]-f[:,:3]).max()<.004: return v
+    best=np.full(len(p),-1e9)
+    for t in tri(f):
+        a,b,c=q[list(t)]; d=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+        if abs(d)<1e-9: continue
+        x,y=(p-a).T; u=(x*(c[1]-a[1])-y*(c[0]-a[0]))/d; w=(y*(b[0]-a[0])-x*(b[1]-a[1]))/d; B=np.stack([1-u-w,u,w],1); k=B.min(1); g=k>best; best[g]=k[g]; B=np.clip(B,0,1); B/=B.sum(1,keepdims=True); v[g,:3]=(B@f[list(t),:3])[g]
+    return v
 class World(world.World):
     def light(s,p,n,k=1.): return np.r_[np.asarray(n,float),float(k)]                # not a colour yet: which way the surface looks, and how bright it was meant to be
     def prop(s,m,*a,**k): super().prop(m,*a,**k)
@@ -130,7 +139,7 @@ class World(world.World):
                 x,y=np.floor(q.min(0)-1.6).astype(int),np.floor(q.min(0)-1.6).astype(int); x,y=x[0],y[1]; X,Y=np.ceil(q.max(0)+1.6).astype(int); x,y=max(x,0),max(y,0); X,Y=min(X,S-1),min(Y,S-1); gx,gy=np.meshgrid(np.arange(x,X+1)+.5,np.arange(y,Y+1)+.5); pt=np.stack([gx,gy],-1).reshape(-1,2); near,d=clamp(pt,q)
                 m=(d<1.7)&(d<dist[k][y:Y+1,x:X+1].ravel()-1e-6)
                 if not m.any(): continue
-                c=np.c_[q,np.ones(len(q))]; W=np.linalg.lstsq(c,f[:,[0,1,2,5,6,7,8]],rcond=None)[0]; v=np.c_[near[m],np.ones(m.sum())]@W; yy,xx=np.unravel_index(np.flatnonzero(m),gx.shape); yy=yy+y; xx=xx+x; own[k,yy,xx]=i; dist[k,yy,xx]=d[m]; P[k,yy,xx]=v[:,:3]; n_=v[:,3:6]; N[k,yy,xx]=n_/np.maximum(np.linalg.norm(n_,axis=1,keepdims=True),1e-6); K[k,yy,xx]=v[:,6]
+                c=np.c_[q,np.ones(len(q))]; W=np.linalg.lstsq(c,f[:,[0,1,2,5,6,7,8]],rcond=None)[0]; v=np.c_[near[m],np.ones(m.sum())]@W; v=bent(v,near[m],q,f,W); yy,xx=np.unravel_index(np.flatnonzero(m),gx.shape); yy=yy+y; xx=xx+x; own[k,yy,xx]=i; dist[k,yy,xx]=d[m]; P[k,yy,xx]=v[:,:3]; n_=v[:,3:6]; N[k,yy,xx]=n_/np.maximum(np.linalg.norm(n_,axis=1,keepdims=True),1e-6); K[k,yy,xx]=v[:,6]
         w=own>=0; pp,nn=P[w],N[w]; s.density=D; s.fill_=w.mean(); L=s.shine(pp,nn,K[w],occ,rays,lamps); I=np.zeros((used,S,S,3),np.float32); I[w]=L
         for k in range(used):                                                         # what lies between runs on from the nearest
             from scipy.ndimage import distance_transform_edt as edt

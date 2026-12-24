@@ -46,10 +46,10 @@ def song(n,out,kind,once):
     else: tail=a[N:N+3*SR]; a=a[:N].copy(); a[:len(tail)]+=tail[:len(a)]
     lo=sosfilt(butter(2,40,'hp',fs=SR,output='sos'),a,axis=0); a=lo; rms=np.sqrt((a**2).mean()); a=a*(.135/max(rms,1e-6)); a=np.tanh(a*1.05)/1.05*.96; w=wave.open(T+'.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(a,-1,1)*32700).astype('<i2').tobytes()); w.close(); subprocess.check_call(['oggenc','-Q','-q','3.5','-o',out,T+'.wav']); [os.remove(T+x) for x in('.mid','.wav')]
     return f'{n} {len(a)/SR:.0f} s {os.path.getsize(out)>>10} KB'+(f' unknown {miss}' if miss else '')
-# ---- effects: 32 kHz would be wasted on the small speakers; 22 kHz, in 16 bits, with a little room round them
+# ---- effects: 32 kHz, 16 bits, with a little room round them
 def effects(d,names):
     from scipy.signal import butter,sosfilt
-    S=22050; r=np.random.RandomState(4); q=lambda s:np.arange(int(s*S))/S; ph=lambda f:2*np.pi*np.cumsum(f)/S; ns=lambda n:r.normal(size=n); bp=lambda a,l,h:sosfilt(butter(2,[l,h],'bp',fs=S,output='sos'),a); lp=lambda a,h:sosfilt(butter(2,h,'lp',fs=S,output='sos'),a); en=lambda t,a,k:np.minimum(t/a,1)*np.exp(-t*k); E={}
+    import meow as V; S=32000; r=np.random.RandomState(4); q=lambda s:np.arange(int(s*S))/S; ph=lambda f:2*np.pi*np.cumsum(f)/S; ns=lambda n:r.normal(size=n); bp=lambda a,l,h:sosfilt(butter(2,[l,h],'bp',fs=S,output='sos'),a); lp=lambda a,h:sosfilt(butter(2,h,'lp',fs=S,output='sos'),a); en=lambda t,a,k:np.minimum(t/a,1)*np.exp(-t*k); E={}
     def bell(f,sec,k,part=((1,1),(2.01,.45),(2.98,.28),(4.2,.18),(5.4,.10))): t=q(sec); return sum(a*np.sin(2*np.pi*f*m*t)*np.exp(-t*k*(.7+.5*m**.8)) for m,a in part)*np.minimum(t/.002,1)
     def at(L,sec):
         o=np.zeros(int(sec*S))
@@ -67,7 +67,7 @@ def effects(d,names):
     t=q(1.1); f=110+26*np.sin(2*np.pi*5*t)-34*t; v=sum(np.sin(ph(f*k)+k)*np.exp(-((k*110-520)/420)**2) for k in range(1,16)); E['roar']=(v*(1+.7*np.sin(2*np.pi*31*t))+.9*lp(ns(len(t)),900))*np.minimum(t/.06,1)*np.exp(-np.maximum(t-.55,0)*5)
     t=q(.16); E['wall']=bp(ns(len(t)),1200,5200)*en(t,.004,22)*(1+.8*np.sign(np.sin(2*np.pi*60*t))); t=q(.45); E['flip']=np.sin(ph(420+1000*t))*en(t,.01,5)*(.6+.4*np.sin(2*np.pi*15*t))+.35*bp(ns(len(t)),1500,6000)*(.5+.5*np.sin(2*np.pi*7*t))*en(t,.02,6); t=q(.2); E['throw']=np.sin(ph(900-3000*t))*en(t,.004,14)+.3*bp(ns(len(t)),900,4000)*en(t,.01,18)
     t=q(.75); E['warp']=(np.sin(ph(900*np.exp(-t*2.6)+110))+.5*np.sin(ph(1800*np.exp(-t*2.6)+220)))*(.6+.4*np.sin(2*np.pi*13*t))*en(t,.01,2.4); E['item']=at([(i*.055,bell(440*2**(k/12),.35,10)) for i,k in enumerate((0,4,7,12,9,16,19,24))],.8); t=q(.9); E['grow']=(np.sin(ph(130+520*t+30*np.sin(2*np.pi*9*t)))+.4*np.sin(ph(260+1040*t)))*np.minimum(t/.02,1)*np.clip((.9-t)/.15,0,1); t=q(.55); E['down']=(np.sin(ph(640*np.exp(-t*3)+100))+.4*np.sin(ph(1280*np.exp(-t*3)+200)))*en(t,.004,3.6)
-    E['meow']=A.meow(520,.62,1); E['hurt']=A.meow(720,.40,2)
+    E['meow']=V.meow(); E['hurt']=V.hurt()
     for k in names: a=room(E[k],.05 if k in('type','count','wall') else .16); e=len(a); a=a*np.clip((e-np.arange(e))/(.02*S),0,1); a=a/np.abs(a).max()*{'type':.35,'count':.42,'swipe':.6,'wall':.5,'flip':.6,'fish':.62,'jump':.6,'splash':.7}.get(k,.8); (a*32700).astype('<i2').tofile(f'{d}/{k}.pcm')
 if __name__=='__main__':
     from multiprocessing import Pool
