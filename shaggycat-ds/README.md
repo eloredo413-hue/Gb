@@ -37,11 +37,11 @@ For testing: on the title screen of Shaggy Cat 3D hold L and R and press Select.
 Both save by themselves: to a file on a flashcard with an SD card, otherwise to the cartridge's own memory.
 
 ## Building
-Needs BlocksDS with maxmod, and Python 3 with numpy, scipy and Pillow, and gcc.
+Needs BlocksDS with maxmod, and Python 3 with numpy, scipy, shapely and Pillow, and gcc.
 
     python3 tools/build_new.py && python3 tools/audio.py && python3 tools/build_3d.py && make -C new && make -C 3d
 
-`host/` has the tests, which play with the rules of the real games: `solve.c`, `wall.c` and `kingbot.c` (2.5D: every stage and the Rat King can be won), `reach3d.c` (3D: every fish can be reached) and `boss3d.c` (3D: every boss can be beaten).
+`host/` has the tests, which play with the rules of the real games: `solve.c`, `wall.c` and `kingbot.c` (2.5D: every stage and the Rat King can be won), `reach3d.c` (3D: every fish can be reached), `stuck3d.c` (3D: nothing stands in a wall) and `boss3d.c` (3D: every boss can be beaten).
 Tested in emulation only, not yet on a real console.
 
 The program part of a ROM is loaded into memory in one piece, and loaders of flash cards stop at about 2.5 MB. Courses and the two biggest models of Shaggy Cat 3D are therefore packed and unpacked when needed, and `make` stops with an error above 2.3 MB. The host tests read the unpacked courses in `3d/gen/raw`.

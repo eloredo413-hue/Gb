@@ -256,7 +256,7 @@ def goo():
 def castle(): return stones(23,128,64,64,C('d8c0b4',.25),C('8c7078',.25),r=8,H0=8,cut=.25,var=.10)
 def check():
     """the floor of the hall: polished tiles, cream and deep red-violet, with a small gold one where four corners meet"""
-    X,Y=grid(); k=((X//128+Y//128)%2)[...,None]; c=mix(full(C('fcecd4',.2)),full(C('94507c',.35)),k); v=noise(41,5,oct=5); c=tone(c,v*.07); c=mix(c,(255,255,255),smooth(.05,.0,np.abs(noise(42,4,oct=4)))*.16); ex,ey=np.minimum(X%128,128-X%128),np.minimum(Y%128,128-Y%128); d=np.minimum(ex,ey); c=mix(c,C('745060',.2),smooth(4.,2.4,d)); q=ex+ey; g=smooth(23,21,q); c=mix(c,C('f4c050',.3),g); c=mix(c,C('745060',.2),smooth(3.2,1.8,np.abs(q-23))); return lit(c,np.where(q<22,9*smooth(22,12,q),7*smooth(2,9,d)),.45,6,.3,spec=.14)
+    X,Y=grid(); X=(X+64)%N; Y=(Y+64)%N; k=((X//128+Y//128)%2)[...,None]; c=mix(full(C('fcecd4',.2)),full(C('94507c',.35)),k); v=noise(41,5,oct=5); c=tone(c,v*.07); c=mix(c,(255,255,255),smooth(.05,.0,np.abs(noise(42,4,oct=4)))*.16); ex,ey=np.minimum(X%128,128-X%128),np.minimum(Y%128,128-Y%128); d=np.minimum(ex,ey); c=mix(c,C('745060',.2),smooth(4.,2.4,d)); q=ex+ey; g=smooth(23,21,q); c=mix(c,C('f4c050',.3),g); c=mix(c,C('745060',.2),smooth(3.2,1.8,np.abs(q-23))); return lit(c,np.where(q<22,9*smooth(22,12,q),7*smooth(2,9,d)),.45,6,.3,spec=.14)
 def gold():
     X,Y=grid(); c=mix(full(C('ffd868',.25)),full(C('e89c34',.3)),(.5+.5*np.cos(Y/N*4*np.pi))**2*.5); d=np.minimum(np.minimum(X%128,128-X%128),np.minimum(Y%128,128-Y%128)); H=8*smooth(2,18,d)+7*smooth(26,14,np.hypot(X%128-64,Y%128-64)); return lit(c,H,.6,7,.4,spec=.35)
 def crown_(x,y):

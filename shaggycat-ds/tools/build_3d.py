@@ -18,9 +18,9 @@ def levels(c,m):
     c=np.asarray(c,float); s=np.stack([G(c[...,i],7,mode='wrap') for i in range(3)],-1); d=c-s; k=.85 if m in('win','winv','wins','door','books','toy','metal') else .34 if m in FLOORS else .62; c=np.clip(s+np.where(d<0,d*k,d*.85),0,255); o=[c]
     for _ in range(3 if m in FLOORS else 2): h,w=c.shape[:2]; a,b=2 if h>8 else 1,2 if w>8 else 1; c=c.reshape(h//a,a,w//b,b,3).mean((1,3)); f=c.mean((0,1)); o.append(f+(c-f)*((.9,.62,.4) if m in FLOORS else (.95,.85))[_])
     return o
-def glow(t):
+def glow(t,warm=0):
     """marks what lights up at night: panes, and lamps that are lit already"""
-    import zlib,lz; t=zlib.decompressobj(-15).decompress(t[4:]); n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').astype(int); r,g,b=q&31,q>>5&31,q>>10&31; on=((b>=r+2)&(b>14)&(g>11))|((r>27)&(g>21)&(b<21)&(r-b>8)); return lz.pack(t[:12]+(q|on.astype(int)<<15).astype('<u2').tobytes()+t[12+n*2:])
+    import zlib,lz; t=zlib.decompressobj(-15).decompress(t[4:]); n=struct.unpack('<HHHHI',t[:12])[3]; q=np.frombuffer(t[12:12+n*2],'<u2').astype(int); r,g,b=q&31,q>>5&31,q>>10&31; on=((b>=r+2)&(b>14)&(g>11))|((r>27)&(g>21)&(b<21)&(r-b>8))|((warm>0)&(r>26)&(g>18)&(r-b>=warm)); return lz.pack(t[:12]+(q|on.astype(int)<<15).astype('<u2').tobytes()+t[12+n*2:])
 def mist(c,h):
     c5=[min(31,int(v/8)) for v in c]; a=np.clip(np.round(31*(np.linspace(0,1,h)**1.25)),0,31).astype(np.uint8); import lz
     return lz.pack(struct.pack('<HHHHI',8,h,6,8,0)+struct.pack('<8H',*[c5[0]|c5[1]<<5|c5[2]<<10]*8)+np.repeat(a<<3,8).tobytes())
@@ -72,7 +72,7 @@ if __name__=='__main__':
     T['mist']=np.zeros((64,8,3))+np.array(rgb(LAND[2][1]))*255      # clear above, thick below
     MEAN.update({m:np.asarray(v,float).reshape(-1,3).mean(0) for m,v in T.items()})
     with Pool(4) as p: A=p.map(one,range(len(courses.ALL)),1)
-    used=sorted({m for w,_ in A for m in w.mats}|{'water','goo'}); [O.bin(f'{k}_{m}',glow(rgbtex(c,None,16)) if m in('win','winv','wins') else rgbtex(c,None,16)) for m in used if m!='mist' for k,c in zip('XYZV',levels(T[m],m))]; [O.bin(f'{k}_mist',mist(T['mist'][0,0],h)) for k,h in(('X',64),('Y',32),('Z',16))]; O.raw(f'#define MISTMAT {used.index("mist")}'); [O.raw(f'static const u8 *const {k}_[]={{'+','.join(f'{k}_{m}' for m in used)+'};') for k in 'XYZ']; O.raw('static const u8 *const V_[]={'+','.join(f'V_{m}' if m in FLOORS else '0' for m in used)+'};'); O.raw('static const u16 MSIZE[]={'+','.join(str(np.asarray(T[m]).shape[1]|np.asarray(T[m]).shape[0]<<8) for m in used)+'};')
+    used=sorted({m for w,_ in A for m in w.mats}|{'water','goo'}); [O.bin(f'{k}_{m}',glow(rgbtex(c,None,16),dict(wins=5,winv=8).get(m,0)) if m in('win','winv','wins') else rgbtex(c,None,16)) for m in used if m!='mist' for k,c in zip('XYZV',levels(T[m],m))]; [O.bin(f'{k}_mist',mist(T['mist'][0,0],h)) for k,h in(('X',64),('Y',32),('Z',16))]; O.raw(f'#define MISTMAT {used.index("mist")}'); [O.raw(f'static const u8 *const {k}_[]={{'+','.join(f'{k}_{m}' for m in used)+'};') for k in 'XYZ']; O.raw('static const u8 *const V_[]={'+','.join(f'V_{m}' if m in FLOORS else '0' for m in used)+'};'); O.raw('static const u16 MSIZE[]={'+','.join(str(np.asarray(T[m]).shape[1]|np.asarray(T[m]).shape[0]<<8) for m in used)+'};')
     # the land and the sky behind: only outdoors, by day and by night
     for (t,_),(a,m,d,n,_) in zip(LAND.items(),BN.cached('land3',lambda:[land(t) for t in LAND],'../art','artpack.py','build_3d.py')): O.lz(f'B_land{t}',a); O.lz(f'M_land{t}',m); O.bin(f'P_land{t}',np.concatenate([c15(d),c15(n)]).astype('<u2').tobytes(),'u16')
     O.raw('static const Layer LAND[6]={'+','.join(f'{{B_land{t},M_land{t},P_land{t},1}}' if t in LAND else '{0}' for t in range(6))+'};\nstatic const u32 HAZE[2][6]={'+','.join('{'+','.join('0x'+LAND[t][1+n] if t in LAND else '0' for t in range(6))+'}' for n in(0,1))+'};')
