@@ -64,7 +64,11 @@ static int cheat, g_n = -1; static void enter_(int n) {
     inside_ = THEME == 0 || THEME == 4; tsky = tskyn = tbody = -1; if (!inside_) tsky = e_tex(NAME("sky%d.tx", THEME), 1), tskyn = e_tex(NAME("sky%dn.tx", THEME), 1), tbody = e_tex(NAME(THEME == 2 ? "sunl.tx" : "sun.tx"), 0), e_tex("moon.tx", 0); if (THEME != 4) need_(X_tuft);
     for (int i = 0; i < W->nprop; i++) if (PR[i].m < 100) { int k = SCN[THEME][PR[i].m]; if (!mdl[k]) lat_++; need_(k); } for (int i = 0; i < nob; i++) { int t = ob[i].t, k = t == O_BIG ? 1 + ob[i].a : t >= O_MOUSE && t <= O_BAT ? t - O_MOUSE + 1 : 0; if (k) need_(X_mouse + k - 1); if (t == O_KING) need_(X_king); }
     a_reset(&king_, 1); king_.m = mdl[X_king]; a_reset(foe_, NO); a_reset(&cat_, 1); cat_.m = mcat; catyaw = g.face; squashy = 0; bcat = 256; lat_ = lfull_;
-    while (n && e_vbl() - t0 < 80) { gspWaitForVBlank(); loading(); } e_busy = 0; for (int i = 0; i < 16; i++) { fade(-i); while ((int)(e_vbl() - t0) & 1) gspWaitForVBlank(); gspWaitForVBlank(); gspWaitForVBlank(); loading(); } lon_ = 0; fade(-16); if (!e_new) e_detail = MIN(e_detail, .62f);      // the first pictures are drawn a little simpler, and it gets finer when there is time to spare
+    while (n && e_vbl() - t0 < 80) { gspWaitForVBlank(); loading(); } e_busy = 0; for (int i = 0; i < 16; i++) { fade(-i); while ((int)(e_vbl() - t0) & 1) gspWaitForVBlank(); gspWaitForVBlank(); gspWaitForVBlank(); loading(); } lon_ = 0; fade(-16);
+#ifdef HOOK
+    { extern int e_watch; e_watch = 50; }
+#endif
+    if (!e_new) e_detail = MIN(e_detail, .62f);      // the first pictures are drawn a little simpler, and it gets finer when there is time to spare
 }
 // how bright it is here, Q8: 256 is full sun (or the usual light of a room)
 static int bright(int x, int y, int z) {
@@ -104,12 +108,13 @@ static void drawcat(int run) {
     Actor *a = &cat_; int an = AN[g.act], bl = 4, sp = 256, s = 2700, y = g.y, v = ABS(g.spd), pt = 0;
     switch (g.act) {
         case A_STAND: if (g.swipe) { an = 22 + g.swn; bl = 2; sp = 256; if (blow_ != g.swt) { blow_ = g.swt; if (a->anim == an) a_play(a, 0, 0); } } else if (g.skid) an = 10, bl = 2; else if (v > 560) an = 2, sp = 120 + v / 4; else if (v > 40) an = 1, sp = 60 + v / 2; else if (g.still > 300) an = 14, bl = 16; else if (g.still > 130) an = 13, bl = 12; break;
-        case A_AIR: if (g.kind == J_3 || g.kind == J_BACK || g.kind == J_SIDE || g.kind == J_ROLL) an = g.tm < (g.kind == J_ROLL ? 15 : 24) ? 5 : 4, bl = 2, sp = g.kind == J_BACK || g.kind == J_SIDE ? 200 : g.kind == J_ROLL ? -210 : -230; else if (g.kind == J_LONG) an = 7; else an = g.vy > 0 ? 3 : 4; if (g.kind == J_SPRING && g.tm < 20) an = 5; break;
+        case A_AIR: if (g.kind == J_3 || g.kind == J_BACK || g.kind == J_SIDE || g.kind == J_ROLL) an = g.tm < (g.kind == J_ROLL ? 15 : 24) ? 5 : 4, bl = 4, sp = g.kind == J_BACK || g.kind == J_SIDE ? 150 : g.kind == J_ROLL ? -239 : -299;      /* whole turns: two in 24 steps, or one */
+            else if (g.kind == J_LONG) an = 7; else an = g.vy > 0 ? 3 : 4; if (g.kind == J_SPRING && g.tm < 20) an = 5, sp = 179; break;
         case A_POUND0: bl = 3, sp = 210; break; case A_POUND: sp = 700; break;
         case A_CROUCH: if (v > 40 && v < 420) an = 25, sp = 130 + v, bl = 3; break;      // creeps along; faster than that it is still sliding
         case A_POLE: case A_CLIMB: if (g.vy) sp = g.vy > 0 ? 330 : -330; else if (g.vx) an = 26, sp = g.vx > 0 ? 300 : -300; else an = a->anim == 26 ? 26 : 21, sp = 0; bl = 3; break; case A_HANG: if (g.vx) an = 27, sp = g.vx > 0 ? 280 : -280; bl = 3; break; case A_PULL: bl = 1; break;
         case A_SWIM: sp = 100 + v / 3; if (g.swipe > 5) an = 19, bl = 3; pt = CLAMP(-g.vy * 9, -5000, 5600); break;
-        case A_WIN: an = g.tm < 24 ? 5 : 15; break; case A_ENTER: if (g.hopy == -1) an = 1, sp = 300; break;
+        case A_WIN: an = g.tm < 24 ? 5 : 15; sp = an == 5 ? 174 : 256; break; case A_ENTER: if (g.hopy == -1) an = 1, sp = 300; break;
         case A_DEAD: bl = 2; break;
     }
     if (pose_ >= 0) an = pose_, sp = 256, bl = 8;
@@ -299,7 +304,7 @@ static void counters(void) {
     if (g.timer) { hud_icon(8, 106, 24); sprintf(b, "%02d", (g.timer + 29) / 30); hud_text(126, 29, b, g.timer < 300 ? 2 : 0); } if (g.nblue && g.blue && g.blue < g.nblue) { sprintf(b, "BLUE %d/%d", g.blue, g.nblue); hud_at(0); hud_text(4, 26, b, 0); hud_at(1); }
     if (crs == 7 && g.khp && g.kst) for (int i = 0; i < 5; i++) hud_icon(i < g.khp ? 6 : 7, 76 + i * 21, 172); if (g.act == A_WIN) { hud_text(86, 150, "GOLDEN FISH!", 1); int w = ui_width(COURSE[crs].gold[g.wong], 1); hud_text(128 - w / 2, 166, COURSE[crs].gold[g.wong], 0); }
     if (board != 2 && !tab && !paused) { const int k = COURSE[crs].k; int x = mq(g.x - COURSE[crs].ox, k) >> 12, y = mq(g.z - COURSE[crs].oz, k) >> 12; if (wmsg < 0) sub_icon(5, CLAMP(x, 16, 240) - 8, CLAMP(y, 40, 150) - 8); if (!crs && wmsg < 0) for (int i = 0; i < nob; i++) if (ob[i].t == O_PORTAL && (frameno & 32 || golds_ < need[ob[i].a])) sub_icon(golds_ >= need[ob[i].a] ? 1 : 9, (mq(ob[i].x - COURSE[0].ox, COURSE[0].k) >> 12) - 8, (mq(ob[i].z - COURSE[0].oz, COURSE[0].k) >> 12) - 8); else if (crs) { } }
-    if (board == 1) { int m = g.msgt ? g.msg : -1; if (m > 0) hold = 20; else if (hold && wmsg >= 0) { hold--; m = wmsg; } if (m != wmsg) { ui_hold(30, 162); wmsg = m; if (m < 0) { ui_clear(14, 32, 228, 126); page(); foot(FOOT); } else { ui_clear(14, 32, 228, 126); ui_rect(20, 38, 216, 112, 0xfff4d8); if (m < 40) wrapped(28, 52, 200, SIGNS[m - 1], 0x283880); else if (m == 101) wrapped(28, 52, 200, "A: DIVE DOWN\nB: SWIM UP AND JUMP OUT\nR: SINK", 0x283880); else if (m == 102) wrapped(28, 64, 200, "HOME! WALK IN.", 0x283880); else if (m == 103) wrapped(28, 64, 200, "OUT INTO THE YARD.", 0x283880); else if (m == 104) wrapped(28, 60, 200, "YOUR BASKET. A LITTLE REST HEALS ALL YOUR HEARTS.", 0x283880); else if (m == 100) wrapped(28, 64, 200, "DING! THE CLOCK IS RUNNING. FIND THE GOLDEN FISH!", 0xc82030); else { int c = m % 10; char b[64]; if (m < 50) { wrapped(28, 52, 200, COURSE[c].name, 0xb85010); wrapped(28, 74, 200, "JUMP INTO THE BOX!", 0x283880); } else { sprintf(b, "THIS BOX OPENS WITH %d GOLDEN FISH.", need[c]); wrapped(28, 64, 200, b, 0xc82030); } } } ui_show(); } }
+    if (board == 1) { int m = g.msgt ? g.msg : -1; if (m > 0) hold = 20; else if (hold && wmsg >= 0) { hold--; m = wmsg; } if (m != wmsg) { ui_hold(30, 162); wmsg = m; if (m < 0) { ui_clear(14, 32, 228, 126); page(); foot(FOOT); } else { ui_clear(14, 32, 228, 126); ui_rect(19, 36, 218, 117, 0xfff4d8); if (m < 40) wrapped(28, 52, 200, SIGNS[m - 1], 0x283880); else if (m == 101) wrapped(28, 52, 200, "A: DIVE DOWN\nB: SWIM UP AND JUMP OUT\nR: SINK", 0x283880); else if (m == 102) wrapped(28, 64, 200, "HOME! WALK IN.", 0x283880); else if (m == 103) wrapped(28, 64, 200, "OUT INTO THE YARD.", 0x283880); else if (m == 104) wrapped(28, 60, 200, "YOUR BASKET. A LITTLE REST HEALS ALL YOUR HEARTS.", 0x283880); else if (m == 100) wrapped(28, 64, 200, "DING! THE CLOCK IS RUNNING. FIND THE GOLDEN FISH!", 0xc82030); else { int c = m % 10; char b[64]; if (m < 50) { wrapped(28, 52, 200, COURSE[c].name, 0xb85010); wrapped(28, 74, 200, "JUMP INTO THE BOX!", 0x283880); } else { sprintf(b, "THIS BOX OPENS WITH %d GOLDEN FISH.", need[c]); wrapped(28, 64, 200, b, 0xc82030); } } } ui_show(); } }
 }
 // ------------------------------------------------------------------ playing
 static int pausemenu(void) {

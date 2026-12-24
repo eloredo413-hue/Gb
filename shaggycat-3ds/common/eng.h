@@ -34,7 +34,7 @@ enum { DK_A = 1, DK_B = 2, DK_SEL = 4, DK_START = 8, DK_RIGHT = 16, DK_LEFT = 32
 typedef struct { int x, y, z; } V3;
 typedef struct { int m[12]; } Mtx;                      // x axis, y axis, z axis, place
 typedef struct { int nb, scale, nlists, radius, nanim, vofs, polys, nv; u32 tab[]; } Model;      // lists: place of the corners' numbers, how many
-typedef struct { const Model *m; s16 (*from)[12]; int anim, pos, blend, blen, bones; } Actor;    // pos: Q8 frames
+typedef struct { const Model *m; s16 (*from)[12]; int anim, pos, blend, blen, bones; float turn; } Actor;    // pos: Q8 frames
 #define NBONE 27
 static inline int mulq(int a, int b) { return (int)(((s64)a * b) >> 12); }
 static inline int divf32(int a, int b) { return b ? (int)(((s64)a << 12) / b) : 0x7fffffff; }

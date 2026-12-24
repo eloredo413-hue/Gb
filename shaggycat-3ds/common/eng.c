@@ -108,13 +108,22 @@ void e_part(const Model *m, int n) { if (ncmd < NCMD - 1 && n < m->nlists) part(
 void e_model(const Model *m, int t, const Mtx *w, int id, int al, int fl) { (void)id; model(m, t, 0, w, al, fl); }
 static const u32 *animtab(const Model *m, int a) { return m->tab + m->nlists * 8 + a * 2; }      // every list four times, from fine to coarse
 static s16 pose[NBONE][12];
+// a pose turned head over heels, about the middle of the body
+static void tip(s16 (*p)[12], int n, float a) { float c = cosf(a), s = sinf(a); for (; n--; p++) for (int k = 0; k < 4; k++) { s16 *v = *p + k * 3; float o = k == 3 ? 2600 : 0, y = v[1] - o, z = v[2]; v[1] = (s16)(y * c - z * s + o); v[2] = (s16)(y * s + z * c); } }
 static void getpose(const Actor *a, s16 *o) {
     const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16 & 1, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; const s16 *F = (const s16 *)((const u32 *)m + t[0]); int g = f + 1; if (f >= n) f = loop ? f % n : n - 1; if (g >= n) g = loop ? 0 : n - 1;
     const s16 *p = F + f * len, *q = F + g * len; for (int i = 0; i < len; i++) o[i] = p[i] + ((q[i] - p[i]) * k >> 8);
-    if (a->blend > 0 && a->from) { const s16 *z = a->from[0]; int w = a->blend * 256 / a->blen; for (int i = 0; i < len; i++) o[i] += (z[i] - o[i]) * w >> 8; }
+    if (a->blend > 0 && a->from) { const s16 *z = a->from[0]; int w = a->blend * 256 / a->blen; static s16 zz[NBONE][12]; if (a->turn) { memcpy(zz, z, len * 2); tip(zz, m->nb, -a->turn); z = zz[0]; } for (int i = 0; i < len; i++) o[i] += (z[i] - o[i]) * w >> 8; if (a->turn) tip((s16 (*)[12])o, m->nb, a->turn * w / 256); }
 }
+static float pitch_(const s16 *m) { return atan2f(-m[7], m[8]); }
 int a_grown; void a_reset(Actor *a, int n) { for (; n--; a++) { s16 (*f)[12] = a->from; memset(a, 0, sizeof *a); a->from = f; } }
-void a_play(Actor *a, int anim, int blend) { if (a->anim == anim) return; if (!a->from) a->from = calloc(NBONE, 24); if (a->bones != a->m->nb) { if (a->bones) blend = 0; a->bones = a->m->nb; } if (blend && a->from) { getpose(a, pose[0]); memcpy(a->from, pose, a->m->nb * 24); } a->anim = anim; a->pos = 0; a->blend = a->blen = blend; }
+void a_play(Actor *a, int anim, int blend) { if (a->anim == anim) return; if (!a->from) a->from = calloc(NBONE, 24); if (a->bones != a->m->nb) { if (a->bones) blend = 0; a->bones = a->m->nb; } if (blend && a->from) { getpose(a, pose[0]); memcpy(a->from, pose, a->m->nb * 24); } a->anim = anim; a->pos = 0; a->blend = 0; a->turn = 0;
+    // from one way up to another: he turns round on the way, instead of being pressed flat
+    if (blend && a->from) { getpose(a, pose[0]); float t = pitch_(a->from[0]) - pitch_(pose[0]); while (t > 3.1416f) t -= 6.2832f; while (t < -3.1416f) t += 6.2832f; if (fabsf(t) > .9f) a->turn = t; }
+    a->blend = a->blen = blend; }
+#ifdef HOOK
+int e_watch;      // so many frames are timed after a place has loaded
+#endif
 int e_rate = 1;      // how many steps of the game this picture stands for
 void a_tick(Actor *a, int sp) { sp *= e_rate; u32 t = animtab(a->m, a->anim)[1]; int n = (t & 0xffff) << 8; a->pos += sp * ((int)(t >> 20) + 1); if (t >> 16 & 1) { while (a->pos >= n) a->pos -= n; while (a->pos < 0) a->pos += n; } else if (a->pos > n - 256) a->pos = n - 256; if (a->blend > 0) a->blend = MAX(0, a->blend - e_rate); }
 int a_done(const Actor *a) { u32 t = animtab(a->m, a->anim)[1]; return !(t >> 16 & 1) && a->pos >= ((int)(t & 0xffff) - 1) << 8; }
@@ -230,6 +239,7 @@ void e_vsync(int n) {      // shows what was drawn and starts a clean sheet: wha
     lap(0);
     SAY("vsync %d cmd %d dv %d fl %d\n", e_vbl(), ncmd, ndv, nfv); static int last; if (!alive()) { e_quit = 1; bye(); exit(0); } while (e_vbl() - last < n) gspWaitForVBlank(); last = e_vbl(); lap(1); submit(); pace(); lap(2); int o = bak; bak ^= 1; memcpy(dv[bak], dv[o], ndv * sizeof(Wv)); memcpy(bf + bak * (NBF / 4), bf + o * (NBF / 4), nbf * 16); for (int i = 0; i < ncmd; i++) if (cmd[i].type == 2) cmd[i].b += (bak - o) * (NBF / 4);
 #ifdef HOOK
+    { extern int e_watch; static int v0, gap[60], ng; int v = e_vbl(); if (e_watch) { gap[ng++] = v - v0; if (!--e_watch) { FILE *f = fopen("sdmc:/stat.txt", "a"); if (f) { fprintf(f, "first frames:"); for (int i = 0; i < ng; i++) fprintf(f, " %d", gap[i]); fprintf(f, "\n"); fclose(f); } ng = 0; } } v0 = v; }
     lap(3); if (++tn_ >= 30) { int tr[3] = { 0 }, nc[3] = { 0 }; for (int i = 0; i < ncmd; i++) tr[cmd[i].type] += cmd[i].n / 3, nc[cmd[i].type]++; FILE *f = fopen("sdmc:/stat.txt", "a"); if (f) { static int l0; int l1 = e_vbl(); struct mallinfo mi = mallinfo(); fprintf(f, "linear used %d K free %d K, vram free %d K, heap used %d K of %d K, app %d K; missing %d\n", (int)(envGetLinearHeapSize() - linearSpaceFree()) >> 10, (int)linearSpaceFree() >> 10, (int)vramSpaceFree() >> 10, (int)mi.uordblks >> 10, (int)envGetHeapSize() >> 10, (int)osGetMemRegionSize(MEMREGION_APPLICATION) >> 10, e_missing); fprintf(f, "detail %.2f vbl/frame %.2f  rules %.2f picture %.2f wait %.2f submit %.2f copy %.2f ms | cpu %.1f gpu %.1f | flat %d/%d ground %d/%d models %d/%d bones %d\n", e_detail, (l1 - l0) / 30.f, t_[4] / 268111.856f / 30, t_[0] / 268111.856f / 30, t_[1] / 268111.856f / 30, t_[2] / 268111.856f / 30, t_[3] / 268111.856f / 30, C3D_GetProcessingTime(), C3D_GetDrawingTime(), nc[0], tr[0], nc[1], tr[1], nc[2], tr[2], nbf); l0 = l1; if (tn_ == 30) { typedef struct { int t, n, k; } R; static R q[256]; memset(q, 0, sizeof q); for (int i = 0; i < ncmd; i++) if (cmd[i].type == 2 && cmd[i].tex >= 0) q[cmd[i].tex].n += cmd[i].n / 3, q[cmd[i].tex].k++; for (int j = 0; j < 9; j++) { int b = 0; for (int i = 0; i < 256; i++) if (q[i].n > q[b].n) b = i; if (!q[b].n) break; fprintf(f, " %s:%d/%d", texn[b], q[b].k, q[b].n); q[b].n = 0; } fprintf(f, "\n"); } fclose(f); } memset(t_, 0, sizeof t_); tn_ = 0; lap(5); }
 #endif
 }
