@@ -12,7 +12,7 @@ import android.view.*;
 /** The frame round the game: gives it a surface to draw on, fingers, keys and sticks, and carries its sound to the speaker. The game itself is written in C. */
 public class Game extends Activity implements SurfaceHolder.Callback {
     static { System.loadLibrary("game"); }
-    native void create(AssetManager a, String dir); native void surface(Surface s); native void state(int running); native void touch(int kind, int id, float x, float y); native void key(int bits, int down); native void axis(float x, float y, float cx, float cy); native void inset(float l, float r); native void mix(short[] a); native void debug(int n);
+    native void create(AssetManager a, String dir); native void surface(Surface s, int w, int h); native void state(int running); native void touch(int kind, int id, float x, float y); native void key(int bits, int down); native void axis(float x, float y, float cx, float cy); native void inset(float l, float r); native void mix(short[] a); native void debug(int n);
     private SurfaceView v; private volatile Thread snd; private boolean running, focus, has;
     @Override public void onCreate(Bundle b) {
         super.onCreate(b); requestWindowFeature(Window.FEATURE_NO_TITLE); getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); setVolumeControlStream(AudioManager.STREAM_MUSIC);
@@ -32,8 +32,13 @@ public class Game extends Activity implements SurfaceHolder.Callback {
     @Override protected void onResume() { super.onResume(); running = true; go(); }
     @Override protected void onPause() { running = false; go(); super.onPause(); }
     @Override public void surfaceCreated(SurfaceHolder h) { }
-    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) { surface(h.getSurface()); insets(); }
-    @Override public void surfaceDestroyed(SurfaceHolder h) { surface(null); }
+    private int sw, sh, want;      // how many lines the picture has at most, times 1000, and how many hundredths of the screen's it takes
+    public void size(final int n) { runOnUiThread(new Runnable() { @Override public void run() { want = n; fit(); } }); }
+    private boolean fit() {      // true: the surface has the size it should have. Otherwise it is asked for, and surfaceChanged comes once more
+        int vw = v.getWidth(), vh = v.getHeight(); if (want == 0 || vw < 2 || vh < 2) return true; int h = Math.min(vh, want / 1000) * (want % 1000) / 100 & ~1, w = (int) ((long) vw * h / vh) & ~1; if (h >= vh - 1) { h = vh; w = vw; } if (sw == w && sh == h) return true; v.getHolder().setFixedSize(w, h); return false;
+    }
+    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) { insets(); sw = w; sh = hh; if (fit()) surface(h.getSurface(), w, hh); }
+    @Override public void surfaceDestroyed(SurfaceHolder h) { surface(null, 0, 0); }
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         float w = Math.max(1, v.getWidth()), h = Math.max(1, v.getHeight()); int a = e.getActionMasked(), i = e.getActionIndex();
         if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) touch(1, e.getPointerId(i), e.getX(i) / w, e.getY(i) / h); else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) touch(0, e.getPointerId(i), e.getX(i) / w, e.getY(i) / h); else if (a == MotionEvent.ACTION_MOVE) for (int k = 0; k < e.getPointerCount(); k++) touch(2, e.getPointerId(k), e.getX(k) / w, e.getY(k) / h); else if (a == MotionEvent.ACTION_CANCEL) touch(-1, 0, 0, 0);

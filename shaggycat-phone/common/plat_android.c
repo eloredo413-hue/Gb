@@ -18,6 +18,8 @@
 #ifndef GLV
 #define GLV 2
 #endif
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SAY(...) __android_log_print(ANDROID_LOG_INFO, "shaggy", __VA_ARGS__)
 int game_main(void); int dbg_hook;
 static JavaVM *vm; static jobject act; static jclass cls; static AAssetManager *am; static char dir[300] = "."; static pthread_t th; static int on_; static pthread_mutex_t lk = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
@@ -34,6 +36,8 @@ static void config(void) {
     static const int W[5][4] = { { 8, 24, 4, 1 }, { 8, 16, 4, 1 }, { 8, 24, 0, 0 }, { 8, 16, 0, 0 }, { 5, 16, 0, 0 } }; EGLint n = 0;
     for (int i = 0; i < 5; i++) { EGLint a[] = { EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, W[i][0], EGL_GREEN_SIZE, W[i][0], EGL_BLUE_SIZE, W[i][0], EGL_DEPTH_SIZE, W[i][1], EGL_SAMPLE_BUFFERS, W[i][3], EGL_SAMPLES, W[i][2], EGL_NONE }; if (eglChooseConfig(dp, a, &cf, 1, &n) && n > 0) { SAY("config %d", i); return; } }
 }
+static const unsigned char SIZES[4] = { 100, 84, 70, 58 }; static int size_; static void picsize(void); extern void (*e_busy)(void);
+static void sizefile(int put) { char b[340]; snprintf(b, sizeof b, "%s/size", dir); FILE *f = fopen(b, put ? "wb" : "rb"); if (!f) return; if (put) fputc('0' + size_, f); else { int c = fgetc(f) - '0'; if (c >= 0 && c < 4) size_ = c; } fclose(f); }
 static void unsurface(void) { if (sf != EGL_NO_SURFACE) { eglMakeCurrent(dp, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT); eglDestroySurface(dp, sf); sf = EGL_NO_SURFACE; } if (cur) ANativeWindow_release(cur), cur = 0; }
 int p_ready(int *w, int *h) {
     int fresh = 0; pthread_mutex_lock(&lk);
@@ -42,17 +46,23 @@ int p_ready(int *w, int *h) {
     while (sf == EGL_NO_SURFACE) {
         if (dp == EGL_NO_DISPLAY) { dp = eglGetDisplay(EGL_DEFAULT_DISPLAY); eglInitialize(dp, 0, 0); config(); }
         gone = 0; cur = win; ANativeWindow_acquire(cur); EGLint f = 0; eglGetConfigAttrib(dp, cf, EGL_NATIVE_VISUAL_ID, &f); 
-        // screens with more than MAXLINES lines get a smaller picture, made larger by the phone: nobody sees the difference, and it stays quick
-        int W = ANativeWindow_getWidth(cur), H = ANativeWindow_getHeight(cur); if (W < H) { int q = W; W = H; H = q; } int mh = MAXLINES; if (H > mh) W = (int)((long long)W * mh / H) & ~1, H = mh; ANativeWindow_setBuffersGeometry(cur, H == mh ? W : 0, H == mh ? H : 0, f);
+        ANativeWindow_setBuffersGeometry(cur, 0, 0, f);
         if (cx == EGL_NO_CONTEXT) { EGLint v[] = { EGL_CONTEXT_CLIENT_VERSION, GLV, EGL_NONE }; cx = eglCreateContext(dp, cf, EGL_NO_CONTEXT, v); fresh = 1; }
         sf = eglCreateWindowSurface(dp, cf, cur, 0); if (sf == EGL_NO_SURFACE || !eglMakeCurrent(dp, sf, sf, cx)) { int e = eglGetError(); SAY("egl %x", e); if (sf != EGL_NO_SURFACE) eglDestroySurface(dp, sf); sf = EGL_NO_SURFACE; ANativeWindow_release(cur); cur = 0; if (e == EGL_CONTEXT_LOST || cx == EGL_NO_CONTEXT) { if (cx != EGL_NO_CONTEXT) eglDestroyContext(dp, cx); cx = EGL_NO_CONTEXT; } struct timespec z = { 0, 100000000 }; pthread_mutex_unlock(&lk); nanosleep(&z, 0); pthread_mutex_lock(&lk); while (!win || paused) pthread_cond_wait(&cv, &lk); continue; }
         eglSwapInterval(dp, 1); EGLint a = 0, b = 0; eglQuerySurface(dp, sf, EGL_WIDTH, &a); eglQuerySurface(dp, sf, EGL_HEIGHT, &b); ww = a; hh = b; if (fresh) SAY("%s, %s, %dx%d", glGetString(GL_RENDERER), glGetString(GL_VERSION), ww, hh);
     }
     pthread_mutex_unlock(&lk); *w = ww; *h = hh; return fresh;
 }
+static void keepup(void) {
+#ifdef FIXSIZE
+    return;
+#endif
+         // two and a half seconds with clearly less than 60 pictures a second: a smaller picture from now on
+    static double last, slow; static int n; double t = now(), d = t - last; last = t; if (e_busy || d > 1.5) { slow = n = 0; return; } if (d > 1 / 47.) slow += d, n++; else slow -= d * 2; if (slow < 0) slow = n = 0; if (slow > 2.5 && n > 25 && size_ < 3) { size_++; slow = -4; n = 0; sizefile(1); SAY("picture size %d", SIZES[size_]); picsize(); }
+}
 void p_swap(void) {
     if (sf == EGL_NO_SURFACE) return; if (!eglSwapBuffers(dp, sf)) { int e = eglGetError(); pthread_mutex_lock(&lk); gone = 1; if (e == EGL_CONTEXT_LOST) { unsurface(); eglDestroyContext(dp, cx); cx = EGL_NO_CONTEXT; } pthread_mutex_unlock(&lk); return; }
-    double n = at60(); v_++; if (v_ - n > .6) { struct timespec z = { 0, (long)fmin(30e6, (v_ - n - .45) / 60 * 1e9) }; nanosleep(&z, 0); if (v_ - at60() > 8) off -= v_ - at60(); }      // screens that show 90 or 120 pictures a second wait
+    keepup(); double n = at60(); v_++; if (v_ - n > .6) { struct timespec z = { 0, (long)fmin(30e6, (v_ - n - .45) / 60 * 1e9) }; nanosleep(&z, 0); if (v_ - at60() > 8) off -= v_ - at60(); }      // screens that show 90 or 120 pictures a second wait
 }
 int p_finger(int i, int *id, float *x, float *y) { int r = 0; pthread_mutex_lock(&lk); if (f_[i].on) { r = 1; *id = f_[i].id; *x = f_[i].x; *y = f_[i].y; f_[i].seen = 1; if (f_[i].up) f_[i].on = 0; } pthread_mutex_unlock(&lk); return r; }
 unsigned p_keys(void) { pthread_mutex_lock(&lk); unsigned k = keys_ | once_; once_ = 0; pthread_mutex_unlock(&lk); return k; }
@@ -61,7 +71,12 @@ const char *p_dir(void) { return dir; } void p_inset(float *l, float *r) { *l = 
 static JNIEnv *env_(void) { JNIEnv *e = 0; if ((*vm)->GetEnv(vm, (void **)&e, JNI_VERSION_1_6) != JNI_OK) (*vm)->AttachCurrentThread(vm, &e, 0); return e; }
 static void call(const char *n, const char *sig, int v) { JNIEnv *e = env_(); jmethodID m = (*e)->GetMethodID(e, cls, n, sig); if (m) (*e)->CallVoidMethod(e, act, m, v); if ((*e)->ExceptionCheck(e)) (*e)->ExceptionClear(e); }
 void p_buzz(int ms) { call("buzz", "(I)V", ms); } void p_leave(void) { call("leave", "(I)V", 0); }
-static void *run(void *a) { (void)a; env_(); t0_ = now(); game_main(); return 0; }
+static void picsize(void) { call("size", "(I)V", MAXLINES * 1000 + SIZES[size_]); }      // a picture of at most MAXLINES lines, and of fewer where the phone cannot keep up; the screen itself makes it larger, which costs nothing
+static void *run(void *a) { (void)a; env_(); sizefile(0);
+#ifdef FIXSIZE
+    size_ = FIXSIZE;
+#endif
+    picsize(); t0_ = now(); game_main(); return 0; }
 // ---- what Java says
 #define J(n) JNIEXPORT void JNICALL Java_shaggy_cat_Game_##n
 J(create)(JNIEnv *e, jobject t, jobject a, jstring d) {
@@ -69,7 +84,7 @@ J(create)(JNIEnv *e, jobject t, jobject a, jstring d) {
     const char *s = (*e)->GetStringUTFChars(e, d, 0); snprintf(dir, sizeof dir, "%s", s); (*e)->ReleaseStringUTFChars(e, d, s); int first = !on_; on_ = 1; pthread_mutex_unlock(&lk);
     if (first) { pthread_attr_t q; pthread_attr_init(&q); pthread_attr_setstacksize(&q, 2 << 20); pthread_create(&th, &q, run, 0); }
 }
-J(surface)(JNIEnv *e, jobject t, jobject s) {      // null: it goes; the game must have let go of it before this returns
+J(surface)(JNIEnv *e, jobject t, jobject s, jint w, jint h) {      // null: it goes; the game must have let go of it before this returns
     (void)t; pthread_mutex_lock(&lk); if (win) ANativeWindow_release(win), win = 0; if (s) win = ANativeWindow_fromSurface(e, s), gone = 1; pthread_cond_broadcast(&cv); if (!s) { struct timespec z; clock_gettime(CLOCK_REALTIME, &z); z.tv_sec += 2; while (cur && pthread_cond_timedwait(&cv, &lk, &z) == 0) ; } pthread_mutex_unlock(&lk);
 }
 J(state)(JNIEnv *e, jobject t, jint run_) { (void)e; (void)t; pthread_mutex_lock(&lk); paused = !run_; if (paused) { keys_ = once_ = 0; memset(f_, 0, sizeof f_); memset(ax_, 0, sizeof ax_); } pthread_cond_broadcast(&cv); pthread_mutex_unlock(&lk); }

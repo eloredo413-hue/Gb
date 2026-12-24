@@ -95,7 +95,7 @@ static float scroll_[4]; void e_begin(void) {
 static int bytex(const void *a, const void *b) { const Cmd *p = a, *q = b; return p->tex != q->tex ? p->tex - q->tex : p->tex2 != q->tex2 ? p->tex2 - q->tex2 : p < q ? -1 : 1; }
 void e_end(void) { int i = 0; while (i < ncmd && !(cmd[i].type == 1 && cmd[i].pass == 1)) i++; int j = i; while (j < ncmd && cmd[j].type == 1 && cmd[j].pass == 1) j++; if (j - i > 1) qsort(cmd + i, j - i, sizeof *cmd, bytex); e_usep = npol; }      // the ground: all of one picture together
 void e_poly(int al, int id, int fl) { (void)id; pol.al = CLAMP(al, 0, 31); pol.fl = fl; }
-static Cmd *add(int type) { static Cmd none; if (ncmd >= NCMD) return &none; Cmd *c = cmd + ncmd++; c->type = type; c->fl = pol.fl; c->alpha = pol.al >= 31 ? 255 : pol.al * 8 + 4; c->pass = pol.fl & F_BACK ? 0 : pol.fl & F_DECAL ? 2 : pol.al < 31 || pol.fl & F_ADD ? 3 : 1; c->tex = bound; c->tex2 = -1; c->fog = pol.fl & F_FOG && fogon ? nfog : 0; c->n = 0; c->gloss = gloss_; return c; }
+static Cmd *add(int type) { static Cmd none; if (ncmd >= NCMD) return &none; Cmd *c = cmd + ncmd++; c->type = type; c->fl = pol.fl; c->alpha = pol.al >= 31 ? 255 : pol.al * 8 + 4; c->pass = pol.fl & F_BACK ? 0 : pol.fl & F_DECAL ? 2 : pol.al < 31 || pol.fl & (F_ADD | F_NOZ) ? 3 : 1; c->tex = bound; c->tex2 = -1; c->fog = pol.fl & F_FOG && fogon ? nfog : 0; c->n = 0; c->gloss = gloss_; return c; }
 // ------------------------------------------------------------------ models
 static void rows(F4 *o, const Mtx *w, const s16 *p) {      // the bone's move, then the thing's place, seen from the eye
     float W[9], T[3] = { qf(w->m[9] - eye.x), qf(w->m[10] - eye.y), qf(w->m[11] - eye.z) }; for (int i = 0; i < 9; i++) W[i] = qf(w->m[i]);

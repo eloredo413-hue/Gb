@@ -244,7 +244,7 @@ static void drawfoe(int i, int run) {
 }
 // black, but for a round hole of R dots about a place of the stage
 static void hole(int x, int y, int R) {
-    if (R >= 420) return; e_poly(31, 0, F_FLAT | F_TWO); e_bind(-1); int z = 3 * ONE, k = divf32(cam.eye.z - z, cam.eye.z); Mtx m; V3 e = cam.eye; m_yaw(&m, v3(e.x + mulq(WX(x) - e.x, k), e.y + mulq(WY(y) - e.y, k), z), 0, k); e_world(&m); GFX_COLOR = 0; GFX_BEGIN = GL_QUADS; int r = R * 256, o = 700 * 256;
+    if (R >= 420) return; e_poly(31, 0, F_FLAT | F_TWO | F_NOZ); e_bind(-1); int z = 3 * ONE, k = divf32(cam.eye.z - z, cam.eye.z); Mtx m; V3 e = cam.eye; m_yaw(&m, v3(e.x + mulq(WX(x) - e.x, k), e.y + mulq(WY(y) - e.y, k), z), 0, k); e_world(&m); GFX_COLOR = 0; GFX_BEGIN = GL_QUADS; int r = R * 256, o = 700 * 256;
     for (int i = 0; i < 40; i++) { int a = i * 32768 / 40, b = (i + 1) * 32768 / 40, ca = cosq(a), sa = sinq(a), cb_ = cosq(b), sb = sinq(b); e_vtx(mulq(ca, r), mulq(sa, r), 0); e_vtx(mulq(ca, o), mulq(sa, o), 0); e_vtx(mulq(cb_, o), mulq(sb, o), 0); e_vtx(mulq(cb_, r), mulq(sb, r), 0); }
 }
 // water: a surface that reaches back as far as the ground does, and a clear front with light playing in it. A pit without water just gets darker and darker

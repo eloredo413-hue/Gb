@@ -64,7 +64,7 @@ void e_light(int slot, int x, int y, int z, u32 rgb); void e_amb(u32 dif, u32 am
 void e_shine(int rim, int shade);                        // Q12: light along the outline; how much of the sun arrives (4096: all)
 void e_gloss(float g);                                   // how brightly the lamps mirror themselves in the models drawn next, 0..1
 void e_fog(u32 rgb, int start, int end, int max);
-enum { F_TOON = 1, F_TWO = 2, F_FOG = 4, F_MIRROR = 8, F_FLAT = 16, F_ADD = 32, F_NOZ = 64, F_DECAL = 128, F_BACK = 256, F_BRIGHT = 512, F_CAST = 1024, F_CATCH = 2048, F_WAVE = 4096 };      // F_ADD: light on top of light; F_NOZ: leaves no depth; F_DECAL: a hair nearer than the ground it lies on; F_BACK: behind everything; F_BRIGHT: the night does not darken it; F_CAST, F_CATCH: throws a shadow, shows the shadows of others; F_WAVE: moves like water
+enum { F_TOON = 1, F_TWO = 2, F_FOG = 4, F_MIRROR = 8, F_FLAT = 16, F_ADD = 32, F_NOZ = 64 /* over all the rest */, F_DECAL = 128, F_BACK = 256, F_BRIGHT = 512, F_CAST = 1024, F_CATCH = 2048, F_WAVE = 4096 };      // F_ADD: light on top of light; F_NOZ: leaves no depth; F_DECAL: a hair nearer than the ground it lies on; F_BACK: behind everything; F_BRIGHT: the night does not darken it; F_CAST, F_CATCH: throws a shadow, shows the shadows of others; F_WAVE: moves like water
 void e_poly(int alpha, int id, int flags);
 void e_model(const Model *m, int tex, const Mtx *w, int id, int alpha, int flags);
 void e_part(const Model *m, int n);
