@@ -25,6 +25,9 @@ def start(at,f):
     m.surf=surf; return m
 def crossed(P,N,A,B):
     a=((A+.5)%1-.5)*2; l=(B-.5)*2; x=sin(a*pi)*cos(l*pi/2); y=sin(l*pi/2); d=np.minimum(np.abs(x-y),np.abs(x+y))/1.414; return over(mix('fffaf0','c8c0d8',smooth(.5,1.1,np.hypot(x,y-.1))),(cos(a*pi)>0)*edge(d-.15,.06)*edge(np.hypot(x,y)-.80,.06),rgb('2a1440'))
+def whirl(k):      # a spiral; two pictures of it, half a turn apart, make it go round
+    def f(P,N,A,B): a=((A+.5)%1-.5)*2; l=(B-.5)*2; x=sin(a*pi)*cos(l*pi/2); y=sin(l*pi/2); r=np.hypot(x,y); q=np.abs(((r*2.0-np.arctan2(y,x)/(2*pi)-k)%1)-.5)*2; return over(mix('fffaf0','d8e8a8',smooth(.3,1.,r)),(cos(a*pi)>0)*smooth(.40,.60,q)*edge(r-.9,.06),rgb('2a1440'))
+    return f
 def iseye(f): f.eye=1; return f
 def carve(f,*B):
     """a surface pushed out (or in) round some points: (place, reach (a number or three), how far)"""
@@ -437,7 +440,9 @@ def king(at):
     ys=[.38,.50,.66,.82,.97,1.09]; half=[cl(np.array(slit(LOW)+(wide(LOW)-slit(LOW))*a),np.array(LOW)) for a in(1,.84,.68,.52,.36,.20,.06)]+[cl(np.array(slit(y)),np.array(y)) for y in ys[1:]]; pts=half+[cl(np.array(0.),np.array(FORK))]+[p*V(-1,1,1) for p in half[::-1]]; nr=len(pts)-1
     m.surf(limb(pts,[.055]+[.066]*(nr-1)+[.055],ref=(0,0,-1)),8,nr,lambda P,N,A,B:ermine(n=2)(P,N,B,A),(20,88),bones=[cb(p[1]) for p in pts])
     for s_ in(1,-1): m.surf(limb([cl(np.array(s_*wide(y)),np.array(y)) for y in np.linspace(LOW,TOP,12)],[.050]*12,ref=(0,0,-1)),7,11,fur('faf4f0','ffffff','c0b4c8',12,20),(8,32),bones=[cb(y) for y in np.linspace(LOW,TOP,12)])
-    m.tag['end']=len(m.lists.get('main',[])); return m
+    m.tag['end']=len(m.lists.get('main',[])); be=ball((.250,2.705,.735),(.128,.135,.090),ref=(.36,.16,1)); c_=V(.250,2.705,.735)
+    for n_,pt in(('ko',crossed),('whirl',whirl(0)),('whirl2',whirl(.5))): m.cur=n_; m.surf(lambda u,v:c_+(be(u,v)-c_)*1.09,12,9,pt,(24,24),bones='head',twin=True,sym=False)      # beaten; dazed
+    m.cur='main'; return m
 def clash(m,A,B,anims=None,every=1):
     """how deep points of the parts in A go into the closed parts in B, for every frame of every move: {move: [depth...]}"""
     from scipy.spatial import cKDTree

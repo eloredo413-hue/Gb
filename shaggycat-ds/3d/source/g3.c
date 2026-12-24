@@ -111,6 +111,12 @@ static int crowns(int want, int dx, int dy, int dz) {
     }
     return want;
 }
+// under the leaves of a huge tree the lens stays below them too: how high it may go
+static int leaves(void) {
+    const Prop *q = (const Prop *)((const uint8_t *)(W + 1) + W->off[7]); int lid = 1 << 28;
+    for (int i = 0; i < W->nprop; i++, q++) { if (!q->big || q->s < U(3)) continue; int b = q->y + mq(q->s, U(2.2)) - U(.2); if (g.y < b && g.y > b - U(5) && hyp(q->x - g.x, q->z - g.z) < mq(q->s, U(2.1))) lid = MIN_(lid, b); }
+    return lid;
+}
 void camera(int snap) {
     int fx = g.x, fy = g.y + U(1.1) + (g.mega ? U(1.2) : 0), fz = g.z;
     if (g.act == A_AIR && g.y - g.floory < U(4) && g.kind != J_SPRING && g.floory < g.y) fy = MAX_(g.floory, g.y - U(2.2)) + U(1.1);
@@ -132,6 +138,7 @@ void camera(int snap) {
 #ifdef PAD
     { static int tilt; tilt += (camy ? camy / 2 - tilt : -tilt) / (camy ? 8 : 20); pw = CL(pw + tilt, 100, 4600); }
 #endif
+    { int lid = leaves(); if (lid < 1 << 27) pw = CL(at2(lid - g.ty, MAX_(g.want, U(1))), 60, pw); }
     if (g.act == A_WIN) g.cy = wrap(g.cy + wrap(g.face - g.cy) / 8); if (ko) g.cy = wrap(g.cy + wrap(g.face + (ko > 68 ? 4600 : 1800) - g.cy) / (ko > 68 ? 12 : 7));
     if (snap) g.want = far_; g.want += (far_ - g.want) / 8; int want = g.want; g.cp += (pw - g.cp) / 10; int cp = cs(g.cp), X = g.tx + mq(mq(sn(g.cy), cp), want), Y = g.ty + mq(sn(g.cp), want), Z = g.tz + mq(mq(cs(g.cy), cp), want);
     int k = blocked(g.tx, g.ty, g.tz, X, Y, Z), d = crowns(MAX_(U(1.5), mq(want, k)), mq(sn(g.cy), cp), sn(g.cp), mq(cs(g.cy), cp)); if (d < g.dist || snap) g.dist = d; else g.dist += (d - g.dist) / 12 + 1;

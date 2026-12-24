@@ -354,7 +354,8 @@ def icecastle(w):
     for t,x,z in(('mouse',52,-3),('robo',63.4,-5),('dog',48,14),('frog',66,12),('bat',58,-6),('mouse',73,2)): w.put(t,x,z,dy=3 if t=='bat' else 0)
 def slidehall(w): DS_.slidehall(w)
 def snowhill():
-    w=World('SNOWY HILL',5,['snow','ice'],water=None); w.lim=(-35.5, -35.5, 35.5, 35.5); w.start=(0,0,31); w.low=-14
+    w=World('SNOWY HILL',5,['snow','ice'],water=None); w.glow=[(x,y,z,34,(.15,.19,.24)) for x,y,z in((-13,47,-97),(12,40,-76),(-12,28,-90),(10,20,-68),(-6,10,-82),(4,8,-60))];      # inside the ice shaft: clear, light blue, not dim
+    w.low=-14; w.lim=(-35.5, -35.5, 35.5, 35.5); w.start=(0,0,31); w.low=-14
     def f(x,z): m=max(-x,x-44,abs(z)); return 2.*sm(26,36,m)+.35*sin(x*.3)*cos(z*.27)*(1-sm(24,28,m))*sm(11,19,max(abs(x-58),abs(z+8)*1.15))
     lake=lambda x,z:np.hypot(x-20,z-18)<10.6
     n0=len(w.R); w.terrain(lambda x,z:f(x,z) if not lake(x,z) else f(x,z)*0,-36,-36,80,36,4,'snow',steep=None); patches(w,n0,[(oval(20,18,8.8,ph=.7),'ice','lip5i'),(oval(0,26,2.8,10.4,5,0.,44),'path','lip5p')]); fence(w,-36,-36,80,36,6,'top5')

@@ -59,6 +59,21 @@ def lows(n):
 def mist(): c=panel3.C('efb4b2'); a=np.linspace(0,1,256)**1.25; return np.concatenate([np.ones((256,64,3))*c,np.repeat((a*255)[:,None,None],64,1)],-1)
 def place(P,x,y,z,yaw,s): return P*s@rot(0,yaw,0).T+[x,y,z]
 HANG=('biglamp','lantern','bigclock','boat')
+def offwalls(w,r=.52):
+    """no fish hangs half in a wall: what is nearer to one than half a block moves away from it"""
+    L=[(np.array(t,float),np.array(n,float)) for t,n,fl,m in w.S if abs(n[1])<.3]; out=[]
+    for o in w.obj:
+        if o[0] in('fish','blue',1,2):
+            p=np.array(o[1:4],float); p0=p.copy()
+            for _ in range(3):
+                for t,n in L:
+                    d=float((p-t[0])@n)
+                    if not -.4<d<r or not t[:,1].min()-.1<p[1]<t[:,1].max()+.1: continue
+                    ax=0 if abs(n[2])>abs(n[0]) else 2; q=p-n*d; A=t[:,[ax,1]]; B=np.roll(A,-1,0); e=B-A; s=e[:,0]*(q[1]-A[:,1])-e[:,1]*(q[ax]-A[:,0]); l=np.hypot(e[:,0],e[:,1])+1e-9
+                    if (s/l>-.12).all() or (s/l<.12).all(): p+=np.array([n[0],0,n[2]])*(r-d)
+            if np.abs(p-p0).max()>.02: o=(o[0],*[float(v) for v in p],*o[4:])
+        out.append(o)
+    w.obj=out
 def settle(w,shape):
     """everything stands on the ground with its whole foot: on a slope it goes in until the lowest side touches too"""
     F=np.array([[t[0],t[k],t[k+1]] for t,n,fl,m in w.S if n[1]>.25 for k in range(1,len(t)-1)],float); a,b,c=F[:,0],F[:,1],F[:,2]; D=(b[:,0]-a[:,0])*(c[:,2]-a[:,2])-(b[:,2]-a[:,2])*(c[:,0]-a[:,0]); out=[]
@@ -73,7 +88,7 @@ def settle(w,shape):
         out.append((m,x,float(y),z,yaw,s,big))
     w.props=out
 def course(i):
-    t0=time.time(); w=courses.ALL[i](); w.clean(); settle(w,lambda n:SHAPE[n][0]); T=[];C=[]
+    t0=time.time(); w=courses.ALL[i](); w.clean(); settle(w,lambda n:SHAPE[n][0]); offwalls(w); T=[];C=[]
     size=lambda m:SIZE.get(m,(64,64)); G=[(m,Q,n) for m,Q,n in w.F if w.mats[m]!='mist']; gt=[];gm=[];gu=[]
     for m,Q,n in G:
         for a,b,c in world3.tri(Q): gt.append(Q[[a,b,c],:3]); gm.append(m); gu.append(Q[[a,b,c],3:5])
@@ -170,7 +185,7 @@ if __name__=='__main__':
     names=ITEMS+CAST+SC
     with Pool(4) as p: ML=p.map(model,sorted(names,key=lambda n:n not in('cat','king','tree')),1)
     SHAPE={m[0]:m[5] for m in ML if m[0] in SC}; print('models',round(time.time()-t0),'s; faces:',' '.join(f'{m[0]}:'+'/'.join(map(str,m[1])) for m in ML))
-    with Pool(4) as p: A=p.map(course,only or [2,1,3,4,5,6,7,0,8],1); used=sorted({m for a in A for m in a[7]}|{'water','wood','goo'})
+    with Pool(4) as p: A=p.map(course,only or [2,1,3,4,5,6,7,0,8],1); used=sorted({m for a in A for m in a[7]}|{'water','wood','goo'}); used=sorted(set(used)|{m+'n' for m in used if m[:3]=='win'})      # windows have a second picture for the night
     for a in sorted(A): print(*a[:6],round(a[10]),'s')
     with Pool(4) as p:
         q=p.map_async(matjob,[(m,MT[m]) for m in used],1); sk=p.map_async(sky3.make,[1,2,3,5],1) if not os.path.exists(R+'sky1.tx') or os.path.getmtime(R+'sky1.tx')<os.path.getmtime(H+'/sky3.py') else None; q.get()
