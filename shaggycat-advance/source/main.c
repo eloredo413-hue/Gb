@@ -310,7 +310,7 @@ int playstage(void) {                                                 // 1 won, 
     while (1) {
         if (down & K_START) {
             sfx(S_BELL); mmSetModuleVolume(300); REG_DISPCNT &= ~OBJ_ON; bright(6); frame(); REG_DISPCNT |= OBJ_ON; memcpy(shp + 256 + 240, FONTP, 32); paldirty = 1; on = 0; mid(66, "PAUSED"); mid(82, "SELECT  LEAVE THE STAGE"); hide(); 
-            do { frame(); if ((down & K_SEL) && stage <= sv.open) { mmSetModuleVolume(1024); return -1; } } while (!(down & K_START));
+            do { frame(); if ((down & K_SEL)) { mmSetModuleVolume(1024); return -1; } } while (!(down & K_START));
             mmSetModuleVolume(1024); bright(16); down = 0;
         }
         step(); columns(); view(inv & 4 && inv < 84 ? -1 : catframe(), 0); frame();
@@ -348,7 +348,7 @@ int main(void) {
             check = 0; if (!worldmap()) break;
             int i; gold = 0;
             while (1) { card(); i = playstage(); if (i || !--lives) break; }
-            if (i < 0) continue;
+            if (i < 0) { stage = NSTAGE; continue; }      // left from the pause page: the cat stays where it was on the map
             if (!i) { gameover(); lives = 5; score = 0; fishes = 0; continue; }
             sv.gold[stage] |= gold; if (stage == sv.open && stage < BOSS) sv.open++; if (score > (int)sv.best) sv.best = score; if (stage == BOSS) sv.crown = 1; save_store();
             if (stage == BOSS) { ending(); break; }

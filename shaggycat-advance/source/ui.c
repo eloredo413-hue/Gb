@@ -18,8 +18,10 @@ static void drift(void) { static u32 t; if (vbl & 1) t++; for (int i = 0; i < 16
 static void pages(void) { hide(); drift(); frame(); save_run(); on = 0; }
 static void catat_(int x, int y, int f, int fl) { static int l = -1; if (f != l || !(vbl & 15)) loadcat(l = f); catspr(x, y, fl, 0); }
 static int sit(void) { int k = vbl >> 4 & 15; return k == 9 ? F_SIT + 3 : F_SIT + (int[]){ 0, 1, 2, 1 }[k & 3]; }
+int cheat;                                                            // the secret code: every stage is open until the title comes back
+#define OPEN (cheat ? BOSS : sv.open)
 void title(void) {
-    static int drop; 
+    static const u16 CODE[] = { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_A, K_B, K_SEL }; static int drop; int n = 0; cheat = 0;
     while (1) {
         blank(); scenery(1, 0); 
         copy32((void *)0x06008000, LOGOT, LOGOT_N * 32); REG_BG1CNT = 1 | 2 << 2 | 27 << 8 | 1 << 14; u16 *m = (u16 *)(0x06000000 + 27 * 2048); for (int y = 0; y < 20; y++) for (int x = 0; x < 30; x++) m[y * 32 + x] = LOGOM[y * 30 + x];
@@ -34,9 +36,10 @@ void title(void) {
             for (int i = 0; i < 5; i++) { int a = (t / 2 + i * 51) & 255; spr(GR_FISH, t >> 3 & 3, 160 + (SINT[(a + 64) & 255] * 56 >> 8), 110 - (SINT[a] * 9 >> 8), a < 128 ? HF : 0, 2); }
             bigspr(-13, 81); int b = t % 190 > 182 ? 3 : (int[]){ 0, 1, 2, 1 }[t >> 4 & 3]; if (b != big) loadbig(big = b);
             hide(); lines(x, 0, 1); logoat(-(drop >> 4)); frame(); save_run();
+            if (down) { n = down == CODE[n] ? n + 1 : down == K_UP; if (n == 5) continue; if (n == 7) break; }
             if (t > 20 && (down & (K_START | K_A | K_SEL))) break;
         }
-        if (down & K_SEL) {
+        if (n == 7) cheat = 1; else if (down & K_SEL) {
             fade_out(); static const char *const T[] = { "MUSIC", "SOUND", "ERASE SAVE" }; int row = 0, n[2] = { 0, 0 }, sure = 0;
             music(M_NONE); paper(4); txm(3, "OPTIONS"); for (int i = 0; i < 3; i++) tx(8, 6 + i * 2, T[i]); txm(14, "A PLAY   B LEAVE"); tx(4, 16, save_state() ? "SAVING TO SD CARD" : ""); show();
             while (1) {
@@ -54,7 +57,7 @@ void title(void) {
         sfx(S_POWER); wait(30); fade_out(); music(M_NONE); break;
     }
     stage = -1;
-    if (sv.open) return;
+    if (sv.open || cheat) return;
     static const char *const S[] = { "ONE SUNNY MORNING,", "SHAGGY WOKE UP TO", "AN EMPTY FISH BOWL.", 0, "THE RAT KING HAD", "TAKEN EVERY FISH", "IN TOWN!", 0, "A      JUMP", "B      RUN AND SWIPE", "DOWN   POUNCE IN THE AIR", "FIND 3 GOLDEN FISH IN EACH" };
     paper(0); music(M_MAP); show();
     for (int p = 0; p < 12; p += 4) {
@@ -74,7 +77,7 @@ static int heading(int from, int step) {                              // which w
 }
 int worldmap(void) {                                                  // walk to a stage; 0 goes back to the title
     static int at; if (stage < 0) at = sv.open; int p = STOP[at], to, flip = 0, t = 0, lit = 0;
-    if (stage >= 0 && stage == at && at < sv.open) at++;              // a new stage has opened: walk there
+    if (stage >= 0 && stage == at && at < OPEN) at++;              // a new stage has opened: walk there
     to = STOP[at]; music(M_MAP); blank();
     copy32((void *)0x06000000, LANDT, LANDT_N * 32); copy32((void *)0x06008000, THINGT, THINGT_N * 32); memcpy(pal, ISLEP, 512);
     u16 *a = (u16 *)(0x06000000 + 26 * 2048), *b = a + 2048, *f = b + 2048, *q = f + 1024;         // land, things, plates, sea
@@ -92,7 +95,7 @@ int worldmap(void) {                                                  // walk to
             if (down & 0xf0) {                                        // the key that points along the road; otherwise right and up go on, left and down go back
                 int n = heading(at, 1), l = heading(at, -1);
                 if (down & n) go = 1; else if (down & l) go = -1; else go = down & (K_RIGHT | K_UP) ? 1 : -1;
-                at += go; if (at < 0 || at > sv.open || at > BOSS) at = e;
+                at += go; if (at < 0 || at > OPEN || at > BOSS) at = e;
             }
             if (at != e) { to = STOP[at]; sfx(S_BUMP); }
             else if (down & (K_A | K_START)) { sfx(S_POWER); stage = at; for (int i = 0; i < 24; i++) { on = 0; catat_(ROAD[p * 2] - 16 - (cx >> 4), ROAD[p * 2 + 1] - 28 - (cy >> 4) - (SINT[i * 5] >> 5), F_WIN, 0); hide(); frame(); } fade_out(); REG_BLDCNT = 0; return 1; }
@@ -108,8 +111,8 @@ int worldmap(void) {                                                  // walk to
         catat_(x - 16 - sx, y - 28 - sy, fr, flip);
         for (int i = 0; i < 3; i++) { int gx = ((t * (2 + i) >> 1) + i * 230) % 640 - 40 - sx; spr(GR_GULL, t >> 3 & 3, gx, 40 + i * 74 - sy + (SINT[(t + i * 90) & 255] >> 5), 0, 0); }
         for (int i = 0; i <= BOSS; i++) {                             // closed, open, won
-            int nx = ROAD[STOP[i] * 2] - 8 - sx, ny = ROAD[STOP[i] * 2 + 1] - 9 - sy; if (i == sv.open && i > at && p == to) otext(nx + 4, ny - 9 + (t >> 4 & 1), "+");
-            spr(GR_NODE, i > sv.open ? 0 : i < sv.open || (i == BOSS && sv.crown) ? 3 : t & 16 ? 2 : 1, nx, ny, 0, 1);
+            int nx = ROAD[STOP[i] * 2] - 8 - sx, ny = ROAD[STOP[i] * 2 + 1] - 9 - sy; if (i == OPEN && i > at && p == to) otext(nx + 4, ny - 9 + (t >> 4 & 1), "+");
+            spr(GR_NODE, i > OPEN ? 0 : i < sv.open || (i == BOSS && sv.crown) ? 3 : t & 16 ? 2 : 1, nx, ny, 0, 1);
         }
         for (int i = 0; i < 6; i++) { int bx = ((t >> 2) + i * 107) % 600 - 40 - sx, by = 10 + i * 83 % 210 - sy; spr(GR_CLOUD, 0, bx, by, GLASS, 1); }
         for (int i = 0; i < 6; i++) if ((t + i * 20) % 90 < 24) spr(GR_BITS, 1 + ((t + i * 20) % 90 >> 3), (i * 151 + 30) % 500 - sx, (i * 97 + 225) % 250 - sy, 0, 2);

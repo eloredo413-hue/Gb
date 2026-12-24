@@ -72,7 +72,11 @@ static void story(void) {
 out:
     fade_out();
 }
+static u8 cheat;                                                  // the secret code: every stage is open until the title comes back
+#define OPEN (cheat ? BOSS : sv.open)
 void title(void) BANKED {
+    static const u8 CODE[] = { J_UP, J_DOWN, J_LEFT, J_RIGHT, J_A, J_B, J_SELECT };
+    u8 n = 0; cheat = 0;
     while (1) {
         music(M_TITLE); picture(0);
         do {                                                     // the coloured letters ride a wave
@@ -80,13 +84,14 @@ void title(void) BANKED {
             u8 i;
             frame(); text(5, 0, tick & 32 ? "           " : "PRESS START");
             on = 0; for (i = 0; i < 5; i++) spr1(104 + i * 9, 76 - W[((tick >> 2) - i * 2) & 15], L[i], C[i]);
-            hide(on);
-        } while (!(down & (J_START | J_SELECT)));
+            hide(on); if (down) n = down == CODE[n] ? n + 1 : down == J_UP;
+        } while (n < 7 && !(down & (J_START | J_SELECT)));
+        if (n == 7) cheat = 1; else
         if (down & J_SELECT) { fade_out(); options(); continue; }
         sfx(S_POWER); wait(40); fade_out(); music(M_NONE); break;
     }
-    if (!sv.open) story();
-    stage = 255;
+    if (!sv.open && !cheat) story();
+    stage = 255; if (at > OPEN) at = sv.open;
 }
 static void label(void) {
     u8 i;
@@ -100,7 +105,7 @@ static void label(void) {
 u8 worldmap(void) BANKED {                                       // walk to a stage; 0 goes back to the title
     u16 p, to, q; u8 f, e, flip = 0; s16 sx, sy;                 // p: where the cat is along the road
     p = STOP[at];
-    if (stage != 255 && stage == at && at < sv.open) at++;       // a new stage has opened: walk there
+    if (stage != 255 && stage == at && at < OPEN) at++;       // a new stage has opened: walk there
     to = STOP[at]; cam = 0;
     music(M_MAP); picture(2); label();
     while (1) {
@@ -111,7 +116,7 @@ u8 worldmap(void) BANKED {                                       // walk to a st
             f = tick & 8 ? F_WALK1 : F_WALK2;
         } else {
             f = tick & 32 ? F_SIT : F_SIT2; e = at;
-            if ((down & (J_RIGHT | J_UP)) && at < sv.open) at++;
+            if ((down & (J_RIGHT | J_UP)) && at < OPEN) at++;
             else if ((down & (J_LEFT | J_DOWN)) && at) at--;
             if (at != e) { to = STOP[at]; sfx(S_BUMP); label(); }
             else if (down & (J_A | J_START)) { sfx(S_POWER); stage = at; wait(30); fade_out(); return 1; }

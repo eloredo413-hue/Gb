@@ -341,27 +341,49 @@ static void soundtest(void) {                                    // SELECT on th
     }
     fade_out(); music(M_NONE);
 }
+static const u8 AT[] = { 5, 5, 4, 5, 3, 5, 4 };                  // where a place's name starts, to stand in the middle
+static const u8 SECRET[] = { J_UP, J_DOWN, J_LEFT, J_RIGHT, J_A, J_B, J_SELECT };      // on the title screen: pick a stage
+static u8 match(u8 n) { return down == SECRET[n] ? n + 1 : down == J_UP; }      // its own function: written into the loop, the compiler mixed up the table's address
+static u8 pick(void) {                                           // 255: back to the title
+    u8 n = 0;
+    clean(); text(4, 3, "PICK A STAGE"); text(2, 14, "A PLAY   B LEAVE");
+    line[0] = code('-'); show();
+    while (1) {
+        memset(line, 0, 16); set_bkg_tiles(2, 9, 16, 1, line);
+        if (n == BOSS) memset(line, code('!'), 3); else { line[0] = 28 + (n >> 1); line[1] = code('-'); line[2] = 28 + (n & 1); }
+        set_bkg_tiles(8, 7, 3, 1, line); text(AT[n >> 1], 9, n == BOSS ? "THE RAT KING" : PLACE[n >> 1]);
+        do frame(); while (!down);
+        if (down & (J_RIGHT | J_UP)) n = n == BOSS ? 0 : n + 1;
+        else if (down & (J_LEFT | J_DOWN)) n = n ? n - 1 : BOSS;
+        else if (down & (J_A | J_START)) break;
+        else if (down & J_B) { n = 255; break; }
+        sfx(S_BUMP);
+    }
+    fade_out(); return n;
+}
 void main(void) {
-    u8 *b; u16 best = 0;
+    u8 *b, n; u16 best = 0;
     display_off(); SPRITES_8x16;
     snd_init();
     CRITICAL { STAT_REG = STATF_LYC; LYC_REG = 0; add_LCD(lcd); add_VBL(vbl); }
     set_interrupts(LCD_IFLAG | VBL_IFLAG); enable_interrupts();
     while (1) {
         music(M_TITLE); picture(TITLE);
-        do frame(); while (!(down & (J_START | J_SELECT)));
+        n = 0; do { frame(); if (down) n = match(n); } while (n < 7 && !(down & (J_START | J_SELECT)));
+        if (n == 7) { sfx(S_POWER); wait(20); fade_out(); music(M_NONE); n = pick(); if (n == 255) continue; stage = n; goto go; }
         if (down & J_SELECT) { fade_out(); soundtest(); continue; }
         sfx(S_POWER); wait(40); fade_out(); music(M_NONE);
         clean();
         text(1, 3, "WHILE SHAGGY SLEPT,"); text(1, 5, "THE RAT KING STOLE"); text(1, 7, "ALL THE FISH!"); text(1, 10, "A  JUMP"); text(1, 12, "B  RUN AND SWIPE");
         text(1, 15, "GO GET THEM SHAGGY!");
         show(); do frame(); while (!(down & (J_START | J_A))); fade_out();
-        stage = 0; lives = 3; score = 0; fishes = 0; check = 0;
+        stage = 0;
+    go: lives = 3; score = 0; fishes = 0; check = 0;
         while (1) {
             clean();
             text(5, 6, "STAGE"); b = line; b[0] = 27 + (stage >> 1) + 1; b[1] = code('-'); b[2] = 27 + (stage & 1) + 1; set_bkg_tiles(11, 6, 3, 1, b);
             if (stage == BOSS) text(5, 6, "LAST STAGE");
-            { static const u8 AT[] = { 5, 5, 4, 5, 3, 5, 4 }; text(AT[stage >> 1], 8, stage == BOSS ? "THE RAT KING" : PLACE[stage >> 1]); }
+            { text(AT[stage >> 1], 8, stage == BOSS ? "THE RAT KING" : PLACE[stage >> 1]); }
             b[0] = C_FACE; b[1] = code('X'); b[2] = 27 + lives; set_bkg_tiles(8, 11, 3, 1, b);
             show(); wait(110); fade_out();
             if (play()) { check = 0; if (++stage == NSTAGE) break; }
