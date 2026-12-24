@@ -30,9 +30,15 @@ void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mul
 void (*e_busy)(void); static int inbusy; static void breathe(void) { if (e_busy && !inbusy) { inbusy = 1; e_busy(); inbusy = 0; } }
 void *e_file(const char *n, int *size) { void *b = p_asset(n, size); if (!b) SAY("missing %s\n", n); breathe(); return b; }
 // file: width and height in DS dots, real width and height, format, levels, sees through; 16 bytes. Rows from below. Formats: 0 RGBA, 1 RGB565, 2 ETC1, 3 ETC1 and the clearness as a second ETC1 picture, 4 RGBA4444, 5 brightness and clearness
-typedef struct { GLuint t, a; float w, h; int alpha, rep; char name[24]; } Tx; static Tx tex[256]; static int ntex, bound = -1, marks[8], nmark; static void flushed(void);
+typedef struct { GLuint t, a; float w, h; int alpha, rep; char name[24]; GLuint nrm; float rough, thru; } Tx; static Tx tex[256]; static int ntex, bound = -1, marks[8], nmark; static void flushed(void);
+#ifdef MODERN
+#include "tex3.c"
+#endif
 static int texin(Tx *t) {
     int z; u8 *b = e_file(t->name, &z); if (!b) { e_missing++; return 0; } u16 *h = (u16 *)b; t->w = h[0]; t->h = h[1]; t->alpha = h[6]; int f = h[4], lv = h[5], W = h[2], H = h[3]; u8 *s = b + 16;
+#ifdef MODERN
+    if (f > 5) { texnew(t, b, z); e_texbytes += z; free(b); return 1; }
+#endif
     for (int k = 0; k < (f == 3 ? 2 : 1); k++) {
         GLuint g; glGenTextures(1, &g); if (k) t->a = g; else t->t = g; glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, g); glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         for (int l = 0; l <= lv; l++) { int w = MAX(1, W >> l), h_ = MAX(1, H >> l), n;
@@ -41,20 +47,28 @@ static int texin(Tx *t) {
             s += n; }
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, lv ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, t->rep & 1 ? GL_REPEAT : GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, t->rep & 2 ? GL_REPEAT : GL_CLAMP_TO_EDGE);
     }
+#ifdef MODERN
+    more_(t, h, b, z);
+#endif
     if (glGetError()) SAY("texture %s: trouble\n", t->name); e_texbytes += z; free(b); return 1;
 }
-static void texout(Tx *t) { if (t->t) glDeleteTextures(1, &t->t); if (t->a) glDeleteTextures(1, &t->a); t->t = t->a = 0; }
+static void texout(Tx *t) { if (t->nrm) glDeleteTextures(1, &t->nrm); t->nrm = 0; if (t->t) glDeleteTextures(1, &t->t); if (t->a) glDeleteTextures(1, &t->a); t->t = t->a = 0; }
 int e_tex(const char *n, int rep) { if (ntex >= 256 || !n) return -1; Tx *t = tex + ntex; memset(t, 0, sizeof *t); snprintf(t->name, sizeof t->name, "%s", n); t->rep = rep; if (!texin(t)) return -1; return ntex++; }
 void e_texload(int i, const char *n) { if (!strcmp(tex[i].name, n)) return; flushed(); texout(tex + i); int rep = tex[i].rep; memset(tex + i, 0, sizeof *tex); tex[i].rep = rep; snprintf(tex[i].name, sizeof tex[i].name, "%s", n); texin(tex + i); }
 int e_texmark(void) { marks[nmark] = ntex; return nmark++; }
 void e_texreset(int m) { flushed(); while (ntex > marks[m]) texout(&tex[--ntex]); nmark = m + 1; bound = -1; }
 void e_bind(int t) { bound = t >= ntex ? -1 : t; }
 // ------------------------------------------------------------------ models and pieces of ground in the chip's memory
-typedef struct { const Model *m; GLuint vb, ib; int size, two; } Gm; static Gm gm[256];
-static void upm(Gm *g) { const Model *m = g->m; int i0 = g->size; for (int i = 0; i < m->nlists * 4; i++) i0 = MIN(i0, (int)m->tab[i * 2]); glGenBuffers(1, &g->vb); glBindBuffer(GL_ARRAY_BUFFER, g->vb); glBufferData(GL_ARRAY_BUFFER, m->nv * 28, (const u8 *)m + m->vofs, GL_STATIC_DRAW); glGenBuffers(1, &g->ib); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ib); glBufferData(GL_ELEMENT_ARRAY_BUFFER, m->vofs, m, GL_STATIC_DRAW); }      // the lists lie before the corners: their places in the file are their places in the buffer
+typedef struct { const Model *m; GLuint vb, ib, cb; int size, two; float fur, thick; } Gm; static Gm gm[256];
+static void upm(Gm *g) { const Model *m = g->m; int i0 = g->size; for (int i = 0; i < m->nlists * 4; i++) i0 = MIN(i0, (int)m->tab[i * 2]); glGenBuffers(1, &g->vb); glBindBuffer(GL_ARRAY_BUFFER, g->vb); glBufferData(GL_ARRAY_BUFFER, m->nv * 28, (const u8 *)m + m->vofs, GL_STATIC_DRAW); glGenBuffers(1, &g->ib); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ib); glBufferData(GL_ELEMENT_ARRAY_BUFFER, m->vofs, m, GL_STATIC_DRAW); g->cb = 0; if (m->scale > 4096 && m->scale + m->nv * 4 <= g->size) { glGenBuffers(1, &g->cb); glBindBuffer(GL_ARRAY_BUFFER, g->cb); glBufferData(GL_ARRAY_BUFFER, m->nv * 4, (const u8 *)m + m->scale, GL_STATIC_DRAW); } }      // cb: which way the fur is combed. the lists lie before the corners: their places in the file are their places in the buffer
 static Gm *find(const Model *m) { static int last; if (gm[last].m == m) return gm + last; for (int i = 0; i < 256; i++) if (gm[i].m == m) { last = i; return gm + i; } return 0; }
-const Model *e_mdl(const char *n) { int z; Model *m = e_file(n, &z); if (!m) { e_missing++; return 0; } for (int i = 0; i < 256; i++) if (!gm[i].m) { gm[i].m = m; gm[i].size = z; static const char *const TWO[] = { "frog.", "fish.", "gold.", "spring", "aquarium", "bigtable" }; gm[i].two = 0; for (int j = 0; j < 6; j++) if (!strncmp(n, TWO[j], strlen(TWO[j]))) gm[i].two = F_TWO;      /* thin or hollow: both sides are drawn */ upm(gm + i); return m; } free(m); return 0; }
-void e_mdlfree(const Model *m) { Gm *g = m ? find(m) : 0; if (!g) return; flushed(); glDeleteBuffers(1, &g->vb); glDeleteBuffers(1, &g->ib); g->m = 0; free((void *)m); }
+#ifdef MODERN
+static void furry(Gm *g, const char *n) { static const struct { const char *n; float l, k; } FUR[] = { { "cat.", .125f, 5.4f }, { "king.", .080f, 4.6f }, { "mouse.", .070f, 5.0f }, { "rat.", .070f, 5.0f }, { "dog.", .075f, 5.0f }, { "bat.", .060f, 5.0f }, { "spider.", .045f, 6.f }, { "bird.", .045f, 5.0f } }; g->fur = 0; for (unsigned i = 0; i < sizeof FUR / sizeof *FUR; i++) if (!strncmp(n, FUR[i].n, strlen(FUR[i].n))) g->fur = FUR[i].l, g->thick = FUR[i].k; }
+#else
+static void furry(Gm *g, const char *n) { (void)g; (void)n; }
+#endif
+const Model *e_mdl(const char *n) { int z; Model *m = e_file(n, &z); if (!m) { e_missing++; return 0; } for (int i = 0; i < 256; i++) if (!gm[i].m) { gm[i].m = m; gm[i].size = z; static const char *const TWO[] = { "frog.", "fish.", "gold.", "spring", "aquarium", "bigtable" }; gm[i].two = 0; for (int j = 0; j < 6; j++) if (!strncmp(n, TWO[j], strlen(TWO[j]))) gm[i].two = F_TWO;      /* thin or hollow: both sides are drawn */ furry(gm + i, n); upm(gm + i); return m; } free(m); return 0; }
+void e_mdlfree(const Model *m) { Gm *g = m ? find(m) : 0; if (!g) return; flushed(); glDeleteBuffers(1, &g->vb); glDeleteBuffers(1, &g->ib); if (g->cb) glDeleteBuffers(1, &g->cb); g->cb = 0; g->m = 0; free((void *)m); }
 typedef struct { GLuint vb, ib; Wv *v; u16 *ix; int nv, ni; } Mesh; static Mesh ms[128];
 static void upg(Mesh *g) { glGenBuffers(1, &g->vb); glBindBuffer(GL_ARRAY_BUFFER, g->vb); glBufferData(GL_ARRAY_BUFFER, g->nv * sizeof(Wv), g->v, GL_STATIC_DRAW); glGenBuffers(1, &g->ib); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ib); glBufferData(GL_ELEMENT_ARRAY_BUFFER, g->ni * 2, g->ix, GL_STATIC_DRAW); }
 int e_mesh(const Wv *v, int nv, const u16 *ix, int ni) { for (int i = 0; i < 128; i++) if (!ms[i].v) { Mesh *g = ms + i; g->v = malloc(nv * sizeof(Wv)); g->ix = malloc(ni * 2); memcpy(g->v, v, nv * sizeof(Wv)); memcpy(g->ix, ix, ni * 2); g->nv = nv; g->ni = ni; upg(g); return i; } return -1; }
@@ -65,8 +79,9 @@ void e_meshfree(int i) { if (i < 0 || !ms[i].v) return; Mesh *g = ms + i; glDele
 #define NDV 40000
 #define NBF (NBONE * 3 * 120)
 typedef struct { float x, y, z, w; } F4; typedef struct { F4 sun, sunc, fil, filc, sky, gnd; } Lamp;
-typedef struct { u8 type, pass, alpha, lamp, fog, nb; u16 fl; s16 tex, tex2, h; int first, n; const F4 *b; float gloss, o[3], s[3], u[4]; } Cmd;      // type 0: flat shapes, 1: ground, 2: model. h: which mesh or model
+typedef struct { u8 type, pass, alpha, lamp, fog, nb; u16 fl; s16 tex, tex2, h; int first, n; const F4 *b; float gloss, o[3], s[3], u[4], boost; int hairs; } Cmd;      // type 0: flat shapes, 1: ground, 2: model. h: which mesh or model
 static Cmd cmd[NCMD]; static int ncmd; static Wv dv[NDV]; static int ndv; static F4 bf[NBF]; static int nbf; static Lamp lamps[640]; static int nlamp; static struct { float r, g, b, a0, a1, m; } fogs[8]; static int nfog, fogon, npol;
+float e_key = 1, e_fill = 1, e_hairs = 1; static float boost_ = 1; void e_boost(float f) { boost_ = f; }      // e_key, e_fill: how strong the sun and the sky are in the modern version; e_boost: how much brighter than painted the flat shapes drawn next shine
 static float tint_[3] = { 1, 1, 1 }; void e_tint(u32 c) { for (int i = 0; i < 3; i++) tint_[i] = (c >> (16 - 8 * i) & 255) / 255.f; }
 static struct { int al, fl; } pol; static V3 eye; static float tanx_, tany_, znear, zfar, camR[9], shx, shy, gloss_; static u32 clearc;
 static struct { float d[2][3], c[2][3], dif[3], amb[3], rim, shade; } L_; static int lampnew = 1;
@@ -82,20 +97,30 @@ static int lamp(void) {
     q->sky = fv(k[0] * a[0] * .52f, k[1] * a[1] * .55f, k[2] * a[2] * .62f, L_.rim); q->gnd = fv(k[0] * a[0] * .36f, k[1] * a[1] * .33f, k[2] * a[2] * .34f, 0); return nlamp++;
 }
 void e_fog(u32 rgb, int start, int end, int max) { fogon = end > 0; if (!fogon || nfog >= 8) { fogon = 0; return; } fogs[nfog].r = (rgb >> 16 & 255) / 255.f; fogs[nfog].g = (rgb >> 8 & 255) / 255.f; fogs[nfog].b = (rgb & 255) / 255.f; fogs[nfog].a0 = qf(start); fogs[nfog].a1 = 1 / MAX(.01f, qf(end) - qf(start)); fogs[nfog++].m = max / 127.f; clearc = rgb; }
+#ifdef MODERN
+#define SHDOTS 2048
+#else
+#define SHDOTS 512
+#endif
 static struct { int on; float m[3][4], dark; } sh_;      // the shadows: from a place (seen from the eye) to the picture of what throws them
 void e_sun(float x, float y, float z, V3 mid, float half, float dark) {
     sh_.on = dark > 0; sh_.dark = dark; if (!sh_.on) return; float l = sqrtf(x * x + y * y + z * z), d[3] = { x / l, y / l, z / l }, u[3] = { 0, 1, 0 }; if (fabsf(d[1]) > .95f) u[1] = 0, u[2] = -1; float r[3] = { d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0] }; l = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]); for (int i = 0; i < 3; i++) r[i] /= l; float v[3] = { r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0] };
-    float px = 2 * half / 512, M[3] = { qf(mid.x), qf(mid.y), qf(mid.z) }, a = 0, b = 0, c = 0; for (int i = 0; i < 3; i++) a += M[i] * r[i], b += M[i] * v[i], c += M[i] * d[i]; a = floorf(a / px) * px; b = floorf(b / px) * px;      // in whole dots, so that the edges do not crawl while the picture moves
+    float px = 2 * half / SHDOTS, M[3] = { qf(mid.x), qf(mid.y), qf(mid.z) }, a = 0, b = 0, c = 0; for (int i = 0; i < 3; i++) a += M[i] * r[i], b += M[i] * v[i], c += M[i] * d[i]; a = floorf(a / px) * px; b = floorf(b / px) * px;      // in whole dots, so that the edges do not crawl while the picture moves
     float e[3] = { qf(eye.x), qf(eye.y), qf(eye.z) }, ea = 0, eb = 0, ec = 0; for (int i = 0; i < 3; i++) ea += e[i] * r[i], eb += e[i] * v[i], ec += e[i] * d[i]; for (int i = 0; i < 3; i++) sh_.m[0][i] = r[i] / half, sh_.m[1][i] = v[i] / half, sh_.m[2][i] = d[i] / (4 * half); sh_.m[0][3] = (ea - a) / half; sh_.m[1][3] = (eb - b) / half; sh_.m[2][3] = (ec - c) / (4 * half) + .5f;
 }
+#ifdef MODERN
+static int npl; static void e_nopoint(void) { npl = 0; }
+#else
+static void e_nopoint(void) {}
+#endif
 static float scroll_[4]; void e_begin(void) {
     int cy = cosq(cam.yaw), sy = sinq(cam.yaw), cp = cosq(cam.pitch), sp = sinq(cam.pitch), r[9] = { cy, -(sy * sp >> 12), sy * cp >> 12, 0, cp, sp, -sy, -(cy * sp >> 12), cy * cp >> 12 }; for (int i = 0; i < 9; i++) camrot.m[i] = r[i], camR[i] = qf(r[i]); camrot.m[9] = camrot.m[10] = camrot.m[11] = 0;
-    eye = cam.eye; tany_ = qf(cam.tanv); tanx_ = tany_ * qf(e_wide); znear = qf(cam.near); zfar = qf(cam.far); shx = qf(cam.shiftx); shy = qf(cam.shifty); ncmd = ndv = nbf = nlamp = nfog = 0; lampnew = 1; fogon = 0; bound = -1; e_polys = npol = 0; pol.al = 31; pol.fl = 0; L_.rim = .55f; L_.shade = 1; gloss_ = 0; sh_.on = 0; clearc = 0; memset(scroll_, 0, sizeof scroll_);
+    eye = cam.eye; tany_ = qf(cam.tanv); tanx_ = tany_ * qf(e_wide); znear = qf(cam.near); zfar = qf(cam.far); shx = qf(cam.shiftx); shy = qf(cam.shifty); ncmd = ndv = nbf = nlamp = nfog = 0; lampnew = 1; fogon = 0; bound = -1; e_polys = npol = 0; pol.al = 31; pol.fl = 0; L_.rim = .55f; L_.shade = 1; gloss_ = 0; boost_ = 1; e_nopoint(); sh_.on = 0; clearc = 0; memset(scroll_, 0, sizeof scroll_);
 }
 static int bytex(const void *a, const void *b) { const Cmd *p = a, *q = b; return p->tex != q->tex ? p->tex - q->tex : p->tex2 != q->tex2 ? p->tex2 - q->tex2 : p < q ? -1 : 1; }
 void e_end(void) { int i = 0; while (i < ncmd && !(cmd[i].type == 1 && cmd[i].pass == 1)) i++; int j = i; while (j < ncmd && cmd[j].type == 1 && cmd[j].pass == 1) j++; if (j - i > 1) qsort(cmd + i, j - i, sizeof *cmd, bytex); e_usep = npol; }      // the ground: all of one picture together
 void e_poly(int al, int id, int fl) { (void)id; pol.al = CLAMP(al, 0, 31); pol.fl = fl; }
-static Cmd *add(int type) { static Cmd none; if (ncmd >= NCMD) return &none; Cmd *c = cmd + ncmd++; c->type = type; c->fl = pol.fl; c->alpha = pol.al >= 31 ? 255 : pol.al * 8 + 4; c->pass = pol.fl & F_BACK ? 0 : pol.fl & F_DECAL ? 2 : pol.al < 31 || pol.fl & (F_ADD | F_NOZ) ? 3 : 1; c->tex = bound; c->tex2 = -1; c->fog = pol.fl & F_FOG && fogon ? nfog : 0; c->n = 0; c->gloss = gloss_; return c; }
+static Cmd *add(int type) { static Cmd none; if (ncmd >= NCMD) return &none; Cmd *c = cmd + ncmd++; c->type = type; c->fl = pol.fl; c->alpha = pol.al >= 31 ? 255 : pol.al * 8 + 4; c->pass = pol.fl & F_BACK ? 0 : pol.fl & F_DECAL ? 2 : pol.al < 31 || pol.fl & (F_ADD | F_NOZ) ? 3 : 1; c->tex = bound; c->tex2 = -1; c->fog = pol.fl & F_FOG && fogon ? nfog : 0; c->n = 0; c->gloss = gloss_; c->boost = boost_; c->hairs = 0; return c; }
 // ------------------------------------------------------------------ models
 static void rows(F4 *o, const Mtx *w, const s16 *p) {      // the bone's move, then the thing's place, seen from the eye
     float W[9], T[3] = { qf(w->m[9] - eye.x), qf(w->m[10] - eye.y), qf(w->m[11] - eye.z) }; for (int i = 0; i < 9; i++) W[i] = qf(w->m[i]);
@@ -107,7 +132,7 @@ static void part(const Model *m, int k) { Cmd *c = add(2); *c = lastc; k += coar
 static void model(const Model *m, int t, const s16 (*pose)[12], const Mtx *w, int al, int fl) {
     Gm *g = m ? find(m) : 0; int n = pose ? MIN(m->nb, NBONE) : 1; if (!g || nbf + n * 3 > NBF || ncmd >= NCMD - 4) { lastc.n = 0; lastc.type = 9; return; } F4 *b = bf + nbf; nbf += n * 3; for (int i = 0; i < n; i++) rows(b + i * 3, w, pose ? pose[i] : 0);
     { V3 p = { w->m[9] - eye.x, w->m[10] - eye.y, w->m[11] - eye.z }; float X = qf(p.x), Y = qf(p.y), Z = qf(p.z), s = MAX(ABS(qf(w->m[0])), ABS(qf(w->m[4]))), f = s * qf(m->radius) * e_detail * 2.4f / tany_ * .42f, d = X * X + Y * Y + Z * Z; f *= f; coarse = e_far_ > 90 ? 0 : d < f * 60 ? 0 : d < f * 500 ? 1 : d < f * 3000 ? 2 : 3; }      // by its size on the screen
-    pol.al = al; pol.fl = fl | g->two; bound = t; Cmd *c = add(2); c->h = g - gm; c->b = b; c->nb = n; c->lamp = lamp(); lastc = *c; ncmd--; part(m, 0);
+    pol.al = al; pol.fl = fl | g->two; bound = t; Cmd *c = add(2); c->h = g - gm; if (g->fur > 0) { float X = qf(w->m[9] - eye.x), Y = qf(w->m[10] - eye.y), Z = qf(w->m[11] - eye.z), S = sqrtf(qf(w->m[3]) * qf(w->m[3]) + qf(w->m[4]) * qf(w->m[4]) + qf(w->m[5]) * qf(w->m[5])), px = g->fur * S / (sqrtf(X * X + Y * Y + Z * Z) * tany_) * 540; c->hairs = CLAMP((int)(px * 1.9f * e_hairs), 4, 32); } c->b = b; c->nb = n; c->lamp = lamp(); lastc = *c; ncmd--; part(m, 0);
 }
 void e_part(const Model *m, int n) { if (lastc.type == 2 && ncmd < NCMD - 1 && n < m->nlists) part(m, n); }
 void e_model(const Model *m, int t, const Mtx *w, int id, int al, int fl) { (void)id; model(m, t, 0, w, al, fl); }
@@ -133,7 +158,7 @@ void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o) { getpose(a, pose
 void e_actor(Actor *a, int t, const Mtx *w, int id, int al, int fl) { (void)id; if (!a->m) return; getpose(a, pose[0]); model(a->m, t, (const s16 (*)[12])pose, w, al, fl); }
 // ------------------------------------------------------------------ the ground
 void e_scroll(float s, float t, float l, float m) { scroll_[0] = s; scroll_[1] = t; scroll_[2] = l; scroll_[3] = m; }
-void e_ground(int h, int first, int n, int t, int light, const Mtx *w, int fl) { if (h < 0 || n < 3) return; pol.fl = fl; bound = t; Cmd *c = add(1); c->tex2 = light; c->h = h; c->first = first * 2; c->n = n; for (int i = 0; i < 3; i++) c->o[i] = qf(w->m[9 + i] - (i == 0 ? eye.x : i == 1 ? eye.y : eye.z)), c->s[i] = qf(w->m[i * 4]); memcpy(c->u, scroll_, sizeof c->u); npol += n / 3; }
+void e_ground(int h, int first, int n, int t, int light, const Mtx *w, int fl) { if (h < 0 || n < 3) return; pol.fl = fl; bound = t; Cmd *c = add(1); c->lamp = lamp(); c->tex2 = light; c->h = h; c->first = first * 2; c->n = n; for (int i = 0; i < 3; i++) c->o[i] = qf(w->m[9 + i] - (i == 0 ? eye.x : i == 1 ? eye.y : eye.z)), c->s[i] = qf(w->m[i * 4]); memcpy(c->u, scroll_, sizeof c->u); npol += n / 3; }
 // ------------------------------------------------------------------ flat shapes
 u32 gx_col, gx_tc; static u32 prim; static int pk; static Wv pv[4]; static Mtx wm; static int fresh; static float wq[12];
 void e_world(const Mtx *w) { wm = *w; for (int i = 0; i < 9; i++) wq[i] = qf(w->m[i]); wq[9] = qf(w->m[9] - eye.x); wq[10] = qf(w->m[10] - eye.y); wq[11] = qf(w->m[11] - eye.z); }
@@ -163,6 +188,9 @@ static Wv *froom(int t) { if (nfv + 6 > NFV) return 0; Fc *f = nfc ? fc + nfc - 
 void e_flat(float x, float y, float w, float h, float s0, float t0, float s1, float t1, int t, u32 c) { e_flat2(x, y, w, h, s0, t0, s1, t1, t, c, c); }
 void e_flat2(float x, float y, float w, float h, float s0, float t0, float s1, float t1, int t, u32 c, u32 b) { Wv *o = froom(t); if (!o) return; Wv q[4] = { { x, y + h, 0, s0, t1, 0, 0, b }, { x + w, y + h, 0, s1, t1, 0, 0, b }, { x + w, y, 0, s1, t0, 0, 0, c }, { x, y, 0, s0, t0, 0, 0, c } }; o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; o[3] = q[0]; o[4] = q[2]; o[5] = q[3]; }
 void e_flat4(const float *p, float s0, float t0, float s1, float t1, int t, u32 c) { Wv *o = froom(t); if (!o) return; Wv q[4] = { { p[6], p[7], 0, s0, t1, 0, 0, c }, { p[4], p[5], 0, s1, t1, 0, 0, c }, { p[2], p[3], 0, s1, t0, 0, 0, c }, { p[0], p[1], 0, s0, t0, 0, 0, c } }; o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; o[3] = q[0]; o[4] = q[2]; o[5] = q[3]; }
+#ifdef MODERN
+#include "gl3.c"
+#else
 // ------------------------------------------------------------------ the small programs that run on the graphics chip. One text for each kind; what is switched on makes the variants
 enum { V_MODEL = 1, V_TEX = 2, V_ALPHA = 4, V_CUT = 8, V_LIGHT = 16, V_SHADOW = 32, V_FOG = 64, V_THROW = 128, V_BLUR = 256, V_WAVE = 512 };
 typedef struct { GLuint p; int key; GLint P, S, B, T, U, O, C, s0, s1, s2, sh, sun, sunc, fil, filc, sky, gnd, fog, fogc, gloss, dark, time; } Prog; static Prog prog[48]; static int nprog;
@@ -245,11 +273,13 @@ static void gl_(void) {      // everything the graphics chip holds, made anew: a
     for (int k = 0; k < 3; k++) { int n = k ? 256 : 512; glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, shtx[k]); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, n, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); glBindFramebuffer(GL_FRAMEBUFFER, shfb[k]); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, shtx[k], 0); }
     glBindRenderbuffer(GL_RENDERBUFFER, shdp); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, 512, 512); glBindFramebuffer(GL_FRAMEBUFFER, shfb[0]); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, shdp); if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) SAY("no shadows\n"); glBindFramebuffer(GL_FRAMEBUFFER, 0); SAY("%s, %s, %dx%d, %d samples\n", (const char *)glGetString(GL_RENDERER), (const char *)glGetString(GL_VERSION), scrw, scrh, msaa);
 }
+#endif
 static void surface(void) {
     int w, h, k = p_ready(&w, &h); scrw = w; scrh = h; e_wide = (int)((s64)w * 4096 / MAX(1, h)); ui_w = 192.f * w / MAX(1, h); if (!k) return;
-    gl_(); void (*b)(void) = e_busy; e_busy = 0; for (int i = 0; i < ntex; i++) tex[i].t = tex[i].a = 0, texin(tex + i); for (int i = 0; i < 256; i++) if (gm[i].m) upm(gm + i); for (int i = 0; i < 128; i++) if (ms[i].v) upg(ms + i); e_busy = b;
+    gl_(); void (*b)(void) = e_busy; e_busy = 0; for (int i = 0; i < ntex; i++) tex[i].t = tex[i].a = tex[i].nrm = 0, texin(tex + i); for (int i = 0; i < 256; i++) if (gm[i].m) upm(gm + i); for (int i = 0; i < 128; i++) if (ms[i].v) upg(ms + i); e_busy = b;
 }
 static void flushed(void) { ncmd = 0; }
+#ifndef MODERN
 static void submit(void) {
     e_2d(); u_flush(); clock_ = p_vbl() % 100000 * .03f; glBindBuffer(GL_ARRAY_BUFFER, sbuf); glBufferData(GL_ARRAY_BUFFER, MAX(ndv, 1) * sizeof(Wv), dv, GL_STREAM_DRAW); glBindBuffer(GL_ARRAY_BUFFER, fbuf); glBufferData(GL_ARRAY_BUFFER, MAX(nfv, 1) * sizeof(Wv), fvb, GL_STREAM_DRAW); corners(-1, 0); if (sh_.on) shadows();
     glViewport(0, 0, scrw, scrh); glDepthMask(1); u32 q = clearc;
@@ -258,7 +288,12 @@ static void submit(void) {
 #endif
     glClearColor((q >> 16 & 255) / 255.f, (q >> 8 & 255) / 255.f, (q & 255) / 255.f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); scene(); over(); GLenum e = glGetError(); static int said; if (e && said++ < 5) SAY("gl: %x\n", e);
 }
-void e_vsync(int n) { submit(); static int last; p_swap(); (void)n; int v = p_vbl(); if (v - last > 2 && v - last < 9) e_detail = MAX(.22f, e_detail * .985f); else if (v - last < 2) e_detail = MIN(1.f, e_detail * 1.001f); last = v; surface(); }      // the last picture stays in the list: it can be shown again, darker
+#endif
+void e_vsync(int n) { submit(); static int last; p_swap(); (void)n; int v = p_vbl(); if (v - last > 2 && v - last < 9) e_detail = MAX(.22f, e_detail * .985f); else if (v - last < 2) e_detail = MIN(1.f, e_detail * 1.001f);
+#ifdef MODERN
+    if (v - last < 9) pace3(v - last > 1);
+#endif
+    last = v; surface(); }      // the last picture stays in the list: it can be shown again, darker
 void e_init(void) { for (int i = 0; i <= 4096; i++) sintab[i] = (s16)lrintf(4096 * sinf(i * 6.28318530718f / 4096)); e_soft(0xffffff, 0x303848); surface(); }
 void u_touch(u32 *keys, float *px, float *py);      // ui.c: what the painted buttons say
 void e_input(void) {

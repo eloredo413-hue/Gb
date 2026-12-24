@@ -104,3 +104,10 @@ void e_flat(float x, float y, float w, float h, float s0, float t0, float s1, fl
 void e_flat2(float x, float y, float w, float h, float s0, float t0, float s1, float t1, int tex, u32 top, u32 bottom);
 void e_flat4(const float *xy, float s0, float t0, float s1, float t1, int tex, u32 rgba);      // four free corners: left above, right above, right below, left below
 void e_lod(int k);
+// ---- the modern version only (elsewhere these say nothing)
+extern float e_key, e_fill, e_hairs; void e_boost(float f);
+#ifdef MODERN
+extern float e_sat, e_exp, e_con, e_bloom, e_vig; void e_point(V3 p, u32 rgb, float power, float reach);      // a lamp that lights whatever is near it
+#else
+static inline void e_point(V3 p, u32 c, float a, float r) { (void)p; (void)c; (void)a; (void)r; }
+#endif

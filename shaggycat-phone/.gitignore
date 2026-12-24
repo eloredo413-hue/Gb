@@ -6,3 +6,4 @@ new/assets/
 __pycache__/
 roms/*.idsig
 *.keystore
+modern/

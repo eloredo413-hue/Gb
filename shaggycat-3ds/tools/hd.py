@@ -25,8 +25,20 @@ def inorder(f,n):
     ix=np.ascontiguousarray(f.ravel(),np.uint32); d=np.zeros(len(ix),np.uint32); mo.optimize_vertex_cache(d,ix,vertex_count=n); return d.reshape(-1,3).astype(int)
 def finer(a,k): a=np.asarray(a,float); return np.concatenate([np.linspace(p,q,k,endpoint=False) for p,q in zip(a[:-1],a[1:])]+[a[-1:]])
 K0=kit.Model
+REAL=None                                                                 # the modern version: REAL(model, part, bone, mean colour, places) says what a surface is made of and how long its hairs are; and every picture gets a second one with the slopes of its surface
+NAME=''
 EDGE=0                                                                    # phones: up to so many dots of margin, their large pictures shrink a lot
 def edge(q): return max(4 if q>=48 else 2 if q>=24 else 1,min(EDGE,int(q*.03)))
+def real_(s,k):
+    """the slopes of a painted surface: what is painted darker lies deeper; and its mean colour"""
+    from scipy.ndimage import gaussian_filter as gf
+    x,y,w,h=k; at=s.at; at.__dict__.setdefault('kinds',{})
+    if not hasattr(at,'slope'): at.slope=np.zeros(at.img.shape[:2]+(2,))
+    c=at.img[y:y+h,x:x+w]; a=c[...,3]>.5; m=c[a][:,:3].mean(0) if a.any() else np.zeros(3); at.kinds[k]=tuple(m)
+    if min(w,h)<4: return
+    l=np.clip(c[...,:3]@np.array([.35,.5,.15]),0,1.2)**.7; l=np.where(a,l,l[a].mean() if a.any() else 0); g=gf(l,.8,mode='nearest'); g=g-gf(l,max(6,min(w,h)/10),mode='nearest')*.8; g=np.clip(g,-.14,.14); dy,dx=np.gradient(g); at.slope[y:y+h,x:x+w]=np.stack([-dx,dy],-1)*TS*.62
+def kind_(s,part,q,P):
+    k,f=REAL(NAME,part,q.get('bone','None'),np.array(q.get('m') or (.5,.5,.5)),P); n=P.reshape(-1,3).shape[0]; return [np.full((n,1),float(k)),np.broadcast_to(np.asarray(f,float).reshape(-1,1),(n,1))]
 class Hd(K0):
     sub=None; tiny=.46; thin=0; ss=2
     def surf(s,f,nu,nv,paint,tex=(32,32),bones=None,sym=True,twin=False,rows=None,cols=None,hard=False,wrap=True,flip=False,lift=0,share=None,key=False,fine=None):
@@ -40,6 +52,7 @@ class Hd(K0):
                 va,vb=np.clip(B-e,0,1),np.clip(B+e,0,1); N=norm(np.cross(f(A+e,B)-f(A-e,B),f(A,vb)-f(A,va))); N=-N if flip else N
                 c=np.asarray(paint(Q,N,A,B),float); c=np.broadcast_to(c,Q.shape[:2]+(c.shape[-1],)) if c.ndim<3 else c; c=np.concatenate([c,np.ones(c.shape[:2]+(1,))],-1) if c.shape[-1]==3 else c
                 a=c[...,3:]; q=(c[...,:3]*a).reshape(h,SS,w,SS,3).mean((1,3)); a=a.reshape(h,SS,w,SS,1).mean((1,3)); q=kit.soften(q/np.maximum(a,1e-6),a[...,0]>=.5)*a; s.at.img[y0:y0+h,x0:x0+w]=np.concatenate([q/np.maximum(a,1e-6),a>=.5],-1)
+                if REAL: real_(s,(x0,y0,w,h))
             share=(x0,y0,w,h)
         if s.at.dry: return share
         x0,y0,w,h=share; gx,gy=[edge(q) for q in (w,h)]; fu,fv=finer(us,k),finer(vs,k); tcu=(1-np.abs(1-2*fu) if sym else (fu-us[0])/(us[-1]-us[0])); tcv=1-(fv-vs[0])/(vs[-1]-vs[0]); TX,TY=np.meshgrid(x0+gx+tcu*(w-2*gx),y0+gy+tcv*(h-2*gy))
@@ -52,12 +65,12 @@ class Hd(K0):
                     for n,x in d.items(): W[n]=W.get(n,0)+x*c
                 z=sorted(W.items(),key=lambda x:-x[1])[:2]; z=z+z[:1] if len(z)<2 else z; b0[j],b1[j]=s.bi(z[0][0]),s.bi(z[1][0]); t[j]=0 if z[0][0]==z[1][0] else z[1][1]/(z[0][1]+z[1][1])
         for side in((1,-1) if twin else (1,)):
-            p=P*np.array([side,1,1]); o=lambda q:q if side==1 or not s.names else np.array([s.bi(s.names[j][:-1]+'R' if s.names[j].endswith('L') else s.names[j]) for j in q]); s.lists.setdefault(s.cur,[]).append(dict(P=p,TX=TX,TY=TY,b0=o(b0),b1=o(b1),w=t,flip=(side<0)^flip,hard=hard,back=flip,k=k))
+            p=P*np.array([side,1,1]); o=lambda q:q if side==1 or not s.names else np.array([s.bi(s.names[j][:-1]+'R' if s.names[j].endswith('L') else s.names[j]) for j in q]); s.lists.setdefault(s.cur,[]).append(dict(P=p,TX=TX,TY=TY,b0=o(b0),b1=o(b1),w=t,flip=(side<0)^flip,hard=hard,back=flip,k=k,m=getattr(s.at,'kinds',{}).get(share),bone=str(bones[0] if isinstance(bones,(list,tuple)) else bones)))
             if getattr(f,'cap',0) and np.abs(p[:,0]-p[:,-1]).max()<1e-6:      # tubes get round ends
                 for i,j in((0,1),(-1,-2)):
                     g=p[i]; c=g[:-1].mean(0); r=np.linalg.norm(g-c,axis=1).max()
                     if r<.004: continue
-                    d=norm(c-p[j][:-1].mean(0)); a=np.linspace(0,np.pi/2,k+1)[:,None,None]; q=c+(g-c)*np.cos(a)+d*r*.40*np.sin(a); tx,ty=np.repeat(TX[i:][:1],k+1,0),np.repeat(TY[i:][:1],k+1,0); m=lambda v:np.full(k+1,v[i]); z=slice(None,None,-1) if i==0 else slice(None); s.lists[s.cur].append(dict(P=q[z],TX=tx,TY=ty,b0=m(o(b0)),b1=m(o(b1)),w=np.full(k+1,t[i]),flip=(side<0)^flip,hard=hard,back=flip,k=k))
+                    d=norm(c-p[j][:-1].mean(0)); a=np.linspace(0,np.pi/2,k+1)[:,None,None]; q=c+(g-c)*np.cos(a)+d*r*.40*np.sin(a); tx,ty=np.repeat(TX[i:][:1],k+1,0),np.repeat(TY[i:][:1],k+1,0); m=lambda v:np.full(k+1,v[i]); z=slice(None,None,-1) if i==0 else slice(None); s.lists[s.cur].append(dict(P=q[z],TX=tx,TY=ty,b0=m(o(b0)),b1=m(o(b1)),w=np.full(k+1,t[i]),flip=(side<0)^flip,hard=hard,back=flip,k=k,m=getattr(s.at,'kinds',{}).get(share),bone=str(bones[0] if isinstance(bones,(list,tuple)) else bones)))
         return share
     def box(s,c,sz,paint,tex=(16,16),bone=None,skip='',M=None,top=1.,share=None,paints={}):
         """the same box, with round edges"""
@@ -100,7 +113,7 @@ class Hd(K0):
             s._normals(parts); idx=[]; low=[]
             for q in parts:
                 P=q['P']; r,c=P.shape[:2]; N=q.get('N0',q.get('N')); b0=np.repeat(np.asarray(q['b0'])[:,None],c,1); b1=np.repeat(np.asarray(q['b1'])[:,None],c,1); w=np.repeat(np.asarray(q['w'],float)[:,None],c,1)
-                def add(P,N,TX,TY,b0,b1,w): nonlocal nv; V.append(np.concatenate([P.reshape(-1,3),TX.reshape(-1,1)/W,1-TY.reshape(-1,1)/Hh,N.reshape(-1,3),b0.reshape(-1,1),b1.reshape(-1,1),w.reshape(-1,1)],1)); nv+=len(V[-1]); return nv-len(V[-1])
+                def add(P,N,TX,TY,b0,b1,w): nonlocal nv; V.append(np.concatenate([P.reshape(-1,3),TX.reshape(-1,1)/W,1-TY.reshape(-1,1)/Hh,N.reshape(-1,3),b0.reshape(-1,1),b1.reshape(-1,1),w.reshape(-1,1)]+(kind_(s,nm,q,P) if REAL else []),1)); nv+=len(V[-1]); return nv-len(V[-1])
                 if q['hard'] and N is None:
                     for j in range(r-1):
                         for i in range(c-1): g=(slice(j,j+2),slice(i,i+2)); n=norm(q['fn'][j,i]); o=add(P[g],np.broadcast_to(n,(2,2,3)),q['TX'][g],q['TY'][g],b0[g],b1[g],w[g]); idx+=[[o,o+1,o+3],[o,o+3,o+2]] if not q['flip'] else [[o,o+3,o+1],[o,o+2,o+3]]; low+=idx[-2:]
@@ -109,13 +122,13 @@ class Hd(K0):
                     for I_,to in((I,idx),(I[::q['k'],::q['k']],low)): a,b,d,e=I_[:-1,:-1],I_[:-1,1:],I_[1:,1:],I_[1:,:-1]; t=np.stack([np.stack([a,b,d],-1),np.stack([a,d,e],-1)],2).reshape(-1,3); to+=(t if not q['flip'] else t[:,::-1]).tolist()
             F.append(np.array(idx,int).reshape(-1,3)); Lo.append(np.array(low,int).reshape(-1,3))
         nl=len(F); F+=Lo
-        V=np.vstack(V); K=np.round(V*np.array([4096]*3+[4096]*2+[127]*3+[1,1,255])).astype(np.int64); _,fi,inv=np.unique(K,axis=0,return_index=True,return_inverse=True); inv=inv.ravel(); V=V[fi]; assert len(V)<65536,len(V)
+        V=np.vstack(V); K=np.round(V*np.array([4096]*3+[4096]*2+[127]*3+[1,1,255]+[1,15]*bool(REAL))).astype(np.int64); _,fi,inv=np.unique(K,axis=0,return_index=True,return_inverse=True); inv=inv.ravel(); V=V[fi]; assert len(V)<65536,len(V)
         F=[inv[f] for f in F]; F=[f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])] for f in F]; F=[f[np.linalg.norm(np.cross(V[f[:,1],:3]-V[f[:,0],:3],V[f[:,2],:3]-V[f[:,0],:3]),axis=1)>1e-9] if len(f) else f for f in F]
         low=[fewer(V,f,.5,.006,0) for f in F[:nl]]; low=[a if len(a)<len(b) else b for a,b in zip(low,F[nl:])]; less=lambda a,b:[p if len(p)<len(q) else q for p,q in zip(a,b)]; far=less([fewer(V,f,.16,.022,1) for f in F[:nl]],low); F=F[:nl]+low+far+less([fewer(V,f,.05,.07,1) for f in F[:nl]],far); s.levels=[sum(map(len,F[k*nl:k*nl+nl])) for k in range(4)]; F=[inorder(f,len(V)) for f in F]
         reach=float(np.linalg.norm(V[:,:3],axis=1).max()); o,_=light(allT,V[:,:3]+V[:,5:8]*.012,V[:,5:8],64,min(.9,reach*.45)); ao=np.clip((.30+.70*np.clip(o*1.12,0,1))*s.shade+(1-s.shade),0,1)
         nb=len(s.names); head=[nb,4096,nl,int(reach*4096),len(s.anims),0,sum(map(len,F[:nl])),len(V)]; at=8+2*len(F)+2*len(s.anims); t=[]; body=b''
         for f in F: t+=[at*4+len(body),f.size]; body+=f.astype('<u2').tobytes(); body+=b'\0'*(-len(body)%4)
-        head[5]=at*4+len(body); r=np.zeros(len(V),[('p','<f4',3),('t','<f4',2),('n','i1',4),('b','u1',4)]); r['p']=V[:,:3]; r['t']=V[:,3:5]; r['n'][:,:3]=np.round(V[:,5:8]*127); r['n'][:,3]=np.round(ao*127); w=np.round(V[:,10]*255); r['b'][:,0]=V[:,8]*3; r['b'][:,1]=V[:,9]*3; r['b'][:,2]=255-w; r['b'][:,3]=w; body+=r.tobytes()
+        head[5]=at*4+len(body); r=np.zeros(len(V),[('p','<f4',3),('t','<f4',2),('n','i1',4),('b','u1',4)]); r['p']=V[:,:3]; r['t']=V[:,3:5]; r['n'][:,:3]=np.round(V[:,5:8]*127); r['n'][:,3]=np.round(ao*127); w=np.round(V[:,10]*255); r['b'][:,0]=V[:,8]*3; r['b'][:,1]=V[:,9]*3; r['b'][:,2]=255-w; r['b'][:,3]=w if not REAL else np.round(V[:,11])*16+np.round(np.clip(V[:,12],0,1)*15); body+=r.tobytes()
         for n,A,loop in s.anims: t+=[at+len(body)//4,len(A)|int(bool(loop))<<16|(s.rate.get(n,1)-1)<<20]; body+=np.clip(np.round(A*4096),-32767,32767).astype('<i2').tobytes(); body+=b'\0'*(-len(body)%4)
         s.polys=head[6]; return np.array(head+t,'<u4').tobytes()+body
 def build(fns,w,h,cols=256,ts=None):

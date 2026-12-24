@@ -36,6 +36,7 @@ static void script(void) {
         else if (*s == 't') { f_[5].on = 1; f_[5].id = 90 + at; sscanf(s + 1, "%f,%f", &f_[5].x, &f_[5].y); tapt = 4; waits = 6; return; } else if (*s == 'd') { int i; float x, y; sscanf(s + 2, "%d,%f,%f", &i, &x, &y); f_[i].on = 1; f_[i].id = i; f_[i].x = x; f_[i].y = y; } else if (*s == 'u') f_[atoi(s + 2)].on = 0; else if (*s == 'T') { fprintf(stderr, "%d pictures, %.1f a second\n", frame, frame / (now() - t0_)); } }
     fprintf(stderr, "done: %d pictures in %.1f s\n", frame, now() - t0_); exit(0);
 }
+int p_need(void) { return !waits && !tapt && at < argc_ && argv_[at][0] == 'p'; } void *p_gl(const char *n) { return (void *)eglGetProcAddress(n); }      // the modern engine draws only the pictures that are kept
 void p_swap(void) { glFinish(); frame++; script(); }
 int p_vbl(void) { return frame + ticks * 2; }
 int p_finger(int i, int *id, float *x, float *y) { if (!f_[i].on) return 0; *id = f_[i].id; *x = f_[i].x * H / 192 / W; *y = f_[i].y / 192; return 1; }

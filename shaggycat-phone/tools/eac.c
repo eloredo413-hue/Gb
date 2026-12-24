@@ -1,0 +1,13 @@
+// EAC blocks for two channels of slopes (GL_COMPRESSED_RG11_EAC), and for clearness. in: rows of 2 bytes a dot; out: 16 bytes a block. gcc -O3 -march=native -shared -fPIC eac.c -o eac.so
+#include <stdint.h>
+#include <string.h>
+#include <pthread.h>
+static const int M[16][8] = { { -3, -6, -9, -15, 2, 5, 8, 14 }, { -3, -7, -10, -13, 2, 6, 9, 12 }, { -2, -5, -8, -13, 1, 4, 7, 12 }, { -2, -4, -6, -13, 1, 3, 5, 12 }, { -3, -6, -8, -12, 2, 5, 7, 11 }, { -3, -7, -9, -11, 2, 6, 8, 10 }, { -4, -7, -8, -11, 3, 6, 7, 10 }, { -3, -5, -8, -11, 2, 4, 7, 10 }, { -2, -6, -8, -10, 1, 5, 7, 9 }, { -2, -5, -8, -10, 1, 4, 7, 9 }, { -2, -4, -8, -10, 1, 3, 7, 9 }, { -2, -5, -7, -10, 1, 4, 6, 9 }, { -3, -4, -7, -10, 2, 3, 6, 9 }, { -1, -2, -3, -10, 0, 1, 2, 9 }, { -4, -6, -8, -9, 3, 5, 7, 8 }, { -3, -5, -7, -9, 2, 4, 6, 8 } };
+static void one(const int *v, uint8_t *o) {      // v: 16 values, column by column, 0..255
+    int lo = 255, hi = 0; for (int i = 0; i < 16; i++) { if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; } long be = 1L << 40; int bb = 0, bm = 1, bt = 0; int c0 = (lo + hi + 1) / 2;
+    for (int t = 0; t < 16; t++) { int r = M[t][7] - M[t][3], m0 = (hi - lo + r / 2) / r; for (int m = m0 > 1 ? m0 - 1 : 1; m <= m0 + 1 && m < 16; m++) for (int d = -2; d <= 2; d++) { int b = c0 + d * (m > 3 ? 2 : 1); if (b < 0 || b > 255) continue; long e = 0; for (int i = 0; i < 16 && e < be; i++) { int q = 1 << 20; for (int k = 0; k < 8; k++) { int x = b + M[t][k] * m; x = x < 0 ? 0 : x > 255 ? 255 : x; x -= v[i]; x *= x; if (x < q) q = x; } e += q; } if (e < be) be = e, bb = b, bm = m, bt = t; } if (hi - lo < 1) break; }
+    uint64_t bits = 0; for (int i = 0; i < 16; i++) { int q = 1 << 20, s = 0; for (int k = 0; k < 8; k++) { int x = bb + M[bt][k] * bm; x = x < 0 ? 0 : x > 255 ? 255 : x; x -= v[i]; x *= x; if (x < q) q = x, s = k; } bits = bits << 3 | s; } o[0] = bb; o[1] = bm << 4 | bt; for (int i = 0; i < 6; i++) o[2 + i] = bits >> (40 - 8 * i);
+}
+typedef struct { const uint8_t *in; uint8_t *out; int w, h, ch, k, n; } Job;
+static void *run(void *a) { Job *j = a; int bw = (j->w + 3) / 4; for (int y = j->k; y * 4 < j->h; y += j->n) for (int x = 0; x < bw; x++) for (int c = 0; c < j->ch; c++) { int v[16]; for (int i = 0; i < 16; i++) { int X = x * 4 + i / 4, Y = y * 4 + i % 4; if (X >= j->w) X = j->w - 1; if (Y >= j->h) Y = j->h - 1; v[i] = j->in[(Y * j->w + X) * j->ch + c]; } one(v, j->out + (y * bw + x) * 8 * j->ch + c * 8); } return 0; }
+void eac(const uint8_t *in, uint8_t *out, int w, int h, int ch, int n) { pthread_t t[16]; Job j[16]; for (int i = 0; i < n; i++) { j[i] = (Job){ in, out, w, h, ch, i, n }; if (i) pthread_create(t + i, 0, run, j + i); } run(j); for (int i = 1; i < n; i++) pthread_join(t[i], 0); }
