@@ -6,6 +6,12 @@
 #define MIN_(a, b) ((a) < (b) ? (a) : (b))
 #define MAX_(a, b) ((a) > (b) ? (a) : (b))
 #define CLAMP_(v, a, b) ((v) < (a) ? (a) : (v) > (b) ? (b) : (v))
+#ifndef VIEW                                                          // how much of a stage the screen shows, in dots, and how many columns a stage may have
+#define VIEW 256
+#endif
+#ifndef MAPW
+#define MAPW 336
+#endif
 enum { SOLID = 1, THIN = 2, HURTS = 4, FISHY = 8, BREAKS = 16, BOX = 32, BELL = 64, GOAL = 128, DOORS = 256, HARD = 512 };
 #define ROWS 16
 #define NSTAGE 13
@@ -32,7 +38,7 @@ typedef struct {
     Ent ent[NE]; Mover mov[2];
     int stop, boing, sprhigh, spx, spy, kmode, kmt, rage;                // a short stop after a hit; the spring that was stepped on; what the king is about
 } Game;
-extern Game g; extern Bit bit[NB]; extern unsigned char map[336 * ROWS]; extern const Stage STAGES[NSTAGE]; extern const unsigned short KINDS[NKIND];
+extern Game g; extern Bit bit[NB]; extern unsigned char map[MAPW * ROWS]; extern const Stage STAGES[NSTAGE]; extern const unsigned short KINDS[NKIND];
 extern int stage, theme, width, lives, fishes, gold, score; extern uint32_t keys, down;
 extern int chx[64], chy[64], chn;                                        // blocks that changed: the pictures must follow
 void load_stage(int n); void begin(void); void step(void); int kind(int x, int y); int goldbit(int c); unsigned rnd(void); void drop_item(void);

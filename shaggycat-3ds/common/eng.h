@@ -58,7 +58,7 @@ extern int e_missing, e_usep, e_usev, e_polys, e_lim, e_texbytes;
 // ---- the picture
 typedef struct { V3 eye; int yaw, pitch, tanv, shifty, shiftx, near, far; } Cam;
 extern Cam cam; extern Mtx camrot; extern int e_wide;    // e_wide: Q12 width to height of the upper screen
-extern int e_focus;                                      // Q12 distance that lies in the plane of the screen
+extern float e_deep; extern int e_focus;                                      // Q12 distance that lies in the plane of the screen
 void e_begin(void); void e_tint(u32 rgb);              // e_tint: the colour of the hour, over the ground and all models
 void e_light(int slot, int x, int y, int z, u32 rgb); void e_amb(u32 dif, u32 amb); void e_soft(u32 key, u32 fill);
 void e_shine(int rim, int shade);                        // Q12: light along the outline; how much of the sun arrives (4096: all)

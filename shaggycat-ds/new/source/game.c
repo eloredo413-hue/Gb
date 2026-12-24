@@ -2,7 +2,7 @@
 #ifndef JMP
 #define JMP 74                                                            // a jump from standing: three and a half blocks
 #endif
-Game g; Bit bit[NB]; unsigned char map[336 * ROWS]; int stage, theme, width, lives, fishes, gold, score; uint32_t keys; int chx[64], chy[64], chn;
+Game g; Bit bit[NB]; unsigned char map[MAPW * ROWS]; int stage, theme, width, lives, fishes, gold, score; uint32_t keys; int chx[64], chy[64], chn;
 #ifndef __arm__
 uint32_t down;
 #endif
@@ -188,7 +188,7 @@ static int lands(Ent *e, int oy) { return ((kind(e->x + 4, e->y + 16) | kind(e->
 static void kinghit(int b);
 static void entities(void) {
     int t, dx, dy, near, X = g.X, Y = g.Y, c; Ent *e; const unsigned char *n;
-    while (!g.hidden && (n = STAGES[stage].foes + g.next * 4)[2] != 255 && ((c = n[0] | (n[3] & 1) << 8) << 4) < g.cam + 288) { if (n[2] < 20) { e = spawn(n[2], c << 4, n[1] << 4); } else { static unsigned char q[4]; memcpy(q, n, 4); addmover(q); } g.next++; }
+    while (!g.hidden && (n = STAGES[stage].foes + g.next * 4)[2] != 255 && ((c = n[0] | (n[3] & 1) << 8) << 4) < g.cam + VIEW + 32) { if (n[2] < 20) { e = spawn(n[2], c << 4, n[1] << 4); } else { static unsigned char q[4]; memcpy(q, n, 4); addmover(q); } g.next++; }
     for (e = g.ent; e < g.ent + NE; e++) {
         t = e->t; if (!t) continue;
         dx = e->x - X; if (dx < -220 || dx > 310 || e->y > 300) { e->t = 0; continue; }
@@ -270,7 +270,7 @@ static void king(void) {
     int dx = g.X + 8 - (g.kx + 32), t, b = 0; g.kmt++;
     if (g.squash) g.squash--;
     if (!g.khp) {                                                        // beaten: he sways, sees stars, and is gone in a cloud. The cat cannot slide off any more
-        g.tilt -= g.tilt / 16; g.tiltv = 0;
+        g.tilt -= g.tilt / 16; g.tiltv = 0; if (g.kinv) g.kinv--;
         if (g.px < 36 << 4) { g.px += 24; if (g.vx < 0) g.vx = 0; } if (g.px > 204 << 4) { g.px -= 24; if (g.vx > 0) g.vx = 0; }
         if (g.kmode == K_OUCH) { if (g.ky < KFLOOR) { g.kv += 3; g.ky += g.kv; if (g.ky >= KFLOOR) thud(); } else if (g.kmt > 40) kset(K_DIZZY); }
         else if (g.kmode == K_DIZZY) { if (g.kmt > 60 && !(g.kmt & 7)) { spawn(E_PUFF, g.kx + (rnd() & 47), (g.ky >> 4) + 8 + (rnd() & 47)); sfx(S_HIT); } if (g.kmt > 118) { for (t = 0; t < 5; t++) spawn(E_PUFF, g.kx + t * 29 % 45, (g.ky >> 4) + 8 + t * 9); g.shake = 12; sfx(S_BOOM); kset(K_OFF); } }
@@ -316,9 +316,9 @@ void load_stage(int n) {
     for (int i = 0; i < width * ROWS; i++) if (map[i] == B_GOLD && k < 3) { goldx[k] = i / ROWS; if (gold & (1 << k)) map[i] = B_EMPTY; k++; }
 }
 static void camera(int now) {
-    int m0 = g.bounds0, m1 = g.bounds1 + 16 - 256, want, wy;
+    int m0 = g.bounds0, m1 = g.bounds1 + 16 - VIEW, want, wy;
     if (g.ground || g.ride) { if (g.vx > 10 && g.look < 34) g.look++; else if (g.vx < -10 && g.look > -34) g.look--; }
-    want = CLAMP_(g.X - 120 + g.look, m0, m1); if (stage == BOSS) { g.cam = 0; g.camy = 56; return; }
+    want = CLAMP_(g.X - (VIEW / 2 - 8) + g.look, m0, m1); if (stage == BOSS) { g.cam = (256 - VIEW) / 2; g.camy = 56; return; }
     if (g.cam < -9000) now = 1;
     if (now) g.cam = want; else if (want > g.cam + 4) g.cam += 4; else if (want < g.cam - 4) g.cam -= 4; else g.cam = want;
     wy = CLAMP_(g.Y - 88, 0, 64); if (!g.won && !g.ground && !g.wall && g.Y > g.camy + 40 && g.Y < g.camy + 130) wy = g.camy;

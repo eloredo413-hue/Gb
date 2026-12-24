@@ -209,7 +209,7 @@ static void over(int s, float iod) {
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false); C3D_CullFace(GPU_CULL_NONE); C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR); C3D_AlphaTest(false, GPU_GREATER, 0); C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE, GPU_ONE); buf(fvb[bak], sizeof(Wv));
     for (int i = 0; i < nfc; i++) if (fc[i].scr == s) { if (fc[i].tex >= 0) C3D_TexBind(0, &tex[fc[i].tex].t); env_(fc[i].tex >= 0); C3D_DrawArrays(GPU_TRIANGLES, fc[i].first, fc[i].n); }
 }
-static void gpu_idle(void); static int was3d, fine_; static u32 out1, out2;
+static void gpu_idle(void); static int was3d, fine_; float e_deep = 1; static u32 out1, out2;
 // If the console cannot keep up, things further off get simpler, and then the picture is drawn with fewer dots; when there is time to spare they come back
 static void pace(void) {
     float t = C3D_GetDrawingTime(), c = C3D_GetProcessingTime(); static float mean; static int slow; mean += (MAX(t, c * .9f) - mean) * .2f;
@@ -226,7 +226,7 @@ static void submit(void) {
 #endif
     if (st != was3d) { gfxSet3D(st); was3d = st; if (st) { C3D_RenderTargetDetachOutput(mono); C3D_RenderTargetSetOutput(eyes[0], GFX_TOP, GFX_LEFT, out1); C3D_RenderTargetSetOutput(eyes[1], GFX_TOP, GFX_RIGHT, out1); } else { C3D_RenderTargetDetachOutput(eyes[0]); C3D_RenderTargetDetachOutput(eyes[1]); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); } }
     SAY("begin\n"); if (!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) return; u32 cc = clearc << 8 | 255;
-    if (st) { float io = qf(e_focus) * .028f * sl; for (int e = 0; e < 2; e++) { C3D_RenderTargetClear(eyes[e], C3D_CLEAR_ALL, cc, 0); C3D_FrameDrawOn(eyes[e]); scene(e ? io : -io); over(0, 0); } }
+    if (st) { float io = qf(e_focus) * .028f * e_deep * sl; for (int e = 0; e < 2; e++) { C3D_RenderTargetClear(eyes[e], C3D_CLEAR_ALL, cc, 0); C3D_FrameDrawOn(eyes[e]); scene(e ? io : -io); over(0, 0); } }
     else { C3D_RenderTargetClear(mono, C3D_CLEAR_ALL, cc, 0); C3D_FrameDrawOn(mono); scene(0); over(0, 0); }
     C3D_RenderTargetClear(bot, C3D_CLEAR_COLOR, 0x000000ff, 0); C3D_FrameDrawOn(bot); over(1, 0); C3D_FrameEnd(0); SAY("end\n");
 }

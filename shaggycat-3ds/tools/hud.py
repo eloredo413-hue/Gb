@@ -34,7 +34,8 @@ def pics():
     for i,(n,f) in enumerate(it.items()): m,p=assets.one(f,64,64) if n!='tuna' else assets.one(f,128,128); im=assets.look(m,p,54,54,{'fish':90,'gold':90}.get(n,20),14 if i>1 else 4); o.append(np.pad(im,((5,5),(5,5),(0,0))))
     m,p=assets.one(cast3.cat,256,256); at=[a for a in m.anims][0][0]; b=m.names.index('head') if 'head' in m.names else 0; im=assets.look(m,p,58,58,0,4,anim=at,frame=0,zoom=56,at=(0,1.16,.42)); o.append(np.pad(im,((3,3),(3,3),(0,0)))); return o
 def icons(out):
-    o=pics()+[heart((236,40,64)),heart((104,100,136)),clock(),lock()]; S=np.zeros((256,256,4))
+    pale=lambda q:np.concatenate([(q[...,:3].mean(-1,keepdims=True)*.42+.50)*np.array([.86,.82,.80]),q[...,3:]],-1)
+    o=pics()+[heart((236,40,64)),heart((104,100,136)),clock(),lock()]; o.append(pale(o[1])); S=np.zeros((256,256,4))
     for i,q in enumerate(o): S[i//4*64:i//4*64+64,i%4*64:i%4*64+64]=rim(q)
     i=edt(S[...,3]<=0,return_distances=False,return_indices=True); c=S[i[0],i[1],:3]; assets.tex(out,np.concatenate([c,S[...,3:]],-1)*255,64,64,'rgba8'); return S
 if __name__=='__main__':
