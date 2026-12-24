@@ -49,3 +49,5 @@ hardware with a flash cart.
 [Shaggy Cat](shaggycat/), a side-scrolling platform game for the original Game Boy.
 
 [Shaggy Cat Color](shaggycat-color/) for Game Boy Color, and [Shaggy Cat Advance](shaggycat-advance/) for Game Boy Advance.
+
+[Shaggy Cat for Nintendo DS](shaggycat-ds/) (two games) and [Shaggy Cat 3DS](shaggycat-3ds/) for Nintendo 3DS.
