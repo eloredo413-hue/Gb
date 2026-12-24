@@ -15,6 +15,7 @@ void ui_rect(int x, int y, int w, int h, u32 col);
 void ui_icon(int n, int x, int y, int size, u32 col);                 // col 0: as it is
 void hud_begin(void); void hud_icon(int n, int x, int y); void hud_text(int x, int y, const char *s, int pal); void hud_end(void);
 void hud_at(int k);                                                   // 0: the left edge, 1: the middle, 2: the right edge of the wide screen
+void hud_word(int x, int y, const char *s, int size, u32 col, int t);      // x: its middle; size Q4; the letters hop one after the other (t: time, below 0: they stand still)
 void hud_pic(int tex, int x, int y, int w, int h);
 void sub_icon(int n, int x, int y);
 extern int ui_wait;                                                   // 1: a fade leaves the lower screen alone, for words while something loads

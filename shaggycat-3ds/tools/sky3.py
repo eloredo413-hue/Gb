@@ -41,7 +41,10 @@ def city(c,seed,base,hmin,hmax,wall,lit,haze,n=34):
         w=int(44+r.rand()*76); w=min(w,W-x); h=hmin+(hmax-hmin)*r.rand()**1.5; col=tone(C(wall,.2),(r.rand()-.5)*.2); y=base-h; rect(D,x,y,x+w,H,col); rect(D,x,y,x+w*.16,H,tone(col,.12)); rect(D,x+w*.84,y,x+w,H,tone(col,-.14)); rect(D,x-3,y-6,x+w+3,y+2,tone(col,.20)); k=r.randint(5)
         if k==0: rect(D,x+w*.45,y-46,x+w*.45+4,y,tone(col,-.2))
         if k==1: rect(D,x+w*.3,y-24,x+w*.7,y,tone(col,-.06))
-        if k==2: D.polygon([(x-4,y),(x+w/2,y-w*.5),(x+w+4,y)],tuple(int(q) for q in tone(C('d06848',.1),.05)))
+        if k==2:                                                          # a smaller storey on top, with a lit window or two and a rail
+            rect(D,x+w*.18,y-34,x+w*.82,y-4,tone(col,.06)); rect(D,x+w*.70,y-34,x+w*.82,y-4,tone(col,-.12)); rect(D,x+w*.15,y-38,x+w*.85,y-32,tone(col,.22)); [rect(D,x+w*q,y-26,x+w*q+8,y-14,C(lit,.1) if r.rand()<.6 else tone(col,-.22)) for q in(.28,.50)]
+        if k==4:                                                          # a water tank on legs
+            m=x+w*.5; [rect(D,m+q,y-20,m+q+3,y,tone(col,-.25)) for q in(-12,9)]; rect(D,m-15,y-44,m+15,y-18,tone(col,-.10)); rect(D,m-15,y-44,m-9,y-18,tone(col,.06)); rect(D,m-17,y-48,m+17,y-42,tone(col,.16))
         for j in range(int((base-y)/26)):
             for i in range(int((w-14)/18)):
                 on=r.rand()<.48; rect(D,x+10+i*18,y+16+j*26,x+19+i*18,y+29+j*26,C(lit,.1) if on else tone(col,-.22))
@@ -66,7 +69,7 @@ def make(t):
     if t==1:
         c=run(['1c74e4','48a4f8','9cd4fc','dcf2fc','dcf2fc'],[0,250,520,720,H]); c=clouds(c,3,[(300,520,120),(900,430,150),(1500,540,110),(1900,400,90),(640,620,70),(1240,630,80)]); c=ridge(c,lambda x:610+wv(x,(2,34,1),(5,18,2),(9,8,0)),'a4d0e8','b8e0e4',160,noise(4,30,W,H,3)*.05); c=ridge(c,lambda x:660+wv(x,(3,26,2),(4,18,0),(7,7,4)),'80c89c','a0dca0',120,noise(5,40,W,H,3)*.05); f=lambda x:702+wv(x,(2,14,3),(5,13,1)); c=wood(c,f,130,4,25,'6cc458','2c8c4c'); c=ridge(c,lambda x:f(x)+16,'84d850','58b844',90,noise(6,60,W,H,3)*.07); im=Image.fromarray(np.uint8(np.clip(c,0,255))); D=ImageDraw.Draw(im); [house(D,x,int(f(np.array([[x+20]]))[0,0])+44,s,'fff0dc',r) for x,s,r in((210,54,'e45848'),(330,46,'4c84d8'),(1130,56,'e45848'),(1680,48,'48a878'))]; c=np.asarray(im,float); g=lambda x:762+wv(x,(3,10,2),(7,6,1)); c=wood(c,g,90,9,34,'58c440','20803c'); return ridge(c,lambda x:g(x)+22,'5cc440','40a438',160,noise(7,70,W,H,3)*.08)
     if t==2:
-        c=run(['3c48c4','8058d0','e878a8','ffb078','ffe0a8','ffe0a8'],[0,220,440,600,740,H]); d=np.hypot((X-1500),Y-610); c=mix(c,(255,250,214),smooth(74,70,d)); c=c+(np.exp(-(d/210)**2)*70)[...,None]*np.array([1,.8,.5]); c=clouds(c,5,[(260,470,100),(820,360,130),(1250,500,84),(1860,440,110),(560,600,60)],(255,232,214),(214,134,190)); c=city(c,2,760,90,260,'b088d0','ffd488','f4b4b4'); return city(c,6,820,60,240,'7c5cb4','ffc858','f0b8b8')
+        c=run(['3c48c4','8058d0','e878a8','ffb078','ffe0a8','ffe0a8'],[0,220,440,600,740,H]); c=clouds(c,5,[(260,470,100),(820,360,130),(1250,500,84),(1860,440,110),(560,600,60)],(255,232,214),(214,134,190)); c=city(c,2,760,90,260,'b088d0','ffd488','f4b4b4'); c=city(c,6,820,60,240,'7c5cb4','ffc858','f0b8b8'); return mix(c,C('f0b4b4',0),smooth(HZ-150,HZ-6,Y))
     if t==3:
         c=run(['1870e0','40a0f8','90d0fc','e0f4fc','e0f4fc'],[0,250,500,700,H]); c=clouds(c,8,[(200,470,120),(760,560,90),(1200,430,150),(1720,540,110),(980,640,60),(1980,640,64)]); c=ridge(c,lambda x:648+wv(x,(2,30,2),(3,22,4),(8,6,0))+30*smooth(200,700,np.abs((x-1300+W/2)%W-W/2)),'98c4dc','a8d4e4',90,noise(4,30,W,H,3)*.05); s=Y>HZ-6; q=run(['4cb4e8','2490dc','1c78cc'],[HZ-6,820,H]); r=np.random.RandomState(1); g=np.zeros((H,W)); 
         for i in range(700): y=HZ-2+(r.rand()**1.7)*250; l=(4+(y-HZ)*.32)*(1+r.rand()); x=r.rand()*W; th=1+(y-HZ)*.016; yy=slice(int(y),int(y+th)+1); xx=np.arange(int(x-l),int(x+l))%W; g[yy,xx]=np.maximum(g[yy,xx],.75)
@@ -78,11 +81,23 @@ def make(t):
         def peak(x,seed,n,lo,hi): r=np.random.RandomState(seed); y=np.full(np.shape(x),760.); 
         r=np.random.RandomState(4)
         for lay,(b,h1,h2,sh,li) in enumerate(((700,130,300,'8ca8dc','c4d8f8'),(740,90,210,'7898d0','b4ccf4'))):
-            for i in range(9): px,h,w=(i+.5+r.randn()*.25)*W/9,h1+(h2-h1)*r.rand(),1.25+.4*r.rand(); dx=(X-px+W/2)%W-W/2; rg=noise(20+i+lay*9,60,W,H,4)*20; e=b-h+np.abs(dx+rg*.6)/w+rg*.35; m=sm(Y>e,1.); snowl=(Y-(b-h))<h*.46+28*np.sin(dx*.09)*np.sin(dx*.041+i)+rg; left=(dx+rg*1.3)<(Y-(b-h))*.12; q=np.where(left[...,None],C(li,.1),C(sh,.1)); q=np.where((snowl)[...,None],np.where(left[...,None],[255,255,255],[208,222,250]),q); c=mix(c,q,m)
+            for i in range(9): px,h,w=(i+.5+r.randn()*.25)*W/9,h1+(h2-h1)*r.rand(),1.25+.4*r.rand(); dx=(X-px+W/2)%W-W/2; rg=noise(20+i+lay*9,60,W,H,4)*20; e=b-h+np.abs(dx+rg*.6)/w+rg*.35; m=sm(Y>e,1.); rib=noise(60+i+lay*9,14,W,H,4); snowl=smooth(2.5,-2.5,(Y-(b-h))-(h*.46+28*np.sin(dx*.09)*np.sin(dx*.041+i)+rg+rib*26)); left=smooth(4,-4,(dx+rg*1.3+rib*16)-(Y-(b-h))*.12); k_=np.clip(rib*.9+.35*np.sin((dx*.8+Y*1.1)*.045+rg*.14),-1,1)[...,None]; rock=mix(np.broadcast_to(C(sh,.1),(H,W,3)),C(li,.1),left)*(1+.13*k_); ice_=mix(np.broadcast_to(np.array([188,206,244.]),(H,W,3)),np.array([253,254,255.]),left)*(1+.05*np.clip(k_,-1,.4)); q=np.clip(mix(rock,ice_,snowl),0,255); c=mix(c,q,m)
             c=mix(c,C('e8f0fc',0),smooth(b-90,b+30,Y)*.55)
         f=lambda x:722+wv(x,(2,16,1),(5,9,3)); c=wood(c,f,150,5,26,'5ca49c','2c6c70',True,True); c=ridge(c,lambda x:f(x)+16,'f4f8ff','dce8fc',120); g=lambda x:776+wv(x,(3,11,2),(6,6,4)); c=wood(c,g,70,6,38,'48988c','1c5c5c',True,True); return ridge(c,lambda x:g(x)+24,'ffffff','e4eefc',160)
+def night(c,t):
+    """the same land by night: deep blue, paler towards the horizon; in the town the windows are lit"""
+    if t==2: c=run(['0c1038','202058','443878','6c5494','6c5494'],[0,260,520,720,H]); c=clouds(c,5,[(260,470,100),(820,360,130),(1250,500,84),(1860,440,110),(560,600,60)],(104,92,160),(52,46,104),.7); c=city(c,2,760,90,260,'4c4484','ffd070','5c4c88'); c=city(c,6,820,60,240,'302c60','ffc048','4c4078'); return mix(c,C('3c2c5c',0),smooth(HZ-150,HZ-6,Y))
+    l=(c@np.array([.3,.55,.15]))[...,None]/255; q=run(['0a1238','182a64','35508c','4c6ca4','4c6ca4'],[0,300,560,720,H]); k=smooth(HZ-130,HZ+10,Y)[...,None]; sky=q*.86+(np.clip(l-.72,0,1)*np.array([110,124,170.])); land=(c*.35+l*255*.35)*np.array([.34,.44,.86]); m=np.clip(np.abs(c-G(run([ '888888','888888'],[0,H]),0)).sum(-1,keepdims=True)*0+k,0,1); return sky*(1-m)+(land*.85+q*.15)*m
+def bodies():
+    """the sun, the setting sun, and the moon"""
+    N=256; y,x=(np.mgrid[0:N,0:N]+.5)/N*2-1; r=np.hypot(x,y); a=np.arctan2(y,x); out=[]
+    for n,core,rim,halo in(('sun','fffdf0','ffe884','fff2b0'),('sunl','fff4d0','ffb44c','ff9c64')):
+        d=smooth(.372,.360,r); ray=.10*np.cos(a*12)*smooth(.36,.60,r); g=np.clip(np.exp(-np.clip(r-.36,0,9)/.17)*.62+ray*.5*np.exp(-np.clip(r-.36,0,9)/.2),0,1)*smooth(1.,.80,r); col=mix(np.ones((N,N,3))*C(halo,0),mix(np.ones((N,N,3))*C(core,0),C(rim,0),smooth(.12,.37,r)),d); out.append((n,np.concatenate([col,(np.maximum(d,g)*255)[...,None]],-1)))
+    h=noise(61,5,N,N,4); z=np.sqrt(np.clip(.36**2-r*r,0,1))/.36; c=mix(np.ones((N,N,3))*C('fffbe8',0),C('c4c8dc',0),smooth(.05,.5,h)*.7)
+    for p,q,s in((-.12,-.10,.075),(.10,.06,.055),(-.04,.17,.045),(.16,-.15,.035),(-.20,.08,.03),(.03,-.22,.028)): e=np.hypot(x-p,y-q); c=mix(c,C('b4b8d0',0),smooth(s,s*.8,e)*.75); c=mix(c,C('ffffff',0),smooth(s*.25,0,np.abs(e-s))*(x+y<p+q)*.5)
+    c=c*(.62+.38*smooth(0,.45,z))[...,None]; d=smooth(.366,.354,r); g=np.exp(-np.clip(r-.35,0,9)/.15)*.42*smooth(1.,.8,r); out.append(('moon',np.concatenate([mix(np.ones((N,N,3))*C('b8c8ff',0),c,d),(np.maximum(d,g)*255)[...,None]],-1))); return out
 def half(c): return c.reshape(H//2,2,W//2,2,3).mean((1,3))
 if __name__=='__main__':
     import sys; from multiprocessing import Pool
-    with Pool(4) as p: R=p.map(make,[1,2,3,5])
+    with Pool(4) as p: R=p.map(make,[1,2,3,5]); R=[q for t,c in zip((1,2,3,5),R) for q in(c,night(c,t))]
     Image.fromarray(np.uint8(np.clip(np.concatenate([half(r) for r in R]),0,255))).save(sys.argv[1])

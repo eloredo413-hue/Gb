@@ -7,7 +7,7 @@ from PIL import Image
 from multiprocessing import Pool
 T0=time.time(); H=os.path.dirname(os.path.abspath(__file__)); O=H+'/../3d'; R=O+'/romfs/'; CK=assets.CK
 TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22,gate=23)
-ITEMS='fish gold milk tuna bell basket crate boxq used spring cheese spikes sign3 doorout doorin carton3 cartonc'.split(); CAST='cat king mouse crow robo spider dog crab puffer frog bat'.split()
+ITEMS='fish gold milk tuna bell basket crate boxq used spring cheese spikes sign3 doorout doorin carton3 cartonc torch3'.split(); CAST='cat king mouse crow robo spider dog crab puffer frog bat'.split()
 WORLD=[list(w) for w in S3.WORLD]; WORLD[5][4]='rocks'; WORLD[3][5]='bollard'; WORLD[0]+=['bigsofa','bigtable','bigchair','biglamp','fridge','counter','stove','stool','foodbag','bowl']; WORLD[2]+=['bigclock']; WORLD[3]+=['palm']*4; WORLD[4]+=['cask']; EXTRA=['tuft','palm']; SC=sorted({n for w in WORLD for n in w}|set(EXTRA)); NOSHADOW=('fence','tuft')
 def fn(n): return next(getattr(m,n) for m in(scene3,cast3 if n in CAST else scene3,S3,props) if hasattr(m,n)) if n not in('pillar','pipes') else getattr(S3,n+'_3d') if not hasattr(scene3,n) else getattr(scene3,n)
 def stamp(*f): h=hashlib.sha1(); [h.update(open(p,'rb').read()) for p in f]; return h.hexdigest()
@@ -63,8 +63,9 @@ def course(i):
     size=lambda m:SIZE.get(m,(64,64)); G=[(m,Q,n) for m,Q,n in w.F if w.mats[m]!='mist']; gt=[];gm=[];gu=[]
     for m,Q,n in G:
         for a,b,c in world3.tri(Q): gt.append(Q[[a,b,c],:3]); gm.append(m); gu.append(Q[[a,b,c],3:5])
-    gt=np.array(gt); gm=np.array(gm); gu=np.array(gu); occ=[gt]
+    gt=np.array(gt); gm=np.array(gm); gu=np.array(gu); far_=lambda q,ax,lo,hi:((q[...,ax]<lo).all(1)|(q[...,ax]>hi).all(1)); occ=[gt[~((gt[:,:,2].max(1)<-44)&(far_(gt,0,-29.9,29.9)|far_(gt,1,-1e9,49.9)|far_(gt,2,-111.9,-52.1)))] if getattr(w,'sink',None) else gt]      # the walls of the shaft with the slide let the light in
     for m,x,y,z,yaw,s,big in w.props:
+        if m>=100: T.append(np.zeros((0,3,3))); C.append(np.zeros((0,3))); continue      # smoke and fire
         n=WORLD[w.theme][m]; P,c=SHAPE[n]
         q=place(P,x,y,z,yaw,s); T.append(q); C.append(c)
         if n not in NOSHADOW: occ.append(q)
@@ -87,7 +88,7 @@ def course(i):
     for (m,x,y,z,yaw,s,big) in w.props: j=int(np.clip(z-z0,0,nz-1))*nx+int(np.clip(x-x0,0,nx-1)); c=[a for a in gr[j] if a[1]>0]; pv.append(int(min(c,key=lambda a:abs(a[0]-y*128))[1]) if c else 256)
     # props stand in their own shade: ask a ring round them instead
     q=[];
-    for (m,x,y,z,yaw,s,big) in w.props: P_,_=SHAPE[WORLD[w.theme][m]]; r_=max(.6,np.abs(P_[...,[0,2]]).max()*s)+.4; hh=P_[...,1].max()*s*.6; q+=[(x+np.sin(a)*r_,y+hh,z+np.cos(a)*r_) for a in np.arange(8)*np.pi/4]
+    for (m,x,y,z,yaw,s,big) in w.props: P_,_=SHAPE[WORLD[w.theme][m]] if m<100 else (np.ones((1,3,3))*.3,0); r_=max(.6,np.abs(P_[...,[0,2]]).max()*s)+.4; hh=P_[...,1].max()*s*.6; q+=[(x+np.sin(a)*r_,y+hh,z+np.cos(a)*r_) for a in np.arange(8)*np.pi/4]
     if q: b=w.shine(np.array(q),np.tile([[0,1.,0]],(len(q),1)),np.ones(len(q)),occ,16,lamps).mean(1).reshape(-1,8); pv=[int(256*np.clip(np.sort(v)[4:].mean()/ref,.45,1.2)) for v in b]
     # rules with the light of each prop packed beside its size
     off=np.frombuffer(r[56-16+8:56-16+8+40],'<u4') if 0 else None; w.props=[(m,x,y,z,yaw,s,int(big)|v<<8) for (m,x,y,z,yaw,s,big),v in zip(w.props,pv)]; r=world3.rules(w,TY)
@@ -116,6 +117,7 @@ def water(w,gt,x0,z0,nx,nz):
     def shot(o,dy): I=np.zeros(len(o),np.int32); bc=np.zeros((len(o),2),np.float32); d=np.tile(np.float32([[1e-5,dy,1e-5]]),(len(o),1)); o=np.ascontiguousarray(o,np.float32); L.cast(t,o.ctypes.data,d.ctypes.data,len(o),I.ctypes.data,bc.ctypes.data); wt=np.stack([1-bc.sum(1),bc[:,0],bc[:,1]],1); y=(gt[np.maximum(I,0),:,1]*wt).sum(1); n=np.cross(gt[:,1]-gt[:,0],gt[:,2]-gt[:,0])[np.maximum(I,0),1]; return np.where(I>=0,abs(y-w.water),99.),n,I>=0
     dn,_,hd_=shot(o,-1); up,nu,hu=shot(o,1); dep=np.where(hu&(nu>0),-up,np.where(hd_,dn,8. if far else 30)).reshape(GX.shape); L.untree(t)      # a floor right above: land
     deep,shal=((np.array([24,112,196.]),np.array([84,206,222.])) if w.theme!=4 else (np.array([28,104,92.]),np.array([90,170,140.]))); k=np.clip(dep/3.2,0,1)[...,None]; c=(shal*(1-k)+deep*k)/255*(1. if w.theme!=4 else .8); fo=np.clip(1-np.clip(dep,0,9)/.42,0,1)*(dep>-.6); c=c*(1-fo[...,None]*.75)+fo[...,None]*.75; a=np.clip(.50+.36*k[...,0]+.25*fo,0,.92); V=[];pc=[];ls=[];ix=[]
+    if any(q[0]=='king' for q in w.obj): c=1-.30*fo[...,None]*np.ones(3); a=np.ones_like(a)      # goo: thick, darker where it touches the wall
     def vert(x,z,c,a): V.append((x,0,z,x/4,-z/4,x/5.7+.3,z/5.7+.1,int(c[0]*255)|int(c[1]*255)<<8|int(c[2]*255)<<16|int(a*255)<<24)); return len(V)-1
     ok=~((dep[:-1,:-1]<0)&(dep[:-1,1:]<0)&(dep[1:,1:]<0)&(dep[1:,:-1]<0)); id_={}
     def at(j,i):
@@ -143,7 +145,7 @@ def screens(i):
     if i==1: hud.icons(R+'icons.tx')
     if i==2: assets.tex(R+'fx.tx',panel3.sparks(),64,64,'rgba4',mip=False)
     if i==3: l=panel3.logo(('SHAGGY','CAT 3DS')); assets.tex(R+'logo.tx',l.reshape(256,2,512,2,4).mean((1,3)),256,128,'rgba8',mip=False)
-    if i==4: panel3.save(R+'title.tx',panel3.title())
+    if i==4: panel3.save(R+'title.tx',panel3.title()); panel3.save(R+'plain.tx',panel3.paper('58a8f8','2060d0'))
     print('screen',i,round(time.time()-T0),'s',flush=True)
 def matjob(a): m,c=a; h,w=c.shape[:2]; return assets.tex(f'{R}m_{m}.tx',c,w//4,h//4,most=5)
 if __name__=='__main__':
@@ -154,21 +156,21 @@ if __name__=='__main__':
     names=ITEMS+CAST+SC
     with Pool(4) as p: ML=p.map(model,sorted(names,key=lambda n:n not in('cat','king','tree')),1)
     SHAPE={m[0]:m[5] for m in ML if m[0] in SC}; print('models',round(time.time()-t0),'s; faces:',' '.join(f'{m[0]}:'+'/'.join(map(str,m[1])) for m in ML))
-    with Pool(4) as p: A=p.map(course,only or [2,1,3,4,5,6,7,0,8],1); used=sorted({m for a in A for m in a[7]}|{'water','wood'})
+    with Pool(4) as p: A=p.map(course,only or [2,1,3,4,5,6,7,0,8],1); used=sorted({m for a in A for m in a[7]}|{'water','wood','goo'})
     for a in sorted(A): print(*a[:6],round(a[10]),'s')
     with Pool(4) as p:
         q=p.map_async(matjob,[(m,MT[m]) for m in used],1); sk=p.map_async(sky3.make,[1,2,3,5],1) if not os.path.exists(R+'sky1.tx') or os.path.getmtime(R+'sky1.tx')<os.path.getmtime(H+'/sky3.py') else None; q.get()
-        if sk: [assets.tex(f'{R}sky{t}.tx',sky3.half(c),1024,512) and os.utime(f'{R}sky{t}.tx') for t,c in zip((1,2,3,5),sk.get())]
+        if sk: [assets.tex(f'{R}sky{t}.tx',sky3.half(c),1024,512) and assets.tex(f'{R}sky{t}n.tx',sky3.half(sky3.night(c,t)),1024,512) and os.utime(f'{R}sky{t}.tx') for t,c in zip((1,2,3,5),sk.get())]; [assets.tex(f'{R}{n}.tx',c,64,64,'rgba8',mip=False) for n,c in sky3.bodies()]
     k=stamp(H+'/hud.py',H+'/panel3.py',*TOOLS); kf=CK+'/screens3d'
     if not os.path.exists(kf) or open(kf).read()!=k or not os.path.exists(R+'logo.tx'):
         with Pool(4) as p: p.map(screens,range(5),1)
         open(kf,'w').write(k)
-    ph=Image.open(next(p for p in(hd.DS+'/cat.jpg',H+'/../../shaggycat/tools/cat.jpg',H+'/../../shaggycat-color/tools/cat.jpg') if os.path.exists(p))).convert('RGB'); w,h=ph.size; q=min(w/320,h/240); ph=ph.crop((int(w/2-160*q),int(h/2-120*q),int(w/2+160*q),int(h/2+120*q))).resize((320,240),Image.LANCZOS); panel3.save(R+'photo.tx',np.asarray(ph,float))
+    ph=Image.open(next(p for p in(H+'/../../shaggycat-advance/tools/cat.jpg',hd.DS+'/cat.jpg') if os.path.exists(p))).convert('RGB'); w,h=ph.size; q=min(w/320,h/240); ph=ph.crop((int(w/2-160*q),int(h/2-120*q),int(w/2+160*q),int(h/2+120*q))).resize((320,240),Image.LANCZOS); panel3.save(R+'photo.tx',np.asarray(ph,float))
     if not only:
-        t=['// made by tools/build_3d.py']; t.append('static const char *const MATS[]={'+','.join(f'"m_{m}.tx"' for m in used)+f'}};\n#define NMATS {len(used)}\n#define MIST {used.index("mist") if "mist" in used else 255}\n#define WATER {used.index("water")}\n#define WOOD {used.index("wood")}'); N=ITEMS+CAST[1:]+SC
+        t=['// made by tools/build_3d.py']; t.append('static const char *const MATS[]={'+','.join(f'"m_{m}.tx"' for m in used)+f'}};\n#define NMATS {len(used)}\n#define MIST {used.index("mist") if "mist" in used else 255}\n#define GOO {used.index("goo")}\n#define WATER {used.index("water")}\n#define WOOD {used.index("wood")}'); N=ITEMS+CAST[1:]+SC
         t.append('enum { '+', '.join('X_'+n for n in N)+' }; static const char *const MDL[]={'+','.join(f'"{n}"' for n in N)+'};'); t.append('static const short SCN[6][20]={'+','.join('{'+','.join('X_'+n for n in w+[w[-1]]*(20-len(w)))+'}' for w in WORLD)+'};')
         o='static const struct { int ox, oz, k; unsigned char nmat, ngold, npage; const unsigned char mat[24]; const char *name, *gold[8]; } COURSE[9]={'
         for a in sorted(A): o+='{%d,%d,%d,%d,%d,%d,{%s},"%s",{%s}},\n'%(*a[8],len(a[7]),len(a[6]),a[4],','.join(str(used.index(m)) for m in a[7]),a[1],','.join(f'"{g}"' for g in a[6]))
-        t.append(o+'};'); t.append('static const int NEED[8]={'+','.join(map(str,courses.NEED))+'};'); t.append('static const char *const SIGNS[]={'+','.join('"'+s.replace('|','\\n')+'"' for s in courses.SIGNS)+'};'); t.append(lows('cat')); assets.write(O+'/gen/data.h','\n'.join(t).encode()+b'\n')
+        t.append(o+'};'); t.append('static const unsigned char COURSET[9]={'+','.join(str(a[9]) for a in sorted(A))+'};'); t.append('static const int NEED[8]={'+','.join(map(str,courses.NEED))+'};'); t.append('static const char *const SIGNS[]={'+','.join('"'+s.replace('|','\\n')+'"' for s in courses.SIGNS)+'};'); t.append(lows('cat')); assets.write(O+'/gen/data.h','\n'.join(t).encode()+b'\n')
         assets.write(O+'/gen/sin.c',('#include <stdint.h>\nextern const int16_t SIN[1024]; const int16_t SIN[1024]={'+','.join(str(round(4096*math.sin(i*2*math.pi/1024))) for i in range(1024))+'};\n').encode())
     print(round(time.time()-t0),'s,',sum(os.path.getsize(R+f) for f in os.listdir(R))>>20,'MB')

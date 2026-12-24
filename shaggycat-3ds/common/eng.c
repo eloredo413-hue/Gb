@@ -32,8 +32,9 @@ void m_scale(Mtx *o, int sx, int sy, int sz) { for (int i = 0; i < 3; i++) { o->
 void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mulq(v.x, m[0]) + mulq(v.y, m[3]) + mulq(v.z, m[6]); o->y = m[10] + mulq(v.x, m[1]) + mulq(v.y, m[4]) + mulq(v.z, m[7]); o->z = m[11] + mulq(v.x, m[2]) + mulq(v.y, m[5]) + mulq(v.z, m[8]); }
 // ------------------------------------------------------------------ files and textures
 // a squeezed file (tools/pack3.py), read a piece at a time
-static int unsqueeze(FILE *f, u8 *to, int z) { static u8 in[0x10000]; z_stream s = { 0 }; if (inflateInit(&s) != Z_OK) return 0; s.next_out = to; s.avail_out = z; int r = Z_OK; while (r == Z_OK) { if (!s.avail_in) { s.avail_in = fread(in, 1, sizeof in, f); s.next_in = in; if (!s.avail_in) break; } r = inflate(&s, Z_NO_FLUSH); } z = s.total_out; inflateEnd(&s); return z; }
-void *e_file(const char *n, int *size, int lin) { char p[64]; snprintf(p, sizeof p, "romfs:/%s", n); FILE *f = fopen(p, "rb"); if (!f) return 0; fseek(f, 0, SEEK_END); int z = ftell(f), q = 0; fseek(f, 0, SEEK_SET); setvbuf(f, 0, _IONBF, 0); u32 hd[2] = { 0 }; if (fread(hd, 1, 8, f) == 8 && hd[0] == 0x31305153) q = z - 8, z = hd[1]; else fseek(f, 0, SEEK_SET); void *b = lin ? linearMemAlign(z + 16, 0x80) : malloc(z + 16); if (b) { if (q) z = unsqueeze(f, b, z); else z = fread(b, 1, z, f); if (lin) GSPGPU_FlushDataCache(b, z); if (size) *size = z; } fclose(f); return b; }
+void (*e_busy)(void); int e_new; static int inbusy; static void breathe(void) { if (e_busy && !inbusy) { inbusy = 1; e_busy(); inbusy = 0; } }
+static int unsqueeze(FILE *f, u8 *to, int z) { static u8 in[0x8000]; z_stream s = { 0 }; if (inflateInit(&s) != Z_OK) return 0; s.next_out = to; s.avail_out = z; int r = Z_OK; while (r == Z_OK) { if (!s.avail_in) { s.avail_in = fread(in, 1, sizeof in, f); s.next_in = in; if (!s.avail_in) break; breathe(); } r = inflate(&s, Z_NO_FLUSH); } z = s.total_out; inflateEnd(&s); return z; }
+void *e_file(const char *n, int *size, int lin) { char p[64]; snprintf(p, sizeof p, "romfs:/%s", n); FILE *f = fopen(p, "rb"); if (!f) return 0; fseek(f, 0, SEEK_END); int z = ftell(f), q = 0; fseek(f, 0, SEEK_SET); setvbuf(f, 0, _IONBF, 0); u32 hd[2] = { 0 }; if (fread(hd, 1, 8, f) == 8 && hd[0] == 0x31305153) q = z - 8, z = hd[1]; else fseek(f, 0, SEEK_SET); void *b = lin ? linearMemAlign(z + 16, 0x80) : malloc(z + 16); if (b) { if (q) z = unsqueeze(f, b, z); else { int k = 0, w; while (k < z && (w = fread((u8 *)b + k, 1, MIN(z - k, 0x20000), f)) > 0) k += w, breathe(); z = k; } if (lin) GSPGPU_FlushDataCache(b, z); if (size) *size = z; } fclose(f); return b; }
 typedef struct { C3D_Tex t; float w, h; int alpha; } Tx; static Tx tex[256]; static void gpu_idle(void); static int ntex, bound = -1, marks[8], nmark;
 // file: width and height in DS dots, real width and height, format, levels, sees through; 16 bytes
 #ifdef HOOK
@@ -61,6 +62,7 @@ void e_bind(int t) { bound = t >= ntex ? -1 : t; }
 typedef struct { C3D_FVec tint, sun, sunc, fil, filc, sky, gnd; } Lamp;
 typedef struct { u8 type, pass, alpha, lamp, fog, nb; u16 fl; s16 tex, tex2; const void *v; const u16 *ix; int first, n; const C3D_FVec *b; float o[3], s[3], u[4]; } Cmd;      // type 0: flat shapes, 1: ground, 2: model
 static Cmd cmd[NCMD]; static Wv *dv[2]; static int ndv; static C3D_FVec *bf; static int nbf; static Lamp lamps[200]; static int nlamp; static C3D_FogLut lut[8]; static u32 fogc[8]; static int nfog, fogon;
+static float tint_[3] = { 1, 1, 1 }; void e_tint(u32 c) { for (int i = 0; i < 3; i++) tint_[i] = (c >> (16 - 8 * i) & 255) / 255.f; }
 static struct { int al, fl; } pol; static V3 eye; static float tanx_, tany_, znear, zfar, camR[9], shx, shy; static u32 clearc = 0xff000000;
 static struct { float d[2][3], c[2][3], dif[3], amb[3], rim, shade; } L_; static int lampnew = 1;
 static C3D_FVec fv(float x, float y, float z, float w) { return FVec4_New(x, y, z, w); }
@@ -136,7 +138,7 @@ static void toview(V3 p, V3 *o) { const int *r = camrot.m; p.x -= eye.x; p.y -= 
 int e_zcut = -0x40000000;      // nothing beyond this line is drawn: a hall that lies behind a hill
 int e_seen(V3 p, int r) { if (p.z < e_zcut) return 0; V3 q; toview(p, &q); int z = -q.z; if (z < -r || z > cam.far + r) return 0; int tw = mulq(cam.tanv, e_wide), hx = mulq(z, tw) + r + (r >> 1), hy = mulq(z, cam.tanv) + r + (r >> 1); q.x -= mulq(z, mulq(cam.shiftx, tw)); q.y -= mulq(z, mulq(cam.shifty, cam.tanv)); if (ABS(q.x) > hx || ABS(q.y) > hy) return 0; return MAX(z, 1); }
 void e_quad(V3 p, int w, int h, int u0, int v0, int u1, int v1, int rot, u32 col, int al, int id) {
-    (void)id; if (al < 1) return; pol.al = MIN(al, 31); pol.fl = (pol.fl & (F_ADD | F_NOZ)) | F_FLAT | F_TWO; float c = qf(cosq(rot)), s = qf(sinq(rot)), W = qf(w) / 2, H = qf(h) / 2, *r = camR; float X[3] = { qf(p.x - eye.x), qf(p.y - eye.y), qf(p.z - eye.z) }, a[3], b[3]; if (-(X[0] * r[2] + X[1] * r[5] + X[2] * r[8]) < znear) return;
+    (void)id; if (al < 1) return; pol.al = MIN(al, 31); pol.fl = (pol.fl & (F_ADD | F_NOZ | F_BACK)) | F_FLAT | F_TWO; float c = qf(cosq(rot)), s = qf(sinq(rot)), W = qf(w) / 2, H = qf(h) / 2, *r = camR; float X[3] = { qf(p.x - eye.x), qf(p.y - eye.y), qf(p.z - eye.z) }, a[3], b[3]; if (-(X[0] * r[2] + X[1] * r[5] + X[2] * r[8]) < znear) return;
     for (int i = 0; i < 3; i++) { float R = r[i * 3], U = r[i * 3 + 1]; a[i] = (R * c + U * s) * W; b[i] = (U * c - R * s) * H; } u32 k = (col >> 16 & 255) | (col & 0xff00) | (col & 255) << 16 | 0xff000000; float S = bound >= 0 ? tex[bound].w : 1, T = bound >= 0 ? tex[bound].h : 1, s0 = u0 / S, s1 = u1 / S, t0 = 1 - v0 / T, t1 = 1 - v1 / T; Wv *o = room(6); if (!o) return;
     #define Q(sx, sy, S_, T_) (Wv){ X[0] + sx a[0] + sy b[0], X[1] + sx a[1] + sy b[1], X[2] + sx a[2] + sy b[2], S_, T_, 0, 0, k }
     Wv q[4] = { Q(-, -, s0, t1), Q(+, -, s1, t1), Q(+, +, s1, t0), Q(-, +, s0, t0) }; o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; o[3] = q[0]; o[4] = q[2]; o[5] = q[3];
@@ -174,7 +176,7 @@ static u32 same_[64]; static int nsame, at_ix, at_n; static void again(const u16
     u32 *d = gpuCmdBuf + gpuCmdBufOffset; memcpy(d, same_, nsame * 4); d[at_ix] += osConvertVirtToPhys(ix); d[at_n] = n; gpuCmdBufOffset += nsame;
 }
 static void scene(float iod) {
-    C3D_Mtx P = proj_(iod), D = P; for (int i = 0; i < 4; i++) D.r[2].c[i] -= P.r[3].c[i] * .00035f; curp = -1; env_(-1); int fog = -1, lam = -1, pas = -1, cull = -1, blend = -1, depth = -1, decal = -1; const C3D_FVec *bon = 0; int run_ = 0; int t0 = -2, t1 = -2; const void *vb = 0; float al = -1, last[12]; int have = 0;
+    C3D_Mtx P = proj_(iod), D = P; for (int i = 0; i < 4; i++) D.r[2].c[i] -= P.r[3].c[i] * .00035f; curp = -1; env_(-1); int fog = -1, lam = -1, pas = -1, cull = -1, blend = -1, depth = -1, decal = -1; const C3D_FVec *bon = 0; int run_ = 0; int t0 = -2, t1 = -2; const void *vb = 0; float al = -1, last[14]; int have = 0, albr = -1;
     for (int pass = 0; pass < 4; pass++) for (int i = 0; i < ncmd; i++) {
         Cmd *c = cmd + i; if (c->pass != pass || c->n < 3) continue; int k = c->type == 2; if (curp != k) { use(k); decal = -1; lam = -1; bon = 0; vb = 0; al = -1; have = 0; }
         int dc = pass == 2; if (dc != decal) { decal = dc; C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, k ? uP : fP, dc ? &D : &P); }
@@ -185,9 +187,9 @@ static void scene(float iod) {
         if (pass != pas) { pas = pass; C3D_AlphaTest(pass > 0, GPU_GREATER, pass == 1 ? 110 : 3); }
         if (c->tex >= 0 && c->tex != t0) t0 = c->tex, C3D_TexBind(0, &tex[t0].t); if (c->tex2 >= 0 && c->tex2 != t1) t1 = c->tex2, C3D_TexBind(1, &tex[t1].t); env_(k ? 2 : c->tex < 0 ? 0 : c->tex2 >= 0 ? 3 : 1);
         float a = c->alpha / 255.f;
-        if (k) { if (c->lamp != lam) { lam = c->lamp; Lamp *l = lamps + lam; put4(uS, &l->sun, 1); put4(uSc, &l->sunc, 1); put4(uF, &l->fil, 1); put4(uFc, &l->filc, 1); put4(uSk, &l->sky, 1); put4(uG, &l->gnd, 1); } if (a != al) al = a, C3D_FVUnifSet(GPU_VERTEX_SHADER, uT, 1, 1, 1, a); if (c->b != bon) { bon = c->b; putbones(uB, bon, c->nb * 3); } if (c->v != vb) buf(vb = c->v, 28); C3D_DrawElements(GPU_TRIANGLES, c->n, C3D_UNSIGNED_SHORT, c->ix); continue; }
-        float now[12] = { a, c->u[0], c->u[1], c->u[2], c->u[3], c->o[0], c->o[1], c->o[2], c->s[0], c->s[1], c->s[2], 0 }; if (!c->type) { memset(now + 1, 0, 28); now[8] = now[9] = now[10] = 1; }
-        if (!have || memcmp(now, last, sizeof now)) { have = 1; memcpy(last, now, sizeof now); C3D_FVUnifSet(GPU_VERTEX_SHADER, fT, 1, 1, 1, a); C3D_FVUnifSet(GPU_VERTEX_SHADER, fU, now[1], now[2], now[3], now[4]); C3D_FVUnifSet(GPU_VERTEX_SHADER, fO, now[5], now[6], now[7], 0); C3D_FVUnifSet(GPU_VERTEX_SHADER, fS, now[8], now[9], now[10], 1); }
+        if (k) { if (c->lamp != lam) { lam = c->lamp; Lamp *l = lamps + lam; put4(uS, &l->sun, 1); put4(uSc, &l->sunc, 1); put4(uF, &l->fil, 1); put4(uFc, &l->filc, 1); put4(uSk, &l->sky, 1); put4(uG, &l->gnd, 1); } int br = c->fl & F_BRIGHT ? 1 : 0; if (a != al || br != albr) al = a, albr = br, C3D_FVUnifSet(GPU_VERTEX_SHADER, uT, br ? 1 : tint_[0], br ? 1 : tint_[1], br ? 1 : tint_[2], a); if (c->b != bon) { bon = c->b; putbones(uB, bon, c->nb * 3); } if (c->v != vb) buf(vb = c->v, 28); C3D_DrawElements(GPU_TRIANGLES, c->n, C3D_UNSIGNED_SHORT, c->ix); continue; }
+        int tn = c->type == 1 && pass && !(c->fl & F_BRIGHT); float now[14] = { a, c->u[0], c->u[1], c->u[2], c->u[3], c->o[0], c->o[1], c->o[2], c->s[0], c->s[1], c->s[2], tn }; if (!c->type) { memset(now + 1, 0, 28); now[8] = now[9] = now[10] = 1; }
+        if (!have || memcmp(now, last, sizeof now)) { have = 1; memcpy(last, now, sizeof now); C3D_FVUnifSet(GPU_VERTEX_SHADER, fT, tn ? tint_[0] : 1, tn ? tint_[1] : 1, tn ? tint_[2] : 1, a); C3D_FVUnifSet(GPU_VERTEX_SHADER, fU, now[1], now[2], now[3], now[4]); C3D_FVUnifSet(GPU_VERTEX_SHADER, fO, now[5], now[6], now[7], 0); C3D_FVUnifSet(GPU_VERTEX_SHADER, fS, now[8], now[9], now[10], 1); }
         const void *want = c->type ? c->v : dv[bak]; if (want != vb) buf(vb = want, sizeof(Wv)); if (c->type) { if (i && run_ == i && c->type == 1 && same(c, c - 1)) again(c->ix, c->n); else C3D_DrawElements(GPU_TRIANGLES, c->n, C3D_UNSIGNED_SHORT, c->ix); run_ = i + 1; } else C3D_DrawArrays(GPU_TRIANGLES, c->first, c->n);
     }
 }
@@ -207,7 +209,11 @@ static void pace(void) {
     if (slow > 20 && fine_ && !was3d) { fine_ = 0; slow = 0; e_detail = .8f; gpu_idle(); C3D_RenderTargetDelete(mono); mono = C3D_RenderTargetCreate(480, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); out2 = (out2 & ~GX_TRANSFER_SCALING(3)) | GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_X); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); }
 } static void gpu_idle(void) { C3D_FrameSync(); if (C3D_FrameBegin(0)) C3D_FrameEnd(0); C3D_FrameSync(); }
 static void submit(void) {
-    e_2d(-1); u_flush(); GSPGPU_FlushDataCache(dv[bak], ndv * sizeof(Wv)); GSPGPU_FlushDataCache(fvb[bak], nfv * sizeof(Wv)); float sl = osGet3DSliderState(); int st = sl > .02f; if (st != was3d) { gfxSet3D(st); was3d = st; if (st) { C3D_RenderTargetDetachOutput(mono); C3D_RenderTargetSetOutput(eyes[0], GFX_TOP, GFX_LEFT, out1); C3D_RenderTargetSetOutput(eyes[1], GFX_TOP, GFX_RIGHT, out1); } else { C3D_RenderTargetDetachOutput(eyes[0]); C3D_RenderTargetDetachOutput(eyes[1]); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); } }
+    e_2d(-1); u_flush(); GSPGPU_FlushDataCache(dv[bak], ndv * sizeof(Wv)); GSPGPU_FlushDataCache(fvb[bak], nfv * sizeof(Wv)); float sl = osGet3DSliderState(); int st = sl > .02f;
+#ifdef HOLES
+    clearc = 0xff00ff;      // for tests: whatever nothing was drawn on
+#endif
+    if (st != was3d) { gfxSet3D(st); was3d = st; if (st) { C3D_RenderTargetDetachOutput(mono); C3D_RenderTargetSetOutput(eyes[0], GFX_TOP, GFX_LEFT, out1); C3D_RenderTargetSetOutput(eyes[1], GFX_TOP, GFX_RIGHT, out1); } else { C3D_RenderTargetDetachOutput(eyes[0]); C3D_RenderTargetDetachOutput(eyes[1]); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); } }
     SAY("begin\n"); if (!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) return; u32 cc = clearc << 8 | 255;
     if (st) { float io = qf(e_focus) * .028f * sl; for (int e = 0; e < 2; e++) { C3D_RenderTargetClear(eyes[e], C3D_CLEAR_ALL, cc, 0); C3D_FrameDrawOn(eyes[e]); scene(e ? io : -io); over(0, 0); } }
     else { C3D_RenderTargetClear(mono, C3D_CLEAR_ALL, cc, 0); C3D_FrameDrawOn(mono); scene(0); over(0, 0); }
@@ -231,7 +237,7 @@ void e_init(void) {
     #define UL(v, q_, n) v = shaderInstanceGetUniformLocation(q_.p.vertexShader, n)
     UL(uP, skin, "projection"); UL(uT, skin, "tint"); UL(uS, skin, "sun"); UL(uSc, skin, "sunc"); UL(uF, skin, "fil"); UL(uFc, skin, "filc"); UL(uSk, skin, "sky"); UL(uG, skin, "gnd"); UL(uB, skin, "bones"); UL(fP, flat, "projection"); UL(fT, flat, "tint"); UL(fO, flat, "ofs"); UL(fS, flat, "scl"); UL(fU, flat, "uvo");
     u32 f = GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8);
-    fine_ = nw; mono = C3D_RenderTargetCreate(480, nw ? 800 : 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); for (int i = 0; i < 2; i++) eyes[i] = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); bot = C3D_RenderTargetCreate(240, 320, GPU_RB_RGBA8, -1);
+    e_new = fine_ = nw; mono = C3D_RenderTargetCreate(480, nw ? 800 : 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); for (int i = 0; i < 2; i++) eyes[i] = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); bot = C3D_RenderTargetCreate(240, 320, GPU_RB_RGBA8, -1);
     out1 = f; out2 = f | GX_TRANSFER_SCALING(nw ? GX_TRANSFER_SCALE_XY : GX_TRANSFER_SCALE_X); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); C3D_RenderTargetSetOutput(bot, GFX_BOTTOM, GFX_LEFT, f);
     for (int i = 0; i < 2; i++) dv[i] = linearAlloc(NDV * sizeof(Wv)), fvb[i] = linearAlloc(NFV * sizeof(Wv)); bf = malloc(NBF / 4 * 2 * 16); e_light(0, 1700, -3000, -2300, 0xffffff); e_soft(0xffffff, 0x303848); SAY("init\n");
 }

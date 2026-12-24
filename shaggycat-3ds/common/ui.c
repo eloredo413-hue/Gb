@@ -1,9 +1,10 @@
 #include "ui.h"
-#include "ui_gen.h"      // GLY: where every letter is: x, y, w in dots of a 512 x 256 sheet; letters are 24 high in rows of 31
+#include "ui_gen.h"      // GLY: where every letter is: x, y, w in dots of a 512 x 512 sheet; letters are 24 high in rows of 44
 #include <stdio.h>
+#include <math.h>
 #include <sys/stat.h>
 typedef struct { s16 x, y, w, h; u8 kind, size; u32 col; char s[60]; } Op; enum { O_PANEL, O_RECT, O_CARD, O_TEXT, O_INK, O_ICON };
-static Op op[2][90]; static int nop[2], cur, tfont, ticon, tpanel, fadev, side; int ui_wait; typedef struct { s16 x, y, n; u8 lo, pal, kind, tex, side; s16 w, h; char s[40]; } Hud; static Hud hud[90]; static int nhud;
+static Op op[2][90]; static int nop[2], cur, tfont, ticon, tpanel, fadev, side; int ui_wait; typedef struct { s16 x, y, n; u8 lo, pal, kind, tex, side; s16 w, h; u32 col; char s[40]; } Hud; static Hud hud[90]; static int nhud;
 static u8 gi[128];
 void ui_init(void) { tfont = e_tex("font.tx", 0); ticon = e_tex("icons.tx", 0); tpanel = e_texnew(8, 8); for (int i = 0; FONTSTR[i]; i++) gi[(int)FONTSTR[i]] = i + 1; }
 static u32 rgba(u32 c, int a) { return (c >> 16 & 255) | (c & 0xff00) | (c & 255) << 16 | (u32)a << 24; }
@@ -24,10 +25,10 @@ void ui_ink(int x, int y, const char *s, u32 c) { ui_text(x, y, s, 1, c ? c : 1)
 void ui_center(int x, int y, const char *s, int z, u32 c) { ui_text(x - ui_width(s, z) / 2, y, s, z, c); }
 void ui_num(int x, int y, int n, int d, int z, u32 c) { char b[16]; snprintf(b, sizeof b, "%0*d", d, n); ui_text(x, y, b, z, c); }
 static float letters(float x, float y, const char *s, float z, u32 c, int line) {      // line: with the dark line round them
-    for (int k; (k = *s & 127); s++) { if (!gi[k]) { x += 3.6f * z; continue; } const typeof(GLY[0]) *g = GLY + gi[k] - 1; float q = 8.f / 24 * z, gx = g->x - 5, gy = g->y - 3.5f + (line ? 128 : 0), gw = g->w + 10, gh = 30.5f; e_flat(x - 5 * q, y - 3.5f * q, gw * q, gh * q, gx / 512, 1 - gy / 256, (gx + gw) / 512, 1 - (gy + gh) / 256, tfont, c); x += (g->w * 8.f / 24 + .9f) * z; } return x;
+    for (int k; (k = *s & 127); s++) { if (!gi[k]) { x += 3.6f * z; continue; } const typeof(GLY[0]) *g = GLY + gi[k] - 1; float q = 8.f / 24 * z, gx = g->x - 5, gy = g->y - 5 + (line ? 256 : 0), gw = g->w + 10, gh = 34; e_flat(x - 5 * q, y - 5 * q, gw * q, gh * q, gx / 512, 1 - gy / 512, (gx + gw) / 512, 1 - (gy + gh) / 512, tfont, c); x += (g->w * 8.f / 24 + .9f) * z; } return x;
 }
 static void round_(float x, float y, float w, float h, float r, u32 a, u32 b) {      // a rectangle with round corners, from colour a above to b below. the corners are a disc on the sheet of letters
-    r = MIN(r, MIN(w, h) / 2); float u = DISC_X / 512.f, v = 1 - DISC_Y / 256.f, k = DISC_R / 512.f, l = DISC_R / 256.f; u32 m0 = a, m1 = b; e_flat(x, y, r, r, u - k, v + l, u, v, tfont, a); e_flat(x + w - r, y, r, r, u, v + l, u + k, v, tfont, a); e_flat(x, y + h - r, r, r, u - k, v, u, v - l, tfont, b); e_flat(x + w - r, y + h - r, r, r, u, v, u + k, v - l, tfont, b);
+    r = MIN(r, MIN(w, h) / 2); float u = DISC_X / 512.f, v = 1 - DISC_Y / 512.f, k = DISC_R / 512.f, l = DISC_R / 512.f; u32 m0 = a, m1 = b; e_flat(x, y, r, r, u - k, v + l, u, v, tfont, a); e_flat(x + w - r, y, r, r, u, v + l, u + k, v, tfont, a); e_flat(x, y + h - r, r, r, u - k, v, u, v - l, tfont, b); e_flat(x + w - r, y + h - r, r, r, u, v, u + k, v - l, tfont, b);
     e_flat(x + r, y, w - 2 * r, r, u, v, u, v, tfont, a); e_flat(x + r, y + h - r, w - 2 * r, r, u, v, u, v, tfont, b); e_flat2(x, y + r, w, h - 2 * r, u, v, u, v, tfont, m0, m1);
 }
 static void icon(int n, float x, float y, float z, u32 c) { float u = (n % 4) / 4.f, v = 1 - (n / 4) / 4.f; e_flat(x, y, z, z, u + .004f, v - .004f, u + .246f, v - .246f, ticon, c); }
@@ -46,10 +47,12 @@ static Hud *hput(int x, int y) { if (nhud >= 90) return 0; Hud *h = hud + nhud++
 void hud_icon(int n, int x, int y) { Hud *h = hput(x, y); if (h) h->kind = 0, h->n = n; } void sub_icon(int n, int x, int y) { Hud *h = hput(x, y); if (h) h->kind = 0, h->n = n, h->lo = 1; }
 void hud_text(int x, int y, const char *s, int p) { Hud *h = hput(x, y); if (h) h->kind = 1, h->pal = p, snprintf(h->s, sizeof h->s, "%s", s); }
 void hud_pic(int t, int x, int y, int w, int h_) { Hud *h = hput(x, y); if (h) h->kind = 2, h->tex = t, h->w = w, h->h = h_; }
+void hud_word(int x, int y, const char *s, int z, u32 c, int t) { Hud *h = hput(x, y); if (h) h->kind = 3, h->side = 1, h->w = z, h->h = t, h->col = c, snprintf(h->s, sizeof h->s, "%s", s); }
+static void word_(const Hud *h) { float z = h->w / 16.f, x = h->x + 32 - width(h->s, z) / 2; char b[2] = { 0 }; int i = 0; for (const char *s = h->s; *s; s++, i++) { b[0] = *s & 127; float p = h->h < 0 ? 0 : sinf((h->h - i * 5) * .11f), y = h->y - (p > .3f ? (p - .3f) * 9 * z / 2 : 0); x = letters(x, y, b, z, rgba(h->col, 255), 1); } }
 void fade(int v) { fadev = v; }
 void u_flush(void) {
     static const u32 P[4] = { 0xffffff, 0xffd848, 0xff7070, 0x98f078 }; e_2d(1); for (int i = 0; i < nop[cur]; i++) drawop(&op[cur][i]); for (int i = 0; i < nhud; i++) if (hud[i].lo) icon(hud[i].n, hud[i].x - 1, hud[i].y - 1, 18, 0xffffffff);
-    e_2d(0); for (int i = 0; i < nhud; i++) { Hud *h = hud + i; if (h->lo) continue; float x = h->x + h->side * 32; if (h->kind == 1) letters(x, h->y, h->s, 1, rgba(P[h->pal], 255), 1); else if (h->kind == 2) e_flat(x, h->y, h->w, h->h, 0, 1, 1, 0, h->tex, 0xffffffff); else icon(h->n, x - 1, h->y - 1, 18, 0xffffffff); }
+    e_2d(0); for (int i = 0; i < nhud; i++) { Hud *h = hud + i; if (h->lo) continue; float x = h->x + h->side * 32; if (h->kind == 3) word_(h); else if (h->kind == 1) letters(x, h->y, h->s, 1, rgba(P[h->pal], 255), 1); else if (h->kind == 2) e_flat(x, h->y, h->w, h->h, 0, 1, 1, 0, h->tex, 0xffffffff); else icon(h->n, x - 1, h->y - 1, 18, 0xffffffff); }
     if (fadev) { u32 c = (fadev > 0 ? 0xffffff : 0) | (u32)MIN(255, ABS(fadev) * 16) << 24; for (int s = 0; s < 2 - ui_wait; s++) e_2d(s), e_flat(0, 0, 320, 192, 0, 0, 0, 0, -1, c); }
 }
 // ------------------------------------------------------------------ saves

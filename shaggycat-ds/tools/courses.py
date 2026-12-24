@@ -58,12 +58,18 @@ def patches(w,n0,L,width=1.15):
         return o+([tuple(P)] if len(P)==3 else [])
     def lay(sh_,f,m,uvf,flip):
         for g in getattr(sh_,'geoms',[sh_]):
-            if g.geom_type!='Polygon' or g.area<2e-3: continue
+            if g.geom_type!='Polygon' or g.area<getattr(w,'crumb',2e-3): continue
             H=[tuple(p) for p in np.round(g.exterior.coords[:-1],6)]
             if len(H)==4 and g.convex_hull.area-g.area<1e-6: T=[tuple(H)]
             else: T=ears(H)
             for q in T:
                 s=sum(q[i-1][0]*q[i][1]-q[i][0]*q[i-1][1] for i in range(len(q))); q=q if (s<0)==flip else q[::-1]; V=[f(p) for p in q]; w.R.append((m,[v[0] for v in V],[np.array(uvf(p,v[1]),float) for p,v in zip(q,V)],[v[2] for v in V]))
+    G2=[]
+    for m,P,U,c in G:                                                         # a piece that is not flat is two triangles: worked out on one plane its last corner would leave its neighbours
+        q=np.array(P,float); n=np.cross(q[1]-q[0],q[-1]-q[0]); n/=np.linalg.norm(n)+1e-12
+        if len(q)==4 and abs((q[2]-q[0])@n)>.003 and fix(Polygon(q[:,[0,2]])).intersects(outs): G2+=[(m,[P[a] for a in k],[U[a] for a in k],[c[a] for a in k]) for k in((0,1,2),(0,2,3))]
+        else: G2.append((m,P,U,c))
+    G=G2
     for m,P,U,c in G:
         P=np.array(P,float); xz=P[:,[0,2]]; pg=fix(Polygon(xz))
         if not pg.intersects(outs): w.R.append((m,list(P),U,c)); continue
@@ -293,7 +299,8 @@ def slidehall(w):
     for i in(9,15,21,33): x,y,z=C_[i]; w.drum(x,z,1.0,D,y-1.5,6,'ice','ice',cap=False)
     for x,z,r,h in((0,-95,2.6,36),(9,-65.8,2.0,24)): w.drum(x,z,r,D,h,7,'snow','fill5','lip5',r1=r*.55)
     M_=dict(ice=(.62,.86,.98),snow=(.95,.97,1.),fill5=(.66,.38,.28),lip5=(.85,.84,.86)); k=lambda y:float(sm(-40,16,y)); g=lambda m,p,c:np.asarray(c,float)*k(p[1])+np.minimum(1,np.array(DARK)/np.array(M_.get(w.mats[m],(.8,.8,.8))))*(1-k(p[1]))
-    w.R[n0:]=[(m,P,U,[g(m,p,c) for p,c in zip(P,c_)]) for m,P,U,c_ in w.R[n0:]]
+    if len(w.light(np.zeros(3),np.array([0,1.,0])))==3: w.R[n0:]=[(m,P,U,[g(m,p,c) for p,c in zip(P,c_)]) for m,P,U,c_ in w.R[n0:]]
+    else: w.sink=lambda y:sm(-40,16,y),DARK,M_                                 # on the 3DS the light is baked into a picture later, and sinks into the dark there
     P=w.put; P('gate',-23,-111.85,y=44,a=2,b=1,c=60); P('gate',-9,-52.3,y=2.2,a=3,b=1,yaw=180); doorleaf(w,-23,44,-112); doorleaf(w,-9,2.2,-52,-1); P('bell',-18.5,-107,y=44,a=30); P('sign',-17.6,-101,y=44,a=8); [P('fish',C_[i][0],C_[i][2],y=C_[i][1]+.8) for i in range(4,46,3)]; w.slideend=(-7.6,2.2,-58)
 def snowhill():
     w=World('SNOWY HILL',5,['snow','ice'],water=None); w.lim=(-35.5, -35.5, 35.5, 35.5); w.start=(0,0,31); w.low=-14

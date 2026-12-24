@@ -92,6 +92,10 @@ def dog(at):
     m.anim('sit',24,sit)
     def run(t): g=C(t); h=S(t); return {'':((7*h,0,0),(0,.07*abs(h),0)),'fuL':(-50*g,0,0),'fuR':(-50*C(t,-.08),0,0),'fdL':(60*max(0,-h),0,0),'fdR':(60*max(0,-h),0,0),'huL':(50*g,0,0),'huR':(50*C(t,-.08),0,0),'hdL':(50*max(0,h),0,0),'hdR':(50*max(0,h),0,0),'head':(-8*h,0,0),'jaw':(18,0,0),'earL':(-36,0,0),'earR':(-36,0,0),'t1':(-20,14*S(2*t),0)}
     m.anim('run',12,run); m.anim('stand',20,lambda t:{'head':(3*S(t),0,0),'t1':(0,26*S(2*t),0),'jaw':(6+6*S(2*t),0,0)})
+    def walk(t):      # one paw after the other, the tail up and wagging, the nose low and busy
+        def leg(p): h=S(t,p); f=max(0,C(t,p)); return -26*h,34*f
+        a,b,c,d=leg(0),leg(.5),leg(.75),leg(.25); return {'':((0,0,1.5*S(t)),(0,.018*C(2*t),0)),'fuL':(a[0],0,0),'fdL':(a[1],0,0),'fuR':(b[0],0,0),'fdR':(b[1],0,0),'huL':(c[0],0,0),'hdL':(c[1]*.8,0,0),'huR':(d[0],0,0),'hdR':(d[1]*.8,0,0),'head':(8+3*S(2*t),5*S(t),0),'jaw':(10+5*S(2*t),0,0),'earL':(-6+6*S(2*t,.1),0,0),'earR':(-6+6*S(2*t,.1),0,0),'t1':(6,26*S(2*t),0),'t2':(0,18*S(2*t,-.15),0)}
+    m.anim('walk',16,walk)
     if KO: m.anim('ko',8,lambda t:{'fuL':(-58,0,0),'fuR':(-34,0,0),'fdL':(24,0,0),'fdR':(40,0,0),'huL':(52,0,0),'huR':(30,0,0),'hdL':(26,0,0),'hdR':(44,0,0),'head':(-16,0,0),'jaw':(26,0,0),'earL':(-30,0,0),'earR':(-30,0,0),'t1':(-30,0,0)})      # knocked out: eyes shut, legs in the air
     return m
 def crab(at):

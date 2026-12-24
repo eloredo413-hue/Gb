@@ -85,9 +85,10 @@ def path():
 def sand():
     X,Y=grid(); w=np.sin((Y+noise(7,4,oct=2)*46+np.sin(X/N*2*np.pi*2)*10)/N*2*np.pi*13); H=w*2.4+noise(2,60,oct=2)*1.6; c=tone(full(C('f4d898',.4)),noise(4,5,oct=2)*.10+rnd(1,X//2,Y//2)*.05-.02); h,q,m=sprinkle(8,16,4,9,[C('fff4e0',.2),C('f0c8b0',.3),C('d8c0a8',.3)]); return lit(mix(c,q,m),H+h,.45,5,.35)
 def snow():
-    X,Y=grid(); H=noise(3,5,oct=3)*9+noise(8,40,oct=2)*1.0; c=mix(full((226,236,252)),full((255,255,255)),smooth(-.5,.5,noise(3,5,oct=3))); o=lit(c,H,.45,9,.22,cool=(.80,.90,1.10)); s=rnd(4,X//3,Y//3)>.9965; return np.clip(o+blur(s.astype(float),1.)[...,None]*160,0,255)
+    """drifts with ripples from the wind, blue in the hollows; not quite white, so that the sun has room to light it up"""
+    X,Y=grid(); q=noise(3,4,oct=3); w=np.sin((Y+noise(7,3,oct=2)*60+np.sin(X/N*2*np.pi)*18)/N*2*np.pi*9); H=q*22+w*1.5*smooth(-.35,.45,noise(12,3,oct=2))+noise(8,30,oct=2)*1.6; c=mix(full((158,174,206)),full((208,210,214)),smooth(-.55,.45,q+.10*w)); o=lit(c,H,.62,12,.34,cool=(.80,.90,1.10)); s=rnd(4,X//3,Y//3)>.9970; return np.clip(o+blur(s.astype(float),1.)[...,None]*190,0,255)
 def ice():
-    d1,d2,I=cells(4,4,jit=1.0); e=(d2-d1)*N/8; cr=smooth(2.6,.6,e); X,Y=grid(); s=np.sin((X*1.0+Y*.62+noise(3,4,oct=2)*40)/N*2*np.pi*3); c=mix(C('88ccf4',.3),C('d0f0ff',.2),smooth(-.8,.9,noise(6,4,oct=3)+.3*s)); c=tone(c,(rnd(2,I)-.5)*.12); c=mix(c,(248,253,255),cr*.75); c=mix(c,(255,255,255),smooth(.80,.97,s)*.38); return lit(c,-cr*3+noise(5,6)*4,.5,5,.25,spec=.08,cool=(.78,.9,1.1))
+    d1,d2,I=cells(4,4,jit=1.0); e=(d2-d1)*N/8; cr=smooth(2.6,.6,e); X,Y=grid(); s=np.sin((X*1.0+Y*.62+noise(3,4,oct=2)*40)/N*2*np.pi*3); c=mix(C('58a4dc',.3),C('98d0ee',.2),smooth(-.8,.9,noise(6,4,oct=3)+.3*s)); c=tone(c,(rnd(2,I)-.5)*.18); c=mix(c,(214,230,240),cr*.75); c=mix(c,(226,240,248),smooth(.80,.97,s)*.38); return lit(c,-cr*3+noise(5,6)*4,.5,5,.25,spec=.08,cool=(.78,.9,1.1))
 def stones(seed,bw,bh,off,c,gap,r=7,H0=9,var=.10,cut=0,mort=None,rough=1.,round_=14,hue=8):
     d,I,u,v=bricks(bw,bh,off,seed,r,4,cut=cut); c=np.asarray(c,float); H=H0*smooth(0,round_,d)+rough*(noise(seed+1,20,oct=4)*3.2)*smooth(2,9,d)+(rnd(seed,I)-.5)*3; k=rnd(seed+2,I); col=tone(full(c),(k-.5)*2*var+noise(seed+3,14,oct=3)*.10); col=col+(rnd(seed+7,I)-.5)[...,None]*np.array([hue,0,-hue])*1.6; m=smooth(.6,-1.2,d); col=mix(col,full(gap)*(1+.18*noise(seed+8,60,oct=2))[...,None],m); return lit(col,H,.62,6,.5)
 def cobble(seed=5,c='dcc4a4',gap='8c7864',n=7,rough=1.):
@@ -217,9 +218,9 @@ def fill(t):
     return moss(stones(7,256,256,128,C('7c84c4',.2),C('404078',.2),r=16,H0=13,cut=.45),9,-.34,'5c9c78')
 def lip(t,f):
     """the band along an upper edge, 512 x 128: on top of the wall below it"""
-    w,h=N,128; X,Y=grid(w,h); b=f[:h].copy(); r=np.random.RandomState(20+t)
+    w,h=N,128; X,Y=grid(w,h); b=f[-h:].copy(); r=np.random.RandomState(20+t)      # the last rows of the wall, so that it runs on below without a jump
     if t in(1,4,5):
-        if t==5: base=[C('ffffff',0),C('b8d4f8',0)]
+        if t==5: base=[C('d4d8de',0),C('90aad6',0)]
         else: base=[C(('58d028','','','5cb860')[t-1],.1),C(('1c8c24','','','206c4c')[t-1],.1)]
         T=[(q*N/7+r.randn()*8,62+r.rand()*34,44+r.rand()*10) for q in range(7)]
         ed=np.max([dd*(1-np.clip(np.abs((X-x+w/2)%w-w/2)/s,0,1)**2.2)**.5 for x,dd,s in T],0); ed=np.maximum(ed,34)

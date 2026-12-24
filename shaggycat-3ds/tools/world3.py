@@ -16,11 +16,12 @@ def bent(v,p,q,f,W):
         x,y=(p-a).T; u=(x*(c[1]-a[1])-y*(c[0]-a[0]))/d; w=(y*(b[0]-a[0])-x*(b[1]-a[1]))/d; B=np.stack([1-u-w,u,w],1); k=B.min(1); g=k>best; best[g]=k[g]; B=np.clip(B,0,1); B/=B.sum(1,keepdims=True); v[g,:3]=(B@f[list(t),:3])[g]
     return v
 class World(world.World):
+    crumb=2e-5
     def light(s,p,n,k=1.): return np.r_[np.asarray(n,float),float(k)]                # not a colour yet: which way the surface looks, and how bright it was meant to be
     def prop(s,m,*a,**k): super().prop(m,*a,**k)
     def shade(s,*a): pass                                                             # shadows come from the light itself
     def clean(s):
-        """no two surfaces in the same place; neighbours overlap by a hair"""
+        """no two surfaces in the same place"""
         L=[]
         for m,P,U,c in s.R:
             P=np.array(P,float); n=sum(np.cross(P[k]-P[0],P[k+1]-P[0]) for k in range(1,len(P)-1)); l=np.linalg.norm(n)
@@ -42,15 +43,15 @@ class World(world.World):
                 for j in near:
                     if j==i or L[j][0] in mist or m==L[j][0] and np.allclose(mid[i],mid[j]) and j<i: continue
                     T=L[j][1][:,:3]; gap=T.mean(0)@n-o
-                    if not(-.004<gap<.10) or (abs(gap)<=.004 and j<i): continue      # the other one lies on top of this one
+                    if not(-.004<gap<.012) or (abs(gap)<=.004 and j<i): continue      # the other one lies on this one. What lies higher hides nothing: from the side one would look through under it
                     new=[]
                     for R in parts:
                         keep=[]; rest=R
                         for k in range(len(T)):
                             e=T[(k+1)%len(T)]-T[k]; nn=np.cross(n,e); l=np.linalg.norm(nn)
                             if l<1e-6: continue
-                            nn/=l; rest,b=cut(rest,nn,T[k]@nn+.02)
-                            if area(b)>1e-3: keep.append(b)
+                            nn/=l; rest,b=cut(rest,nn,T[k]@nn+(0 if abs(gap)<=.004 else .06))      # in the same plane: edge to edge
+                            if area(b)>1e-5: keep.append(b)
                             if len(rest)<3: break
                         new+=keep if len(rest)>=3 and area(rest)>.02 else [R]
                     parts=new
@@ -140,7 +141,10 @@ class World(world.World):
                 m=(d<1.7)&(d<dist[k][y:Y+1,x:X+1].ravel()-1e-6)
                 if not m.any(): continue
                 c=np.c_[q,np.ones(len(q))]; W=np.linalg.lstsq(c,f[:,[0,1,2,5,6,7,8]],rcond=None)[0]; v=np.c_[near[m],np.ones(m.sum())]@W; v=bent(v,near[m],q,f,W); yy,xx=np.unravel_index(np.flatnonzero(m),gx.shape); yy=yy+y; xx=xx+x; own[k,yy,xx]=i; dist[k,yy,xx]=d[m]; P[k,yy,xx]=v[:,:3]; n_=v[:,3:6]; N[k,yy,xx]=n_/np.maximum(np.linalg.norm(n_,axis=1,keepdims=True),1e-6); K[k,yy,xx]=v[:,6]
-        w=own>=0; pp,nn=P[w],N[w]; s.density=D; s.fill_=w.mean(); L=s.shine(pp,nn,K[w],occ,rays,lamps); I=np.zeros((used,S,S,3),np.float32); I[w]=L
+        w=own>=0; pp,nn=P[w],N[w]; s.density=D; s.fill_=w.mean(); L=s.shine(pp,nn,K[w],occ,rays,lamps)
+        if getattr(s,'sink',None):                                                    # an endless shaft: further down everything goes over into one dark colour
+            f_,dark,M_=s.sink; mt=np.array([np.array(dark)/np.array(M_.get(s.mats[f[0]],(.8,.8,.8))) for f in s.F]); q=pp[:,2]<-44; k_=f_(pp[q][:,1])[:,None]; L[q]=np.maximum(L[q],.55)*k_+np.minimum(1,mt[own[w][q]])*(1-k_)
+        I=np.zeros((used,S,S,3),np.float32); I[w]=L
         for k in range(used):                                                         # what lies between runs on from the nearest
             from scipy.ndimage import distance_transform_edt as edt
             if not w[k].all(): j=edt(~w[k],return_distances=False,return_indices=True); I[k]=I[k][j[0],j[1]]
@@ -196,11 +200,44 @@ def rules(s,types,CELL=4.):
     def add(b): nonlocal blob; o.append(len(blob)); blob+=b+b'\0'*(-len(b)%4)
     add(np.array(vl,'<i2').tobytes()); add(b''.join(polys)); add(np.array(gi,'<u2').tobytes()); add(np.array(gl,'<u2').tobytes()); add(b''); add(b''); add(b''.join(struct.pack('<6i',*[int(v*F) for v in q[:5]],q[5]) for q in s.cyl)); add(b''.join(struct.pack('<3i2hii',int(x*F),int(y*F),int(z*F),m,int(yaw/360*32768)&32767,int(sz*F),big) for m,x,y,z,yaw,sz,big in s.props)); add(b''.join(struct.pack('<3i2h4h',int(x*F),int(y*F),int(z*F),types[t],int(yaw/360*32768)&32767,*[int(v) for v in q]) for t,x,y,z,yaw,*q in s.obj)); add(b'')
     s.bounds=(A.min(0),A.max(0)); hd_=struct.pack('<4i4H',int(x0*F),int(z0*F),int((s.water if s.water is not None else -500)*F),int(s.low*F),gw,gh,0,len(s.cyl))+struct.pack('<4H',len(s.props),len(s.obj),s.theme,len(s.S))+struct.pack('<4i',*[int(v*F) for v in s.start[:3]],s.start[3] if len(s.start)>3 else 16384); return hd_+np.array(o,'<u4').tobytes()+struct.pack('<4i',*[int(v*F) for v in getattr(s,'lim',(-200,-200,200,200))])+blob
+def ears(P):
+    """a convex piece with extra corners along its edges, cut into triangles; none of them flat"""
+    ar=lambda a,b,c:np.linalg.norm(np.cross(P[b]-P[a],P[c]-P[a])); I=list(range(len(P))); o=[]
+    while len(I)>3:
+        best=None; n=len(I)
+        for i in range(n):
+            a,b,c=I[i-1],I[i],I[(i+1)%n]; q=ar(a,b,c); r=I[:i]+I[i+1:]
+            if q<1e-6 or max(ar(r[0],r[k],r[k+1]) for k in range(1,len(r)-1))<1e-6: continue
+            l=max(np.linalg.norm(P[a]-P[b]),np.linalg.norm(P[b]-P[c]),np.linalg.norm(P[c]-P[a])); k=q/l/l
+            if len(r)==3 and ar(*r)<1e-6: continue
+            if best is None or k>best[0]: best=(k,i,(a,b,c))
+        if best is None: break
+        o.append(best[2]); I.pop(best[1])
+    if len(I)==3 and ar(*I)>1e-7: o.append(tuple(I))
+    return o
+def knit(s):
+    """neighbours share every corner, also where the long edge of one runs past the short edges of others: then there is no gap to see light through, and nothing has to overlap"""
+    from scipy.spatial import cKDTree
+    A=np.concatenate([Q[:,:3] for _,Q,_ in s.F]); T=cKDTree(A); rep=np.arange(len(A))
+    for a,b in sorted(T.query_pairs(.006)): rep[b]=min(rep[b],rep[a])
+    for i in range(len(A)):
+        while rep[rep[i]]!=rep[i]: rep[i]=rep[rep[i]]
+    A=np.round(A[rep]*2048)/2048; W=np.unique(A,axis=0); T=cKDTree(W); k=0; out=[]
+    for i,(m,Q,n) in enumerate(s.F):
+        Q=Q.copy(); Q[:,:3]=A[k:k+len(Q)]; k+=len(Q); lu=s.luv[i] if s.luv[i] is not None else np.zeros((len(Q),2)); R=np.hstack([Q,lu]); o=[]
+        for j in range(len(R)):
+            a,b=R[j],R[(j+1)%len(R)]; o.append(a); d=b[:3]-a[:3]; l=np.linalg.norm(d)
+            if l<.02: continue
+            c=W[T.query_ball_point((a[:3]+b[:3])/2,l/2+.01)]; u=(c-a[:3])@d/l/l; e=np.linalg.norm(c-a[:3]-u[:,None]*d,axis=1); g=(e<.006)&(u*l>.01)&((1-u)*l>.01)
+            for q in np.argsort(u):
+                if g[q]: v=a+(b-a)*u[q]; v[:3]=c[q]; o.append(v)
+        o=np.array(o); out.append((o[:,:-2],o[:,-2:],len(o)>len(R)))
+    return out
 def ground(s,size):
     """what the eye sees: pieces of 16 x 16 blocks, a list for every surface in them. size: of each picture in DS dots"""
     ch={}
     for i,(m,Q,n) in enumerate(s.F): c=Q[:,:3].mean(0); ch.setdefault((int(c[0]//CH),int(c[2]//CH),int(c[1]//24)),{}).setdefault((m,s.page[i] if s.luv[i] is not None else 9),[]).append(i)
-    V={}; vl=[]; ix=[]; pc=[]; ls=[]
+    V={}; vl=[]; ix=[]; pc=[]; ls=[]; K=knit(s)
     def at(p,u,l,c):
         k=(*np.round(p*2048).astype(int),*np.round(u*4096).astype(int),*np.round(l*8192).astype(int),c)
         if k not in V: V[k]=len(vl); vl.append((*p,*u,*l,c))
@@ -210,11 +247,10 @@ def ground(s,size):
         for (m,pg),L in sorted(ms.items()):
             a=len(ix); w,h=size(s.mats[m])
             for i in L:
-                Q=s.F[i][1]; U=Q[:,3:5]; o=np.floor(U.min(0)/[w,h])*[w,h]; lu=s.luv[i]
-                if lu is None: col=[int(255*min(1,c*.5*2))for c in(1,1,1)]; cs=[(int(np.clip(q[5],0,1)*255)|int(np.clip(q[6],0,1)*255)<<8|int(np.clip(q[7],0,1)*255)<<16|255<<24) for q in Q]; lu=np.zeros((len(Q),2))
+                Q,lu,more=K[i]; U=Q[:,3:5]; o=np.floor(U.min(0)/[w,h])*[w,h]
+                if s.luv[i] is None: cs=[(int(np.clip(q[5],0,1)*255)|int(np.clip(q[6],0,1)*255)<<8|int(np.clip(q[7],0,1)*255)<<16|255<<24) for q in Q]
                 else: cs=[0xffffffff]*len(Q)
-                # a hair wider on every side, so that no light shines through between neighbours
-                c=Q[:,:3].mean(0); d=Q[:,:3]-c; e=np.linalg.norm(d,axis=1,keepdims=True); g=1+.012/np.maximum(e,.05); f=lambda A:A.mean(0)+(A-A.mean(0))*g; PP=f(Q[:,:3]); UU=f(U)-o; UU[:,1]=np.where(UU[:,1].round(2).max()<=h+.2,np.clip(UU[:,1],.6,h-.6),UU[:,1]) if np.ptp(U[:,1])>.8*h or s.mats[m][:3] in('lip','top','pla') else UU[:,1]; id_=[at(PP[k],np.array([UU[k,0]/w,1-UU[k,1]/h]),lu[k],cs[k]) for k in range(len(Q))]; ix+=[id_[k] for t in tri(Q) for k in t]
+                PP=Q[:,:3]; UU=U-o; UU[:,1]=np.where(UU[:,1].round(2).max()<=h+.2,np.clip(UU[:,1],.6,h-.6),UU[:,1]) if np.ptp(U[:,1])>.8*h or s.mats[m][:3] in('lip','top','pla') else UU[:,1]; id_=[at(PP[k],np.array([UU[k,0]/w,1-UU[k,1]/h]),lu[k],cs[k]) for k in range(len(Q))]; ix+=[id_[k] for t in(ears(PP) if more else tri(Q)) for k in t]
             ls.append((m,pg,a,len(ix)-a))
         pc.append((*ce,r,n0,len(ls)-n0))
     assert len(vl)<65536,(s.name,len(vl)); v=np.zeros(len(vl),[('p','<f4',7),('c','<u4')]); v['p']=[q[:7] for q in vl]; v['c']=[q[7] for q in vl]; s.count=(len(ix)//3,len(vl),len(s.S))

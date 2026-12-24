@@ -136,6 +136,9 @@ void camera(int snap) {
     int k = blocked(g.tx, g.ty, g.tz, X, Y, Z), d = crowns(MAX_(U(1.5), mq(want, k)), mq(sn(g.cy), cp), sn(g.cp), mq(cs(g.cy), cp)); if (d < g.dist || snap) g.dist = d; else g.dist += (d - g.dist) / 12 + 1;
     g.ex = g.tx + mq(mq(sn(g.cy), cp), g.dist); g.ey = g.ty + mq(sn(g.cp), g.dist); g.ez = g.tz + mq(mq(cs(g.cy), cp), g.dist);
     if (g.dist < U(4)) g.ey += (U(4) - g.dist) / 4;
+#ifdef PAD
+    { int f = floor_at(g.ex, g.ey + U(.9), g.ez, 0); if (f > -(1 << 25) && g.ey < f + U(.48)) g.ey = f + U(.48); }      // never so low that the lens looks under the floor
+#endif
 }
 // ------------------------------------------------------------------ the cat
 static void act(int a) { g.act = a; g.tm = 0; }

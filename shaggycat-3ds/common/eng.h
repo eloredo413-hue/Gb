@@ -48,6 +48,7 @@ void m_scale(Mtx *o, int sx, int sy, int sz);
 void m_place(const Mtx *a, V3 v, V3 *o);
 // ---- files in romfs, textures by name. sizes in the calls are the DS's own dots; the pictures have four times as many
 void *e_file(const char *name, int *size, int linear);   // the caller frees it (free, or linearFree)
+extern void (*e_busy)(void); extern int e_new;           // called again and again while files are read; a New 3DS
 void e_init(void);
 int e_tex(const char *name, int rep); int e_texnew(int w, int h);      // rep: 1 repeat s, 2 repeat t
 void e_texput(int t, const u16 *px, int stride, int x, int y, int w, int h);      // RGB565 with y down
@@ -58,11 +59,11 @@ extern int e_usep, e_usev, e_polys, e_lim, e_texbytes;
 typedef struct { V3 eye; int yaw, pitch, tanv, shifty, shiftx, near, far; } Cam;
 extern Cam cam; extern Mtx camrot; extern int e_wide;    // e_wide: Q12 width to height of the upper screen
 extern int e_focus;                                      // Q12 distance that lies in the plane of the screen
-void e_begin(void);
+void e_begin(void); void e_tint(u32 rgb);              // e_tint: the colour of the hour, over the ground and all models
 void e_light(int slot, int x, int y, int z, u32 rgb); void e_amb(u32 dif, u32 amb); void e_soft(u32 key, u32 fill);
 void e_shine(int rim, int shade);                        // Q12: light along the outline; how much of the sun arrives (4096: all)
 void e_fog(u32 rgb, int start, int end, int max);
-enum { F_TOON = 1, F_TWO = 2, F_FOG = 4, F_MIRROR = 8, F_FLAT = 16, F_ADD = 32, F_NOZ = 64, F_DECAL = 128, F_BACK = 256 };      // F_ADD: light on top of light; F_NOZ: leaves no depth; F_DECAL: a hair nearer than the ground it lies on; F_BACK: behind everything
+enum { F_TOON = 1, F_TWO = 2, F_FOG = 4, F_MIRROR = 8, F_FLAT = 16, F_ADD = 32, F_NOZ = 64, F_DECAL = 128, F_BACK = 256, F_BRIGHT = 512 };      // F_ADD: light on top of light; F_NOZ: leaves no depth; F_DECAL: a hair nearer than the ground it lies on; F_BACK: behind everything; F_BRIGHT: the night does not darken it
 void e_poly(int alpha, int id, int flags);
 void e_model(const Model *m, int tex, const Mtx *w, int id, int alpha, int flags);
 void e_part(const Model *m, int n);
