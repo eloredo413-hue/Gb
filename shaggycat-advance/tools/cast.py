@@ -16,43 +16,44 @@ def eye(c,x,y,r=1.5,look=.4,h=1.3,rot=0,lid=0):
 def paws(c,x,y,r=PK5,k=1.0,e=.4):
     T=turn(x,y,0,k); c.draw([(-1.7,-1.3),(0,-2.2),(2.2,-1.6),(3.1,-.4),(2.2,.5),(-1.6,.5)],r,T,k=.6,edge=e,light=0)
 def mouse(i):
-    c=Toon(32,32); t=i/4; b=abs(sin(t))*.8; s=sin(t); T=turn(0,-b); ft=lambda p:(sin(t+p)*2.2,max(0,np.cos((t+p)*2*np.pi))*1.6); G=GREY
-    c.paint(c.limb([(8,26-b),(3.6,27-b),(2.6,22.4-b+s*.6),(5,18.6-b+s),(3.6,15.4-b+s)],[1.3,1.2,1.1,1.0,.9]),PK5,k=.6,edge=1,light=0)
-    for x,p in((11,.5),(21.6,0)): a,u=ft(p); c.oval(x+a,29.6-u,2.7,1.5,[PK5[1]]*5,edge=1,light=0)
-    c.oval(23.4,14.4-b,4.6,5.4,G[:1]+G[:4],12,k=1,edge=1); c.oval(23.6,14.8-b,2.4,3.3,PK5,12,k=.6,light=0)
-    m=c.draw([(5.4,25.6),(6.4,20.4),(11,17.2),(17,16.8),(22.4,17.2),(26.4,20.2),(30,24),(29.4,26.8),(25.4,28.4),(18,29.4),(9.6,29.2)],G,T,k=1.7,edge=1)
-    c.draw([(9,30),(11.4,27.6),(18,27.4),(24,26.6),(28.6,26),(26,29),(18,31)],CR5,T,k=.6,clip=m,light=0)
-    c.oval(14.6,13.6-b,5.4,5.8,G,-14,k=1.2,edge=1); c.oval(14.8,14-b,3.2,3.7,PK5,-14,k=.9,light=0)
-    c.oval(23.2,21.8-b,1.6,2.1,K5,light=0); c.dot(22.4,20.4-b,W1[0],1.1,1.1); c.soft.add(c.col(W1[0]))
-    c.oval(29.8,24-b,1.9,1.7,PK5,k=.5,edge=1); c.oval(25.8,25-b,1.3,.8,PK5[1:4]+PK5[2:4],light=0)
-    for x,p in((9.4,0),(18.6,.5)): a,u=ft(p); c.oval(x+a,30-u,2.9,1.6,PK5,k=.5,edge=1)
+    """a round house mouse; every part has its own whole outline"""
+    c=Toon(32,32); t=i/4; b=abs(sin(t))*.8; s=sin(t); T=turn(0,-b); ft=lambda p:(sin(t+p)*2.0,max(0,np.cos((t+p)*2*np.pi))*1.6); G=GREY
+    c.paint(c.limb([(9,25-b),(5,26.4-b),(3.2,22.6-b+s*.6),(5.2,19-b+s),(3.8,15.6-b+s)],[1.1,1.0,1.0,.9,.8]),PK5,k=.5,edge=1,light=0)
+    for x,p in((11.4,.5),(20.6,0)): a,u=ft(p); c.oval(x+a,29-u,2.5,1.4,[PK5[1]]*5,edge=1,light=0)
+    c.oval(22,14.4-b,4.2,4.8,G[:1]+G[:4],12,k=1,edge=1); c.oval(22.3,14.8-b,2.2,2.9,[PK5[1]]*5,12,k=.6,light=0)
+    m=c.draw([(6.4,25),(7.2,20.6),(11,17.6),(16.6,17),(21.6,17.4),(25,20.2),(28.4,23.8),(27.8,26),(24.2,27.6),(17.6,28.6),(10,28.4)],G,T,k=1.6,edge=1)
+    c.draw([(9,29),(11.4,26.8),(18,26.8),(23.6,25.8),(27.6,25),(25,28),(18,30)],CR5,T,k=.6,clip=m,light=0)
+    c.oval(14.6,14-b,5.0,5.3,G,-14,k=1.1,edge=1); c.oval(14.8,14.4-b,3.0,3.4,PK5,-14,k=.8,light=0)
+    c.oval(22,21.6-b,1.5,2.0,K5,light=0); c.dot(21.4,20.2-b,W1[0],1,1); c.soft.add(c.col(W1[0]))
+    c.oval(27.8,23.4-b,1.7,1.6,PK5,k=.5,edge=1); c.oval(24.2,24.6-b,1.3,.8,PK5[1:4]+PK5[2:4],light=0)
+    for x,p in((9.8,0),(18,.5)): a,u=ft(p); c.oval(x+a,29.4-u,2.7,1.5,PK5,k=.5,edge=1)
     return c.done(1)
 def bird(i,skin=0):
-    c=Clay(32,32,m=6); c.tex='feather'; f=[1,.3,-.95,-.35][i]
+    """0 a crow 1 a gull 2 a bat. Wings: up, half up, down, half down"""
+    c=Toon(32,32); up=[1.4,.4,-1.4,-.4][i]
     if skin==2:                                # a bat, seen from the front
-        y=16+f*1.5; PUR=HAIRY; c.tex='fur'
+        y=16+round(up*1.4); X=lambda s:(lambda a,b:(16+s*a,y+b)); M=[HAIRY[0],HAIRY[1],(136,84,120),(196,140,160),(196,140,160)]; Wn=[HAIRY[0],HAIRY[0],HAIRY[1],HAIRY[2],HAIRY[2]]
+        w=[[(3,-2),(8,-9.4),(14.4,-11.4,1),(14.8,-3.4,1),(11.8,-4.6),(9.8,.4,1),(7.4,-1.4),(5,4,1)],[(3,-2.4),(9,-6.4),(15,-5,1),(14.8,2.4,1),(11.8,.4),(9.6,4.6,1),(7.2,1.6),(4.6,5,1)],
+           [(3,-3),(9.4,-2.4),(14.8,4.4,1),(13.2,10.4,1),(11,6),(8.6,9,1),(6.8,4.6),(4,5.4,1)],[(3,-2.8),(9.4,-4),(15,-.6,1),(14.4,6.4,1),(11.6,3.4),(9,7,1),(7,3.2),(4.2,5.4,1)]][i]
         for s in(-1,1):
-            X=lambda a,b,s=s:(16+s*a,y+b); u=-f*7
-            c.draw([(2,-2),(6,-3+u*.6),(10.6,-4.4+u,1),(15,-1+u*.9,1),(14.4,4+u*.55),(12.8,7+u*.5,1),(11.2,3.8+u*.4),(8.8,6.6+u*.3,1),(7.4,3.8+u*.2),(4.8,6,1),(2,4)],[PUR[0],PUR[0],PUR[1],PUR[2],PUR[2]],X,k=1,edge=.45)
-            for a,b in((12.6,6.4+u*.5),(8.8,6+u*.3)): c.ink([(10.4,-3.6+u),((10.4+a)/2-.4,(b-3.6+u)/2),(a,b)],PUR[2],.42,X)
-            c.ink([(2,-1),(6,-2.4+u*.6),(10.6,-3.8+u)],PUR[3],.6,X)
-        T=turn(16,y); c.draw([(-4.6,-3),(-6,-10,1),(-1.6,-5.4,1),(0,-6.2,1),(1.6,-5.4,1),(6,-10,1),(4.6,-3),(5.8,-.4,1),(4.8,.6,1),(5.4,3,1),(3.6,3.4,1),(3.4,6,1),(1.4,5.2,1),(0,7.4,1),(-1.4,5.2,1),(-3.4,6,1),(-3.6,3.4,1),(-5.4,3,1),(-4.8,.6,1),(-5.8,-.4,1)],PUR,T,k=1.3,edge=.45,light=1)
-        for s in(-1,1): c.draw([(s*3.3,-5),(s*5,-8,1),(s*4,-4.2)],PK5,T,k=.5,light=0); c.draw([(s*.6,-1.8,1),(s*3.6,-3.4,1),(s*3.8,-.4),(s*2,.8)],[GOLD[2]]*2+[GOLD[3]]*3,T,k=.5,edge=.4,light=0); c.draw([(s*1.2,-1.8),(s*2.3,-2),(s*2.1,.2),(s*1.3,.1)],K5,T,light=0); c.draw([(s*.7,2.4,1),(s*2,2.4,1),(s*1.4,4.8,1)],WW,T,edge=.3,light=0)
-        c.ink([(-2.6,2.2),(0,1.6),(2.6,2.2)],None,.4,T); return c.done()
-    A=[CROW,[(72,72,136),(168,176,224),(248,250,255),(255,255,255),(255,255,255)]][skin]; Wn=[[CROW[0],CROW[0],CROW[1],CROW[2],CROW[3]],[(64,56,120),(120,124,184),(176,192,232),(220,232,252),(220,232,252)]][skin]; K=[GOLD,ORG][skin]; y=1.5-f*1.4+(2 if skin else 0); T=turn(0,y)
-    Wg=lambda dx,q:turn(dx,y+14,0,q,1,f/1.0 if abs(f)>.2 else .3)
-    wing=[(8.6,1.6),(8,-3),(4.6,-10.8,1),(1.4,-7.4,1),(-1.2,-9.4,1),(-2.4,-5.6,1),(-5.4,-6.2,1),(-5.4,-2.6,1),(-8,-2,1),(-5.6,1.2),(0,3.4)]
-    c.draw(wing,[Wn[0]]*2+Wn[1:4],Wg(13.4,.86),k=.8,edge=.3,light=0)
-    c.draw([(8.4,17.4),(1.6,14.4,1),(2.6,16.6,1),(.4,17.2,1),(2.4,18.8,1),(1.2,20.2,1),(8.8,19.6)],Wn,T,k=.8,edge=.35)
-    c.ink([(13,20.6),(11,23),(9,23.4)],K[1],.5,T); c.ink([(15,20.8),(13.4,23.4),(11.4,24)],K[2],.5,T)
-    cr=[(20.4,8.2),(17.6,6.0,1),(19.2,8.4,1),(16.4,8.2,1),(18,10,1)] if skin==0 else [(20.4,8.4),(18.2,9.8)]
-    m=c.draw([(6.6,17.4),(11,13.6),(15.4,12.2)]+cr[::-1]+[(23.6,8.4),(26,11),(25.8,14.6),(23.4,18),(19.4,20.8),(14,21.6),(9.4,20.4)],A,T,k=1.4,light=1)
-    c.draw([(25,15.6),(22.6,16.4,1),(22,18.2,1),(20,18,1),(18.6,19.8,1),(16.6,19,1),(14,22),(20,22),(26,18)],[[CROW[1],CROW[2],CROW[3],CROW[3],CROW[4]],[W5[0],W5[1],W5[1],W5[2],W5[2]]][skin],T,k=.7,clip=m,light=0)
-    c.draw([(24.4,10.8,1),(28,11.4),(31.4,14,1),(30.6,15.4,1),(28,14.2),(24.8,14,1)],K,T,k=.8,edge=.4); c.draw([(24.6,13.8,1),(28.4,14.4,1),(27,15.8),(24.8,15.8)],K[:1]+K[:4],T,k=.5,edge=.35,light=0)
-    eye(c,22.8,11.6+y,1.5,.4,lid=skin==0)
-    c.draw(wing,Wn[:1]+Wn[1:],Wg(11.6,1.0),k=1.0,edge=.5)
-    for a,b,p,q in((4.4,-1,3.6,-7.6),(1.6,0,.9,-5.6),(-1.4,.4,-3,-4.2)): c.ink([(a,b),(p,q)],Wn[1],.36,Wg(11.6,1.0))
-    return c.done()
+            c.draw(w,Wn,X(s),k=.9,edge=1); e=[q for q in w if len(q)>2]; [c.ink([(w[1][0]+.6,w[1][1]+1.2),(q[0]-.2,q[1]-1.4)],HAIRY[2],.4,X(s)) for q in e[1:3]]
+        for s in(-1,1): c.draw([(1,-4.4,1),(5.4,-10,1),(6,-2,1)],M,X(s),k=.7,edge=1); c.draw([(3.2,-5,1),(4.8,-7.8,1),(5,-3.4,1)],[PK5[1]]*5,X(s),light=0)
+        c.oval(16,y+.6,6.2,6,M,k=1.4,edge=1); c.oval(16,y+3.6,3.6,2.4,[M[3]]*5,light=0)
+        for s in(-1,1): c.oval(16+s*2.6,y-.6,2.1,2.5,[GOLD[3]]*5,edge=1,light=0); c.oval(16+s*2.5,y-.2,.9,1.5,K5,light=0); c.draw([(s*.6,3.4,1),(s*2.4,3.4,1),(s*1.5,5.8,1)],WW,turn(16,y),light=0)
+        c.ink([(13,y+3.2),(16,y+2.8),(19,y+3.2)],HAIRY[0],.4); return c.done(1)
+    A=[[CROW[0],(44,40,104),(68,76,152),(124,140,216),(124,140,216)],[(96,104,168),(176,188,232),(255,255,255),(255,255,255),(255,255,255)]][skin]; Wn=[[CROW[0],CROW[0],(44,40,104),(68,76,152),(68,76,152)],[(72,80,144),(120,132,192),(192,208,244),(236,244,255),(236,244,255)]][skin]; K=[GOLD,ORG][skin]; T=turn(0,-up*1.0)
+    w=[[(18,16.6),(17,9),(13,2.6,1),(11.2,6,1),(8,3.4,1),(7.6,8,1),(4.2,7.4,1),(6.4,12.6),(10.4,17.8)],[(18.4,16.4),(14,11.6),(7,7.6,1),(8,10.8,1),(3,10.4,1),(5.4,13.6,1),(2.6,15,1),(8,17.8),(13,18.6)],
+       [(18,15.4),(17,22),(13.4,28.8,1),(11.6,25.4,1),(8.4,27.8,1),(8,23.4,1),(4.6,24,1),(6.8,19),(10.6,14.8)],[(18.4,15.6),(14.4,20.8),(7.4,24.8,1),(8.2,21.6,1),(3.4,21.8,1),(5.6,18.8,1),(2.8,17,1),(8.4,14.8),(13,14)]][i]
+    c.draw([(x+3.4,y-(.6 if up>0 else -.2)) if len(q)<3 else (x+3.4,y-(.6 if up>0 else -.2),1) for q in w for x,y in(q[:2],)],[Wn[0],Wn[0],Wn[1],Wn[1],Wn[1]],T,k=.8,edge=1,light=0)
+    c.draw([(9,16.6),(2.4,14,1),(3.6,16.8,1),(1.6,18.4,1),(9,21)],Wn,T,k=.8,edge=1)
+    for x in(12.4,15.6): c.paint(c.limb([(x,21.6),(x-2.6,24)],[.6,.6],T),K,k=.4,edge=1,light=0)
+    m=c.draw([(7,18.4),(11,14),(17,12.4),(22.4,13.6),(23.6,17.6),(19.4,22),(12.4,22.4)],A,T,k=1.5,edge=1); c.draw([(12,23),(16,19.6),(24,16),(24,22)],[A[3]]*5 if skin==0 else [A[1]]*5,T,clip=m,light=0)
+    if skin==0: c.draw([(18.6,9.6,1),(15.6,6,1),(18.6,6.8,1),(18.4,3.8,1),(21.4,6.6,1),(22,9,1)],A,T,k=.6,edge=1)
+    c.draw([(25,9.8,1),(28,10.6),(31.4,13.8,1),(28,15.2),(24.6,15,1)],[K[0],K[1],K[2],K[3],K[3]],T,k=.8,edge=1,light=0); c.ink([(25.4,13),(30.4,13.6)],K[0],.4,T)
+    c.oval(*T(21.6,11.8),5.0,4.8,A,k=1.2,edge=1); q=T(23,11.2); c.oval(q[0],q[1],1.7,2.1,WW,edge=1 if skin==0 else 0,light=0); c.oval(q[0]+.5,q[1]+.2,1,1.5,K5,light=0)
+    if skin==0: c.ink([(20.4,8.4),(24.6,9.8)],CROW[0],.6,T)
+    c.draw(w,Wn,T,k=1,edge=1); n=[q for q in w if len(q)>2]; [c.ink([((q[0]*2+w[0][0])/3,(q[1]*2+w[0][1])/3),((q[0]*5+w[0][0])/6,(q[1]*5+w[0][1])/6)],Wn[0],.36,T) for q in n[::2]]
+    return c.done(1)
 def robo(i):
     c=Clay(32,32,m=6); w=i%2; M=[(40,44,72),(72,80,120),(120,132,172),(176,188,220),(240,248,255)]
     for x in(9,22): c.draw([(x-3,27),(x+3,27),(x+2.6,30.8),(x-2.6,30.8)],M[:1]+M[:4],k=.6,edge=.4); c.ink([(x-1.4+w*1.6,28.4),(x-1.4+w*1.6,30)],M[3],.4)
@@ -65,17 +66,16 @@ def robo(i):
     c.ink([(8,17.4),(6.4,13),(7,10.6)],M[1],.5); c.draw([(5.6,10.8),(5.8,8.6),(7.6,7.8),(9.2,9),(9,11),(7.2,11.8)],GOLD if w else RED,k=.7,edge=.45)
     c.ink([(5.4,21.4),(7.4,19.2)],RED[4],.45); return c.done()
 def spider(i):
-    c=Clay(32,32,m=6); c.tex='fur'; t=i/4; H=HAIRY
+    """hangs head down; four even legs on each side"""
+    c=Toon(32,32); t=i/4; H=[HAIRY[0],HAIRY[1],(136,84,120),(196,140,160),(196,140,160)]; F=[HAIRY[0],HAIRY[0],HAIRY[1],HAIRY[2],HAIRY[2]]
     for s in(-1,1):
-        for k,(a,b,p,q) in enumerate(((7,-9,12,-3),(10.6,-5.4,15,3.4),(10.4,-1,13.6,9),(6.6,4,8.6,12.6))):
-            w=sin(t+k*.25+(s>0)*.5)*1.1; X=lambda u,v,s=s:(16+s*u,18+v)
-            c.paint(c.limb([(3.6,k*.7),(a*.9,b+w*.5)],[1.2,1.0],X)|c.limb([(a*.9,b+w*.5),(p,q+w)],[1.0,.35],X),H[:4]+H[3:4],k=.6,edge=.4); m=.45; c.ink([(a*.9*(1-m)+p*m-.5,b*(1-m)+q*m-.4+w*.7),(a*.9*(1-m)+p*m+.8,b*(1-m)+q*m+.2+w*.7)],GOLD[2],.55,X)
-    P=[]; 
-    for k in range(22): a=k/22*2*np.pi-np.pi/2; r=1 if k%2 else .87; P.append((np.cos(a)*7.6*r,np.sin(a)*7.4*r,1))
-    c.draw(P,H,turn(16,14.2),k=1.7,edge=.5,light=1); T=turn(16,12.4); c.draw([(-2.4,-2.6),(0,-3.6),(2.4,-2.6),(2.6,-.4),(1.5,.8,1),(1.5,2.2,1),(-1.5,2.2,1),(-1.5,.8,1),(-2.6,-.4)],[GOLD[1],GOLD[1],GOLD[3],GOLD[3],GOLD[3]],T,k=.6,light=0); [c.draw([(s*.5,-1.6),(s*1.8,-1.8),(s*1.6,-.3),(s*.6,-.4)],H[:1]*5,T,light=0) for s in(-1,1)]
-    c.draw([(11.4,19.6),(13,17.2),(16,16.6),(19,17.2),(20.6,19.6),(21,22.4,1),(19.6,22.6,1),(19,25,1),(16,25.6),(13,25,1),(12.4,22.6,1),(11,22.4,1)],H,k=1.1,edge=.5)
-    for s in(-1,1): eye(c,16+s*2.4,20.4,1.7,-.35*s,1.25); c.dot(16+s*4.6-.5,17.8,RED[2]); c.draw([(16+s*1,23.6,1),(16+s*2.4,23.4,1),(16+s*1.8,27.2,1)],W5,k=.5,edge=.35,light=0)
-    c.ink([(11.8,17.8),(14.6,18.8)],None,.55); c.ink([(20.2,17.8),(17.4,18.8)],None,.55); return c.done()
+        X=lambda u,v,s=s:(16+s*u,v)
+        for k,(a,b,d) in enumerate((((5,13),(10.6,5.4),(14,10.4)),((5.6,15.4),(12,11.4),(14.8,18.4)),((5.4,18.6),(11.4,18.4),(14,25.4)),((4,21.4),(8.4,23.8),(9.6,30)))):
+            w=sin(t+k*.5)*1.0; c.paint(c.limb([a,(b[0],b[1]+w*.6)],[1.1,1.0],X)|c.limb([(b[0],b[1]+w*.6),(d[0],d[1]+w)],[1.0,.6],X),F if k%2 else H[:3]+H[2:3]*2,k=.5,edge=1,light=0)
+    c.oval(16,11.4,7.4,7.2,H,k=1.6,edge=1); c.draw([(16,6.4,1),(18.6,9.4,1),(17,11.4,1),(18.6,14,1),(16,16.6,1),(13.4,14,1),(15,11.4,1),(13.4,9.4,1)],[GOLD[2]]*5,light=0)
+    c.oval(16,21.4,5.8,4.8,H,k=1.2,edge=1)
+    for s in(-1,1): c.draw([(s*.8,3.4,1),(s*3,3,1),(s*2,6.4,1)],WW,turn(16,21.4),edge=1,light=0); c.oval(16+s*2.7,20.8,2.2,2.5,WW,edge=1,light=0); c.oval(16+s*3.2,21.3,1.0,1.4,K5,light=0)
+    return c.done(1)
 def dog(i):
     c=Clay(32,32,m=6); c.tex='fur'; M=[(96,28,40),(184,84,56),(232,148,64),(255,208,128),(255,208,128)]; F=[M[0],M[0],M[1],M[1],M[1]]
     if i<2:
@@ -104,17 +104,35 @@ def dog(i):
     else: c.ink([(9,1.8),(8.4,3.4),(5.2,3.6)],None,.38,T)
     return c.done()
 def dogdown(i):
-    """on its back after a blow, with its legs in the air"""
-    c=Toon(32,32); M=[(96,28,40),(184,84,56),(232,148,64),(255,208,128),(255,208,128)]; F=[M[0],M[0],M[1],M[1],M[1]]; w=[-1.2,1.2][i]
-    c.paint(c.limb([(6,28),(2.6,28.6),(2.4,24+w*.4)],[2,1.8,1.3]),M,k=.7,edge=1)
-    for x,a in((16.4,-w),(8.4,w)): c.paint(c.limb([(x,23),(x+a*.8+1,19),(x+a*1.4,15.4)],[2.4,1.8,1.5]),F,edge=1,light=0); c.oval(x+a*1.5,14.2,2,1.7,[CR5[1]]*3+CR5[2:4],edge=1,light=0)
-    m=c.oval(12.4,25.6,9.2,5.2,M,-3,k=1.5,edge=1); c.oval(12.8,22.6,6.6,3,CR5,-3,k=.8,clip=m,light=0)
-    for x,a in((18.6,w),(6.2,-w)): c.paint(c.limb([(x,24.4),(x+a*.8-1,19.6),(x+a*1.6,14.4)],[2.6,2,1.6]),M,k=.8,edge=1); c.oval(x+a*1.7,13,2.3,1.9,CR5,k=.5,edge=1)
-    T=turn(24.2,25+w*.2,168)                                                            # the head hangs back, chin up
-    c.paint(c.limb([(-5,3.6),(-2,5.6),(2,5.8)],[1.1,1.3,1.1],T),RED,k=.5,edge=1,light=0)
-    m=c.draw([(-5,-1.6),(-6,-8.6,1),(-1.6,-5.4,1),(1.4,-5.4,1),(4.4,-8.8,1),(4.8,-2.6),(7.4,-.2),(7.6,2.4),(5,4),(1,5.4),(-3,5),(-5.6,2)],M,T,k=1.3,edge=1); c.draw([(7.8,.6),(4,.8),(.6,2.2),(-3,4.4),(0,6),(6,5)],CR5,T,k=.6,clip=m,light=0); p=T(7,.2); c.oval(p[0],p[1],1.4,1.2,K5,edge=1,light=0)
-    for x in(-1.6,3): p=T(x,-1); c.ink([(p[0]-1.2,p[1]-1.2),(p[0]+1.2,p[1]+1.2)],M[0],.45); c.ink([(p[0]-1.2,p[1]+1.2),(p[0]+1.2,p[1]-1.2)],M[0],.45)
-    c.draw([(29.4,22.4),(31,23.4),(31,26.6),(29.4,26)],TN5,k=.5,edge=1,light=0); return c.done(1)
+    """0, 1 flat on its belly after a blow, legs spread, eyes going round, tongue out; 2, 3 tumbling through the air"""
+    c=Toon(32,32); M=[(96,28,40),(184,84,56),(232,148,64),(255,208,128),(255,208,128)]; F=[M[0],M[0],M[1],M[1],M[1]]; w=[0,.8,0,0][i]; FP=[CR5[1]]*3+CR5[2:4]
+    def leg(P,R,near,foot): c.paint(c.limb(P,R),M if near else F,k=.8,edge=1,light=near); c.oval(foot[0],foot[1],2.5,1.8,CR5 if near else FP,k=.5,edge=1,light=0)
+    fx=[]
+    def face(T,op):
+        for u in(-1,1): c.draw([(u*1.4,-5.4,1),(u*7.8,-9.4,1),(u*7,-1.4,1)],M,T,k=1,edge=1); c.draw([(u*3.8,-5.8,1),(u*6.6,-7.6,1),(u*6.2,-3.8,1)],[PK5[1]]*5,T,light=0)      # his pointed ears
+        m=c.draw([(-6.8,-1),(-5.4,-5.4),(0,-6.8),(5.4,-5.4),(6.8,-1),(6.2,3.4),(3,6),(-3,6),(-6.2,3.4)],M,T,k=1.4,edge=1); c.draw([(0,-.6),(3.4,1.2),(7,.8),(6,5),(0,7),(-6,5),(-7,.8),(-3.4,1.2)],CR5,T,k=1,clip=m,light=0)
+        for u in(-1,1):
+            p=T(u*3.4,-1.6)
+            if op: c.oval(p[0],p[1],1.6,2.1,K5,light=0); c.dot(p[0]-.9,p[1]-1.5,W1[0],1,1)
+            else:                                                                        # crosses for eyes
+                X_,Y_=int(p[0]),int(p[1])
+                for a,b in((-1,-1),(1,-1),(0,0),(-1,1),(1,1)): fx.append((X_+a,Y_+b,BLK[0]))
+        if op: q=T(0,4.4); c.oval(q[0],q[1],2.2,1.7,[TN5[0]]*5,edge=1,light=0)
+        else: c.draw([(.4,4.4),(3.4,4.2),(4,7.4+w),(2.4,9+w),(.8,7.6+w)],TN5,T,k=.6,edge=1,light=0)
+        q=T(0,1.8); c.oval(q[0],q[1],1.7,1.2,K5,light=0); q=T(-.6,1.4); c.dot(q[0],q[1],W1[0],.9,.7)
+    if i<2:
+        c.paint(c.limb([(4.6,25),(2.6,22.6+w),(3.2,19.4+w)],[1.7,1.6,1.1]),M,k=.6,edge=1)
+        leg([(8,27),(4.4,29.6)],[2.6,1.7],0,(3.2,30)); leg([(20,27),(28,29.4)],[2,1.5],0,(28.6,29.8))
+        m=c.draw([(3.4,28.6),(4.2,23.6),(9,20.6),(16,20.4),(22,23),(24,28.6),(16,30.6),(7,30.6)],M,k=1.6,edge=1)
+        c.draw([(8,21.4),(13,19.8),(12.6,23.6),(9,24)],[M[1]]*5,clip=m,light=0); c.ink([(6.6,24.4),(9.6,24.8),(11,27.6),(10,30)],M[0],.42); c.oval(7.4,30,2.7,1.6,CR5,k=.5,edge=1,light=0)
+        face(turn(19.6,22+w*.7,-10+w*6,.9),0); c.oval(13.4,30.2,2.5,1.5,CR5,k=.5,edge=1,light=0)
+    else:
+        v=1 if i==3 else -1
+        c.paint(c.limb([(9,17),(5,15+v),(4,11.6+v)],[1.7,1.6,1.1]),M,k=.6,edge=1)
+        leg([(11,20),(7,24.6-v)],[2.2,1.6],0,(6.2,25.4-v)); leg([(20,20),(25,24+v)],[2,1.5],0,(25.8,24.8+v))
+        m=c.oval(15,18,7.4,6.2,M,k=1.6,edge=1); c.oval(16.4,20.4,4.8,3.6,CR5,k=.8,clip=m,light=0)
+        leg([(11.6,22),(11+v*2,27)],[2.4,1.7],1,(11+v*2.4,28)); leg([(18.4,22),(19.6-v*2,26.6)],[2.2,1.6],1,(20-v*2.4,27.6)); face(turn(17.4,11.6,12,.9),1)
+    o,p=c.done(1,fx) if fx else c.done(1); return o,p
 def crab(i):
     c=Clay(32,32,m=6); c.tex='shell'; t=i/4
     for s in(-1,1):
@@ -138,29 +156,31 @@ def puffer(i):                                # small and round, so that it fits
     eye(c,17.6,14.8,1.9,.4,1.2); eye(c,22.8,15,1.3,.2,1.35)
     c.draw([(20.4,20),(21.8,18.9),(23.6,18.9),(24.6,20),(23.4,21.4),(21.6,21.4)],K5 if up else TN5,k=.6,edge=.5,light=0); return c.done()
 def frog(i):
-    """0,1 breathing 2 up it goes 3 a blink 4 coming down"""
-    c=Toon(32,32); G=[(28,92,64),(60,152,72),(112,200,80),(188,236,128),(188,236,128)]; F=[G[0],G[0],G[1],G[1],G[1]]; j=i in(2,4); r={2:-24,4:16}.get(i,0); b=.7 if i==1 else 0; T=turn(16.4,17 if i==2 else 15 if i==4 else 21+b*.6,r)
-    def web(x,y,f=1,R=G,a=0): U=turn(x,y,a); c.draw([(-2,-1.6),(1.4,-1.8),(5,-.6),(4.2,.4,1),(5.2,1.6),(2.6,1.2,1),(2,2),(.2,1.2,1),(-2.2,1.4)],R,U,k=.6,edge=1)
-    if j:                                                                               # long legs behind it
-        h=(6.4,24.6) if i==2 else (4,13); e=(3,30) if i==2 else (3,6.4); k0=T(-7,4)
-        c.paint(c.limb([k0,h],[3.0,2.2])|c.limb([h,e],[1.7,1.2]),G,k=.9,edge=1); web(e[0]-.6,e[1]-.6,1,G,80 if i==2 else -100)
-        q=T(5,6); c.paint(c.limb([q,(q[0]+3.4,q[1]+4.4)],[1.7,1.3]),F,edge=1,light=0); web(q[0]+3,q[1]+4.6,1,F)
-    else: c.paint(c.limb([(23,25),(24.6,29)],[1.8,1.4]),F,edge=1,light=0); web(24.4,29.4,1,F)
-    bd=c.draw([(-10,5),(-10.6,1),(-8.4,-3.4),(-3,-5.6),(3,-5.4),(8.6,-3.6),(11.4,.2),(10.4,5),(5.4,8.2),(-4,8.4)],G,T,k=1.8,edge=1)
-    c.draw([(-1,10),(-.6,4.6),(3.6,3),(8.6,3.4),(12,2),(11,8),(6,10)],CR5,T,k=1,clip=bd,light=0)
-    if i==1: c.draw([(1,4),(6,3.4),(10,4),(10.4,7),(6.4,9.2),(2,7.8)],[CR5[1]]+CR5[1:4]+[W1[0]],T,k=1.1,edge=1)      # it puffs up its throat
-    for x,y,a in((-6.6,-.6,1.5),(-3,-2.8,1.1),(-7.4,2.6,1.0)): p=T(x,y); c.oval(p[0],p[1],a,a*.8,[G[1]]*5,light=0)
-    for s,x,y in((-1,-2.8,-7.2),(1,5.6,-7.4)):                                          # eyes like two balls on top
-        p=T(x,y); c.oval(p[0],p[1],4.0,3.9,G,k=1,edge=1)
-        if i==3: c.ink([(p[0]-2.2,p[1]+.6),(p[0],p[1]+1.6),(p[0]+2.4,p[1]+.6)],G[0],.55)
-        else: c.oval(p[0]+.5,p[1]-.1,2.5,2.7,W5[1:],k=.4,light=0); d=-.7 if i==2 else .8 if i==4 else 0; c.oval(p[0]+1.3,p[1]+d,1.3,1.7,K5,light=0); c.dot(p[0]+.5,p[1]-1.2+d,W1[0],1,1); c.soft.add(c.col(W1[0]))
-    if j: c.draw([(-1.6,.2),(4,1.6),(10.8,-.6),(9.4,3),(5,4.6),(.6,3)],[(120,28,56)]*5,T,light=0); c.draw([(2,3),(5.4,2.4),(8.4,2.4),(5,4.4)],TN5,T,k=.5,light=0)
-    else: c.ink([(-3,-.4),(-1,1.6),(4,2.8),(8.8,1.8),(10.8,-.4)],G[0],.55,T)
-    for x,y in((-4.4,1.4),): p=T(x,y); c.oval(p[0],p[1],1.5,1.0,[PK5[2]]*5,light=0)
-    if not j:
-        c.draw([(3.4,29.4),(3.6,24.6),(7.4,21.8),(11.6,23.4),(12.6,27.4),(10.4,30)],G,k=1.2,edge=1); web(9.6,29.2)
-        c.paint(c.limb([(17.4,25.4),(17.8,29)],[1.7,1.3]),G,k=.6,edge=1); web(17.6,29.4)
-    return c.done(1)
+    """seen from the front, both sides alike. 0,1 breathing 2 up it goes 3 a blink 4 coming down"""
+    c=Toon(32,32); G=[(20,88,64),(48,148,72),(96,204,80),(184,240,128),(184,240,128)]; F=[G[0],G[0],G[1],G[1],G[1]]; j=i in(2,4); b=.8 if i==1 else 0; X=16
+    def foot(x,y,u,R=G): c.draw([(x-3.6,y+1.4,1),(x-3.8,y-.2),(x-1.4,y-1.6),(x+1.4,y-1.6),(x+3.8,y-.2),(x+3.6,y+1.4,1)],R,k=.4,edge=1,light=0); j and [c.ink([(x+a*.6,y-.6),(x+a,y+1.2)],G[0],.4) for a in(-1.4,1.4)]
+    hy=11.6 if i==2 else 14 if i==4 else 15.4+b
+    if j:
+        up=i==2
+        for u in(-1,1):                                                                 # long legs: stretched out below it, or spread before it lands
+            k=(X+u*(8.6 if up else 12),(21.4 if up else 19)); e=(X+u*(6.4 if up else 11.4),(27 if up else 25.4)); c.paint(c.limb([(X+u*5,hy+6),k],[3,2.4]),F,k=.8,edge=1,light=0); c.paint(c.limb([k,e],[1.7,1.3]),G,k=.6,edge=1,light=0); foot(e[0]+u*.6,e[1]+1.6,u)
+        m=c.oval(X,hy+5,7.4,6.4,G,k=1.6,edge=1); c.oval(X,hy+6.6,5,4.8,CR5,k=.8,clip=m,light=0)
+        for u in(-1,1): e=(X+u*(13.4 if up else 13.6),hy+(4.4 if up else -4.6)); c.paint(c.limb([(X+u*7.4,hy+3.6),(X+u*11,hy+(6.4 if up else 1.4)),e],[1.7,1.5,1.2]),G,k=.6,edge=1,light=0); c.oval(e[0],e[1],1.9,1.7,G,k=.4,edge=1,light=0)
+    else:
+        for u in(-1,1): foot(X+u*10.6,29.6,u,F)
+        m=c.oval(X,23.4+b*.4,8.8,7.2-b*.3,G,k=1.6,edge=1); c.oval(X,25+b*.4,6.4,6,CR5,k=.9,clip=m,light=0)
+        for u in(-1,1): c.oval(X+u*9,25.4,4.4,4.6,G,k=1.2,edge=1); foot(X+u*10,29.8,u)
+        for u in(-1,1): c.paint(c.limb([(X+u*4.8,24),(X+u*4.6,28.6)],[1.7,1.3]),G,k=.6,edge=1,light=0); c.oval(X+u*4.6,29.8,2.5,1.3,G,k=.4,edge=1,light=0)
+        if i==1: c.oval(X,21.6,6,3,CR5,k=.9,edge=1,light=0)                              # it puffs up its throat
+    c.draw([(X-12,hy+1.4),(X-11.4,hy-2.6),(X-7,hy-5.4),(X,hy-5.6),(X+7,hy-5.4),(X+11.4,hy-2.6),(X+12,hy+1.4),(X+8.6,hy+5.2),(X,hy+6.8),(X-8.6,hy+5.2)],G,k=1.7,edge=1)
+    for u in(-1,1):
+        x,y=X+u*6.4,hy-6; c.oval(x,y,5,5,G,k=1.1,edge=1)
+        if i==3: c.ink([(x-3,y),(x,y+1.6),(x+3,y)],G[0],.6)
+        else: d=-.8 if i==2 else .9 if i==4 else 0; c.oval(x,y,3.7,3.7,[W1[0]]*5,edge=0,light=0); c.oval(x+1,y+.2+d,1.7,2.3,K5,light=0); c.dot(x+.3,y-1.7+d,W1[0],1.2,1.2); c.soft.add(c.col(W1[0]))
+    if j: c.draw([(X-7.6,hy-.2),(X,hy+.8),(X+7.6,hy-.2),(X+5.6,hy+4),(X,hy+5.4),(X-5.6,hy+4)],[TN5[0]]*5,edge=1,light=0); c.oval(X,hy+4,3.4,1.5,[TN5[2]]*5,light=0)
+    else: c.ink([(X-9.4,hy-.6),(X-8,hy+1.4),(X-4,hy+2.8),(X,hy+3.2),(X+4,hy+2.8),(X+8,hy+1.4),(X+9.4,hy-.6)],G[0],.5)
+    for u in(-1,1): c.dot(X+u*1.6-.5,hy-2.4,G[0],1,1); c.oval(X+u*9,hy+2.6,1.4,.9,[PK5[2]]*5,light=0)
+    c.soft.add(c.col(G[0])); c.scale(.88,16+c.m,31+c.m); return c.done(1)
 # the Rat King, 64 x 64. For each picture: lean of the body, how far it sinks, width, head (x, y, turn), mouth (0 a sly smile, 1 open, 2 teeth clenched), eyes (0 angry, 1 shut tight, 2 giddy), near hand, far hand, feet (x, height) near and far, swing of the cape, sceptre (its turn, or None)
 KP=dict(
  idle0=(0,0,1,(0,0,0),0,0,(14,48),(50,50),(0,0),(0,0),0,4), idle1=(0,1,1.02,(0,1.2,1),0,0,(13.6,49),(50.4,51),(0,0),(0,0),.6,4),
@@ -226,10 +246,7 @@ def fish(i,gold=0):
 def small(n):
     c=Clay(16,16,m=6)
     if n=='milk': c.poly([(5,5),(11,5),(13,8),(13,15),(3,15),(3,8)],[STL[2],STL[3],(230,240,255),(255,255,255)],g=(1,.3)); c.rect(3,9.4,13,13.2,BLUE[2:4],g=(1,0)); c.ball(8,11.3,1.8,1.5,W1); c.rect(5.4,1.4,10.6,4.6,RED[1:4],g=(1,0),edge=.3)
-    if n=='life':                                      # his face, dot by dot, the same as on the sprite
-        A=['...k........k...','..kfk......kfk..','..kfpk....kpfk..','.kfppfkkkkfppfk.','.kfpfhhhhhhfpfk.','.kffffffffffffk.','kffgggfwwfgggffk','kffgkgfwwfgkgffk','kffgkgfwwfgkgffk','kfffGfwwwwfGfffk','kffffwwkkwwffffk','ksswwwwkkwwwwssk','.kffwwkwwkwwffk.','.kssfsssssfsssk.' ,'..kkddddddddkk..','....kkkkkkkk....']
-        A[13]='.kssfssddssfssk.'; import cat as K; C={'k':K.LINE,'d':K.CO[1],'f':K.CO[2],'h':K.CO[3],'p':K.PINK[1],'g':K.EY[1],'G':K.EY[0],'w':K.W3[2],'s':K.W3[1]}; pal=[K.LINE]+[C[q] for q in 'dfhpgGws']
-        return np.array([[0 if ch=='.' else pal.index(C[ch])+1 for ch in r] for r in A]),pal
+    if n=='life': c.poly([(2,8),(2.4,.8),(7,4.4)],FUR[1:],g=(1,1)); c.poly([(9,4.4),(13.6,.8),(14,8)],FUR[1:],g=(1,1)); c.ball(8,8.6,6.6,6,FUR); c.ball(8,11.6,3.8,2.8,WH,add=.1); c.poly([(7,3.6),(9,3.6),(9.6,9),(6.4,9)],WH,g=(0,1),lo=.9); [(c.ball(x,7.8,1.5,1.8,[(136,232,72)],edge=.3),c.ball(x,8,.5,1.3,BLK)) for x in(4.7,11.3)]; c.ball(8,10,1.1,.8,PINK)
     if n=='cheese': c.poly([(1.6,9),(12,2.4),(14.4,8)],GOLD[3:],edge=.3); c.poly([(1.6,9),(14.4,8),(14.4,14),(1.6,14.4)],GOLD[2:4],g=(1,0),edge=.3); [c.ball(x,y,r,r,GOLD[:2]) for x,y,r in((5,11.6,1.4),(10,10.4,1.1),(11,13,1))]
     if n=='heart': [c.ball(x,6,3.6,3.6,RED,edge=.2) for x in(5,11)]; c.poly([(1.8,7.6),(14.2,7.6),(8,14.4)],RED[1:4],g=(1,1)); [c.ball(x,6,3.4,3.4,RED) for x in(5,11)]; c.ball(4.4,4.6,1.2,1,W1)
     if n=='noheart': [c.ball(x,6,3.6,3.6,[(64,56,88)]) for x in(5,11)]; c.poly([(1.8,7.6),(14.2,7.6),(8,14.4)],[(64,56,88)])
@@ -238,17 +255,29 @@ def small(n):
     if n in('bell0','bell1','bell2'): r=(int(n[4])-1)*14; a=np.radians(r); R=lambda x,y:(8+x*np.cos(a)-y*np.sin(a),2+x*np.sin(a)+y*np.cos(a)); c.ball(*R(0,11.4),1.8,1.8,GOLD[:3],edge=.3); c.poly([R(-1.8,.6),R(1.8,.6),R(4,4),R(4.4,8.4),R(6.2,10.6),R(-6.2,10.6),R(-4.4,8.4),R(-4,4)],GOLD,g=(1,.2),lo=.1,hi=1); c.tube([R(-5.8,10),R(5.8,10)],1,GOLD[1:]); c.ball(*R(0,0),1.3,1.2,GOLD)
     return c.done()
 def spring(i):
-    """0 at rest 1, 2 pressed down 3 let go"""
-    c=Toon(32,32); y=[17.2,21,25,11.6][i]; b=29.2; n=3
-    c.oval(16,b,8.4,1.9,STL,k=.6,edge=1)
-    for k in range(n*2):                                                                # the far halves of the turns first, then the near ones
-        a=y+2.2+(b-1.6-y-2.2)*k/(n*2); e=y+2.2+(b-1.6-y-2.2)*(k+1)/(n*2)
-        if k%2: c.paint(c.limb([(22.4,a),(16,(a+e)/2-.5),(9.6,e)],[.9,.9,.9]),[STL[0],STL[0],STL[1],STL[1],STL[1]],edge=0,light=0)
-    for k in range(n*2):
-        a=y+2.2+(b-1.6-y-2.2)*k/(n*2); e=y+2.2+(b-1.6-y-2.2)*(k+1)/(n*2)
-        if not k%2: c.paint(c.limb([(9.6,a),(16,(a+e)/2+.7),(22.4,e)],[1.25,1.35,1.25]),[STL[1],STL[1],STL[2],STL[3],STL[4]],k=.5,edge=1)
-    c.draw([(5.4,y+.6),(7,y+2.6),(16,y+3.6),(25,y+2.6),(26.6,y+.6),(25,y-1),(7,y-1)],[RED[0],RED[1],RED[1],RED[2],RED[2]],k=.8,edge=1,light=0); c.oval(16,y-.4,10.2,2.3,[RED[1],RED[2],RED[2],RED[3],RED[4]],k=.5,edge=1); c.oval(12.4,y-1,3.6,.8,[W1[0]]*5,light=0)
-    return c.done(1)
+    """a red cushion on a steel spring, dot by dot and even on both sides. 0 at rest 1, 2 pressed down 3 let go"""
+    q=[(0,0,0),RED[1],RED[2],RED[3],W1[0],STL[0],STL[1],STL[2],STL[3]]; K=" krRohdsw"; o=np.zeros((32,32),int)
+    C=["...kkkkkkkkkkkkkkkk...","..kRRoooRRRRRRRRRRRk..",".kRRooRRRRRRRRRRRRRrk."," kRRRRRRRRRRRRRRRRRRRrk".strip(),".krrrrrrrrrrrrrrrrrrk.","..kkkkkkkkkkkkkkkkkk.."]
+    def rows(L,y,x=5):
+        for j,r in enumerate(L):
+            for k,ch in enumerate(r):
+                if ch not in' .' and 0<=y+j<32: o[y+j,x+k]={'k':1,'r':2,'R':3,'o':4,'W':5,'h':6,'d':7,'s':8,'w':9}[ch]
+    y=[15,19,23,9][i]; n=[2,2,0,3][i]; a,b=y+6,29; rows(["..kkkkkkkkkkkkkkkkkk..",".kwwssssssssssssssddk.",".kkkkkkkkkkkkkkkkkkkk."],29)
+    F=["kwwssssssssssddk","kssssssssssddddk"]                                              # one turn of the wire: two dots thick, the left end a dot lower
+    if n:
+        g=(b-a)/n
+        for t in range(n):                                                                    # the back of the wire, darker, between the turns
+            v=a+t*g+g/2
+            if g>3.4: rows(["kddddddddddddk"],int(round(v+.6)),9)
+        for t in range(n):
+            v=int(round(a+t*g+(g-2)/2-(.5 if g>3 else 0)))
+            for x in range(16):
+                d=1 if x<8 and g>3 else 0
+                for j in range(2):
+                    if v+j+d<b: o[v+j+d,8+x]={'k':1,'w':9,'s':8,'d':7}[F[j][x]]
+                for e in(-1,2):
+                    if a<=v+e+d<b and o[v+e+d,8+x] in(0,7) and 0<x<15: o[v+e+d,8+x]=1
+    rows(C,y); return o,q
 def bell(i):
     """a polished bell with a bow; a glint runs across it. 0-5"""
     c=Toon(32,32); r=[0,5,8,5,0,-6][i]; T=turn(16,7,r); B=[(150,72,16),(208,120,20),(248,184,40),(255,232,120),(255,250,208)]
@@ -283,6 +312,14 @@ def puff(i):
     if i<2:
         P=[(16+np.cos(np.radians(a*22.5))*(10-3*i if a%2 else 4),16+np.sin(np.radians(a*22.5))*(10-3*i if a%2 else 4)) for a in range(16)]; c.poly(P,GOLD[3:],g=(1,1))
     return c.done()
+def dizzy(i):
+    """the stars round a dizzy head: gold, five points, the same on both sides; 1 is the star turned a little edge-on"""
+    P=[["......k......",".....kwk.....",".....kyk.....","....kwyyk....","kkkkkwyyykkkk"[:13],"kwwwwyyyyyyyk",".kyyyyyyyyyk.","..kyyyyyyyk..","..kyyyyyyyk..",".kyyyyoyyyyk.",".kyyookooyyk.",".kookk.kkook.","..kk.....kk.."],
+       ["......k......",".....kwk.....",".....kyk.....","....kwyyk....","..kkkwyykkk..","..kwwyyyyyk..","...kyyyyyk...","....kyyyk....","....kyyyk....","...kyyoyyk...","...kyokoyk...","...kkk.kkk...","............."]][i]
+    o=np.zeros((16,16),int)
+    for y,r in enumerate(P):
+        for x,ch in enumerate(r): o[y+2,x+1]={'.':0,'k':1,'w':2,'y':3,'o':4}[ch]
+    return o,[(0,0,0),W1[0],GOLD[2],GOLD[1]]
 def bit(n):
     c=Clay(16,16,m=6) if n[0]!='s' else Clay(16,16,m=6)
     if n=='z': c.tube([(4,4),(11,4)],1.1,W1); c.tube([(11,4),(4,11.6)],1.1,W1); c.tube([(4,11.6),(11.4,11.6)],1.1,W1)
@@ -305,9 +342,9 @@ def jobs():
     """name -> how to draw its pictures"""
     G={}
     G['mouse']=[('mouse',i) for i in range(4)]; G['crow']=[('bird',i,0) for i in range(4)]; G['gull']=[('bird',i,1) for i in range(4)]; G['bat']=[('bird',i,2) for i in range(4)]; G['robo']=[('robo',i) for i in range(4)]; G['spider']=[('spider',i) for i in range(4)]
-    G['dog']=[('dog',i) for i in range(6)]+[('dogdown',i) for i in range(2)]; G['crab']=[('crab',i) for i in range(4)]; G['puffer']=[('puffer',i) for i in range(4)]; G['frog']=[('frog',i) for i in range(5)]; G['king']=[('king',i) for i in range(len(KING))]
+    G['dog']=[('dog',i) for i in range(6)]+[('dogdown',i) for i in range(4)]; G['crab']=[('crab',i) for i in range(4)]; G['puffer']=[('puffer',i) for i in range(4)]; G['frog']=[('frog',i) for i in range(5)]; G['king']=[('king',i) for i in range(len(KING))]
     G['fish']=[('fish',i,0) for i in range(4)]+[('fish',i,1) for i in range(4)]+[('small','cheese'),('small','clock'),('bit','star')]; G['stuff']=[('small',n) for n in('milk','life','heart','noheart','nogold')]
-    G['basket']=[('basket',)]; G['spring']=[('spring',i) for i in range(4)]; G['bell']=[('bell',i) for i in range(6)]; G['puff']=[('puff',i) for i in range(5)]; G['bits']=[('bit',n) for n in BITS if n!='star']
+    G['basket']=[('basket',)]; G['spring']=[('spring',i) for i in range(4)]; G['bell']=[('bell',i) for i in range(6)]; G['puff']=[('puff',i) for i in range(5)]; G['bits']=[('bit',n) for n in BITS if n!='star']+[('dizzy',0),('dizzy',1)]
     for t in '125': G['smoke'+t]=[('bit','m%s%d'%(t,i)) for i in range(6)]
     for t in range(5): G['mover%d'%t]=[('mover',t)]
     return G

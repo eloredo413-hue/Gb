@@ -42,184 +42,321 @@ class L(Clay):
             best=np.zeros((h,w),int); val=np.full((h,w),skip)
             for i in range(q*q): c=((A==A[...,i:i+1])&(A!=skip)).sum(-1); u=c>best; best[u]=c[u]; val[u]=A[...,i][u]
             return val,(A!=skip).sum(-1)
-        c,n=most(B,-1); o=c+1; o[n<q*q/2]=0; j,_=most(J,0); j[o==0]=0
+        c,n=most(B,-1); o=c+1; o[n<q*q/2]=0; j,_=most(J,0); j[o==0]=0; j=np.maximum(j,0)                     # what is bare has no line of its own towards the open sky
         up=np.zeros_like(j); up[1:]=j[:-1]; dn=np.zeros_like(j); dn[:-1]=j[1:]; N4=np.stack([up,dn,np.roll(j,1,1),np.roll(j,-1,1)]); o[((o>0)&(N4>j).any(0))|((o==0)&(N4>0).any(0))]=1; return o,list(s.pal)
 def r3(a,b,c): return [a,b,c]
 OAK=[(120,56,40),(184,96,56),(232,144,80)]; RD=[(144,24,56),(216,56,72),(255,120,112)]; GR=[(16,104,72),(48,168,80),(136,224,96)]; BL=[(32,56,144),(64,112,224),(136,184,255)]; YL=[(200,120,24),(255,200,56),(255,240,152)]; CR=[(208,152,120),(255,224,176),(255,248,224)]; ST=[(88,96,136),(144,152,184),(200,208,232)]; WT=[(176,192,224),(255,255,255),(255,255,255)]; PU=[(80,40,128),(136,80,192),(192,144,240)]; BR=[(128,40,48),(192,80,64),(232,128,88)]
-# ---------------------------------------------------------------- small helpers
-def cloud(c,x,y,k,r=WT,e=.6):
-    c.one(); [c.ball(x+dx*k,y+dy*k,q*k,q*k*.86,r) for dx,dy,q in((-14,2,7),(-5,-4,9),(7,-3,10),(16,3,6.5))]
-    c.rect(x-15*k,y+1*k,x+17*k,y+5*k,[r[1]]); c.rect(x-19*k,y+4*k,x+21*k,y+9*k,[r[0]]); c.end()
-def hill(c,x,y,w,h,r,dots=1,e=.8):
-    P=[(x+w*np.sin(a),y-h*np.cos(a)) for a in np.linspace(-1.571,1.571,40)]; c.poly(P+[(x+w,170),(x-w,170)],[r[1]],edge=e)
-    c.poly([(x-w*.62+w*.62*np.sin(a)*.5,y-h*.98*np.cos(a)*.8) for a in np.linspace(-1.2,1.2,20)]+[(x-w*.7,y)],[r[2]]) if dots>1 else None
-    if dots:
-        for k in range(1,4):
-            for a in np.linspace(-1.2,1.2,3+2*k): c.ball(x+w*k*.24*np.sin(a),y-h+h*.28*k+(1-np.cos(a))*h*.3*k*.5,1.6,2.3,[r[0]])
-def window(c,x,y,w,h,view):
-    c.rect(x-3,y-3,x+w+3,y+h+3,OAK,edge=.7); c.rect(x,y,x+w,y+h,[(136,208,255)]); m=c.C.copy(); c.ball(x+w*.3,y+h*1.1,w*.5,h*.5,GR,shine=0); c.ball(x+w*.85,y+h*1.15,w*.45,h*.6,GR,shine=0); c.ball(x+w*.7,y+h*.3,w*.16,h*.1,WT); c.ball(x+w*.6,y+h*.33,w*.12,h*.08,WT)
-    Y,X=slice(int((y+h)*4),int((y+h*2)*4)),slice(None); c.C[Y,X]=m[Y,X]; q=slice(int((x+w)*4),int((x+w*2)*4)); c.C[:,q]=m[:,q]; q=slice(max(0,int((x-w)*4)),int(x*4)); c.C[:,q]=m[:,q]
-    c.rect(x-3,y+h,x+w+3,y+h+3.6,OAK); c.rect(x+w/2-1,y,x+w/2+1,y+h,[OAK[2]]); c.rect(x,y+h*.45,x+w,y+h*.45+2,[OAK[2]])
-    for s,a in((-1,x-5),(1,x+w+5)): c.poly([(a+s*2,y-6),(a-s*w*.36,y-6),(a-s*w*.22,y+h*.45),(a-s*2,y+h*.62),(a,y+h+6),(a+s*4,y+h+6)],RD,g=(-s*1,0),edge=.7,lo=.1,hi=1)
-    c.tube([(x-9,y-6),(x+w+9,y-6)],1.4,YL,edge=.5)
-def tree(c,x,y,k,r=GR,trunk=OAK):
-    c.poly([(x-3*k,y),(x-2*k,y-22*k),(x+2*k,y-22*k),(x+3*k,y)],trunk,g=(1,0),edge=.6)
-    B=((-9,-24,9),(9,-25,9),(0,-34,11),(0,-23,8))
-    c.one(); [c.ball(x+a*k,y+b*k,q*k,q*k*.9,r) for a,b,q in B]; c.end()
-def pine(c,x,y,k,snow=1):
-    c.rect(x-2*k,y-6*k,x+2*k,y,OAK,edge=.6); G=[(16,64,88),(32,104,112),(72,152,144)]
+# ---------------------------------------------------------------- clean shapes: masks over the whole picture that join up left and right. Edges run straight
+# or in even steps (1:1, 1:2, 1:4), so no outline wobbles
+WALL=[(236,164,136),(255,206,164),(255,220,184)]
+class Pen:
+    def __init__(p,c): p.c=c; H,W=c.C.shape; p.X=((np.arange(W)+.5)/4)[None]; p.Y=((np.arange(H)+.5)/4)[:,None]
+    def O(p,x,y,a,b=None): d=(p.X-x+p.c.w/2)%p.c.w-p.c.w/2; return (d/a)**2+((p.Y-y)/(b or a))**2<=1
+    def R(p,x0,y0,x1,y1): return ((p.X-x0)%p.c.w<x1-x0)&(p.Y>=y0)&(p.Y<y1)
+    def P(p,*Q):
+        from PIL import Image,ImageDraw
+        H,W=p.c.C.shape; im=Image.new('L',(W,H),0); d=ImageDraw.Draw(im); a,b=min(q[0] for q in Q),max(q[0] for q in Q)
+        for o in(-p.c.w,0,p.c.w):
+            if a+o<p.c.w and b+o>0: d.polygon([((x+o)*4-.5,y*4-.5) for x,y in Q],fill=255)
+        return np.asarray(im)>0
+    def sh(p,m,dx,dy):
+        m=np.roll(m,int(round(dx*4)),1); k=int(round(dy*4)); o=np.zeros_like(m)
+        if k>0: o[k:]=m[:-k]
+        elif k<0: o[:k]=m[-k:]
+        else: o=m
+        return o
+    def F(p,m,col,line=0):
+        """line: 1 a part with its own outline, 0 lies on what is there, -1 has no outline at all"""
+        c=p.c; c.C[m]=c.col(col)
+        if line>0: c.part+=1; c.I[m]=c.part
+        elif line<0: c.I[m]=-1
+        return m
+    def S(p,m,r,lo=(2,0),hi=(0,1),line=1):
+        """a part in three tones: a band of shadow on its right and lower side, a band of light on its left and upper side"""
+        p.F(m,r[1],line)
+        if hi: p.F(m&~p.sh(m,*hi),r[2])
+        if lo: p.F(m&~p.sh(m,-lo[0],-lo[1]),r[0])
+        return m
+    def mass(p,B,r,k=1,line=1,light=1):
+        """leaves or clouds: round lumps with one outline, a shadow under each lump and a bow of light on its shoulder"""
+        D=[p.O(*q) for q in B]; m=np.logical_or.reduce(D); p.F(m,r[1],line)
+        for q,d in zip(B,D):
+            p.F(d&~p.O(q[0]-1.0*k,q[1]-2.0*k,q[2],q[3] if len(q)>3 else q[2]),r[0]); e=q[3] if len(q)>3 else q[2]
+            p.F(p.O(q[0]-.6*k,q[1]-1.4*k,q[2]-.6*k,e-.9*k),r[1])
+        if light:
+            for q in B: e=q[3] if len(q)>3 else q[2]; p.F(p.O(q[0]-.5*k,q[1]-.7*k,q[2]*.74,e*.74)&~p.O(q[0]+1.0*k,q[1]+1.0*k,q[2]*.78,e*.78),r[2])
+        p.F(m&~p.sh(m,-1.2*k,-2.6*k),r[0]); return m
+def cloud(p,x,y,k,r=WT):
+    B=[(-20,4,6),(-10,-1.6,9),(4,-4,11),(17,1,8.4),(25,5,4.6)]; f=round(y+9*k); D=[(x+a*k,y+b*k,q*k) for a,b,q in B]; m=np.logical_or.reduce([p.O(*q) for q in D])|p.R(round(x-20*k),f-round(6*k),round(x+25*k),f)|p.O(x+2*k,y+3*k,16*k,8*k); m&=p.Y<f
+    p.F(m,r[1],1); p.F(m&~p.sh(m,0,-3.0*k),r[0])
+    for a,b,q in D[1:4]: p.F(p.O(a,b,q*.76)&~p.O(a+1.4,b+1.6,q*.78)&m,r[2])
+def hill(p,x,y,w,h,r,tufts=1):
+    m=(p.O(x,y,w,h)&(p.Y<y))|p.R(x-w,y,x+w,168); p.F(m,r[1],1); p.F(m&~p.sh(m,-5,-1),r[0]); p.F(p.O(x-1,y+1,w-5,h-5)&~p.O(x+3,y+4,w-4,h-4)&(p.Y<y-h*.25),r[2])
+    if tufts:
+        e=p.O(x,y,w-9,h-8)
+        for j,b in enumerate(range(int(y-h)+12,int(y),11)):
+            for i in range(-4,5): a=x+i*18+(j&1)*9; p.F((p.R(a-3,b,a-2,b+3)|p.R(a,b-1,a+1,b+3)|p.R(a+3,b,a+4,b+3))&e&p.R(x-w+12,0,x+w-12,168),r[0])
+def tree(p,x,y,k,r=GR,trunk=OAK):
+    n=round(3*k); p.S(p.R(x-n,y-26*k,x+n,y)|p.P((x-n-3,y),(x-n,y-5),(x+n,y-5),(x+n+3,y)),trunk,lo=(n*.8,0),hi=(1,0))
+    p.mass([(x-13*k,y-24*k,8*k),(x+13*k,y-24*k,8*k),(x-7*k,y-36*k,8.6*k),(x+8*k,y-35*k,8.4*k),(x,y-44*k,8*k),(x-4*k,y-22*k,8*k),(x+5*k,y-22*k,8*k),(x,y-31*k,9*k)],r,k)
+def bush(p,x,y,k,berries=1):
+    B=[(x-15*k,y-6*k,8.6*k),(x+15*k,y-6*k,8.6*k),(x-6*k,y-12*k,9*k),(x+7*k,y-12*k,9*k),(x,y-6*k,10*k)]; m=p.mass(B,GR,k); p.F(p.R(x-40*k,y,x+40*k,y+20*k)&m,GR[0])
+    if berries:
+        for a,b in((-16,-7),(-8,-14),(0,-8),(8,-14),(16,-7)): q=p.O(round(x+a*k),round(y+b*k),2); p.S(q,RD,lo=(1,1),hi=None)
+def pine(p,x,y,k,snow=1,G=[(16,64,88),(32,104,112),(72,152,144)]):
+    """tiers with straight sides of one step each"""
+    x=round(x); y=round(y); h=round(13*k); n=max(2,round(2*k)); p.S(p.R(x-n,y-8,x+n,y+6),OAK,lo=(1,0),hi=None)
     for i in range(3):
-        w=(13-i*3)*k; b=y-(4+i*10)*k; c.poly([(x,b-15*k),(x+w,b),(x+w*.5,b+1.6*k),(x,b),(x-w*.5,b+1.6*k),(x-w,b)],G,edge=.7,g=(1,.3),lo=.1,hi=1)
-        if snow: c.poly([(x,b-15*k),(x+w*.55,b-7*k),(x+w*.2,b-8.6*k),(x,b-6*k),(x-w*.3,b-8.6*k),(x-w*.55,b-7*k)],WT,g=(1,0))
-def lamp(c,x,y,h,glow=YL):
-    c.tube([(x,y),(x,y-h)],1.3,ST,edge=.6); c.ball(x,y,4,2,ST,edge=.5); c.poly([(x-4,y-h-9),(x+4,y-h-9),(x+3,y-h),(x-3,y-h)],[glow[1],glow[2]],edge=.8); c.poly([(x-5,y-h-9),(x,y-h-14),(x+5,y-h-9)],ST,edge=.7)
-def house(c,x,y,w,h,wall,roof,n=2,snow=0,lit=1):
-    c.rect(x,y-h,x+w,y,wall,g=(1,0),edge=.7,lo=.1,hi=1.2); c.poly([(x-4,y-h+1),(x+w*.16,y-h-w*.34),(x+w*.84,y-h-w*.34),(x+w+4,y-h+1)],roof,g=(.3,1),edge=.7)
-    if snow: c.poly([(x-2,y-h-3),(x+w*.16,y-h-w*.36-2),(x+w*.84,y-h-w*.36-2),(x+w+2,y-h-3)]+[(x+w*(1-i/8),y-h-(5 if i%2 else 1.4)) for i in range(9)],WT,g=(0,-1),edge=.5)
-    for i in range(n):
-        a=x+w*(i+.5)/n; c.rect(a-3.4,y-h+6,a+3.4,y-h+15,[YL[1] if lit else BL[2]],edge=.9); c.rect(a-.5,y-h+6,a+.5,y-h+15,[wall[0]]); c.rect(a-3.4,y-h+10,a+3.4,y-h+11,[wall[0]])
+        b=y-3-round(i*9*k); w=round((13-i*2.6)*k); t=b-w-round(2*k); m=p.P((x,t),(x+w,t+w),(x+w,b),(x-w,b),(x-w,t+w))
+        for q in range(-w,w,6): m&=~p.P((q+x,b+.01),(q+x+3,b-3),(q+x+6,b+.01))              # an even row of points below
+        p.F(m,G[1],1); p.F(m&p.R(x+round(w*.35),t,x+w+1,b),G[0])
+        if snow:
+            s=round(w*.62); c=p.P((x,t),(x+s,t+s),(x-s,t+s)); e=t+s
+            for q in range(-s,s,4): c|=p.O(x+q+2,e,2.2,2.6)&p.P((x,t),(x+w,t+w),(x+w,b),(x-w,b),(x-w,t+w))
+            p.F(c&m,WT[1]); p.F(c&m&p.R(x+round(s*.35),t,x+w,b),WT[0])
+def lamp(p,x,y,h,glow=YL):
+    p.S(p.R(x-1,y-h,x+1,y),ST,lo=(1,0),hi=None); p.S(p.R(x-4,y-3,x+4,y),ST,lo=(2,0)); p.S(p.P((x-5,y-h-10),(x+5,y-h-10),(x+3,y-h),(x-3,y-h)),[glow[1],glow[2],glow[2]],lo=(2,0),hi=None); p.S(p.P((x-6,y-h-10),(x,y-h-16),(x+6,y-h-10)),ST,lo=(3,0),hi=None); p.S(p.R(x-4,y-h,x+4,y-h+2),ST,lo=(2,0),hi=None)
+def tiles(p,m,x0,x1,y0,y1,c,step=6):
+    """rows of round roof tiles, all alike"""
+    for j,y in enumerate(range(int(y0)+step,int(y1)+1,step)):
+        for x in range(int(x0)-8+(j&1)*4,int(x1)+8,8): p.F(m&((p.R(x,y-1,x+8,y)&~p.R(x+2,y-1,x+6,y))|p.R(x+2,y,x+6,y+1)|p.R(x,y-3,x+1,y-1)),c)
+def pane(p,x,y,w,h,lit,frame):
+    p.F(p.R(x-2,y-2,x+w+2,y+h+2),frame[2],1); g=p.F(p.R(x,y,x+w,y+h),YL[1] if lit else BL[2],1)
+    if lit: p.F(p.R(x,y+h-3,x+w,y+h),YL[0])
+    else: p.F(p.R(x+1,y+1,x+3,y+2)|p.R(x+1,y+1,x+2,y+3)|p.R(x+w-3,y+h-2,x+w-1,y+h-1),WT[1])
+    p.F(p.R(x+w//2-.5,y,x+w//2+.5,y+h),frame[0]); p.F(p.R(x,y+h//2,x+w,y+h//2+1),frame[0]); p.S(p.R(x-3,y+h+2,x+w+3,y+h+4),frame,lo=(0,1),hi=None)
+def house(p,x,y,w,h,wall,roof,snow=0,lit=1,door=OAK,logs=0,rh=18,chim=None):
+    if chim is not None: p.S(p.R(chim,y-h-rh-14,chim+10,y-h-2),OAK,lo=(3,0),hi=(1,0)); p.S(p.R(chim-2,y-h-rh-17,chim+12,y-h-rh-13),[WT[0],WT[1],WT[1]] if snow else CR,lo=(0,1),hi=None)
+    m=p.S(p.R(x,y-h,x+w,y),wall,lo=(5,0),hi=(2,0)); p.F(p.R(x,y-h,x+w,y-h+4),wall[0])
+    if logs: [p.F(p.R(x,v,x+w,v+1),wall[0]) for v in range(y-h+9,y,6)]
+    l,r_,b=x-6,x+w+6,y-h+1; t=b-rh; m=p.S(p.P((l,b),(l+rh,t),(r_-rh,t),(r_,b)),roof,lo=(0,2),hi=(0,2)); 
+    if snow:
+        c=p.P((l,b),(l+rh,t),(r_-rh,t),(r_,b))&(p.Y<b-7)
+        for q in range(l,r_,8): c|=p.O(q+4,b-7,4.2,4)&m
+        c=(c|p.R(l+rh-1,t-2,r_-rh+1,t+1)); p.F(c,WT[1],1); p.F(c&~p.sh(c,0,-2),WT[0])
+    else: tiles(p,m,l,r_,t,b-2,roof[0])
+    d=x+w//2-5; p.S(p.R(d-2,y-19,d+12,y),CR if not snow else OAK,lo=(1,0),hi=None); p.S(p.R(d,y-17,d+10,y),door,lo=(2,0),hi=(1,0)); p.F(p.R(d+7,y-9,d+8,y-7),YL[2])
+    for a in(x+round(w*.17)-3,x+w-round(w*.17)-5): pane(p,a,y-h+9,8,9,lit,CR if not snow else OAK)
+def crate(p,x,y,W):
+    p.S(p.R(x,y-18,x+18,y),W,lo=(1,1),hi=(1,1)); p.F(p.R(x+3,y-15,x+15,y-3),W[0],1); g=p.R(x+4,y-14,x+14,y-4); p.F(p.R(x+3,y-15,x+15,y-3),W[0]); u=(p.X-x)%p.c.w+(p.Y-(y-18)); p.F(p.R(x+3,y-15,x+15,y-3)&(abs(u-18)<2.4),W[2])
+    [p.F(p.R(x+a,y-18+b,x+a+1,y-17+b),W[0]) for a in(1,16) for b in(1,16)]
+def cask(p,x,y,W,S,r=13):
+    """a barrel lying down, seen from its end"""
+    p.S(p.O(x,y-r,r),W,lo=(2,2),hi=(1,1)); p.F(p.O(x,y-r,r-2.6),S[1],1); m=p.F(p.O(x,y-r,r-4),W[1],1); [p.F(m&p.R(x+a,y-2*r,x+a+1,y),W[0]) for a in(-6,-2,2,6)]; p.F(m&p.R(x-r,y-2*r,x+r,y-r*1.45),W[2]); p.S(p.O(x,y-r+4,2),YL,lo=(1,1),hi=None)
+def barrel(p,x,y,W,S):
+    """a barrel standing up"""
+    m=p.P((x-9,y),(x-11,y-8),(x-11,y-20),(x-9,y-28),(x+9,y-28),(x+11,y-20),(x+11,y-8),(x+9,y)); p.S(m,W,lo=(5,0),hi=(3,0)); [p.F(m&p.R(x+a,y-28,x+a+1,y),W[0]) for a in(-5,0,5)]; [p.S(m&p.R(x-12,y-v,x+12,y-v+3),S,lo=(5,0),hi=(3,0)) for v in(24,8)]
 # ---------------------------------------------------------------- far layers
 def far(th):
-    c=L(256,168,th,1); R=random.Random(th+5)
+    c=L(256,168,th,1); R=random.Random(th+5); p=Pen(c)
     if th==0:
-        for x in range(0,256,32): c.rect(x,0,x+16,168,[(255,200,152)]); c.rect(x+15,0,x+16,168,[(240,168,128)])
-        for x in range(0,256,16):
-            for y in range(10+(x//16%2)*12,110,24): c.poly([(x+8,y-3),(x+10.4,y),(x+8,y+3),(x+5.6,y)],[RD[2]])
-        window(c,34,26,46,46,0); window(c,170,26,46,46,0)
-        c.rect(104,30,140,56,YL,edge=.8,g=(0,1)); c.rect(107,33,137,53,[(120,192,232)]); c.ball(121,43,8,5,[RD[1],RD[2],RD[2]]); c.poly([(114,43),(108.6,38),(108.6,48)],[RD[1]]); c.ball(125,42,1.2,1.4,[(40,24,64)])
-        c.ball(155,74,0.1,0.1,RD); c.rect(0,112,256,168,[(184,96,64)]); c.rect(0,110,256,115,OAK,edge=.7)
-        for x in range(0,256,32): c.rect(x+4,120,x+28,164,[(208,120,80)],edge=.7); c.rect(x+4,120,x+28,122,[(240,160,104)])
+        p.F(p.R(0,0,256,168),WALL[1],-1)
+        for x in range(0,256,32): p.F(p.R(x,0,x+16,168),WALL[2],-1); p.F(p.R(x+15,0,x+16,168)|p.R(x+31,0,x+32,168),(255,240,216),-1)
+        for i,x in enumerate(range(8,256,16)):                             # paw prints in even rows
+            for y in range(12+(i&1)*12,112,24): p.F(p.R(x-2,y,x+2,y+3)|p.R(x-1,y+3,x+1,y+4)|p.R(x-3,y-2,x-2,y)|p.R(x-1,y-3,x+1,y-1)|p.R(x+2,y-2,x+3,y),WALL[0],-1)
+        def window(x,y,w,h):
+            p.S(p.R(x-4,y-4,x+w+4,y+h+4),OAK,lo=(2,0),hi=(1,0)); g=p.F(p.R(x,y,x+w,y+h),(120,200,255),1); p.F(g&p.R(x,y,x+w,y+14),(88,176,248))
+            for a,b,q in((15,14,5),(22,12,6),(29,15,4.6)): p.F(p.O(x+a,y+b,q)&g&(p.Y<y+17),WT[1])
+            p.F(p.O(x+10,y+h+8,26,22)&g,GR[1]); p.F(p.O(x+44,y+h+12,24,22)&g,GR[2]); p.F(p.O(x+44,y+h+16,24,22)&g,GR[1])
+            p.F(p.R(x+w/2-1,y,x+w/2+1,y+h)|p.R(x,y+h/2-1,x+w,y+h/2+1),OAK[2]); p.F(p.R(x+w/2,y,x+w/2+1,y+h)|p.R(x,y+h/2,x+w,y+h/2+1),OAK[1]); p.S(p.R(x-8,y+h+4,x+w+8,y+h+8),OAK,lo=(0,1))
+            for a in(x-10,x+w-6):                                          # curtains: straight folds, all alike
+                m=p.F(p.R(a,y-2,a+16,y+h+12),RD[1],1)
+                for q in(0,5,10): p.F(m&p.R(a+q+4,0,a+q+6,168),RD[0]); p.F(m&p.R(a+q+1,0,a+q+2,168),RD[2])
+                p.S(p.R(a,y+h-14,a+16,y+h-10),YL,lo=(0,1),hi=None)
+            m=p.R(x-12,y-8,x+w+12,y); 
+            for q in range(x-12,x+w+12,8): m|=p.O(q+4,y,4,5)
+            p.F(m,RD[1],1); p.F(m&~p.sh(m,0,-2),YL[1]); p.F(p.R(x-12,y-8,x+w+12,y-6),RD[2]); p.S(p.R(x-14,y-11,x+w+14,y-8),OAK,lo=(0,1),hi=None)
+        window(28,27,48,46); window(156,27,48,46)
+        def frame(x,y,w,h): p.S(p.R(x-3,y-3,x+w+3,y+h+3),YL,lo=(1,1),hi=(1,1)); return p.F(p.R(x,y,x+w,y+h),(152,216,248),1)
+        g=frame(101,34,30,20); p.F(p.O(117,44,8,5)|p.P((111,44),(105,38),(105,50)),RD[1]); p.F(p.O(117,42,6,2.4),RD[2]); p.F(p.R(121,42,123,44),(64,24,72)); p.F(g&p.R(101,51,131,54),BL[1])
+        x=236; p.S(p.O(x,44,13),OAK,lo=(2,2),hi=(1,1)); p.F(p.O(x,44,9.6),WT[1],1); [p.F(p.R(x+a-1,44+b-1,x+a+1,44+b+1),OAK[0]) for a,b in((0,-7),(7,0),(0,7),(-7,0))]; p.F(p.R(x-.5,38,x+.5,45)|p.R(x,44,x+5,45),(64,24,72))
+        p.F(p.R(0,110,256,168),OAK[1],1); p.S(p.R(0,108,256,113),[OAK[1],OAK[2],(255,192,136)],lo=(0,2))
+        for x in range(0,256,32): p.S(p.R(x+4,118,x+28,168),[OAK[0],(208,120,72),OAK[2]],lo=(1,0),hi=(1,1))
     if th==1:
-        c.ball(204,30,13,13,[YL[1],YL[1],YL[2]]); [cloud(c,x,y,k) for x,y,k in((36,55,.8),(100,54,.65),(164,55,.8),(226,53,.6),(30,9,.6),(120,9,.5))]          # the rows with the sun hold nothing else: they stand still
-        H1=[(56,152,152),(88,192,168),(152,232,192)]; H2=[(40,152,88),(88,208,104),(168,240,128)]
-        for x,y,w,h in((20,120,46,44),(110,124,60,58),(196,120,40,36),(250,122,40,50)): hill(c,x,y,w,h,H1)
-        for x,y,w,h in((66,142,44,34),(158,146,56,44),(232,142,36,26),(2,146,40,26)): hill(c,x,y,w,h,H2)
-        c.rect(0,146,256,168,[H2[1]])
-        for x in(30,96,190,214): tree(c,x,150,.55)
+        p.F(p.O(204,30,17),(255,248,176),-1); p.F(p.O(204,30,13),YL[1],-1); p.F(p.O(202,28,10),(255,224,96),-1); p.F(p.O(200,26,5),YL[2],-1)
+        [cloud(p,x,y,k) for x,y,k in((36,55,.8),(100,54,.65),(164,55,.8),(30,9,.6),(120,9,.5))]                           # the rows with the sun hold nothing else: they stand still
+        H1=[(64,152,168),(96,192,184),(152,232,208)]; H2=[(48,160,96),(96,208,104),(168,240,128)]
+        for x,y,w,h in((20,120,46,44),(110,124,60,58),(196,120,40,36),(250,122,40,50)): hill(p,x,y,w,h,H1)
+        for x,y,w,h in((66,142,44,34),(158,146,56,44),(232,142,36,26),(2,146,40,26)): hill(p,x,y,w,h,H2)
+        p.F(p.R(0,146,256,168),H2[1])
+        for x in(30,96,190,214): tree(p,x,151,.5)
     if th==2:
-        c.ball(220,96,34,34,[(255,216,120),(255,240,176),(255,240,176)],shine=0)
-        for y in(96,104,112,120): h=(33.4**2-(y+1.4-96)**2)**.5-1; c.rect(220-h,y,220+h,y+1.4+(y-96)*.09,[(255,168,120)])      # no further than the sun
-        for x,y,k in((150,34,.9),(30,22,.7),(90,54,.6),(236,30,.7)): cloud(c,x,y,k,[(200,72,136),(248,136,144),(255,184,144)])
-        A=[(88,40,120),(120,56,144)]; x=0
+        S=(255,232,160); p.F(p.O(220,96,40),(255,176,120),-1); p.F(p.O(220,96,35),S,-1)
+        for y,h in((92,2),(100,3),(108,4),(117,5)): p.F(p.O(220,96,35)&p.R(180,y,260,y+h),(255,176,120),-1)
+        for x,y,k in((150,34,.9),(30,22,.7),(90,54,.6),(236,30,.7)): cloud(p,x,y,k,[(200,72,136),(248,136,144),(255,184,144)])
+        A=[(88,40,120),(120,56,144)]
         def row(ws,lo,hi):                       # buildings side by side, exactly once around
             o=[]; x=0
             while x<256: w=R.choice(ws); w=256-x if 256-x-w<min(ws) else w; o.append((x,w,R.randrange(lo,hi))); x+=w
             return o
-        def panes(x,w,h,n,sx,sy,ww,wh,rgb,p,hid=()):   # windows in even rows, all of each on its own wall; none that a building in front cuts off
-            k=max(1,int((w-6+sx-ww)//sx)); a0=x+(w-(k-1)*sx-ww)/2
+        def panes(x,w,h,sx,sy,ww,wh,rgb,q,hid=()):   # windows in even rows, all of each on its own wall; none that a building in front cuts off
+            k=max(1,int((w-6+sx-ww)//sx)); a0=x+(w-(k-1)*sx-ww)//2
             for i in range(k):
                 for b in range(6,int(h-wh-2),sy):
                     a=a0+i*sx; y=150-h+b
-                    if R.random()<p and not any(a+ww>X-1.5 and a<X+W+1.5 and y+wh>150-H-1.5 for X,W,H in hid): c.rect(a,y,a+ww,y+wh,[rgb])
+                    if R.random()<q and not any(a+ww>X-1.5 and a<X+W+1.5 and y+wh>150-H-1.5 for X,W,H in hid): p.F(p.R(a,y,a+ww,y+wh),rgb)
         back=row((16,20,24,28),32,72); front=row((22,28,34),14,38)
-        for x,w,h in back: c.rect(x,150-h,x+w,168,[A[1]],edge=.6); R.random()<.3 and c.tube([(x+w/2,150-h),(x+w/2,142-h)],.6,[A[1]]); panes(x,w,h,0,5,8,2,3,YL[1],.5,front)
-        for x,w,h in front: c.rect(x,150-h,x+w,168,[(72,32,104)],edge=.6); panes(x,w,h,0,6,8,2.4,3.4,(255,176,72),.55)
+        for x,w,h in back:
+            p.S(p.R(x,150-h,x+w,168),[A[0],A[1],(152,80,168)],lo=(3,0),hi=(0,1))
+            if R.random()<.4: p.F(p.R(x+w//2,142-h,x+w//2+1,150-h),A[1],1)
+            panes(x,w,h,5,8,2,3,YL[1],.5,front)
+        for x,w,h in front: p.S(p.R(x,150-h,x+w,168),[(56,24,88),(72,32,104),(104,48,136)],lo=(3,0),hi=(0,1)); panes(x,w,h,6,8,2,3,(255,176,72),.55)
     if th==3:
-        c.ball(226,30,12,12,[YL[1],YL[1],YL[2]]); [cloud(c,x,y,k) for x,y,k in((108,30,1),(186,50,.7),(20,60,.6),(56,22,.7))]
-        c.rect(0,100,256,168,[(64,144,224)]); c.rect(0,100,256,102,[(176,224,255)])
-        for i,y in enumerate(range(108,168,7)):
-            for x in range((i*23)%32,256+32,32+i%2*8): c.tube([(x,y),(x+4+i*.6,y-1.2),(x+8+i*1.2,y)],.5+i*.06,[(152,216,255)])
-        for x,w in((150,46),(196,30)): hill(c,x,104,w,20,[(48,136,120),(88,184,128),(160,224,144)],0); 
-        c.C[108*4:,:]=np.where(np.isin(c.C[108*4:,:],[c.col(v) for v in((88,184,128),)]),c.col((64,144,224)),c.C[108*4:,:]); c.I[104*4+2:]=-1; c.rect(100,104,232,106,[(176,224,255)])
-        c.poly([(160,88),(163,52),(173,52),(176,88)],WT,g=(1,0),edge=.7,lo=.1); [c.poly([(160+3*(1-t),88-36*(1-t)),(176-3*(1-t),88-36*(1-t)),(176-3*(1-t)+.6,88-36*(1-t)+7),(160+3*(1-t)-.6,88-36*(1-t)+7)],[RD[1]]) for t in(.2,.6)]; c.rect(162,44,174,52,[YL[1]],edge=.8); c.poly([(160,44),(168,36),(176,44)],RD,edge=.7,g=(1,0))
-        for x,y,k in((40,112,1),(224,120,1.2)): c.poly([(x-14*k,y),(x+14*k,y),(x+9*k,y+6*k),(x-9*k,y+6*k)],RD,edge=.6,g=(0,1)); c.tube([(x,y),(x,y-24*k)],.8,OAK); c.poly([(x+1.5*k,y-24*k),(x+12*k,y-3*k),(x+1.5*k,y-3*k)],WT,g=(1,0),edge=.6); c.poly([(x-1.5*k,y-21*k),(x-9*k,y-3*k),(x-1.5*k,y-3*k)],YL,g=(1,0),edge=.6)
+        p.F(p.O(226,30,16),(255,248,184),-1); p.F(p.O(226,30,12),YL[1],-1); p.F(p.O(224,28,9),(255,224,96),-1); p.F(p.O(222,26,4.6),YL[2],-1)
+        [cloud(p,x,y,k) for x,y,k in((108,30,1),(186,50,.7),(20,60,.6),(56,22,.7))]
+        SE=(64,144,224); I=[(56,152,128),(96,192,128),(168,232,144)]
+        for x,w,h in((150,46,20),(196,30,14)): m=p.O(x,101,w,h)&(p.Y<101); p.F(m,I[1],1); p.F(m&~p.sh(m,-4,-2),I[0]); p.F(p.O(x,102,w-6,h-4)&~p.O(x+4,105,w-4,h-3)&(p.Y<94),I[2])
+        x=168; p.S(p.R(x-6,53,x+6,90),[(176,192,224),WT[1],WT[1]],lo=(3,0),hi=None); [p.F(p.R(x-6,y,x+6,y+8),RD[1]) for y in(61,77)]; [p.F(p.R(x+3,y,x+6,y+8),RD[0]) for y in(61,77)]; p.S(p.R(x-8,51,x+8,54),ST,lo=(0,1),hi=None); p.S(p.R(x-5,43,x+5,51),[YL[1],YL[2],YL[2]],lo=(3,0),hi=None); p.S(p.P((x-7,43),(x,36),(x+7,43)),RD,lo=(3,0),hi=None)
+        p.F(p.R(0,101,256,168),SE,1); p.F(p.R(0,101,256,103),(176,232,255))
+        for i,y in enumerate(range(108,168,8)):                            # little waves in even rows
+            for x in range((i&1)*16,256,32): p.F(p.R(x,y,x+3,y+1)|p.R(x+3,y-1,x+7,y)|p.R(x+7,y,x+10,y+1),(152,216,255))
+        for x,y in((40,113),(224,121)):
+            p.S(p.P((x-14,y),(x+16,y),(x+10,y+6),(x-8,y+6)),RD,lo=(0,2),hi=(0,1)); p.F(p.R(x,y-26,x+1,y),OAK[0],1); p.S(p.P((x+2,y-24),(x+13,y-2),(x+2,y-2)),WT,lo=(2,0),hi=None); p.S(p.P((x-1,y-20),(x-10,y-2),(x-1,y-2)),YL,lo=(2,0),hi=None)
     if th==4:
-        A=[(56,48,104),(80,72,144),(112,104,184)]
-        for y in range(0,168,12):
+        A=[(56,48,104),(80,72,144),(112,104,184)]; W=[(32,24,72),(44,36,88),(60,50,110),(76,64,132)]
+        p.F(p.R(0,0,256,168),W[1],-1)
+        for j,y in enumerate(range(0,168,12)):                             # a whole wall of stones; some catch the light
             for x in range(0,256,32):
-                if R.random()<.36: q=x+(y//12%2)*16; c.rect(q+1,y+1,q+31,y+11,[A[0] if R.random()<.6 else A[1]])
+                a=x+(j&1)*16; m=p.R(a+1,y+1,a+32,y+12); t=(a*5+j*7)%11
+                if t<4: p.F(m,W[2],-1); p.F(p.R(a+1,y+1,a+32,y+2),W[3],-1)
+                p.F(p.R(a,y,a+32,y+1)|p.R(a,y,a+1,y+12),W[0],-1)
         for x in(64,192):
-            P=[(x-26,168),(x-26,76)]+[(x-26*np.cos(a),76-28*np.sin(a)) for a in np.linspace(0,np.pi,20)]+[(x+26,76),(x+26,168)]
-            c.poly([(x+(a-x)*1.28,b-7*(b<140)) for a,b in P],A,edge=.7); c.poly(P,[(16,12,40)],edge=.8)
-            for k in range(9): a=np.pi*(k+.5)/9; c.tube([(x-27*np.cos(a),76-29*np.sin(a)),(x-33*np.cos(a),76-35*np.sin(a))],.5,[(24,16,56)])
-            for dx,dy in((-9,20),(8,34)): [c.ball(x+dx+e,76+dy,1.6,2.2,[YL[1]]) for e in(-3,3)]
-        for x in(0,128): c.rect(x-9,0,x+9,168,A,edge=.8,g=(1,0),lo=.1); c.rect(x-13,8,x+13,16,A,edge=.8,g=(0,1)); c.rect(x-13,146,x+13,156,A,edge=.8,g=(0,1))
+            m=p.O(x,76,34,36)&(p.Y<76)|p.R(x-34,76,x+34,168); q=p.O(x,76,26,28)&(p.Y<76)|p.R(x-26,76,x+26,168); p.S(m,A,lo=(3,0),hi=(2,2)); p.F(q,(16,12,40),1)
+            for k in range(1,9):                                           # the stones of the arch
+                a=np.pi*k/9; c.tube([(x-27*np.cos(a),76-29*np.sin(a)),(x-33*np.cos(a),76-35*np.sin(a))],.5,[(36,28,80)])
+            for y in range(88,150,12): p.F((p.R(x-34,y,x-26,y+1)|p.R(x+26,y,x+34,y+1)),(36,28,80))
+            for dx,dy in((-9,20),(8,34)): [p.F(p.R(x+dx+e-1,76+dy-2,x+dx+e+1,76+dy+2),YL[1]) for e in(-3,3)]
+        for x in(0,128): p.S(p.R(x-9,0,x+9,168),A,lo=(5,0),hi=(3,0)); [p.F(p.R(x-9,y,x+9,y+1),A[0]) for y in range(28,146,24)]; p.S(p.R(x-13,8,x+13,16),A,lo=(0,2),hi=(0,2)); p.S(p.R(x-11,16,x+11,19),A,lo=(0,1),hi=None); p.S(p.R(x-13,146,x+13,156),A,lo=(0,2),hi=(0,2))
     if th==5:
-        c.bare=1
-        for i,(a,b,q) in enumerate(((22,10,(80,232,184)),(40,8,(96,168,248)),(12,6,(176,128,248)))): c.tube([(x,a+b*np.sin(x/256*2*np.pi*(1+i%2)+i*2)) for x in range(-20,277,24)],[3-i*.6]*13,[q])
-        for _ in range(46): x,y=R.randrange(256),R.randrange(90); c.rect(x,y,x+1,y+1,[(255,255,255)])
-        c.bare=0; c.ball(206,36,15,15,[(224,216,176),(255,248,208),(255,248,208)],shine=0,edge=1); [c.ball(206+a,36+b,q,q,[(224,216,176)]) for a,b,q in((-5,-4,3),(5,3,4),(-3,7,2))]
+        for x,y in [(R.randrange(256),R.randrange(90)) for _ in range(46)]: p.F(p.R(x,y,x+1,y+1),(255,255,255),-1)
+        def veil(a,b,f,ph,q,h):                  # northern lights: a hem of light with rays that thin out upwards
+            y0=a+b*np.sin(p.X/256*2*np.pi*f+ph)+2*np.sin(p.X/256*2*np.pi*5+ph); d=y0-p.Y; r=6+3*np.sin(np.floor(p.X/4)*2.4)+2*np.sin(np.floor(p.X/4)*1.1)
+            X_,Y_=np.floor(p.X).astype(int),np.floor(p.Y).astype(int); d=y0[:,(np.arange(p.X.shape[1])//4)*4]-np.floor(p.Y)
+            p.F((d>=0)&(d<h*.4+r*.4),q[1],-1); p.F((d>=h*.4+r*.4)&(d<h+r)&((X_+Y_)%2==0),q[0],-1); p.F((d>=0)&(d<2),q[2],-1)
+        veil(36,7,1,0,[(48,104,168),(72,160,184),(136,240,200)],12); veil(58,5,2,1.4,[(80,72,184),(104,112,216),(152,184,255)],8)
+        p.F(p.O(206,36,18),(216,208,240),-1); p.F(p.O(206,36,15),(255,248,216),-1); [p.F(p.O(206+a,36+b,q),(232,220,192),-1) for a,b,q in((-5,-4,3),(5,3,4),(-3,7,2))]
         M=[(48,64,144),(88,112,192),(144,168,232)]
-        for x,w,h in((30,60,72),(120,72,92),(214,64,66)):
-            c.poly([(x-w,150),(x,150-h),(x+w,150)],M,edge=.8,g=(1,0),lo=.1,hi=1.1); q=h*.38; k=w*.38; c.poly([(x,150-h),(x+k,150-h+q),(x+k*.5,150-h+q*.75),(x+k*.1,150-h+q*1.15),(x-k*.4,150-h+q*.8),(x-k,150-h+q)],WT,g=(1,0),lo=.2)
-        for x in range(0,256,19): pine(c,x+R.randrange(8),152+R.randrange(4),.7+R.random()*.35,0)
-        c.rect(0,150,256,168,[(152,176,232)]); [c.ball(x,154,26,7,[(192,212,248)]) for x in range(0,256,42)]
+        for x,h in((30,72),(214,64),(120,90)):  # peaks with sides of one even step
+            m=p.P((x-h,150),(x,150-h),(x+h,150)); p.F(m,M[1],1); p.F(m&p.P((x,150-h),(x+h,150),(x+h*.25,150),(x+h*.08,150-h*.4)),M[0]); q=round(h*.36); s=p.P((x,150-h),(x+q,150-h+q),(x-q,150-h+q)); y=150-h+q
+            for k in range(-q,q,8): s&=~p.P((x+k,y+.1),(x+k+4,y-4),(x+k+8,y+.1))
+            p.F(s,WT[1]); p.F(s&p.P((x,150-h),(x+h,150),(x+h*.25,150),(x+h*.08,150-h*.4)),WT[0])
+        for i,x in enumerate(range(8,256,21)): pine(p,x,153,(.6,.8,.7,.95)[i%4],0,[(32,56,128),(48,88,152),(48,88,152)])
+        p.F(p.R(0,152,256,168),(200,216,248),1)
     return c.done(False)
 # ---------------------------------------------------------------- near layers: things stand at y = 134
 ROOFS=[(6,78,18,1),(136,60,34,0),(204,92,10,1),(306,42,12,0),(352,64,30,1),(456,50,14,1)]
-CHIMNEYS={2:[(int(x+w*.68+5),int(134-h-w*.3-17)) for x,w,h,ch in ROOFS if ch],1:[(289,64)],5:[(136,65),(424,65)]}      # where smoke comes out
+RH=lambda w:min(26,int(w*.3)//2*2)
+CHIMNEYS={2:[(int(x+w*.68+5),134-h-RH(w)-17) for x,w,h,ch in ROOFS if ch],1:[(289,66)],5:[(136,66),(424,66)]}      # where smoke comes out
 def near(th):
-    c=L(512,168,th); B=134
+    c=L(512,168,th); B=134; p=Pen(c)
     if th==0:
-        W=[(136,64,48),(192,104,64),(232,152,96)]; c.rect(0,B,512,168,[W[0]]); c.rect(0,B-1,512,B+3,W,edge=.7,g=(0,1)); [c.rect(x,B+4,x+1,168,[(104,40,40)]) for x in range(0,512,24)]
+        W=[(136,64,48),(192,104,64),(232,152,96)]; DK=(80,32,48)
+        p.F(p.R(0,B,512,168),W[0],1); p.S(p.R(0,B-1,512,B+3),W,lo=(0,1),hi=(0,1)); [p.F(p.R(x,B+4,x+1,168),(104,40,40)) for x in range(0,512,24)]
         def sofa(x):
-            c.rect(x+4,B-34,x+76,B-6,RD,edge=.8,g=(0,1)); [c.rect(x+a,B-31,x+a+20,B-16,RD[1:],edge=.6,g=(0,1)) for a in(9,31,53)]; c.rect(x+8,B-16,x+72,B-8,RD,edge=.7,g=(0,1)); c.ball(x+5,B-19,6,6,RD,edge=.8); c.rect(x,B-18,x+10,B-3,RD,edge=.7,g=(1,0)); c.ball(x+75,B-19,6,6,RD,edge=.8); c.rect(x+70,B-18,x+80,B-3,RD,edge=.7,g=(1,0)); c.poly([(x+17,B-28),(x+30,B-25),(x+27,B-13),(x+14,B-16)],YL,edge=.6,g=(0,1))
+            [p.S(p.R(x+a,B-4,x+a+5,B),OAK,lo=(1,0),hi=None) for a in(6,73)]; p.S(p.R(x+6,B-36,x+78,B-4),RD,lo=(0,2),hi=(0,2))
+            for a in(10,32,54): p.S(p.R(x+a,B-32,x+a+20,B-15),[RD[1],(240,88,96),RD[2]],lo=(2,2),hi=(1,1)); p.F(p.R(x+a+9,B-25,x+a+11,B-23),RD[0])
+            p.S(p.R(x+8,B-17,x+42,B-9),RD,lo=(0,2),hi=(0,2)); p.S(p.R(x+42,B-17,x+76,B-9),RD,lo=(0,2),hi=(0,2))
+            for a in(5,79): p.S(p.O(x+a,B-20,7)|p.R(x+a-7,B-20,x+a+7,B-3),RD,lo=(3,0),hi=(2,2)); p.F(p.O(x+a,B-20,2),RD[0])
+            p.S(p.R(x+18,B-29,x+31,B-17),YL,lo=(2,2),hi=(1,1)); p.F(p.R(x+22,B-25,x+27,B-24)|p.R(x+24,B-27,x+25,B-22),YL[0])
         def shelf(x):
-            c.rect(x,B-76,x+44,B,OAK,edge=.8,g=(1,0),lo=.1); r=random.Random(x)
-            for y in(B-72,B-49,B-26):
-                c.rect(x+4,y,x+40,y+19,[(88,40,48)],edge=.6); q=x+5
-                while q<x+35: w=r.choice((3,4,5)); h=r.choice((12,15,17)); c.rect(q,y+19-h,q+w,y+19,r.choice((RD,GR,BL,YL)),edge=.4,g=(1,0)); q+=w+.8+(r.random()<.15)*6
-        def flamp(x): c.tube([(x,B),(x,B-52)],1.2,YL,edge=.6); c.ball(x,B-1,7,2.4,YL,edge=.6); c.poly([(x-6,B-70),(x+6,B-70),(x+12,B-50),(x-12,B-50)],YL,g=(1,0),edge=.8,lo=.1,hi=1.4)
+            p.S(p.R(x,B-76,x+44,B),OAK,lo=(2,0),hi=(1,0)); p.S(p.R(x-2,B-79,x+46,B-75),OAK,lo=(0,1),hi=(0,1)); r=random.Random(x)
+            for j,y in enumerate((B-72,B-49,B-26)):
+                p.F(p.R(x+4,y,x+40,y+20),DK,1); q=x+5; n=0
+                while q<=x+34:
+                    w=r.choice((4,5)); h=r.choice((13,15,17)); k=r.choice((RD,GR,BL,YL))
+                    if n==4+j%2: p.S(p.O(q+4,y+16,4)&(p.Y<y+20),[BL[0],BL[2],WT[1]],lo=(2,0)) if j%2 else p.S(p.R(q,y+11,q+7,y+20),YL,lo=(2,0)); q+=9; n+=1; continue       # a vase or a box between the books
+                    p.S(p.R(q,y+20-h,q+w,y+20),k,lo=(1,0),hi=None); p.F(p.R(q,y+20-h+3,q+w-1,y+20-h+4),k[2]); q+=w+1; n+=1
+        def flamp(x): p.S(p.R(x-1,B-52,x+1,B-2),YL,lo=(1,0),hi=None); p.S(p.O(x,B,8,4)&(p.Y<B),YL,lo=(3,0)); p.S(p.P((x-6,B-72),(x+6,B-72),(x+11,B-52),(x-11,B-52)),YL,lo=(5,0),hi=(3,0)); p.S(p.R(x-12,B-54,x+12,B-51),YL,lo=(5,0),hi=None)
         def plant(x):
             for a in(-60,-32,-8,20,48,70): c.tube([(x,B-14),(x+np.sin(np.radians(a))*13,B-32),(x+np.sin(np.radians(a))*24,B-28-np.cos(np.radians(a))*14)],[1.6,3.4,.6],GR,edge=.7)
-            c.poly([(x-9,B-16),(x+9,B-16),(x+6,B),(x-6,B)],BR,edge=.8,g=(1,0),lo=.1); c.rect(x-10,B-19,x+10,B-15,BR,edge=.7,g=(0,1))
-        def bowl(x): c.rect(x-20,B-24,x+20,B-20,OAK,edge=.7,g=(0,1)); [c.rect(x+a-1.6,B-20,x+a+1.6,B,OAK,edge=.6,g=(1,0)) for a in(-16,16)]; c.ball(x,B-34,12,10.6,[BL[1],(160,224,255),WT[1]],edge=.8); c.rect(x-7,B-46,x+7,B-42,[(208,240,255)],edge=.5); c.ball(x+1,B-33,4,2.6,[RD[1],(255,144,56),(255,200,120)],edge=.5); c.poly([(x-2,B-33),(x-6.4,B-36),(x-6.4,B-30)],[(255,144,56)],edge=.5)
+            p.S(p.P((x-9,B-16),(x+9,B-16),(x+6,B),(x-6,B)),BR,lo=(4,0),hi=(2,0)); p.S(p.R(x-11,B-20,x+11,B-15),BR,lo=(0,2),hi=(0,1))
+        def bowl(x):
+            [p.S(p.R(x+a,B-20,x+a+4,B),OAK,lo=(1,0),hi=None) for a in(-20,16)]; p.S(p.R(x-23,B-24,x+23,B-19),OAK,lo=(0,2),hi=(0,1)); g=p.F((p.O(x,B-35,13,11)&(p.Y<B-24))|p.R(x-8,B-47,x+8,B-40),(208,240,255),1); w=p.O(x,B-35,12,10)&(p.Y<B-24)&(p.Y>B-39); p.F(w,(112,200,248)); p.F(p.R(x-9,B-39,x+9,B-38),WT[1]); p.F(w&p.R(x-13,B-28,x+13,B-24),YL[1])
+            p.S(p.R(x-9,B-49,x+9,B-46),[(160,216,240),(232,248,255),WT[1]],lo=(0,1),hi=None); p.F(p.O(x+1,B-33,4,2.6)|p.P((x-2,B-33),(x-6,B-36),(x-6,B-30)),(255,136,48)); p.F(p.R(x+2,B-34,x+3,B-33),DK); p.F(p.R(x+6,B-29,x+7,B-25)|p.R(x+8,B-32,x+9,B-25),GR[1]); p.F(p.R(x-9,B-44,x-8,B-36),WT[1])
         def cattree(x):
-            c.rect(x-3.4,B-58,x+3.4,B,CR,edge=.7,g=(1,0),lo=.1); [c.tube([(x-3,B-y),(x+3,B-y-2)],.4,[CR[0]]) for y in range(5,56,4)]; c.rect(x-18,B-5,x+18,B,BL,edge=.7,g=(0,1)); c.rect(x-15,B-62,x+15,B-57,BL,edge=.7,g=(0,1)); c.rect(x-20,B-33,x+4,B-28,BL,edge=.7,g=(0,1)); c.tube([(x+11,B-57),(x+11,B-46)],.4,WT[:1]); c.ball(x+11,B-43,3.2,3.2,RD,edge=.6)
-        sofa(18); flamp(116); shelf(136); plant(204); bowl(250); cattree(306); shelf(340); shelf(385); plant(446); flamp(486)
+            p.S(p.R(x-4,B-58,x+4,B),CR,lo=(3,0),hi=(1,0)); [p.F(p.R(x-4,y,x+4,y+1),CR[0]) for y in range(B-55,B,4)]; [p.S(p.R(a,y,b,y+5),BL,lo=(0,2),hi=(0,1)) for a,b,y in((x-20,x+20,B-5),(x-16,x+16,B-63),(x-22,x+4,B-34))]; p.F(p.R(x+11,B-58,x+12,B-46),WT[0],1); p.S(p.O(x+11.5,B-43,3.6),RD,lo=(1,1),hi=(1,1))
+        def fire(x):
+            p.S(p.R(x,B-54,x+64,B),BR,lo=(3,0),hi=(1,0))
+            for j,y in enumerate(range(B-54,B,6)): p.F(p.R(x,y+5,x+64,y+6),BR[0]); [p.F(p.R(a,y,a+1,y+6),BR[0]) for a in range(x+6+(j&1)*6,x+64,12)]
+            m=p.O(x+32,B-24,20,16)&(p.Y<B-24)|p.R(x+12,B-24,x+52,B); p.F(m|p.sh(m,-3,0)|p.sh(m,3,0)|p.sh(m,0,-3),ST[1],1); p.F(m,(56,24,48),1)
+            for a,h,w in((22,17,6),(42,17,6),(32,25,8)): p.F(p.P((x+a,B-4-h),(x+a+w,B-4-h//2),(x+a+w-2,B-3),(x+a-w+2,B-3),(x+a-w,B-4-h//2)),(255,120,32),1)
+            for a,h,w in((22,10,3),(42,10,3),(32,16,5)): p.F(p.P((x+a,B-4-h),(x+a+w,B-4-h//2),(x+a+w-1,B-3),(x+a-w+1,B-3),(x+a-w,B-4-h//2)),YL[1])
+            p.S(p.R(x+16,B-5,x+48,B),OAK,lo=(0,2),hi=(0,1)); p.S(p.R(x-5,B-61,x+69,B-54),OAK,lo=(0,2),hi=(0,2))
+            p.S(p.O(x+32,B-68,8)&(p.Y<B-61),OAK,lo=(2,0),hi=(1,1)); p.F(p.O(x+32,B-68,5),WT[1],1); p.F(p.R(x+32,B-72,x+33,B-67)|p.R(x+32,B-68,x+35,B-67),DK)
+            for a in(8,55): p.S(p.R(x+a,B-71,x+a+3,B-61),CR,lo=(1,0),hi=None); p.F(p.P((x+a+1.5,B-78),(x+a+3.5,B-74),(x+a+1.5,B-72),(x+a-.5,B-74)),YL[1],1)
+        def tv(x):
+            p.S(p.R(x,B-16,x+56,B),OAK,lo=(2,0),hi=(0,1)); [p.S(p.R(x+a,B-12,x+a+24,B-3),[OAK[0],OAK[2],(255,192,136)],lo=(1,1),hi=None) for a in(3,29)]; [p.F(p.R(x+a,B-9,x+a+4,B-7),OAK[0]) for a in(13,39)]
+            for u in(-1,1): p.F(p.P((x+28+u*2,B-52),(x+28+u*14,B-64),(x+28+u*16,B-64),(x+28+u*4,B-52)),ST[1],1)
+            p.S(p.R(x+4,B-52,x+52,B-17),[(88,40,72),(136,64,96),(184,104,128)],lo=(2,2),hi=(1,1)); g=p.F(p.R(x+8,B-48,x+40,B-21),BL[1],1); p.F(p.R(x+8,B-28,x+40,B-21),BL[0]); p.F(p.O(x+25,B-36,7,4.6)|p.P((x+20,B-36),(x+14,B-41),(x+14,B-31)),(255,136,48)); p.F(p.R(x+28,B-38,x+30,B-36),DK); p.F(p.R(x+10,B-46,x+16,B-45)|p.R(x+10,B-46,x+11,B-40),WT[1])
+            [p.S(p.O(x+46,B-44+k*8,2.4),YL,lo=(1,1),hi=None) for k in(0,1)]; [p.F(p.R(x+43,B-29+k*3,x+49,B-28+k*3),(88,40,72)) for k in(0,1,2)]
+        sofa(14); flamp(114); shelf(134); plant(206); bowl(256); cattree(312); fire(342); tv(424); plant(498)
     if th==1:
         def fence(x0,x1):
-            for y in(B-20,B-9): c.rect(x0,y,x1,y+4,WT,edge=.6,g=(0,1))
-            for x in range(x0+4,x1-4,12): c.poly([(x,B+2),(x,B-25),(x+4,B-30),(x+8,B-25),(x+8,B+2)],WT,edge=.7,g=(1,0),lo=.1)
-        def bush(x,k): 
-            q=((-14,-6,10),(0,-11,13),(14,-6,10)); c.one(); [c.ball(x+a*k,B+b*k,r*k,r*k,GR) for a,b,r in q]; c.end(); [c.ball(x+a*k,B+b*k,1.6,1.6,[RD[2]],edge=.5) for a,b in((-14,-8),(-4,-15),(7,-7),(15,-9))]
+            for y in(B-21,B-9): p.S(p.R(x0,y,x1,y+4),WT,lo=(0,2),hi=None)
+            for x in range(x0+2,x1-6,12): p.S(p.P((x,B+2),(x,B-26),(x+4,B-30),(x+8,B-26),(x+8,B+2)),WT,lo=(3,0),hi=None)
         def sunflower(x,h):
-            c.tube([(x,B),(x+1.5,B-h/2),(x,B-h)],1.3,GR,edge=.6); [c.ball(x+s*5,B-h*.4,4.6,2,GR,rot=-s*24,edge=.6) for s in(-1,1)]; [c.ball(x+np.cos(a)*7,B-h+np.sin(a)*7,3.4,3.4,YL,edge=.6) for a in np.linspace(0,6.28,9)[:-1]]; c.ball(x,B-h,5.4,5.4,OAK,edge=.5)
-        fence(0,132); bush(24,1.1); sunflower(60,42); sunflower(76,34); sunflower(92,46); tree(c,162,B+2,1.5); bush(202,1.2); fence(228,340); house(c,248,B,54,34,CR,RD,2,lit=0); c.rect(284,B-66,294,B-47,BR,edge=.7,g=(1,0)); c.rect(282,B-69,296,B-65,CR,edge=.6,g=(0,1)); sunflower(322,38); bush(352,.9); tree(c,398,B+2,1.25); tree(c,430,B+2,1.7); bush(470,1.3); fence(492,520)
-        c.bare=1; c.rect(0,B,512,168,[(56,168,72)]); [c.ball(x,B+1,9,4,[GR[1],(104,208,88),GR[2]]) for x in range(0,512,15)]; [c.ball(x*37%512,B+10+x*7%22,2.4,1.4,[(40,136,64)]) for x in range(50)]
+            p.S(p.R(x-1,B-h,x+1,B),GR,lo=(1,0),hi=None); [p.S(p.P((x+s,B-h//3),(x+s*5,B-h//3-4),(x+s*10,B-h//3-4),(x+s*5,B-h//3+1)),GR,lo=(0,1),hi=None) for s in(-1,1)]
+            m=np.logical_or.reduce([p.O(x+np.cos(a)*7,B-h+np.sin(a)*7,3.5) for a in np.arange(8)*np.pi/4]); p.S(m,YL,lo=(1,1),hi=(1,1)); [p.F(p.O(x+np.cos(a)*7.4,B-h+np.sin(a)*7.4,1.2),YL[2]) for a in np.arange(8)*np.pi/4]; m=p.S(p.O(x,B-h,5.6),OAK,lo=(1,1),hi=None); p.F(m&((np.floor(p.X)+np.floor(p.Y))%3==0),OAK[0])
+        fence(0,132); bush(p,24,B+1,1.0); sunflower(60,42); sunflower(76,32); sunflower(92,47); tree(p,164,B+1,1.4); bush(p,204,B+1,1.0); fence(228,344); house(p,244,B+1,64,32,CR,RD,0,0,BL,chim=284); sunflower(326,40); bush(p,358,B+1,.8); tree(p,398,B+1,1.1); tree(p,436,B+1,1.5); bush(p,476,B+1,1.1); fence(500,516)
+        m=p.R(0,B+1,512,168)
+        for x in range(0,512,16): m|=p.O(x+8,B+1,8.4,5)
+        p.F(m,(56,168,72),1); p.F(m&(p.Y<B+3),(104,208,88)); [p.F(p.O(x+7,B+1,5,3)&(p.Y<B+1),GR[2]) for x in range(0,512,16)]
+        for j,y in enumerate((B+9,B+17,B+25)): [p.F(p.R(x,y,x+1,y+3)|p.R(x+2,y-1,x+3,y+3)|p.R(x+4,y,x+5,y+3),(40,136,64)) for x in range(6+(j&1)*16,512,32)]
     if th==2:
         P=[(56,24,96),(88,40,120),(128,64,152)]; T=[(88,24,80),(136,40,96),(184,72,112)]
         def rf(x,w,h,ch=1):
-            c.rect(x,B-h,x+w,168,P,g=(1,0),edge=.8,lo=.1); c.poly([(x-5,B-h),(x+w*.14,B-h-w*.3),(x+w*.86,B-h-w*.3),(x+w+5,B-h)],T,g=(.2,1),edge=.8)
-            for k in range(1,3):                                                # rows of tiles, from one slope of the roof to the other and no further
-                l=x-5+(5+w*.14)*k/3+2.5; n=int((x+w+x-2*l)//8); q0=x+w/2-n*4; y=B-h-w*.1*k
-                c.tube([p for j in range(n) for p in((q0+j*8,y),(q0+j*8+4,y+2))]+[(q0+n*8,y)],.45,[T[0]])
-            m=int((w-14+7)//18); 
-            for a in [x+w/2-(m*18-9)/2+j*18 for j in range(m)]: c.rect(a,B-h+10,a+9,B-h+23,[YL[1]],edge=.9); c.rect(a+4,B-h+10,a+5,B-h+23,[T[0]]); c.rect(a,B-h+15.5,a+9,B-h+16.5,[T[0]]); c.rect(a-1.6,B-h+23,a+10.6,B-h+25,[P[2]],edge=.4)
-            if ch: a=x+w*.68; c.rect(a,B-h-w*.3-14,a+10,B-h-w*.16,T,edge=.8,g=(1,0),lo=.1); c.rect(a-2,B-h-w*.3-17,a+12,B-h-w*.3-13,P,edge=.7,g=(0,1))
+            r=RH(w)
+            if ch: a=int(x+w*.68); p.S(p.R(a,B-h-r-14,a+10,B-h-4),T,lo=(3,0),hi=(1,0)); [p.F(p.R(a,y,a+10,y+1),T[0]) for y in range(B-h-r-9,B-h-6,5)]; p.S(p.R(a-2,B-h-r-17,a+12,B-h-r-13),P,lo=(0,1),hi=(0,1))
+            p.S(p.R(x,B-h,x+w,168),P,lo=(6,0),hi=(2,0)); p.F(p.R(x,B-h,x+w,B-h+4),P[0]); l,q=x-6,x+w+6; b=B-h+1; m=p.S(p.P((l,b),(l+r,b-r),(q-r,b-r),(q,b)),T,lo=(0,2),hi=(0,2)); tiles(p,m,l,q,b-r,b-2,T[0])
+            n=int((w-10)//18); a0=x+(w-(n*18-8))//2
+            for j in range(n): a=a0+j*18; p.F(p.R(a-1,B-h+9,a+11,B-h+24),P[0],1); g=p.F(p.R(a,B-h+10,a+10,B-h+23),YL[1]); p.F(g&p.R(a,B-h+19,a+10,B-h+23),(248,152,40)); p.F(p.R(a+4,B-h+10,a+6,B-h+23)|p.R(a,B-h+16,a+10,B-h+17),P[0]); p.S(p.R(a-2,B-h+24,a+12,B-h+26),P,lo=(0,1),hi=(0,1))
         def tank(x):
-            [c.tube([(x+a,B+10),(x+a*.8,B-34)],1.2,P,edge=.6) for a in(-12,0,12)]; c.tube([(x-11,B-8),(x+10,B-30)],.7,P); c.tube([(x+11,B-8),(x-10,B-30)],.7,P); c.rect(x-14,B-62,x+14,B-34,OAK,edge=.8,g=(1,0),lo=.1); [c.rect(x-14,B-y,x+14,B-y+1.6,[P[0]]) for y in(56,42)]; c.poly([(x-17,B-61),(x,B-76),(x+17,B-61)],T,edge=.8,g=(1,0),lo=.1)
-        for x,w,h,ch in ROOFS[:3]: rf(x,w,h,ch)
-        tank(112); c.tube([(320,B),(320,B-50)],1,P,edge=.6); [c.tube([(320-w,B-y),(320+w,B-y)],.8,P,edge=.5) for w,y in((10,48),(7,41),(12,34))]; rf(*ROOFS[3]); rf(*ROOFS[4]); tank(440); rf(*ROOFS[5])
-        c.rect(0,B+18,512,168,[P[0]])
+            for a in(-12,10): p.S(p.R(x+a,B-34,x+a+2,B+20),P,lo=(1,0),hi=None)
+            for s in(-1,1): p.F(p.P((x-s*11,B-10),(x+s*11,B-32),(x+s*11,B-30),(x-s*11,B-8)),P[1],1)
+            p.S(p.R(x-13,B-12,x+13,B-9),P,lo=(0,1),hi=None); p.S(p.R(x-15,B-62,x+15,B-34),OAK,lo=(8,0),hi=(4,0)); [p.F(p.R(x+a,B-62,x+a+1,B-34),OAK[0]) for a in(-9,-3,3,9)]; [p.S(p.R(x-15,B-y,x+15,B-y+2),P,lo=(8,0),hi=None) for y in(57,41)]; p.S(p.P((x-18,B-62),(x,B-80),(x+18,B-62)),T,lo=(8,0),hi=(1,1)); p.S(p.R(x-17,B-36,x+17,B-33),P,lo=(0,1),hi=None)
+        for q in ROOFS[:3]: rf(*q)
+        tank(111); p.S(p.R(319,B-54,321,B),P,lo=(1,0),hi=None); [p.S(p.R(320-w,B-y,320+w,B-y+2),P,lo=(0,1),hi=None) for w,y in((12,52),(9,45),(12,38))]; rf(*ROOFS[3]); rf(*ROOFS[4]); tank(438); rf(*ROOFS[5])
+        p.F(p.R(0,B+18,512,168),P[0],1)
     if th==3:
         W=[(136,80,64),(192,128,88),(232,176,120)]
         def boat(x,r):
-            c.tube([(x,B-14),(x,B-86)],1.5,OAK,edge=.7); c.poly([(x+3,B-82),(x+30,B-26),(x+3,B-26)],WT,g=(1,.4),edge=.8,lo=.2); c.poly([(x-3,B-74),(x-22,B-26),(x-3,B-26)],r,g=(1,0),edge=.8,lo=.2); c.poly([(x-3,B-86),(x-13,B-82),(x-3,B-78)],RD,edge=.6); c.poly([(x-34,B-20),(x+36,B-20),(x+26,B+2),(x-26,B+2)],r,edge=.8,g=(0,1),lo=.1,hi=1); c.rect(x-34,B-20,x+36,B-16,WT,edge=.6,g=(0,1)); [c.ball(x+a,B-10,2.6,2.6,[YL[1]],edge=.8) for a in(-14,0,14)]
-        def crates(x): [(c.rect(x+a,B-b-18,x+a+18,B-b,W,edge=.8,g=(1,1)),c.rect(x+a+3,B-b-15,x+a+15,B-b-3,[W[0]],edge=.4),c.tube([(x+a+3,B-b-3),(x+a+15,B-b-15)],1.4,[W[2]])) for a,b in((0,0),(19,0),(9,18.6))]
-        def shack(x): house(c,x,B,58,34,[(40,112,152),(80,168,208),(136,208,232)],RD,2,lit=0); c.rect(x+22,B-54,x+36,B-46,WT,edge=.6,g=(0,1)); c.ball(x+29,B-50,3.4,2.4,[RD[1]])
-        def drum(x,r): c.rect(x,B-24,x+17,B,r,edge=.8,g=(1,0),lo=.1); [c.rect(x-1,B-y,x+18,B-y+2.6,r[1:],edge=.4) for y in(24,14,3)]
-        def crane(x): c.poly([(x,B),(x+5,B-92),(x+13,B-92),(x+18,B)],YL,edge=.8,g=(1,0),lo=.1); [c.tube([(x+1+k,B-k*17),(x+17-k,B-k*17-15)],1,[YL[0]]) for k in range(5)]; c.rect(x-34,B-98,x+30,B-91,YL,edge=.8,g=(0,1)); c.rect(x+18,B-92,x+30,B-80,ST,edge=.8,g=(1,0)); c.tube([(x-28,B-91),(x-28,B-58)],.6,ST); c.tube([(x-28,B-58),(x-25,B-54),(x-29,B-51)],.9,ST)
-        boat(52,BL); crates(100); shack(150); drum(218,BL); drum(238,RD); crane(296); crates(330); boat(420,GR); drum(470,YL); crates(488)
-        c.rect(0,B,512,B+8,W,edge=.8,g=(0,1),lo=.1); [c.rect(x,B,x+1,B+8,[W[0]]) for x in range(0,512,16)]; [c.rect(x,B+9,x+8,168,W,edge=.8,g=(1,0),lo=.1) for x in range(10,512,48)]
+            p.S(p.R(x-1,B-88,x+2,B-18),OAK,lo=(1,0),hi=None); m=p.S(p.P((x+4,B-82),(x+32,B-26),(x+4,B-26)),WT,lo=(3,0),hi=None); [p.F(m&p.R(x,y,x+40,y+1),WT[0]) for y in(B-62,B-44)]; m=p.S(p.P((x-3,B-68),(x-24,B-26),(x-3,B-26)),r,lo=(3,0),hi=(1,1)); p.F(m&p.R(x-30,B-44,x,B-38),r[2])
+            p.S(p.P((x-3,B-88),(x-15,B-84),(x-3,B-80)),RD,lo=(0,2),hi=None); h=p.S(p.P((x-34,B-18),(x+38,B-18),(x+28,B+2),(x-24,B+2)),r,lo=(0,5),hi=None); p.S(p.R(x-37,B-22,x+41,B-17),WT,lo=(0,2),hi=None); [(p.F(p.O(x+a,B-9,3.4),WT[0],1),p.F(p.O(x+a,B-9,2.4),YL[1],1)) for a in(-14,2,18)]
+        def stack(x): [crate(p,x+a,B-b,W) for a,b in((0,0),(19,0),(10,19))]
+        def drum(x,r): p.S(p.R(x,B-24,x+17,B),r,lo=(6,0),hi=(3,0)); [p.S(p.R(x-1,B-y,x+18,B-y+3),r,lo=(6,0),hi=(3,0)) for y in(25,14,3)]
+        def crane(x):
+            p.F(p.R(x-28,B-92,x-27,B-60),ST[0],1); p.F((p.O(x-27.5,B-55,5)&~p.O(x-27.5,B-55,2.6)&~p.R(x-34,B-56,x-28,B-50))|p.R(x-29,B-62,x-26,B-58),ST[1],1)
+            p.S(p.R(x,B-92,x+16,B),YL,lo=(3,0),hi=(1,0)); g=p.R(x+3,B-88,x+13,B-4); u=p.X-x; [p.F(p.R(x+2,y,x+14,y+14),OAK[0],1) for y in range(B-88,B-10,17)]
+            for y in range(B-88,B-10,17): q=p.R(x+2,y,x+14,y+14); d=(p.X-x-2)*14/12; p.F(q&((abs(d-(p.Y-y))<1.5)|(abs(14-d-(p.Y-y))<1.5)),YL[1])
+            p.S(p.R(x-34,B-100,x+32,B-92),YL,lo=(0,3),hi=(0,2)); [p.F(p.R(a,B-99,a+4,B-93),OAK[0]) for a in range(x-30,x+30,8)]; p.S(p.R(x+18,B-92,x+32,B-80),ST,lo=(5,0),hi=(2,0)); p.S(p.R(x-3,B-106,x+19,B-90),[BL[0],BL[1],BL[2]],lo=(4,0),hi=(2,1)); p.F(p.R(x+1,B-103,x+10,B-96),(200,240,255),1)
+        boat(52,BL); stack(100); house(p,152,B+1,60,32,[(40,112,152),(80,168,208),(136,208,232)],RD,0,0,OAK); drum(222,BL); drum(242,RD); crane(298); stack(330); boat(420,GR); drum(472,YL); stack(490)
+        x=182; p.S(p.R(x-8,B-46,x+8,B-36),WT,lo=(0,1),hi=None); p.F(p.O(x+1,B-41,4,2.4)|p.P((x-2,B-41),(x-6,B-44),(x-6,B-38)),RD[1])
+        p.F(p.R(0,B,512,B+8),W[1],1); p.F(p.R(0,B,512,B+2),W[2]); p.F(p.R(0,B+6,512,B+8),W[0]); [p.F(p.R(x,B,x+1,B+8),W[0]) for x in range(0,512,16)]; [p.S(p.R(x,B+9,x+8,168),W,lo=(3,0),hi=(2,0)) for x in range(4,512,32)]
     if th==4:
         W=[(96,48,72),(144,80,80),(192,120,96)]; S=[(64,56,112),(96,88,152),(144,136,200)]; M=[(48,104,112),(80,152,144),(144,208,184)]
-        def barrel(x,b=0): c.ball(x,B-14-b,12,15,W,edge=.8); c.C[int((B-b)*4):int((B-b+5)*4),int((x-14)*4):int((x+14)*4)]=-1 if not b else c.C[int((B-b)*4):int((B-b+5)*4),int((x-14)*4):int((x+14)*4)]; [c.tube([(x-11.4+k,B-y-b),(x,B-y+1.6-b),(x+11.4-k,B-y-b)],1.1,S,edge=.4) for y,k in((22,1),(8,.4))]
-        def pipe(P): c.tube(P,4,M,edge=.8); [c.ball(a,b,5.6,5.6,M,edge=.7) for a,b in P[1:-1]]
+        def vp(x,y0,y1): p.S(p.R(x-4,y0,x+4,y1),M,lo=(3,0),hi=(2,0)); [p.S(p.R(x-6,y,x+6,y+5),M,lo=(4,0),hi=(2,0)) for y in(y0,y1-5) if 0<y<B]
+        def hp(x0,x1,y): p.S(p.R(x0,y-4,x1,y+4),M,lo=(0,3),hi=(0,2)); [p.S(p.R(x,y-6,x+5,y+6),M,lo=(0,4),hi=(0,2)) for x in(x0,x1-5)]
+        def knee(x,y): p.S(p.O(x,y,7),M,lo=(2,2),hi=(2,2))
         def rack(x):
-            c.rect(x,B-56,x+58,B,W,edge=.8,g=(0,1)); 
+            p.S(p.R(x,B-58,x+58,B),W,lo=(2,0),hi=(1,1))
             for j in range(3):
-                for i in range(4): c.ball(x+8+i*14,B-47+j*18,6,6,[(40,24,56)],edge=.6); c.ball(x+8+i*14,B-47+j*18,3.6,3.6,[GR,RD,BL][(i+j)%3],edge=.4)
-        def lant(x): c.tube([(x,0),(x,38)],.5,S,edge=.5); c.poly([(x-5,54),(x-6,42),(x+6,42),(x+5,54)],[YL[1],YL[2]],edge=.9); c.poly([(x-8,42),(x,35),(x+8,42)],S,edge=.7); c.rect(x-6,54,x+6,57,S,edge=.6)
+                for i in range(4): a,b=x+8+i*14,B-48+j*18; p.F(p.O(a,b,6),(40,24,56),1); r=[GR,RD,BL][(i+j)%3]; p.S(p.O(a,b,4),r,lo=(1,1),hi=None); p.F(p.R(a-2,b-2,a-1,b-1),WT[1]); p.F(p.O(a,b+.5,1.2),r[2])
+                p.F(p.R(x+2,B-39+j*18,x+56,B-38+j*18),W[0])
+        def lant(x): p.F(p.R(x,0,x+1,36),S[1],1); p.S(p.R(x-5,42,x+6,54),[YL[1],YL[2],YL[2]],lo=(3,0),hi=None); p.S(p.P((x-8,42),(x-1,35),(x+2,35),(x+9,42)),S,lo=(4,0),hi=(1,1)); p.S(p.R(x-7,54,x+8,57),S,lo=(0,1),hi=None)
         def web(x,s): [c.tube([(x,0),(x+s*30*np.cos(a),30*np.sin(a))],.35,[S[2]]) for a in(.1,.5,.9,1.3)]; [c.tube([(x+s*q*np.cos(a),q*np.sin(a)) for a in(.1,.5,.9,1.3)],.35,[S[2]]) for q in(9,18,26)]
-        barrel(20); barrel(46); barrel(33,27); c.tube([(74,0),(74,84)],4,M,edge=.8); c.tube([(74,84),(118,84)],4,M,edge=.8); c.ball(74,84,6.4,6.4,M,edge=.8); c.tube([(118,84),(118,B)],4,M,edge=.8); c.ball(118,84,6.4,6.4,M,edge=.8); lant(150); rack(166); web(256,1); barrel(256); c.rect(282,B-34,330,B,S,edge=.8,g=(1,1)); c.ball(306,B-17,11,11,[YL[0],(255,136,56),YL[1]],edge=1.2); [c.rect(a,B-29,a+1.6,B-5,[S[0]]) for a in(299,306,313)]; c.tube([(306,B-34),(306,0)],5,S,edge=.8); lant(356); rack(374); web(512,-1); barrel(454); barrel(482); barrel(468,27); c.tube([(440,0),(440,46)],3,M,edge=.8); c.tube([(440,46),(512,46)],3,M,edge=.8); c.ball(440,46,5,5,M,edge=.8)
-        c.rect(0,B,512,168,[(40,32,80)]); c.rect(0,B-1,512,B+5,S,edge=.7,g=(0,1)); [c.rect(x,B,x+1,B+5,[S[0]]) for x in range(0,512,20)]
+        vp(74,-2,84); vp(118,84,B); hp(80,112,84); knee(74,84); knee(118,84); cask(p,18,B,W,S); cask(p,46,B,W,S); cask(p,32,B-23,W,S); lant(150); rack(168); web(256,1); barrel(p,254,B,W,S)
+        x=282; vp(306,-2,B-40); p.S(p.R(x,B-38,x+48,B),S,lo=(4,0),hi=(2,2)); p.S(p.R(x-3,B-42,x+51,B-37),S,lo=(0,2),hi=(0,1)); p.F(p.O(306,B-18,12),S[0],1); p.F(p.O(306,B-18,10),(255,104,40),1); p.F(p.O(306,B-15,7,6),YL[1]); [p.F(p.R(a,B-29,a+2,B-7),S[0]) for a in(299,305,311)]; [p.F(p.R(a,b,a+2,b+2),S[2]) for a in(285,325) for b in(B-34,B-5)]
+        lant(356); rack(376); web(512,-1); vp(440,-2,46); hp(446,508,46); knee(440,46); vp(514,46,B); knee(514,46); cask(p,454,B,W,S); cask(p,482,B,W,S); cask(p,468,B-23,W,S)
+        p.F(p.R(0,B,512,168),(40,32,80),1); p.S(p.R(0,B-1,512,B+5),S,lo=(0,2),hi=(0,1)); [p.F(p.R(x,B,x+1,B+5),S[0]) for x in range(0,512,20)]
     if th==5:
-        for x,k in((20,1.9),(60,1.4),(176,1.6),(296,2.1),(334,1.3),(452,1.8),(492,1.5)): pine(c,x,B+2,k)
-        house(c,92,B,58,32,OAK,RD,2,1); house(c,210,B,48,28,[(120,64,104),(168,96,136),(208,144,176)],BL,2,1); house(c,382,B,54,34,OAK,GR,2,1); c.rect(132,B-66,140,B-48,BR,edge=.7,g=(1,0)); c.rect(130,B-69,142,B-65,WT,edge=.5); c.rect(420,B-66,428,B-50,BR,edge=.7,g=(1,0)); c.rect(418,B-69,430,B-65,WT,edge=.5)
-        lamp(c,166,B,40); lamp(c,364,B,40); lamp(c,276,B,40)
-        x=350; c.ball(x,B-7,10,9,WT,edge=.8); c.ball(x,B-21,7.4,7,WT,edge=.8); c.poly([(x-5,B-27),(x+5,B-27),(x+4,B-36),(x-4,B-36)],PU,edge=.7,g=(1,0)); c.rect(x-7,B-29,x+7,B-26,PU,edge=.6); [c.ball(x+a,B-22,.9,1.2,[(40,24,64)]) for a in(-2.6,2.6)]; c.poly([(x,B-20),(x+7,B-18.6),(x,B-17.6)],[(255,136,48)],edge=.4); c.tube([(x-6,B-15),(x,B-13.4),(x+6,B-15)],1.6,RD,edge=.5)
-        c.bare=1; c.rect(0,B,512,168,[(208,228,255)]); [c.ball(x,B+2,16,6,WT) for x in range(0,512,26)]; [c.ball(x*41%512,B+12+x*7%18,5,1.4,[(168,196,240)]) for x in range(34)]
+        for x,k in((20,1.9),(60,1.4),(182,1.4),(294,2.0),(334,1.3),(458,1.7),(494,1.4)): pine(p,x,B+3,k)
+        house(p,88,B+2,62,30,OAK,RD,1,1,BR,1,chim=131); house(p,206,B+2,54,26,[(120,64,104),(168,96,136),(208,144,176)],BL,1,1,OAK,1); house(p,378,B+2,62,30,OAK,GR,1,1,BR,1,chim=419)
+        lamp(p,166,B+1,42); lamp(p,364,B+1,42); lamp(p,274,B+1,42)
+        x=350; p.S(p.O(x,B-7,10,9),WT,lo=(2,2),hi=None); p.S(p.O(x,B-21,7.6,7),WT,lo=(2,2),hi=None); p.S(p.R(x-4,B-37,x+4,B-28),PU,lo=(2,0),hi=(1,0)); p.S(p.R(x-7,B-29,x+7,B-26),PU,lo=(0,1),hi=None); [p.F(p.R(x+a,B-23,x+a+1,B-21),(40,24,64)) for a in(-3,2)]; p.S(p.P((x,B-21),(x+7,B-19),(x,B-17)),[(208,88,24),(255,136,48),(255,136,48)],lo=(0,1),hi=None); p.S(p.R(x-7,B-15,x+7,B-12)|p.R(x+2,B-13,x+6,B-6),RD,lo=(2,0),hi=None); [p.F(p.R(x-1,B-8+k*4,x+1,B-6+k*4),(40,24,64)) for k in(0,1)]
+        m=p.R(0,B+2,512,168)
+        for x in range(0,512,32): m|=p.O(x+16,B+3,16.4,5)
+        p.F(m,(208,228,255),1); p.F(m&(p.Y<B+4),WT[1])
+        for j,y in enumerate((B+12,B+20)): [p.F(p.R(x,y,x+7,y+1)|p.R(x+2,y+1,x+5,y+2),(168,196,240)) for x in range(8+(j&1)*16,512,32)]
     return c.done(False)
 def hall():
     """the Rat King's throne hall, 256 x 168 in full colour: stained glass, his throne on its steps, pillars, banners, candles, and the green goo below"""

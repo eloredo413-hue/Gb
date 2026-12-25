@@ -18,8 +18,9 @@ static int turning, cs, sn;                                           // the wor
 static u16 r_hofs[4], r_vofs[4], v_hofs[4], v_vofs[4];
 static const u32 *catp, *bigp, *kingp, *wavep; static int catat, bigat, kingat, waveat;
 // ------------------------------------------------------------------ the blank
+static vu32 kheld, kpress;                                              // keys are read in the blank, so that a quick tap counts even when a picture takes longer
 static void vblank(void) {
-    vbl++;
+    vbl++; { u32 k = ~REG_KEYINPUT & 0x3ff; if ((k & 0x30) == 0x30) k &= ~0x30; if ((k & 0xc0) == 0xc0) k &= ~0xc0; kpress |= k & ~kheld; kheld = k; }
     REG_DMA0CNT = 0; REG_DMA3CNT = 0;
     if (ready) {
         ready = 0;
@@ -40,9 +41,10 @@ static void vblank(void) {
     if (vhline) { *vhdest = vhline[0]; REG_DMA3SAD = (u32)(vhline + 1); REG_DMA3DAD = (u32)vhdest; REG_DMA3CNT = 1 | DMA_ENABLE | DMA_HBLANK | DMA_REPEAT | DMA16 | DMA_DST_FIXED; }
 }
 void copy32(void *d, const void *s, int n) { CpuFastSet(s, d, (n + 31) / 32 * 8); }
+static void soundcheck(void);
 void frame(void) {
     busy = (REG_VCOUNT + 68) % 228; ready = 1; VBlankIntrWait(); mmFrame();
-    u32 k = ~REG_KEYINPUT & 0x3ff; if ((k & 0x30) == 0x30) k &= ~0x30; down = k & ~keys; keys = k;
+    u32 im = REG_IME; REG_IME = 0; down = kpress; keys = kheld | down; kpress = 0; REG_IME = im; soundcheck();
 }
 void wait(int n) { while (n--) frame(); }
 // ------------------------------------------------------------------ colours
@@ -234,8 +236,8 @@ static void draw_foes(int gone) {                                    // first th
             case E_BAT: if (!e->st) { f = 0; fl |= VF; } else f = e->tm >> 2 & 3; break;
             case E_SPID: for (int i = e->y - 24; i > -16; i -= 16) { spr(GR_BITS, 10, x, i - sy, 0, 2); if (kind(e->x + 7, i) & SOLID) break; } if (!e->st) f = 0; break;       // its thread, from the stones above
             case E_DOG:
-                if (e->st == 4) { turned(GR_DOG, 6 + (e->tm >> 2 & 1), x - 8, y - 14, e->d * -(28 - (e->tm < 28 ? e->tm : 28)) * 2, 1); continue; }
-                if (e->st == 2) { for (int i = 0; i < 3; i++) { int a = tick * 5 + i * 85; spr(GR_BITS, 2 + (tick + i * 5 >> 3 & 1), x + (e->d > 0 ? 8 : -8) + (SINT[(a + 64) & 255] * 11 >> 8), y - 8 + (SINT[a & 255] * 4 >> 8), 0, 1); } f = 6 + (e->tm > 84 ? e->tm >> 1 & 1 : e->tm >> 3 & 1); break; }
+                if (e->st == 4) { turned(GR_DOG, 8 + (e->tm >> 2 & 1), x - 8, y - 14, e->d * -(28 - (e->tm < 28 ? e->tm : 28)) * 2, 1); continue; }
+                if (e->st == 2) { for (int i = 0; i < 3; i++) { int a = tick * 5 + i * 85; spr(GR_BITS, 11 + ((tick + i * 5) >> 3 & 1), x + (e->d > 0 ? 8 : -8) + (SINT[(a + 64) & 255] * 13 >> 8), y - 17 + (SINT[a & 255] * 4 >> 8), 0, 1); } f = 6 + (e->tm > 84 ? e->tm >> 1 & 1 : e->tm >> 3 & 1); break; }
                 f = e->st == 3 ? (e->tm > 12 ? 2 + (e->tm >> 1 & 3) : 0) : e->st && e->tm > 18 ? 2 + (e->tm >> 2 & 3) : e->st ? 0 : tick >> 4 & 1; break;
             case E_PUFFER: f = (e->st ? 2 : 0) + (tick >> 3 & 1); break;
             case E_FROG: f = e->st ? (e->vy < 0 ? 2 : 4) : (tick + e->x) % 110 > 103 ? 3 : tick >> 4 & 1; break;
@@ -244,7 +246,7 @@ static void draw_foes(int gone) {                                    // first th
             case E_LIFE: spr(GR_STUFF, 1, x, y, 0, e->tm < 17 && !e->st ? 2 : 1); continue;
             case E_POP: spr(GR_FISH, e->tm >> 1 & 3, x, y, 0, 1); continue;
             case E_PUFF: spr(GR_PUFF, e->tm >> 2, x - 8, y - 8, 0, 1); continue;
-            case E_GONE: if (e->was == E_CHEESE) spr(GR_FISH, 8, x, y, VF, 0); else turned(foeg(e->was), e->was == E_DOG ? 6 : 0, x - 8, y + DY[e->was], e->tm * (e->d > 0 ? 7 : -7), 0); continue;
+            case E_GONE: if (e->was == E_CHEESE) spr(GR_FISH, 8, x, y, VF, 0); else turned(foeg(e->was), e->was == E_DOG ? 8 + (e->tm >> 3 & 1) : 0, x - 8, y + DY[e->was], e->tm * (e->d > 0 ? 7 : -7), 0); continue;
         }
         spr(foeg(t), f, x - 8, y + DY[t] + (t == E_PUFFER ? 3 : 0) + (t == E_DOG && (e->st == 1 || e->st == 3) && e->tm <= 18 ? -(e->tm & 2) : 0), fl, t == E_PUFFER ? 2 : 1);      // the puffer fish comes up behind the edge of the ground
     }
@@ -271,7 +273,7 @@ static void draw_king(void) {                                         // a pictu
     if (kmode == K_DIZZY || (kmode == K_WIND && t > 6)) wx += t >> 1 & 1;
     int X0 = PX + ((wx * cs - wy * sn) >> 12), Y0 = PY + ((wx * sn + wy * cs) >> 12);
     if (on > 120 || X0 < -64 || X0 > 304 || Y0 < -90 || Y0 > 224) return;
-    if (kmode == K_DIZZY) for (int i = 0; i < 4; i++) { int a = tick * 4 + i * 64; spr(GR_BITS, 2 + (tick + i * 5 >> 3 & 1), kx + 24 - sx + (SINT[(a + 64) & 255] * 22 >> 8), (ky >> 4) - 8 - sy + (SINT[a & 255] * 6 >> 8), 0, 1); }
+    if (kmode == K_DIZZY) for (int i = 0; i < 4; i++) { int a = tick * 4 + i * 64; spr(GR_BITS, 11 + ((tick + i * 5) >> 3 & 1), kx + 24 - sx + (SINT[(a + 64) & 255] * 22 >> 8), (ky >> 4) - 8 - sy + (SINT[a & 255] * 6 >> 8), 0, 1); }
     matrix(3, sg * cs * 16 / zx, sg * sn * 16 / zx, -sn * 16 / zy, cs * 16 / zy);
     OBJATTR *o = &oam[on++]; o->attr0 = ((Y0 - 64) & 255) | 0x300; o->attr1 = ((X0 - 64) & 511) | 3 << 9 | 3 << 14; o->attr2 = kingat | 1 << 10 | gp[GR_KING] << 12;
 }
@@ -330,7 +332,7 @@ int playstage(void) {                                                 // 1 won, 
             do { frame(); if ((down & K_SEL)) { mmSetModuleVolume(1024); return -1; } } while (!(down & K_START));
             mmSetModuleVolume(1024); bright(16); down = 0;
         }
-        step(); if (dbg_skip) return 2; columns(); view(inv & 4 && inv < 84 ? -1 : catframe(), 0); frame();
+        step(); if (dbg_skip) return 2; columns(); view(!dbg_fly && inv & 4 && inv < 84 ? -1 : catframe(), 0); frame();
         if (dead || won) break;
     }
     shake = 0;
@@ -354,11 +356,28 @@ int playstage(void) {                                                 // 1 won, 
 static const u16 SX[] = { SFX_JUMP, SFX_FISH, SFX_SWIPE, SFX_HIT, SFX_HURT, SFX_BUMP, SFX_POWER, SFX_LIFE, SFX_SPRING, SFX_BELL, SFX_CLANK, SFX_BOOM, SFX_GOLD, SFX_SPLASH, SFX_TYPE, SFX_POUNCE, SFX_ROAR, SFX_CRACK, SFX_TYPE, SFX_DIE };
 static const u16 MX[] = { MOD_TITLE, MOD_HOUSE, MOD_GARDEN, MOD_ROOF, MOD_HARBOR, MOD_CELLAR, MOD_SNOW, MOD_BOSS, MOD_CLEAR, MOD_OVER, MOD_END, MOD_MAP };
 void sfx(int n) { static u8 k; if (n == S_HURT) { k = (k + 1 + (tick & 1)) % 3; mmEffect((u16[]){ SFX_HURT, SFX_HURT2, SFX_HURT3 }[k]); } else mmEffect(SX[n]); }        // never the same cry twice running
-void music(int n) { static int cur = -1; if (n == M_NONE) { mmStop(); cur = -1; return; } if (n == cur && n != M_CLEAR) return; cur = n; mmStart(MX[n], n == M_CLEAR || n == M_OVER ? MM_PLAY_ONCE : MM_PLAY_LOOP); }
+static int cur = -1;
+void music(int n) { if (n == M_NONE) { mmStop(); cur = -1; return; } if (n == cur && n != M_CLEAR) return; cur = n; mmStart(MX[n], n == M_CLEAR || n == M_OVER ? MM_PLAY_ONCE : MM_PLAY_LOOP); }
+// A cartridge with a menu of its own may start the game with its sound, timers and transfers half in use. So: everything off first, then the sound on, and while
+// the game runs a look whether the sound still is; if it is not, it is set up again and the music goes on.
+int sndfix;
+static void quiet(void) {
+    REG_IME = 0; REG_IE = 0; for (int i = 0; i < 4; i++) { ((vu16 *)0x040000ba)[i * 6] = 0; ((vu16 *)0x04000102)[i * 2] = 0; }            // transfers and timers
+    REG_SOUNDCNT_X = 0; REG_SOUNDCNT_X = 0x80; REG_SOUNDCNT_L = 0; REG_SOUNDCNT_H = 0x8800; *(vu16 *)0x04000088 = 0x200;                // sound: off, on, both queues empty, the middle level
+    REG_IF = 0xffff;
+}
+static void soundup(void) {
+    mmInitDefault((mm_addr)soundbank_bin, 14); REG_SOUNDCNT_X = 0x80; mmSetVBlankHandler(vblank); irqSet(IRQ_HBLANK, hblank); irqSet(IRQ_VBLANK, mmVBlank); irqEnable(IRQ_VBLANK); REG_IME = 1;
+    mmSetEffectsVolume(900); mmSetModuleVolume(1024);
+}
+static void soundcheck(void) {
+    static int bad; int lost = !(REG_SOUNDCNT_X & 0x80) || !(REG_TM0CNT_H & 0x80) || (REG_SOUNDCNT_H & 0x120c) != 0x120c;
+    int still = cur >= 0 && cur != M_CLEAR && cur != M_OVER && !mmActive(); if (!lost && !still) { bad = 0; return; }
+    if (++bad < 20 || sndfix > 7) return;
+    bad = 0; sndfix++; if (lost) { quiet(); soundup(); } if (cur >= 0) { int n = cur; cur = -1; music(n); }
+}
 int main(void) {
-    irqInit(); save_load();
-    mmInitDefault((mm_addr)soundbank_bin, 14); mmSetVBlankHandler(vblank); irqSet(IRQ_HBLANK, hblank); irqSet(IRQ_VBLANK, mmVBlank); irqEnable(IRQ_VBLANK);
-    mmSetEffectsVolume(900); stage = -1;
+    quiet(); irqInit(); save_load(); quiet(); soundup(); stage = -1;
     while (1) {
         title(); lives = 5; score = 0; fishes = 0;
         while (1) {

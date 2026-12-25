@@ -171,10 +171,20 @@ class Toon(Clay):
                 v=N8[:,y,x]; v=v[v>0]; o[y,x]=np.bincount(v).argmax() if len(v) else 0
         P=np.stack([(J==i).sum(-1) for i in range(s.part+2)],-1); P[...,0]=0; j=np.where(o>0,P.argmax(-1),0)
         p=np.pad(j,1); N4=np.stack([p[2:,1:-1],p[:-2,1:-1],p[1:-1,2:],p[1:-1,:-2]]); ln=(o>0)&(N4>j).any(0); out=(o==0)&(N4>0).any(0); o[ln|out]=1; return o
-    def done(s,fit=0):
-        o=s.low(); ys,xs=np.nonzero(o); m=s.m
+    def scale(s,f,x,y):
+        """makes what is drawn smaller or larger; the point x, y (with the margin) stays"""
+        H,W=s.C.shape; yi=np.round(((np.arange(H)+.5)/s.S-y)/f*s.S+y*s.S-.5).astype(int); xi=np.round(((np.arange(W)+.5)/s.S-x)/f*s.S+x*s.S-.5).astype(int); bad=(yi<0)|(yi>=H); bax=(xi<0)|(xi>=W); yi=np.clip(yi,0,H-1); xi=np.clip(xi,0,W-1)
+        for n,v in(('C',-1),('I',0)): q=getattr(s,n)[yi][:,xi].copy(); q[bad]=v; q[:,bax]=v; setattr(s,n,q)
+    def done(s,fit=0,fix=()):
+        m=s.m
+        for _ in range(4 if fit else 1):               # a sprite that is too large is made a little smaller, so that its outline stays whole
+            o=s.low(); ys,xs=np.nonzero(o); a,b,c,d=xs.min(),xs.max()+1,ys.min(),ys.max()+1
+            if not fit or (b-a<=s.w and d-c<=s.h): break
+            s.scale(min((s.w-.4)/(b-a),(s.h-.4)/(d-c),1),(a+b)/2,d)
         if fit:                                        # a sprite: moved by a dot or two so that nothing is cut off
-            x=min(max(m,xs.max()+1-s.w),xs.min()); y=min(max(m,ys.max()+1-s.h),ys.min()); return o[y:y+s.h,x:x+s.w],list(s.pal)
+            x=min(max(m,xs.max()+1-s.w),xs.min()); y=min(max(m,ys.max()+1-s.h),ys.min())
+            for u,v,q in fix: o[v+m,u+m]=s.col(q)+1    # single dots: crosses for eyes
+            return o[y:y+s.h,x:x+s.w],list(s.pal)
         y1=max(ys.max()+1,m+s.h); a=max(0,m-xs.min(),xs.max()+1-m-s.w); a=(a+7)//8*8; t=max(0,m-ys.min()); t=(t+7)//8*8; F=np.zeros((s.h+t,s.w+2*a),int); dy=y1-(m+s.h)
         for y,x in zip(ys,xs): F[y-m-dy+t if y-m-dy+t>=0 else 0,x-m+a]=o[y,x]
         return F,list(s.pal)

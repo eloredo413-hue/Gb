@@ -24,10 +24,19 @@ class Set:
         s.k[t.tobytes()]=len(s.t); s.t.append(t.copy()); return len(s.t)-1+s.first
     def map(s,a,p): return np.array([[s.add(a[y:y+8,x:x+8])|p<<12 for x in range(0,a.shape[1],8)] for y in range(0,a.shape[0],8)])
     def data(s): return words(b''.join(enc(t) for t in s.t))
+import hashlib,pickle as PK
+def kept(name,files,f):
+    """pictures that take long are kept until their drawing changes"""
+    k=hashlib.md5(b''.join(open(H+'/'+x+'.py','rb').read() for x in files)).hexdigest()[:12]; d=os.path.dirname(H)+'/build/kept/'; os.makedirs(d,exist_ok=True); n=d+name+'.'+k
+    if not os.path.exists(n):
+        for x in os.listdir(d):
+            if x.startswith(name+'.'): os.remove(d+x)
+        v=f(); PK.dump(v,open(n+'.tmp','wb')); os.replace(n+'.tmp',n)
+    return PK.load(open(n,'rb'))
 # ---------------------------------------------------------------- sprites
-A,p,N=cat.frames(); emit('CATT',words(b''.join(tiles(a) for a in A)),'u32'); emit('CATP',pal16(p)); big=cat.bigframes(); emit('BIGT',words(b''.join(tiles(a) for a in big[0])),'u32'); emit('BIGP',pal16(big[1]))
+A,p,N=kept('cat',('clay','cat'),cat.frames); emit('CATT',words(b''.join(tiles(a) for a in A)),'u32'); emit('CATP',pal16(p)); big=kept('big',('clay','cat'),cat.bigframes); emit('BIGT',words(b''.join(tiles(a) for a in big[0])),'u32'); emit('BIGP',pal16(big[1]))
 for n,f in N.items(): D('F_'+n.upper(),f[0]); D('N_'+n.upper(),len(f))
-GR=cast.groups(); row=[]
+GR=kept('cast',('clay','cat','cast'),cast.groups); row=[]
 for i,(n,(A,p)) in enumerate(GR.items()):
     h,w=A[0].shape; emit('G_'+n.upper(),words(b''.join(tiles(a) for a in A)),'u32'); emit('GP_'+n.upper(),pal16(p)); D('GR_'+n.upper(),i); row.append(f'{{G_{n.upper()},GP_{n.upper()},{len(A)},{w//8*h//8}}}')
 D('NGROUP',len(GR)); hdr.append('typedef struct { const u32 *t; const u16 *p; u8 n, size; } Group;\n#ifdef TABLES\nconst Group GROUPS[] = { '+', '.join(row)+' };\n#endif\nextern const Group GROUPS[];\n')
@@ -38,7 +47,7 @@ for i,n in enumerate(FUNC): D('B_'+n.upper(),i)
 B_GR=16; B_BR=48; B_PL=64; B_DE=68   # ground 16 x 2, brick, plank, decorations
 KI=[KIND[n] for n in FUNC]+[0]*2+[1]*32+[1]*16+[2]*4+[0]*60; emit('KINDS',KI,'u8'); L4=[(l,r,t,b) for b in(0,1) for t in(0,1) for r in(0,1) for l in(0,1)]
 LIQ=[None,((24,96,208),(72,168,248),(200,240,255)),None,((16,80,200),(64,152,248),(208,240,255)),((32,120,40),(96,208,72),(216,255,160)),((40,96,200),(120,184,248),(240,250,255))]
-lay=WO.layers()
+lay=kept('layers',('clay','worlds'),WO.layers)
 def less(l):                                   # two layers give up a colour: number 15 stands for the sky
     (a,),p=l; p=[tuple(c) for c in p]; a=np.asarray(a).copy()
     while len(p)>14:
@@ -53,8 +62,8 @@ HA=[GD.ground(6,*q,0) for q in L4],[GD.plank(6,l,r) for r in(0,1) for l in(0,1)]
 for th in range(6):
     S=Set(0); S.add(np.zeros((8,8),int)); pals=np.zeros((16,16),int)
     gr,gp=limit(*merge(ART[th][0])); br,bp=limit(*merge(ART[th][1])); bx,xp=limit(*merge([GD.box(k) for k in(0,1,3)])); ms,mp=limit(*merge([GD.box(k) for k in(2,4,5,6)]))
-    de=ART[th][2]; half=[limit(*merge([d[2] for d in de[i::2]])) for i in(0,1)]
-    pals[1]=pal16(gp); pals[2]=pal16(bp); pals[3]=pal16(xp); pals[4]=pal16(mp); pals[5]=pal16(half[0][1]); pals[6]=pal16(half[1][1]); pals[7]=pal16(lay[th][1][1],sat=1.25,con=.15 if th==5 else .35,tint=.4); pals[8]=pal16(lay[th][0][1],sat=1.2,con=.1 if th==5 else .3,tint=.2); pals[0]=pal16([(16,12,40),(255,255,255),(176,212,255)])
+    de=ART[th][2]; half=[limit(*merge([d[2] for d in de[i::4]])) for i in range(4)]
+    pals[1]=pal16(gp); pals[2]=pal16(bp); pals[3]=pal16(xp); pals[4]=pal16(mp); DP=(5,6,11,12); [pals.__setitem__(DP[i],pal16(half[i][1])) for i in range(4)]; pals[7]=pal16(lay[th][1][1],sat=1.25,con=.15 if th==5 else .35,tint=.4); pals[8]=pal16(lay[th][0][1],sat=1.2,con=.1 if th==5 else .3,tint=.2); pals[0]=pal16([(16,12,40),(255,255,255),(176,212,255)])
     MT=np.zeros((128,4),int); assert pals[8][15]==0 and (th!=4 or pals[7][15]==0)          # number 15 is the sky
     def blk(i,a,p): MT[i]=S.map(a,p).reshape(-1)
     for k,(n,q) in enumerate((('box',0),('milk',1),('life',2))): blk(FUNC.index(n),bx[k],3)
@@ -64,9 +73,9 @@ for th in range(6):
     for i in range(4): blk(B_PL+i,br[16+i],2)
     dl=[]; at=B_DE
     for i,(w,h,_) in enumerate(de):
-        a=half[i%2][0][i//2]; dl.append((w,h,at))
+        a=half[i%4][0][i//4]; dl.append((w,h,at))
         for y in range(h):
-            for x in range(w): blk(at,a[y*16:y*16+16,x*16:x*16+16],5+i%2); at+=1
+            for x in range(w): blk(at,a[y*16:y*16+16,x*16:x*16+16],DP[i%4]); at+=1
     assert at<=128
     # the front layer: liquid and light, seen through
     fl=np.zeros((16,4),int); wt=len(S.t)
@@ -117,7 +126,7 @@ def arena():
 arena()
 def hall():
     import island as IS
-    C=WO.hall(); C=np.rint(C*.88+np.array((14,14,40))*.12).astype(int); a,ap,lp=IS.palettes(C,np.ones(C.shape[:2],bool),6); S=Set(0); m=S.map(a,0)+(np.array([7,8,11,12,13,14])[ap]<<12); assert len(S.t)<=850,len(S.t)
+    C=kept('hall',('clay','worlds'),WO.hall); C=np.rint(C*.88+np.array((14,14,40))*.12).astype(int); a,ap,lp=IS.palettes(C,np.ones(C.shape[:2],bool),6); S=Set(0); m=S.map(a,0)+(np.array([7,8,11,12,13,14])[ap]<<12); assert len(S.t)<=850,len(S.t)
     emit('HALLT',S.data(),'u32'); D('HALLT_N',len(S.t)); emit('HALLM',m); emit('HALLP',sum((pal16(q,sat=1.1,con=.2,tint=.2) for q in lp),[])); emit('GOOP',pal16([(16,92,40),(56,176,48),(168,248,112)])); print('hall',len(S.t),'tiles',len(lp),'palettes')
 hall()
 # ---------------------------------------------------------------- stages
@@ -139,16 +148,17 @@ for i,(th,names) in enumerate(levels.STAGES):
                 gm[y,x]=B_BR+b if c=='B' else B_GR+b+16*rr.randrange(2)
             elif c=='=': gm[y,x]=B_PL+(at(x-1,y)!='=')+2*(at(x+1,y)!='=')
             else: gm[y,x]=FUNC.index(CH[c])
-    dl=prev[th][3]; x=2                        # decorations on free ground
+    dl=prev[th][3]; x=2; bag=[]; last=-1         # decorations on free ground: every kind once before one comes again
     while x<w-3:
-        k=rr.randrange(len(dl)); dw,dh,b=dl[k]
+        if not bag: bag=[q for q in range(len(dl))]; rr.shuffle(bag); bag=bag[1:]+bag[:1] if bag[-1]==last else bag
+        k=bag[-1]; dw,dh,b=dl[k]
         if names!='boss' and rr.random()<.34 and all(gm[8,x+a]==0 and gm[8-dh+1:9,x+a].sum()==0 and r[8][x+a]=='.' and B_GR<=gm[9,x+a]<B_GR+32 for a in range(dw)):
             for yy in range(dh):
                 for a in range(dw): gm[9-dh+yy,x+a]=b+yy*dw+a
             if (th,k) in((4,1),):
                 for yy in range(3): 
                     for a in range(3): fm[6+yy,x-1+a]=4+yy*3+a
-            x+=dw+1
+            x+=dw+1; last=bag.pop()
         x+=1
     if LIQ[th]:
         for x in range(w):

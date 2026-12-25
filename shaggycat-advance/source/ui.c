@@ -21,7 +21,7 @@ static int sit(void) { int k = vbl >> 4 & 15; return k == 9 ? F_SIT + 3 : F_SIT 
 int cheat;                                                            // the secret code: every stage is open until the title comes back
 #define OPEN (cheat ? BOSS : sv.open)
 void title(void) {
-    static const u16 CODE[] = { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_A, K_B, K_SEL }; static int drop; int n = 0; cheat = dbg_on = dbg_fly = dbg_skip = 0;
+    static const u16 CODE[] = { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_A, K_B, K_SEL }; static int drop; int n = 0, code = 0; cheat = dbg_on = dbg_fly = dbg_skip = 0;
     while (1) {
         blank(); scenery(1, 0); 
         copy32((void *)0x06008000, LOGOT, LOGOT_N * 32); REG_BG1CNT = 1 | 2 << 2 | 27 << 8 | 1 << 14; u16 *m = (u16 *)(0x06000000 + 27 * 2048); for (int y = 0; y < 20; y++) for (int x = 0; x < 30; x++) m[y * 32 + x] = LOGOM[y * 30 + x];
@@ -36,12 +36,14 @@ void title(void) {
             for (int i = 0; i < 5; i++) { int a = (t / 2 + i * 51) & 255; spr(GR_FISH, t >> 3 & 3, 160 + (SINT[(a + 64) & 255] * 56 >> 8), 110 - (SINT[a] * 9 >> 8), a < 128 ? HF : 0, 2); }
             bigspr(-13, 81); int b = t % 190 > 182 ? 3 : (int[]){ 0, 1, 2, 1 }[t >> 4 & 3]; if (b != big) loadbig(big = b);
             hide(); lines(x, 0, 1); logoat(-(drop >> 4)); frame(); save_run();
-            if (down) { n = down == CODE[n] ? n + 1 : down == K_UP; if (n == 5) continue; if (n == 7) break; }
+            int was = n; for (int i = 0; i < 10 && n < 7; i++) if (down & 1 << i) { if (1 << i == CODE[n]) n++; else if (!n || 1 << i != CODE[n - 1]) n = 1 << i == K_UP; }      // the same key twice in a row does no harm
+            if (n == 7 || (down & K_START && keys & (K_L | K_R))) { code = 1; break; }
+            if (down & K_A && (n == 5 || was == 5)) continue;
             if (t > 20 && (down & (K_START | K_A | K_SEL))) break;
         }
-        if (n == 7) cheat = dbg_on = 1; else if (down & K_SEL) {
+        if (code) cheat = dbg_on = 1; else if (down & K_SEL) {
             fade_out(); static const char *const T[] = { "MUSIC", "SOUND", "ERASE SAVE" }; int row = 0, n[2] = { 0, 0 }, sure = 0;
-            music(M_NONE); paper(4); txm(3, "OPTIONS"); for (int i = 0; i < 3; i++) tx(8, 6 + i * 2, T[i]); txm(14, "A PLAY   B LEAVE"); tx(4, 16, save_state() ? "SAVING TO SD CARD" : ""); show();
+            music(M_NONE); paper(4); txm(3, "OPTIONS"); for (int i = 0; i < 3; i++) tx(8, 6 + i * 2, T[i]); txm(13, "A PLAY   B LEAVE"); { extern int sndfix; char v[] = "VERSION 3   SOUND 0"; v[18] += sndfix; txm(17, v); } tx(4, 16, save_state() ? "SAVING TO SD CARD" : ""); show();
             while (1) {
                 for (int i = 0; i < 3; i++) { tx(6, 6 + i * 2, i == row ? "+" : " "); if (i < 2) txn(20, 6 + i * 2, n[i] + 1, 2); }
                 on = 0; catat_(190, 82, sit(), HF); pages();

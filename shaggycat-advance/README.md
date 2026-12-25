@@ -20,6 +20,8 @@ The Game Boy Advance version of Shaggy Cat, made in the style of the 16-bit cons
 
 Hold Select while the game starts to keep it from touching the SD card.
 
+If a cartridge's own menu leaves the sound hardware switched off, the game sets it up again by itself. OPTIONS shows the version, and next to SOUND how often that was needed.
+
 ## Building
 Needs Python 3 with numpy, scipy and Pillow, and devkitARM with libgba and maxmod.
 
