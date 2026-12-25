@@ -76,6 +76,9 @@ typedef struct { int np, nl, ni, nv, pad[4]; Piece p[]; } Mesh; typedef struct {
 static Mesh *gm, *wm_; static int gmesh = -1, wmesh = -1; static u8 *cdata; static struct { int x0, z0, nx, nz; s16 c[][3][2]; } *lm;
 static const Lst *lists(const Mesh *m) { return (const Lst *)(m->p + m->np); } static const u16 *index_(const Mesh *m) { return (const u16 *)(lists(m) + m->nl); } static const Wv *corners(const Mesh *m) { return (const Wv *)(index_(m) + ((m->ni + 1) & ~1)); }
 
+#ifdef MODERN
+static void belt_free(void); static void belt_load(int c);
+#endif
 
 #ifdef MODERN
 static const u32 FOG[6] = { 0xf0d8b0, 0x9ec1e6, 0xeea774, 0xa7cdeb, 0x141028, 0xbed3eb }, FOGN[6] = { 0xf0d8b0, 0x102b51, 0x102b51, 0x102b51, 0x141028, 0x102b51 };
@@ -149,6 +152,9 @@ static int roofy, cheat; static void enter_(int n) {
     for (int i = 0; i < 3; i++) tlight[i] = i < COURSE[n].npage ? e_tex(NAME("l%d_%d.tx", n, i), 0) : -1; for (int i = 0; i < COURSE[n].nmat; i++) lat_++, mat_[i] = e_tex(MATS[COURSE[n].mat[i]], COURSE[n].mat[i] == MIST ? 1 : 3), lit__[i] = strncmp(MATS[COURSE[n].mat[i]], "m_win", 5) || t == 0 ? 0 : e_tex(MATS[COURSE[n].mat[i] + 1], 3);      /* the same wall by night: its panes shine */ twater = wm_ ? e_tex(MATS[n == 7 ? GOO : WATER], 3) : -1; twood = e_tex(MATS[WOOD], 3);
 #ifdef MODERN
     sow(n); ttuft = nbeds ? e_tex("tufts.tx", 0) : -1;
+#endif
+#ifdef MODERN
+    belt_free(); if (COURSET[n]) belt_load(n);
 #endif
     tmap = e_tex(NAME("s%d.tx", n), 0);
     for (int i = 0; i < nob; i++) { int t = ob[i].t, k = t == O_BIG ? 1 + ob[i].a : t >= O_MOUSE && t <= O_BAT ? t - O_MOUSE + 1 : 0; if (k) need_(X_mouse + k - 1); if (t == O_KING) need_(X_king); }
@@ -330,7 +336,7 @@ static int look(int near_) {
 #ifdef LENSLOG
     printf("LENS %d %d %d %d %d %d\n", g.ex, g.ey, g.ez, g.cy, g.x, g.z);
 #endif
-    cam.yaw = g.cy; float dx = g.ex - g.tx, dz = g.ez - g.tz; cam.pitch = (int)lrintf(atan2f(g.ey - g.ty, sqrtf(dx * dx + dz * dz)) * 5215.189f); cam.eye = v3(g.ex, g.ey, g.ez); if (fly_) { cam.eye = v3(fc_[0] * 4096, fc_[1] * 4096, fc_[2] * 4096); cam.yaw = fc_[3] * 32768 / 360; cam.pitch = fc_[4] * 32768 / 360; } if (g.shake) cam.eye.y += (g.tick & 1 ? g.shake : -g.shake) * 40; cam.tanv = FX(.5f); cam.shiftx = cam.shifty = 0; cam.near = near_; cam.far = 230 * ONE; return cam.pitch; }
+    cam.yaw = g.cy; float dx = g.ex - g.tx, dz = g.ez - g.tz; cam.pitch = (int)lrintf(atan2f(g.ey - g.ty, sqrtf(dx * dx + dz * dz)) * 5215.189f); cam.eye = v3(g.ex, g.ey, g.ez); if (fly_) { cam.eye = v3(fc_[0] * 4096, fc_[1] * 4096, fc_[2] * 4096); cam.yaw = fc_[3] * 32768 / 360; cam.pitch = fc_[4] * 32768 / 360; } if (g.shake) cam.eye.y += (g.tick & 1 ? g.shake : -g.shake) * 40; cam.tanv = FX(.5f); cam.shiftx = cam.shifty = 0; cam.near = near_; cam.far = 260 * ONE; return cam.pitch; }
 // one sun; it sinks in the evening, and the moon comes up on the other side, with stars that twinkle
 static void heavens(int k) {
     int t = tod % 5700, sun = t < 3480 ? 3300 - t * 3 / 4 * (THEME == 2 ? 3 : 4) / 4 : t > 5220 ? (t - 5220) * 6 - 200 : -9999, moon = t > 3200 && t < 5500 ? MIN((t - 3200) * 5, (5500 - t) * 8) - 200 : -9999; if (sun > 3300) sun = 3300; if (moon > 3400) moon = 3400;
@@ -360,7 +366,28 @@ static void townhouse(int i, int nk) {      // a house of the town around: four 
     e_bind(mat_[win]); GFX_BEGIN = GL_TRIANGLES; for (int j = 0; j < 2; j++) { float s = j ? 1 : -1; u32 c = j ? 0xffc0b0d0 : 0xfff0f0f0; if (al) e_vtxf(x + a * s, y1, z - b, .02f, .97f, c), e_vtxf(x + a * s, y1, z + b, .06f, .97f, c), e_vtxf(x + a * s, y1 + h * .95f, z, .04f, .93f, c); else e_vtxf(x - a, y1, z + b * s, .02f, .97f, c), e_vtxf(x + a, y1, z + b * s, .06f, .97f, c), e_vtxf(x, y1 + h * .95f, z + b * s, .04f, .93f, c); }
 }
 static void farthings(void) { if (THEME == 2) { Mtx w; m_yaw(&w, v3(0, 0, 0), 0, ONE); e_world(&w); int nk = nightk(); for (int i = 0; i < nfar; i++) townhouse(i, nk); e_poly(31, 0, F_FLAT); return; } for (int i = 0; i < nfar; i++) { int k = SCN[THEME][fars[i].m]; const Model *o = mdl[k]; if (!o) continue; V3 p = v3(FX(fars[i].x), 0, FX(fars[i].z)); if (!e_seen(v3(p.x, p.y + mq(o->radius, fars[i].s) / 2, p.z), mq(o->radius, fars[i].s))) continue; lights(256); Mtx w; m_yaw(&w, p, fars[i].yaw, fars[i].s); e_model(o, mtx[k], &w, 20, 31, F_FOG); } }
-static void sky(void) { Mtx m; m_yaw(&m, cam.eye, 0, ONE); int k = nightk(), fl = F_BACK | F_FLAT | F_TWO; e_poly(31, 0, fl); if (k < 32) sky_(tsky, &m, 0, fl); if (k > 0) e_poly(MIN(31, k), 0, fl), sky_(tskyn, &m, 0, fl); heavens(k); land_(k); }
+#ifdef MODERN
+// ---- what lies round the course, as far as the eye reaches: real hills, woods, villages and islands (tools/far3.py)
+#include "belt.h"
+static struct { Mesh *m; int mesh, c, light, mat[16], lit[16]; const Model *o[NSO]; int tx[NSO]; } belt = { .mesh = -1, .c = -1 };
+static void belt_free(void) { e_meshfree(belt.mesh); free(belt.m); belt.m = 0; belt.mesh = belt.c = -1; for (int i = 0; i < NSO; i++) if (belt.o[i]) e_mdlfree(belt.o[i]), belt.o[i] = 0; }
+static void belt_load(int c) {
+    char b[32]; if (!BELT[c].nm) return; int z = 0; snprintf(b, sizeof b, "s%d.bin", c); u8 *d = e_file(b, &z); if (!d) return; const int *h = (int *)d; belt.m = malloc(h[0]); memcpy(belt.m, d + 16, h[0]); free(d); const Mesh *m = belt.m; belt.mesh = e_mesh(corners(m), m->nv, index_(m), m->ni); snprintf(b, sizeof b, "s%d_0.tx", c); belt.light = e_tex(b, 0);
+    for (int i = 0; i < BELT[c].nm; i++) { const char *n = SM[BELT[c].m[i]]; belt.mat[i] = e_tex(n, 3); belt.lit[i] = -1; if (!strncmp(n, "m_win", 5)) { snprintf(b, sizeof b, "%.*sn.tx", (int)strlen(n) - 3, n); belt.lit[i] = e_tex(b, 3); } }
+    for (int i = 0; i < BELT[c].ni; i++) { int k = BELT[c].i[i].m; if (belt.o[k]) continue; snprintf(b, sizeof b, "%s.mdl", SO[k]); belt.o[k] = e_mdl(b); snprintf(b, sizeof b, "%s.tx", SO[k]); belt.tx[k] = e_tex(b, 0); } belt.c = c;
+}
+static void belt_draw(void) {
+    if (belt.c < 0 || belt.c != g_n || shaft_) return; int c = belt.c, nk = nightk(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); static const u32 AIR[6][2] = { { 0 }, { 0xa4ccf4, 0x1a2c60 }, { 0xf0b894, 0x282658 }, { 0xa4d4f6, 0x16305e }, { 0 }, { 0xb4d0f4, 0x22386c } }; e_fog(mix8(AIR[THEME][0], AIR[THEME][1], nk), (THEME == 2 ? 46 : 34) * ONE, (THEME == 2 ? 240 : 210) * ONE, THEME == 2 ? 54 : 66); lights(256);
+    for (int i = 0; i < belt.m->np; i++) { const Piece *p = belt.m->p + i; if (!e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(belt.m) + p->first; for (int j = 0; j < p->n; j++, l++) { int li = nk > 10 ? belt.lit[l->mat] : -1, fl = F_FLAT | F_FOG | F_CATCH | (li >= 0 ? F_BRIGHT : 0); e_poly(31, 1, fl); e_ground(belt.mesh, l->at, l->n, li >= 0 ? li : belt.mat[l->mat], l->page < 3 ? belt.light : -1, &m, fl); } }
+    float ed = e_detail; for (int i = 0; i < BELT[c].ni; i++) { const Sit *q = BELT[c].i + i; const Model *o = belt.o[q->m]; if (!o) continue; V3 p = v3(FX(q->x), FX(q->y), FX(q->z)); int r = mq(o->radius, FX(q->s)), z = e_seen(v3(p.x, p.y + r / 3, p.z), r); if (!z) continue; Mtx w; m_yaw(&w, p, (int)(q->yaw * 91.02f), FX(q->s)); w.m[3] += mulq(FX(q->s), (sinq(frameno * 120 + i * 5000) + sinq(frameno * 67 + i * 2900) / 2) / 60); e_detail = ed * (z > U(60) ? .34f : z > U(34) ? .5f : .75f); e_model(o, belt.tx[q->m], &w, 20, 31, F_FOG); } e_detail = ed;
+    for (int i = 0; i < BELT[c].ns; i++) { const Sp *q = BELT[c].s + i; V3 p = v3(FX(q->x), FX(q->y), FX(q->z)); if (e_seen(v3(p.x, p.y + U(2), p.z), U(4))) for (int j = 0; j < 6; j++) { float l = fmodf(frameno * .0045f + j / 6.f + i * .37f, 1); sprite(1, v3(p.x + FX(l * l * 2.6f + .25f * sinf(l * 9 + j)), p.y + FX(l * 4.5f), p.z), FX(.7f + l * 1.9f), nk > 16 ? 0x7880a8 : 0xf4f0f8, (int)(MIN(1.f, l * 6) * (1 - l) * 13), 43 + (j & 1), l * 40); } }
+}
+#endif
+static void sky(void) { Mtx m; m_yaw(&m, cam.eye, 0, ONE); int k = nightk(), fl = F_BACK | F_FLAT | F_TWO; e_poly(31, 0, fl); if (k < 32) sky_(tsky, &m, 0, fl); if (k > 0) e_poly(MIN(31, k), 0, fl), sky_(tskyn, &m, 0, fl); heavens(k);
+#ifdef MODERN
+    if (belt.c == g_n) return;
+#endif
+    land_(k); }
 // a torch: the stick in its ring of iron, a flame of four tongues with a white heart, a ball of warm light round it, and sparks that fly up
 static void torch(const Prop *q, int i) {
     V3 p0 = v3(q->x, q->y + U(.40), q->z); int z = e_seen(p0, U(4)); if (!z) return; int sy = sinq(q->yaw), cy = cosq(q->yaw), al = z < U(3) ? MAX(0, (z - U(1)) >> 9) : 16, fl = (sinq(frameno * 900 + i * 7000) >> 4) + (sinq(frameno * 1570 + i * 3000) >> 5);
@@ -381,15 +408,22 @@ static void drawworld(int run) {
     e_tint(night_); u32 fogc_ = shaft_ ? 0x1c4c9c : crs == 7 ? 0x2c1a30 : mix8(FOG[THEME], FOGN[THEME], nk);
     look(500); if (!fly_ && cam.eye.y > roofy - U(.45)) cam.eye.y = roofy - U(.45); if (shaft_) cam.far = 240 * ONE; int wet = cam.eye.y < W->water - 200; e_begin(); lit_ = -1; e_gloss(.34f); suns(nk); if (wet) e_fog(crs == 7 ? 0x489010 : THEME == 4 ? 0x187050 : mix8(0x2070d0, 0x0c2050, nk), 1 * ONE, 30 * ONE, 104); else if (THEME == 0) e_fog(0, 0, 0, 0); else if (shaft_) e_fog(fogc_, 12 * ONE, 74 * ONE, 92);      /* the slide shines, and the walls sink into deep blue */ else e_fog(fogc_, (crs == 7 ? 34 : THEME == 4 ? 20 : 40) * ONE, (THEME == 4 ? 90 : 190) * ONE, THEME == 4 ? 104 : 74);
 #ifdef MODERN
-    { static const float DAY[6] = { 1.22f, 1.38f, 1.12f, 1.36f, 1.12f, 1.14f }; float n = nk / 32.f, d = shaft_ ? 1.08f : crs == 7 ? .98f : THEME == 4 ? .90f : inside_ ? 1.06f : DAY[THEME]; e_exp = d + (1 - d) * n; e_sat = (THEME == 2 || (inside_ && THEME == 0) ? .96f : 1.10f) - .04f * n; e_con = THEME == 4 ? .22f : crs == 7 ? .20f : inside_ ? .12f : .10f * n;      // by day the eye sees a bright, sunny place
+    { static const float DAY[6] = { 1.22f, 1.38f, 1.12f, 1.36f, 1.12f, 1.14f }; float n = nk / 32.f, d = shaft_ ? 1.08f : crs == 7 ? .98f : THEME == 4 ? .90f : inside_ ? 1.22f : DAY[THEME]; e_exp = d + (1 - d) * n; e_sat = (THEME == 2 || (inside_ && THEME == 0) ? .96f : 1.10f) - .04f * n; e_con = THEME == 4 ? .22f : crs == 7 ? .20f : inside_ ? .12f : .10f * n;      // by day the eye sees a bright, sunny place
       float along = ((cam.eye.x >> 4) * -1761.f + (cam.eye.z >> 4) * 1720.f) / (256.f * 2462) * .05f; static const u32 SUN[6] = { 0, 0xfff0c0, 0xffc484, 0xfff2d0, 0, 0xfff6e4 }; static const u32 RAY[6] = { 0, 0xffdc88, 0xffb060, 0xffe0a0, 0, 0xffe8c0 }; (void)SUN; (void)RAY;
-      if (wet && crs != 7) e_rays(.5f + sinq(-cam.yaw) / 9000.f, 1.35f, .30f - .18f * n, mix8(0xb0f4ff, 0x6090e0, nk), 0, 2.f, along * 3); else if (!inside_ && THEME != 4 && crs != 7) e_sunrays(1720, 3277, 1761, .46f - .30f * n, mix8(RAY[THEME], 0x98b8ff, nk), .55f - .3f * n, 2.1f, along); }
+      if (wet && crs != 7) e_rays(.5f + sinq(-cam.yaw) / 9000.f, 1.35f, .30f - .18f * n, mix8(0xb0f4ff, 0x6090e0, nk), 0, 2.f, along * 3); }
 #endif
-    if (!inside_ && !wet) sky(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); int mist = 0;
+    if (!inside_ && !wet) sky(); Mtx m; u32 fk_ = fogc_; (void)fk_;
+#ifdef MODERN
+    if (!inside_ && !wet && belt.c == g_n) { belt_draw(); e_fog(fogc_, 40 * ONE, 190 * ONE, 60); e_poly(31, 0, F_FLAT); }
+#endif
+ m_yaw(&m, v3(0, 0, 0), 0, ONE); int mist = 0;
 #ifdef MODERN
     lights(256);
+#define MISTY (belt.c != g_n)      /* there are real streets down there */
+#else
+#define MISTY 1
 #endif
-    for (int pass = 0; pass < 1 + mist; pass++) for (int i = 0; i < gm->np; i++) { const Piece *p = gm->p + i; if (ELSEWHERE(p->z) || !e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(gm) + p->first; for (int j = 0; j < p->n; j++, l++) { int fog = COURSE[g_n].mat[l->mat] == MIST; if (fog != pass) { mist = 1; continue; } e_poly(fog ? 30 : 31, 1, F_FLAT); e_ground(gmesh, l->at, l->n, nk > 10 && lit__[l->mat] > 0 ? lit__[l->mat] : mat_[l->mat], l->page < 3 ? tlight[l->page] : -1, &m, F_FLAT | (fog ? 0 : F_FOG | F_CATCH) | (nk > 10 && lit__[l->mat] ? F_BRIGHT : 0)); } }
+    for (int pass = 0; pass < 1 + mist; pass++) for (int i = 0; i < gm->np; i++) { const Piece *p = gm->p + i; if (ELSEWHERE(p->z) || !e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(gm) + p->first; for (int j = 0; j < p->n; j++, l++) { int fog = COURSE[g_n].mat[l->mat] == MIST; if (fog != pass) { mist = MISTY; continue; } e_poly(fog ? 30 : 31, 1, F_FLAT); e_ground(gmesh, l->at, l->n, nk > 10 && lit__[l->mat] > 0 ? lit__[l->mat] : mat_[l->mat], l->page < 3 ? tlight[l->page] : -1, &m, F_FLAT | (fog ? 0 : F_FOG | F_CATCH) | (nk > 10 && lit__[l->mat] ? F_BRIGHT : 0)); } }
 #ifdef MODERN
     if (ttuft >= 0) for (int i = 0; i < nbeds; i++) { const Bed *b = beds + i; float X = (b->x - cam.eye.x) / 4096.f, Y = (b->y - cam.eye.y) / 4096.f, Z = (b->z - cam.eye.z) / 4096.f, R = 30 + b->r / 4096.f; if (X * X + Y * Y + Z * Z > R * R || !e_seen(v3(b->x, b->y, b->z), b->r)) continue; for (u32 a = b->first, e = a + b->n; a < e; ) { u32 k = a / PERM, q = MIN(e, (k + 1) * PERM) - a; e_poly(31, 1, F_FLAT); if (bmesh[k]) e_ground(bmesh[k] - 1, (a - k * PERM) * 6, q * 6, ttuft, tlight[b->page], &m, F_FLAT | F_FOG | F_CATCH | F_TWO); a += q; } }
 #endif
@@ -402,7 +436,11 @@ static void drawworld(int run) {
     drawthings(run);
     if (g.act == A_WIN) { float t = MIN(g.tm - 1 + al_, 12); V3 p = v3(g.x, g.y + U(1.02) + t * U(.085) + (sinq(frameno * 300) >> 5), g.z); Mtx w; m_yaw(&w, p, frameno * 330, 5200); fish_.m = mdl[X_gold]; lights(256); e_actor(&fish_, mtx[X_gold], &w, 11, 31, F_BRIGHT | F_SHINE | F_CAST); glow(8, p, 9000 + (sinq(frameno * 500) >> 2), 0xffd860, 16, 0); glow(9, p, 9000, 0xfff4c0, 18, frameno * 60); }      // he holds it up over his head
     // scenery: everything that can be seen, always
-    still_ = 1; if (!inside_ && !wet) farthings(); still_ = 0;
+    still_ = 1; if (!inside_ && !wet
+#ifdef MODERN
+        && belt.c != g_n
+#endif
+        ) farthings(); still_ = 0;
     float ed_ = e_detail;
 #ifndef MODERN
     e_detail *= .62f;
@@ -423,11 +461,11 @@ static void drawworld(int run) {
             if (z < U(40)) { e_poly(31, 0, F_FLAT | F_TWO | F_DECAL | F_ADD); e_bind(tfx); Mtx m2; m_yaw(&m2, v3(q->x, q->y, q->z), 0, ONE); e_world(&m2); shr = U(3.2); shc = (u32)(100 * nk / 32) << 24 | 0x58b0ff; drape(q->x, q->y, q->z, shr, poolpoly); e_poly(31, 0, F_FLAT); } }
     }
     still_ = 0; e_detail = ed_;
-    if (THEME == 2) { e_bind(-1); for (int i = 0; i < 5; i++) { m_yaw(&m, v3(cam.eye.x, -U(4.4) - i * U(1.9) + (sinq(frameno * 60 + i * 9000) >> 5), cam.eye.z), 0, 8 * ONE); if (cam.eye.y < m.m[10] + U(.5)) continue; e_poly(5 + i * 4, 34 + i, F_FLAT | F_TWO | F_NOZ); e_bind(-1); e_world(&m); GFX_COLOR = COL5(fogc_); GFX_BEGIN = GL_QUADS; int w = U(24); e_vtx(-w, 0, w); e_vtx(w, 0, w); e_vtx(w, 0, -w); e_vtx(-w, 0, -w); }      // a sea of fog lies between the houses, thicker the deeper one looks
+    if (THEME == 2 && MISTY) { e_bind(-1); for (int i = 0; i < 5; i++) { m_yaw(&m, v3(cam.eye.x, -U(4.4) - i * U(1.9) + (sinq(frameno * 60 + i * 9000) >> 5), cam.eye.z), 0, 8 * ONE); if (cam.eye.y < m.m[10] + U(.5)) continue; e_poly(5 + i * 4, 34 + i, F_FLAT | F_TWO | F_NOZ); e_bind(-1); e_world(&m); GFX_COLOR = COL5(fogc_); GFX_BEGIN = GL_QUADS; int w = U(24); e_vtx(-w, 0, w); e_vtx(w, 0, w); e_vtx(w, 0, -w); e_vtx(-w, 0, -w); }      // a sea of fog lies between the houses, thicker the deeper one looks
         e_poly(31, 0, F_FLAT); for (int i = 0; i < 16; i++) { int a = i * 5077 & 32767, X = ((i * 9241 & 1023) - 512) * U(.11) + (sinq(frameno * 5 + a) * 5), Z = ((i * 6007 & 1023) - 512) * U(.11) + (cosq(frameno * 4 + a) * 5), y = -U(5.2) - (i % 4) * U(1.4); if (cam.eye.y > y + U(3)) sprite(1, v3(X, y, Z), U(13) + (i % 5) * U(2), mix8(0xffd8d0, 0x584878, nk), 7, 44, a); } e_poly(31, 0, F_FLAT); }      // and banks of it drift by
     // water: two pictures that slide over each other
 #ifdef MODERN
-    if (wm_) { int goo = crs == 7; float t = frameno * .0004f; if (goo) e_scroll(t, t * .6f, 0, 0); else lights(256); m_yaw(&m, v3(0, W->water + (sinq(frameno * 90) >> 7), 0), 0, ONE); for (int i = 0; i < wm_->np; i++) { const Piece *p = wm_->p + i; if (!e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(wm_) + p->first; e_poly(goo ? 31 : 30, 0, F_FLAT); e_ground(wmesh, l->at, l->n, goo ? twater : -1, -1, &m, F_FLAT | F_TWO | F_FOG | F_CATCH | (goo ? 0 : F_WAVE | F_NOZ)); } e_scroll(0, 0, 0, 0); }
+    if (wm_) { int goo = crs == 7; if (goo) e_scroll(0, 0, 0, -200); else lights(256); m_yaw(&m, v3(0, W->water + (sinq(frameno * 90) >> 7), 0), 0, ONE); for (int i = 0; i < wm_->np; i++) { const Piece *p = wm_->p + i; if (!e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(wm_) + p->first; e_poly(30, 0, F_FLAT); e_ground(wmesh, l->at, l->n, -1, -1, &m, F_FLAT | F_TWO | F_FOG | F_CATCH | F_WAVE | F_NOZ); } e_scroll(0, 0, 0, 0); }
 #else
     if (wm_) { float t = frameno * (crs == 7 ? .0004f : .0011f); e_scroll(t, t * .6f, -t * .7f, t * .45f); e_poly(30, 0, F_FLAT); m_yaw(&m, v3(0, W->water + (sinq(frameno * 90) >> 6), 0), 0, ONE); for (int i = 0; i < wm_->np; i++) { const Piece *p = wm_->p + i; if (!e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(wm_) + p->first; if (crs == 7) e_poly(31, 0, F_FLAT); e_ground(wmesh, l->at, l->n, twater, crs == 7 ? -1 : twater, &m, F_FLAT | F_TWO | F_FOG | F_WAVE | (crs == 7 ? F_BRIGHT : F_NOZ)); } e_scroll(0, 0, 0, 0); }
 #endif

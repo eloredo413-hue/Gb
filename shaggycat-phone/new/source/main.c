@@ -537,10 +537,10 @@ static void weather(void) {      // each place has something in its air: snow, p
     if (theme == 0 || (theme == 2 && !night)) for (int i = 0; i < 18; i++) { int x = (((i * 89 - g.cam * 4 / 5 + (sinq(frameno * 30 + i * 3500) >> 7)) % W) + W) % W - 20, y = (i * 47 + (sinq(frameno * 40 + i * 6100) >> 7)) % 170 + 8, al = 9 + (sinq(frameno * 120 + i * 5000) >> 9); if (al > 1) glow(8, screen_(x, y, 18), 420 + i % 3 * 160, 0xffe8b0, al, 0); }
 }
 // the picture goes closer to the cat while he sees stars, and while he dances
-static float zoom_; static int zx_, zy_;
+static float zoom_; static int zx_, zy_, intro_;
 static void closer(void) {
-    int on = g.dead ? dead_ > 6 && !pit_ : g.won > (stage == BOSS ? 10 : 50); if (on) zoom_ += (1 - zoom_) * .045f * e_rate; else zoom_ = 0; if (zoom_ < .004f) return;
-    float q = zoom_ * (g.dead ? 1.15f : .85f), Z = 1 + q, X = (WX(g.X + 8) - cam.eye.x) / (4096 * 6.f * e_wide / 4096), Y = (WY(g.Y + 2 + (g.dead ? fall_ : 0)) - cam.eye.y) / (4096 * 6.f) - cam.shifty / 4096.f; float k = zoom_; cam.shiftx = F(Z * X - X * (1 - k * .75f)); cam.shifty = F(Z * (Y + cam.shifty / 4096.f) - Y * (1 - k * .75f)); cam.tanv = F(6.f / FAR_ / Z);
+    int on = g.dead ? dead_ > 6 && !pit_ : g.won > (stage == BOSS ? 10 : 50); if (intro_) zoom_ = .30f; else if (on) zoom_ += (1 - zoom_) * .045f * e_rate; else zoom_ = 0; if (zoom_ < .004f) return;
+    float q = zoom_ * (g.dead ? 1.15f : .85f), Z = 1 + q, X = (WX(g.X + 8) - cam.eye.x) / (4096 * 6.f * e_wide / 4096), Y = (WY(g.Y + 2 + (g.dead ? fall_ : 0)) - cam.eye.y) / (4096 * 6.f) - cam.shifty / 4096.f; float k = zoom_; cam.shiftx = F(Z * X - X * (1 - k * .75f)); cam.shifty = F(Z * (Y + cam.shifty / 4096.f) - Y * (1 - k * .75f)); cam.tanv = F(6.f / FAR_ / Z); if (intro_) cam.shifty += F(.22f);
 }
 static void drawworld(int run) {
 #ifdef BOXCHECK
@@ -574,6 +574,7 @@ static void strip_(int l, float x, float y0, float z, float per) { e_poly(31, 0,
 static void country(float s) {      // the place, seen from close by, s blocks further on
     closecam(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); lights(0); daylight(stage == BOSS ? 6 : theme, night); e_gloss(.34f); e_sun(.417f, -.745f, MODERN_ ? -.522f : .26f, v3(0, ONE, 0), 6, night || theme == 4 ? .42f : .66f);
 #ifdef MODERN
+    e_dof[1] = 0;
     if (f3.t >= 0) { if (stage != BOSS && SKY[theme][night][0].c) { e_poly(31, 0, F_BACK); e_bind(tsky_); float per = 150, ex = s * .05f + frameno * .002f; for (int i = -1; i < 2; i++) e_quad(v3(F(i * per - fmodf(ex, per)), F(per / 4 - 9), F(-120)), F(per), F(per / 2), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
         far_draw(-s - (stage == BOSS ? 48 : theme == 0 ? 30 : 0), -1.32f, -6.2f); e_fog(0, 0, 0, 0); m_yaw(&m, v3(0, 0, 0), 0, ONE); } else
 #endif
@@ -621,9 +622,10 @@ static void load0(int n, const char *name, int files) {      // everything of th
     char b[24]; e_begin(); hud_begin(); ui_ctrl = 0; fade(-16); e_vsync(1); e_begin(); e_texreset(mark0); freeground(); drop(); ln_ = n; lname_ = name; lat_ = 0; lfull_ = files; if (!ltip) ltip = 1 + e_vbl() % 7; ltip++;
     int q = n == BOSS ? 6 : theme; stage = n == BOSS ? BOSS : MAX(0, n); 
 #ifdef MODERN
-    far_free(); tcloud = -1; if (n >= 0) far_load(q); else
-#endif
+    far_free(); tcloud = -1; far_load(n < 0 ? 1 : q);
+#else
     if (n == BOSS) thall = tx_("hall.tx", 0); else { static const char *const LN[3] = { "far", "mid", "near" }; for (int i = 0; i < 3; i++) tlay[i] = tx_(NAME("%s%d%d.tx", LN[i], theme, night), 1); }
+#endif
     tgr[L_FILL] = tx_(NAME("fill%d.tx", q), 3); tgr[L_TOP] = tx_(NAME("top%d.tx", q), 3); tgr[L_LIP] = tx_(NAME("lip%d.tx", q), 1); torb = tx_("sun.tx", 0); tx_("sunl.tx", 0); tx_("moon.tx", 0); 
 #ifdef MODERN
     if (n != BOSS && theme != 4) tsky_ = tx_(night ? "sky1.tx" : NAME("sky%d0.tx", theme ? theme : 1), 1);
@@ -725,11 +727,11 @@ static void mapscene(float ex, float ez) {      // the sea and the island; ex, e
 #endif
 }
 static int worldmap(void) {
-    night = 0; theme = 1; load0(node ? node : -1, "THE MAP", (int)sizeof ONMAP + 16); stage = 0; if (!MODERN_) tmap = tx_("map.tx", 0); 
+    night = 0; theme = 1; load0(node ? node : -1, "THE MAP", (int)sizeof ONMAP + 16); stage = 0; if (!MODERN_) tmap = tx_("map.tx", 0);     if (!MODERN_) tsea = tx_("sea.tx", 3), twv = tx_("wave.tx", 3); for (unsigned i = 0; i < sizeof ONMAP; i++) lat_++, need_(ONMAP[i]); if (!sv.crown) need_(X_king); lat_++; king_.m = mdl[X_king]; a_reset(&king_, 1); king_.m = mdl[X_king]; a_reset(&cat_, 1); cat_.m = mcat; whale_.m = mdl[X_whale]; a_reset(&whale_, 1); whale_.m = mdl[X_whale]; load1(); music(M_MAP);
 #ifdef MODERN
-    far_free(); far_load(7);
+    far_free(); far_load(7);      /* only now: while it loads one sees the garden */
 #endif
-    if (!MODERN_) tsea = tx_("sea.tx", 3), twv = tx_("wave.tx", 3); for (unsigned i = 0; i < sizeof ONMAP; i++) lat_++, need_(ONMAP[i]); if (!sv.crown) need_(X_king); lat_++; king_.m = mdl[X_king]; a_reset(&king_, 1); king_.m = mdl[X_king]; a_reset(&cat_, 1); cat_.m = mcat; whale_.m = mdl[X_whale]; a_reset(&whale_, 1); whale_.m = mdl[X_whale]; load1(); music(M_MAP);
+
     if (mapmesh < 0) { float W = 32, H = 16 * LONG; Wv v[4] = { { 0, 0, H, 0, 0, 0, 0, ~0u }, { W, 0, H, 1, 0, 0, 0, ~0u }, { W, 0, 0, 1, 1, 0, 0, ~0u }, { 0, 0, 0, 0, 1, 0, 0, ~0u } }; static const u16 ix[6] = { 0, 1, 2, 0, 2, 3 }; mapmesh = e_mesh(v, 4, ix, 6); }
     int at = NODEAT[node], go = node, fd = -16, res = -1, aim = -1; float ex = roadat(at).x / 16.f, ez = roadat(at).z / 16.f; yaw = 0; u32 want_ = 0; was_ = e_vbl(); ui_ctrl = 2;
     for (int out = 0;;) {
@@ -775,12 +777,12 @@ static void title(void) {
     gold = 0; stuff(2, "NEW SHAGGY CAT"); g.check = 0; restart(); g.kmode = K_OFF; dead_ = 0; int tlogo = e_tex("logo.tx", 0); music(M_TITLE); int fd = -16, x = 0, out = 0, has = sv.open || golds(), sel = 0, wipe = 0; cheat = dbg_on = dbg_fly = dbg_skip = 0; ui_ctrl = 2;
     for (;;) {
         e_input(); pace_(); x += e_rate; g.cam = x / 2 % (STAGES[2].w * 16 - view_w); g.camy = 64; g.X = g.cam + view_w / 2 - 8; g.tick++; g.ground = 1; g.vx = 20; g.still = 0; g.hearts = 3; for (int i = 0; i < NE; i++) g.ent[i].t = 0;
-        hud_begin(); float mx = ui_w / 2; if (!out && hud_button(mx - 26, 175, 52, 14, "SELECT", 7, 0, 0x586890)) down |= KEY_SELECT;
+        hud_begin(); float mx = ui_w / 2; if (!out && hud_button(MODERN_ ? ui_r - 58 : mx - 26, 175, 52, 14, "SELECT", 7, 0, 0x586890)) down |= KEY_SELECT;
         { static const u16 CODE[7] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_A, KEY_B, KEY_SELECT }; static int code; int hit = down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B | KEY_SELECT | KEY_START | KEY_L | KEY_R | KEY_X | KEY_Y); if (hit && !out) code = hit == CODE[code] ? code + 1 : hit == KEY_UP; if (code > 4 && down & KEY_A) down &= ~KEY_A;      // up down left right A B select; the A of it does not start the game
           if (code == 7) { code = 0; cheat = dbg_on = out = 1; sel = 0; wipe = 0; sfx(S_POWER); } }
         { int y = 13; while (y > 2 && kind(g.X + 8, y * 16 + 8) & (SOLID | THIN)) y--; static int cy = 208; int w = y * 16; g.Y = cy += (w - cy) / 4; } g.face = 0; if (down & DK_BACK && !out) { if (wipe) wipe = 0, sel = 0; else p_leave(); }
-        drawworld(1); float lw = MIN(ui_w * .62f, 210), pop = 1 + sinq(frameno * 200) / 220000.f; hud_pic(tlogo, mx - lw / 2 * pop, 2 + lw / 4 * (1 - pop), lw * pop, lw / 2 * pop, 255);
-        int pick = 0; if (!out) { if (has) { if (down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) sel ^= 1, sfx(S_COUNT); const char *A[2] = { wipe ? "NO, GO BACK" : "CONTINUE", wipe ? "YES, ERASE IT" : "NEW GAME" }; if (wipe) hud_text(mx, 100, "ERASE THE OLD GAME?", 10, 0xffd848, MID); for (int i = 0; i < 2; i++) if (hud_button(mx - 94 + i * 97, 112, 91, 24, A[i], 10, sel == i, 0x3c68c8)) sel = i, pick = 1; } else { if (hud_button(mx - 62, 106, 124, 30, "PLAY", 16, 1, 0x3c68c8)) pick = 1; } if (down & (KEY_A | KEY_START)) pick = 1; }
+        intro_ = MODERN_; drawworld(1); intro_ = 0; float lw = MIN(ui_w * .50f, 172), pop = 1 + sinq(frameno * 200) / 220000.f; hud_pic(tlogo, mx - lw / 2 * pop, 2 + lw / 4 * (1 - pop), lw * pop, lw / 2 * pop, 255);
+        int pick = 0; if (!out) { if (has) { if (down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) sel ^= 1, sfx(S_COUNT); const char *A[2] = { wipe ? "NO, GO BACK" : "CONTINUE", wipe ? "YES, ERASE IT" : "NEW GAME" }; if (wipe) hud_text(mx, 100, "ERASE THE OLD GAME?", 10, 0xffd848, MID); for (int i = 0; i < 2; i++) if (hud_button(mx - 94 + i * 97, 112, 91, 24, A[i], 10, sel == i, 0x3c68c8)) sel = i, pick = 1; } else { if (hud_button(mx - 52, 101, 104, 25, "PLAY", 14, 1, 0x3c68c8)) pick = 1; } if (down & (KEY_A | KEY_START)) pick = 1; }
         if (pick) { if (has && sel == 1 && !wipe) wipe = 1, sel = 0, sfx(S_COUNT); else if (wipe && sel == 0) wipe = 0, sfx(S_COUNT); else out = 1, sfx(S_MEOW); }
         if (out) fd -= e_rate; else if (fd < 0) fd = MIN(0, fd + e_rate); fade(MAX(-16, fd)); if (fd < -17) break; picture();
     }

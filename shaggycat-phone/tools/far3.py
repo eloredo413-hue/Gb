@@ -77,7 +77,7 @@ def room():
             w.box(p+min(0,q*1.15),Y(.345),Z+.3,p+max(0,q*1.15),Y(.375),Z+.85,'gold','gold',bot=True)
         w.box(lo-1.6,15.0,Z+.1,hi+1.6,15.45,Z+.95,'gold','gold',bot=True); w.box(lo-1.3,13.9,Z+.3,hi+1.3,15.0,Z+.85,'curtain','curtain',bot=True)
     # the garden outside
-    sheet(w,lambda x,z:y0+.2+(-z-19)*.05,X,rows(Z-1.6,-60,4,9),lambda x,z:'top1')
+    hn=noise(13,5,2); hl=lambda x,z:y0+.2+(-z-19)*.05+sm(-26,-52,z)*(6.4+2.6*hn(x,z)); sheet(w,hl,np.linspace(0,PER,41),rows(Z-1.6,-66,3,6),lambda x,z:'top1' if z>-52 else 'moss')
     for x,z,m,s in((5,-30,'tree',2.),(14,-41,'treeg',2.6),(37,-34,'treep',2.1),(46,-44,'tree',2.6),(52,-31,'treeg',1.9),(70,-36,'tree',2.2),(78,-46,'treeo',2.8),(84,-32,'treeg',2.),(27,-46,'treeg',2.7),(93,-44,'tree',2.7),(11,-27,'bush',1.8),(43,-27,'bushp',1.8),(75,-27,'bushy',1.8),(60,-46,'treeg',2.8)): w.add(m,x,z,y0+.2+(-z-19)*.05,s,yaw=x*37%360)
     for x in(0,28,56,64,88): w.box(x-.7,y0,Z,x+.7,H,Z+.7,'wood','panel'); w.box(x-1.,y0,Z,x+1.,y0+1.1,Z+1.,'wood','wood'); w.box(x-1.,H-1.8,Z,x+1.,H-1.,Z+1.,'wood','wood',bot=True)
     w.box(0,y0,Z,PER,y0+.55,Z+.35,'wood','wood'); w.box(0,y0+4.0,Z,PER,y0+4.35,Z+.42,'wood','wood',bot=True); w.box(0,H-1.,Z,PER,H,Z+1.1,'plaster','plaster',bot=True)
@@ -104,9 +104,9 @@ def room():
 def garden():
     w=Far('GARDEN',1,['top1','grass']); n1,n2,n3=noise(3),noise(8,4,1),noise(21,6,3); w.sun=(-.52,.64,.56); px,pz,pr=31,-17.5,8.5
     def g(x,z):
-        d=-z; y=floor_(max(z,-34))+n1(x,z)*(.25+1.5*sm(5,26,d))+sm(30,58,d)*(6.5+4.5*n2(x,z))+sm(58,90,d)*(8+7*n3(x,z)); e=math.hypot(((x-px+48)%96-48)/1.55,z-pz)/pr; lv=floor_(pz)-.55; k=1-sm(.72,1.25,e); return y*(1-k)+(lv-1.3*(1-sm(0,.9,e)))*k
+        d=-z; y=floor_(max(z,-34))+n1(x,z)*(.25+1.5*sm(5,26,d))+sm(30,58,d)*(6.5+4.5*n2(x,z))+sm(58,90,d)*(8+7*n3(x,z)); e=math.hypot(((x-px+48)%96-48)/1.55,z-pz)/pr; lv=floor_(pz)-.55; y+=max(0,lv+.45-y)*(1-sm(1.4,2.1,e)); k=1-sm(.72,1.25,e); return y*(1-k)+(lv-1.3*(1-sm(0,.9,e)))*k
     w.g=g; X=np.linspace(0,PER,65); Z=np.r_[rows(-2.4,-44,1.1,2.4),rows(-44,-92,2.6,6)[1:]]
-    sheet(w,g,X,Z,lambda x,z:'sand' if g(x,z)<floor_(pz)-.42 and abs((x-px+48)%96-48)<15 and -28<z<-7 else 'rock' if nrm3(g,x,z)[1]<.66 else 'top1' if z>-66 else 'moss'); w.wet=(floor_(pz)-.50,(px-16,pz-11,px+16,pz+11),1)
+    sheet(w,g,X,Z,lambda x,z:'sand' if g(x,z)<floor_(pz)-.42 and abs((x-px+48)%96-48)<15 and -28<z<-7 else 'rock' if nrm3(g,x,z)[1]<.66 else 'top1' if z>-66 else 'moss'); w.wet=(floor_(pz)-.50,(px-20,pz-12.5,px+20,pz+12.5),1); w.gw=lambda x,z:g(x,z) if math.hypot((x-px)/1.55,z-pz)/pr<1.42 else 9.
     ribbon(w,g,lambda t:(46+30*t+0*sin(t*9),-3.2-33*t+5*sin(t*6.3)),1.05,'path'); ribbon(w,g,lambda t:(76-22*t,-36.2-8*t),.95,'path')
     for x,z,nx,nz,h,ax,ro,wl,wi in((72,-41,3,2,5.6,'x','roofr','plaster','win'),(12,-40,2,2,4.4,'x','roofb','bricks','win'),(48,-52,2,2,6.4,'z','roofr','plaster','win'),(86,-30,2,2,4,'z','roofg','stripe','wins')): house(w,x,z-8,nx,nz,h,3.4,wl,wi,ro,min(g(x,z),g(x+nx*4,z),g(x+nx*2,z-4))+.5,ax,door=0)
     for i in range(12): x=60+i*2.9; z=-14-2.2*sin(i*.5); w.add('fence',x,z,g(x,z)-.05,1.15,yaw=0)
@@ -190,7 +190,7 @@ def snow():
     def g(x,z):
         d=-z; y=floor_(max(z,-34))+n1(x,z)*(.25+1.6*sm(5,26,d))+sm(34,60,d)*(4.5+3.5*n2(x,z)); k=sum(bump(x,z,a,b,c,1)**1.2*h for a,b,c,h in PK); y+=k*(.85+.30*n3(x,z)+.10*abs(sin(x*.9+z*.4))); e=math.hypot(((x-px+48)%96-48)/1.6,z-pz)/pr; q=1-sm(.80,1.2,e); return y*(1-q)+(floor_(pz)-.5)*q
     w.g=g; X=np.linspace(0,PER,65); Z=np.r_[rows(-2.4,-44,1.1,2.4),rows(-44,-104,2.4,3.6)[1:]]
-    sheet(w,g,X,Z,lambda x,z:'ice' if math.hypot(((x-px+48)%96-48)/1.6,z-pz)/pr<.78 else 'rocksnow' if nrm3(g,x,z,1.2)[1]<.66 else 'top5')
+    sheet(w,g,X,Z,lambda x,z:'ice' if math.hypot(((x-px+48)%96-48)/1.6,z-pz)/pr<.78 else 'rocksnow' if nrm3(g,x,z,5.)[1]<.70 else 'top5')
     for x,z,nx,nz,h,ax in((18,-34,3,2,4.6,'x'),(40,-46,2,2,4.6,'z'),(84,-40,2,2,4.4,'x')): house(w,x,z-8,nx,nz,h,3.6,'wood','wins','top5',min(g(x,z),g(x+nx*4,z),g(x+nx*2,z-4))+.4,ax,door=0)
     r=np.random.RandomState(7)
     for m,x,z,s in(('snowman',42.5,-9.5,1.5),('igloo',30,-15,1.7),('lamppost',48,-12,1.6),('lamppost',14,-25,1.7),('lamppost',36,-32,1.7),('sled',54,-9.5,1.4),('rocks',84,-10,1.7),('rocks',6,-13,1.4),('gifts',25,-10,1.3)): w.add(m,x,z,g(x,z)-.05,s,yaw=0 if m in('snowman','igloo') else r.randint(0,360))
@@ -310,6 +310,88 @@ def mappic(M,w):
         for t in range(5): yy,xx=np.ogrid[-3:4,-3:4]; oy,ox=int(round(3.6*sin(t*1.257))),int(round(3.6*cos(t*1.257))); q=(yy**2+xx**2<=6)[...,None]; sl=(slice(cy+oy-3,cy+oy+4),slice(cx+ox-3,cx+ox+4)); (c[sl].shape[:2]==(7,7)) and c.__setitem__(sl,np.where(q,np.array(k)*(1-.03*(yy**2+xx**2)[...,None]),c[sl]))
         c[cy-1:cy+2,cx-1:cx+2]=(240,180,40)
     return np.clip(c,0,255),s
+
+# ------------------------------------------------------------------ what lies all round the courses of Shaggy Cat 3D: real hills, forests, villages, islands and mountains, from the edge of the course to the horizon
+LIM={0:(-27.5,-27.5,27.5,27.5),1:(-35.5,-79.5,35.5,35.5),3:(-39.5,-43.5,83.5,37.5),4:(-29,-33,53,33),5:(-35.5,-40,35.5,35.5)}
+def bx_(x0,y0,z0,x1,y1,z1):
+    q=[(x,y,z) for y in(y0,y1) for x,z in((x0,z0),(x1,z0),(x1,z1),(x0,z1))]; f=[(0,1,2),(0,2,3),(4,5,6),(4,6,7)]+[u for i in range(4) for u in((i,(i+1)%4,(i+1)%4+4),(i,(i+1)%4+4,i+4))]; return [[q[i] for i in u] for u in f]
+def town_(w,r,cx,cz,hx,hz,g,out,put):
+    """streets and blocks of tall houses round the rooftops, and the streets between them"""
+    LPS=1.5; G=-17.5; w.veil=list(getattr(w,'veil',None) or [])
+    for i in range(14):
+        for j in range(11): a,b=-29+82*i/14,-29+82*(i+1)/14; c,d=-33+66*j/11,-33+66*(j+1)/11; w.quad([(a,G,d),(b,G,d),(b,G,c),(a,G,c)],'cobble',solid=False,uv=[(a*12,d*12),(b*12,d*12),(b*12,c*12),(a*12,c*12)],cut=999)
+    for a,b,c,d,y in((-8,20,8,32,0),(-22,12,-10,24,2),(-6,4,8,15,3.6),(12,10,24,26,1.2),(14,-8,26,5,6),(-26,-10,-12,7,5.6),(-6,-16,8,-1,9),(14,-28,28,-13,11),(-28,-30,-13,-15,12.5),(-6,-32,9,-21,15.5),(34,8,50,26,3.4),(34,-10,46,2,7),(34,-32,52,-14,10)): w.veil+=bx_(a+.1,G-1,b+.1,c-.1,y-7.,d-.1)      # the course itself throws its shade on the streets
+    P=16.5
+    for i in range(-7,8):
+        for j in range(-7,8):
+            x=cx+i*P+r.uniform(-.7,.7); z=cz+j*P+r.uniform(-.7,.7); d=out(x,z)
+            if d<9 or d>86: continue
+            if r.rand()<.09: [put(('tree','treeg','treeo')[r.randint(3)],x+r.uniform(-4,4),z+r.uniform(-4,4),r.uniform(1.8,2.5)) for _ in range(3)]; continue      # a small square with trees
+            nx,nz=r.choice([2,2,3]),r.choice([2,2,3]); X,Z=nx*2.1,nz*2.1; y=min(g(x+a,z+b) for a in(-X,X) for b in(-Z,Z)); fl=r.choice([1,1,2]) if d<40 else r.choice([1,2,2]); h=1.6+fl*(12 if fl==1 else 9.6)+r.uniform(-.5,1.2); wn=['winv','winv','win','wins'][r.randint(4)]; wl={'winv':'wallv','win':'plaster','wins':'stripe'}[wn]; top=y+h
+            for a,b in(((x-X,z+Z),(x+X,z+Z)),((x+X,z+Z),(x+X,z-Z)),((x+X,z-Z),(x-X,z-Z)),((x-X,z-Z),(x-X,z+Z))):
+                n=int(round(math.hypot(a[0]-b[0],a[1]-b[1])/4.2)); w.wall(a,b,y-3,y+1.6,'cobble',solid=False)
+                for q in range(n):
+                    A_,B_=[(a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n) for t in(q,q+1)]; m=int(round((h-1.6)/4)); w.quad([(A_[0],y+1.6,A_[1]),(B_[0],y+1.6,B_[1]),(B_[0],top,B_[1]),(A_[0],top,A_[1])],wn,solid=False,uv=[(0,64*m),(64,64*m),(64,0),(0,0)],cut=99)
+            ro=('roofr','roofr','roofb','roofg')[r.randint(4)]; ax='x' if nx>nz or (nx==nz and r.rand()<.5) else 'z'; w.gable(x-X,z-Z,x+X,z+Z,top,r.uniform(2.6,3.8),ro,wl,ax,.45,trim='floor',attic=None); KD.stack(w,x+X*.45,top+.6,z+Z*.4,.6,3.6,smoke=1. if r.rand()<.22 else 0)
+    for i in range(-6,7):
+        for j in range(-6,7):
+            x,z=cx+(i+.5)*P,cz+(j+.5)*P
+            if 2<out(x,z)<58: put('lamppost',x,z,LPS) if (i+j)%2 else (r.rand()<.5 and put(('tree','treeg','treeo')[r.randint(3)],x,z,r.uniform(1.3,1.8)))
+    for x,z in((9.9,0),(-9,-13),(30,6),(30,-12),(30,28),(-9,10),(10,18),(11,-18)): put('lamppost',x,z,LPS)
+def belt(c):
+    x0,z0,x1,z1=LIM[c]; th={0:1,1:1,3:3,4:2,5:5}[c]; w=Far('BELT%d'%c,th,['top1','moss','rock']); w.per=0; cx,cz,hx,hz=(x0+x1)/2,(z0+z1)/2,(x1-x0)/2,(z1-z0)/2; r=np.random.RandomState(40+c); PH=[(r.uniform(-.045,.045)*(1+i*.8),r.uniform(-.045,.045)*(1+i*.8),r.uniform(0,6.3),1/(1+i*.7)) for i in range(7)]; T=sum(p[3] for p in PH)
+    n1=lambda x,z:sum(a*sin(p*x+q*z+o) for p,q,o,a in PH)/T; n2=lambda x,z:n1(z*2.3+40,-x*2.3-17); n3=lambda x,z:n1(x*5.1-90,z*5.1+33)
+    out=lambda x,z:math.hypot(max(abs(x-cx)-hx,0),max(abs(z-cz)-hz,0))
+    if c in(0,1): g=lambda x,z:(lambda d:-.10+sm(4,34,d)*(3.2+4.2*n1(x,z)+1.2*n2(x,z))+sm(30,120,d)*(15+15*n1(x*.8,z*.8+30)+3.5*n2(x,z)))(out(x,z))
+    elif c==5: g=lambda x,z:(lambda d:-.10+sm(5,30,d)*(3+3*n1(x,z))+sm(24,120,d)*(36+44*n1(x*.8,z*.8+30)+13*n2(x,z)+7*n3(x,z)))(out(x,z))
+    elif c==4: g=lambda x,z:(lambda d:-17.5+sm(62,82,d)*(3+2*n1(x,z))+sm(74,140,d)*(24+16*n1(x*.8,z*.8+30)+4*n2(x,z)))(out(x,z))
+    else:
+        IS=[]; 
+        for i in range(11):
+            a=i*2*pi/11+r.uniform(-.15,.15); q=r.uniform(44,96); R=r.uniform(18,34)*(.7+q/160); IS.append((cx+sin(a)*(hx+q),cz+cos(a)*(hz+q),R,R*r.uniform(.42,.75)))
+        def g(x,z):
+            y=-6.
+            for a,b,R,H in IS:
+                d=math.hypot(x-a,z-b)/R
+                if d<1: y+=(H+6)*(1-sm(0,1,d))
+            return y+(n2(x,z)*2.2+n3(x,z)*1.4)*sm(-3,5,y)
+    w.g=g; D=[-3. if c!=4 else 0.,2]
+    while D[-1]<150: D.append(D[-1]+max(4.2,D[-1]*.10))
+    D=np.array(D); NA=104; A=np.arange(NA+1)*2*pi/NA
+    def pt(a,d):      # the rim of the course is a box with round corners, and gets rounder further out
+        s_,c_=sin(a),cos(a); q=min((hx+1e-9)/max(abs(s_),1e-6),(hz+1e-9)/max(abs(c_),1e-6)); return cx+s_*q+s_*d*1.0,cz+c_*q+c_*d
+    P=[[pt(a,d) for a in A] for d in D]; Y=np.array([[g(*p) for p in q] for q in P]); N=[[nrm3(g,*p,.8) for p in q] for q in P]
+    for j in range(len(D)-1):
+        for i in range(NA):
+            K=[(j,i),(j+1,i),(j+1,i+1),(j,i+1)]
+            if c==3 and max(Y[k] for k in K)<-2.: continue
+            for t in(((0,1,2),(0,2,3)) if (i+j)%2 else ((0,1,3),(1,2,3))):
+                k3=[K[k] for k in t]; q=[(P[k[0]][k[1]][0],Y[k],P[k[0]][k[1]][1]) for k in k3]; ns=[N[k[0]][k[1]] for k in k3]; mx,mz=np.mean([p[0] for p in q]),np.mean([p[2] for p in q]); up=nrm3(g,mx,mz,3.)[1]; my=np.mean([p[1] for p in q])
+                m=('rocksnow' if up<.80 else 'snow') if c==5 else 'sand' if c==3 and my<1.6 else 'cobble' if c==4 and D[j]<62 else 'rock' if up<(.74 if c==3 else .60) else 'moss' if D[j]>58 else 'top1'
+                uv=[(p[0]*8+p[2]*5,-p[1]*8-p[2]*3) if m[:4]=='rock' else (p[0]*(16 if m!='moss' else 9),p[2]*(16 if m!='moss' else 9)) for p in q]
+                if np.cross(np.subtract(q[1],q[0]),np.subtract(q[2],q[0]))[1]<0: q=q[::-1]; ns=ns[::-1]; uv=uv[::-1]
+                w.quad(q,m,solid=False,uv=uv,ns=ns,cut=999)
+    put=lambda m,x,z,s,q=None,dy=-.12:w.items.append([m,x,g(x,z)+dy,z,r.randint(0,360) if q is None else q,s]); used=[]; free=lambda x,z,q:all(math.hypot(x-a,z-b)>q+e for a,b,e in used)
+    def spot(d0,d1):
+        a=r.uniform(0,2*pi); return pt(a,r.uniform(d0,d1))
+    WL=[('plaster','win'),('wallv','winv'),('stripe','wins'),('bricks','win')]; RO=['roofr','roofb','roofg','roofr'] if c!=5 else ['snow']*4
+    n=0; go=0
+    while n<{0:9,1:12,3:10,4:0,5:9}[c] and go<4000:      # houses
+        go+=1; x,z=spot(15,78) if c!=4 else spot(17,96); nx,nz=((2,2),(3,2),(2,3))[r.randint(3)]; y=min(g(x+a,z+b) for a in(-nx*2,0,nx*2) for b in(-nz*2,0,nz*2)); hi=max(g(x+a,z+b) for a in(-nx*2,0,nx*2) for b in(-nz*2,0,nz*2))
+        if hi-y>4.2 or (c==3 and y<1.) or not free(x,z,7. if c!=4 else 5.6): continue
+        used.append((x,z,7. if c!=4 else 5.6)); n+=1; y=y+(hi-y)*.55; wl=WL[r.randint(4)]; h=r.choice([4.6,5.4,8.6]) if c!=4 else r.choice([8.6,10.,12.6]); ax='x' if nx>=nz else 'z'; KD.house(w,x-nx*2,z-nz*2,x+nx*2,z+nz*2,h,r.uniform(2.6,3.6),*wl,RO[r.randint(4)],ax,y=y); w.box(x-nx*2-.18,y-5.,z-nz*2-.18,x+nx*2+.18,y+.35,z+nz*2+.18,'cobble','cobble'); KD.stack(w,x+nx*2-1.2,y+h+.3,z-.9,.6,3.6,smoke=1. if n%2 else 0)
+    TR={0:('tree','treeg','treeo','treep','tree','treeg'),1:('tree','treeg','treeg','treep','tree','treeo'),3:('palm','treeg','palm','tree'),4:('treeg','tree','treeo'),5:('pine',)}[c]; n=go=0
+    while n<{0:120,1:135,3:60,4:70,5:125}[c] and go<9000:
+        go+=1; x,z=spot(5,110) if r.rand()<.62 else spot(5,42)
+        if c==4: x,z=spot(70,125)
+        d=out(x,z); s_=r.uniform(1.5,2.5)*(1+d/150)
+        if (c==3 and g(x,z)<1.4) or nrm3(g,x,z,1.5)[1]<.72 or not free(x,z,2.6): continue
+        used.append((x,z,1.2+d*.016)); n+=1; put(TR[r.randint(len(TR))],x,z,s_)
+    if c==4: town_(w,r,cx,cz,hx,hz,g,out,put)
+    if c in(0,1):
+        for i in range(46): x,z=spot(3,30); free(x,z,1.6) and put(('bush','bushp','bushy')[i%3],x,z,r.uniform(1.3,2.2))
+    if c==3: a,b,R,H=max(IS,key=lambda q:-q[2]); w.lh=(a,b)
+    return w
 PL=[room,garden,town,harbor,cellar,snow,hall,island_]
 # ------------------------------------------------------------------ light, and out with it
 def water_(w,g):
@@ -329,7 +411,7 @@ def water_(w,g):
     v=np.zeros(len(V),[('p','<f4',7),('c','<u4')]); v['p']=[q[:7] for q in V]; v['c']=[q[7] for q in V]; assert len(V)<65536
     return struct.pack('<4i2f2i',len(V),len(ix),kind,0,lv,0.,0,0)+v.tobytes()+np.array(ix,'<u2').tobytes()+b'\0'*(len(ix)%2*2)
 def make(t):
-    t0=time.time(); w=PL[t](); w.clean(); say=lambda *a:print(t,w.name,*a,round(time.time()-t0),'s',flush=True); size=lambda m:B.SIZE.get(m,(64,64)); mc={q:Q.lin(B.TINY.get(q,np.full((1,1,3),160.))/255).mean((0,1)) for q in w.mats}
+    t0=time.time(); w=PL[t]() if t<10 else belt(t-10); w.clean(); pre=f'{OUT}b{t}' if t<10 else f'{Q.R3}s{t-10}'; say=lambda *a:print(t,w.name,*a,round(time.time()-t0),'s',flush=True); size=lambda m:B.SIZE.get(m,(64,64)); mc={q:Q.lin(B.TINY.get(q,np.full((1,1,3),160.))/255).mean((0,1)) for q in w.mats}
     gt=[];kol=[]
     for m,P,n in w.F:
         for a,b,c in world3.tri(P): gt.append(P[[a,b,c],:3]); kol.append(mc[w.mats[m]])
@@ -344,18 +426,18 @@ def make(t):
         occ.append(B.place(P,x,y,z,yaw,s)); OC.append(Q.lin(np.clip(np.asarray(c,float),0,1)))
     if w.veil: occ.append(np.array(w.veil,float)); OC.append(np.full((len(w.veil),3),.3))
     A=np.concatenate(occ); K=np.minimum(np.concatenate(OC),.75); A_=[A];K_=[K]
-    for s in(-1,1):
+    for s in(-1,1) if t<10 else ():
         q=A+[s*PER,0,0]; k=(q[:,:,0].max(1)>-40)&(q[:,:,0].min(1)<PER+40); A_.append(q[k]); K_.append(K[k])
     A=np.concatenate(A_); K=np.concatenate(K_); say(len(w.F),'pieces',len(A),'shade')
     lamps=[(x+s,y,z,*(np.array(c)*2.6),r*1.5,.5) for x,y,z,r,c in w.glow for s in(-PER,0,PER) if -20<x+s<PER+20]; sun=world3.SUN; v=np.array(getattr(w,'sun',sun),float); world3.SUN=v/np.linalg.norm(v); e0=Q.ENV[w.theme]
     if t==0: Q.ENV[0]=(e0[0],e0[1],(4.6,3.6,2.5),9,24,.03,.62,70)
     if t==4: Q.ENV[4]=((.40,.42,.50),(.55,.52,.60),(0,0,0),6,20,.42,.36,6.)
     if t==6: Q.ENV[4]=(e0[0],e0[1],(0,0,0),9,24,.42,.60,6.)
-    try: I=w.bake_m(A,want=18 if t!=7 else 44,pages=3,rays=int(os.environ.get('RAYS','40')),S=2048,lamps=lamps,kol=K)
+    try: I=w.bake_m(A,want=18 if t<7 else 44 if t==7 else 5,pages=3,rays=int(os.environ.get('RAYS','40')),S=2048,lamps=lamps,kol=K)
     finally: world3.SUN=sun; Q.ENV[w.theme]=e0
     say(len(I),'pages',round(w.density,1)); gb=world3.ground(w,size)
-    for k in range(len(I)): c=np.clip(Q.srgb(np.clip(I[k][...,:3]/4,0,1)),0,1)*255+(np.random.RandomState(k).rand(2048,2048,1)-.5); MO.jpeg(f'{OUT}b{t}_{k}.tx',np.concatenate([c,I[k][...,3:]*255],-1),1024,1024,90,1,.8,0,88)
-    wb=water_(w,getattr(w,'g',None)) if w.wet else b''; phone.write(f'{OUT}b{t}.bin',struct.pack('<4i',len(gb),len(wb),len(I),0)+gb+wb)
+    for k in range(len(I)): c=np.clip(Q.srgb(np.clip(I[k][...,:3]/4,0,1)),0,1)*255+(np.random.RandomState(k).rand(2048,2048,1)-.5); MO.jpeg(f'{pre}_{k}.tx',np.concatenate([c,I[k][...,3:]*255],-1),1024,1024,90,1,.8,0,88)
+    wb=water_(w,getattr(w,'gw',None) or getattr(w,'g',None)) if w.wet else b''; phone.write(f'{pre}.bin',struct.pack('<4i',len(gb),len(wb),len(I),0)+gb+wb)
     # how bright it is round each thing
     it=[]
     if w.items:
@@ -369,8 +451,14 @@ def start():
     global M_
     M0=pickle.load(open(TMP+'mats_cat','rb')); M0['rock']=M0['rocksnow']=np.zeros((512,512,3)); M0['mapg']=np.full((512,512,3),120.); M=Q.surfaces(M0); Q.SRC=[None]; MT={m:(np.asarray(Q.Image.fromarray(np.uint8(np.clip(M[m][0][...,:3],0,255))).resize((v.shape[1],v.shape[0]),Q.Image.LANCZOS),float) if m in M else v) for m,v in M0.items()}
     ps=inspect.getsource(C.prepare).replace('exec(s,B.__dict__)','SRC_[0]=s; exec(s,B.__dict__)'); C.SRC_=Q.SRC; exec(ps,C.__dict__); Q.prep(MT); M_=M; return M
+def belts():
+    D={k-10:v for k,v in pickle.load(open(TMP+'far3','rb')).items() if k>=10}; used=sorted({m for a in D.values() for m in a[1]}); mo=sorted({q[0] for a in D.values() for q in a[2]}); F=lambda v:f'{v:.3f}f'
+    o=['// made by tools/far3.py: what lies round the courses','static const char *const SM[]={'+','.join(f'"m_{m}.tx"' for m in used)+'};','static const char *const SO[]={'+','.join(f'"{m}"' for m in mo)+'};',f'enum {{ NSO={len(mo)} }};','typedef struct { u8 m; float x, y, z, yaw, s; } Sit; typedef struct { float x, y, z; } Sp;']
+    for c,a in D.items(): o+=[f'static const u8 SM{c}[]={{'+','.join(str(used.index(m)) for m in a[1])+'};',f'static const Sit SI{c}[]={{'+','.join(f'{{{mo.index(m)},{F(x)},{F(y)},{F(z)},{F(yaw)},{F(s)}}}' for m,x,y,z,yaw,s,l in a[2])+'};',f'static const Sp SS{c}[]={{'+','.join('{'+','.join(F(v) for v in p)+'}' for p in a[4] or [(0,-99,0)])+'};']
+    o.append('static const struct { const u8 *m; int nm; const Sit *i; int ni; const Sp *s; int ns; } BELT[9]={'+','.join(f'{{SM{c},{len(D[c][1])},SI{c},{len(D[c][2])},SS{c},{len(D[c][4])}}}' if c in D else '{0}' for c in range(9))+'};'); g=Q.H+'/../modern/gen_3d/'; os.makedirs(g,exist_ok=True); open(g+'belt.h','w').write('\n'.join(o)+'\n')
 def table():
-    D=pickle.load(open(TMP+'far3','rb')); used=sorted({m for a in D.values() for m in a[1]}); o=['// made by tools/far3.py','static const char *const FM[]={'+','.join(f'"m_{m}.tx"' if m!='mapg' else '"mapg.tx"' for m in used)+'};']; F=lambda v:f'{v:.3f}f'
+    belts() if max(pickle.load(open(TMP+'far3','rb')))>=10 else None
+    D={k:v for k,v in pickle.load(open(TMP+'far3','rb')).items() if k<10}; used=sorted({m for a in D.values() for m in a[1]}); o=['// made by tools/far3.py','static const char *const FM[]={'+','.join(f'"m_{m}.tx"' if m!='mapg' else '"mapg.tx"' for m in used)+'};']; F=lambda v:f'{v:.3f}f'
     o.append('typedef struct { short m; float x, y, z, yaw, s; short l; } Fit; typedef struct { float x, y, z; } Fp;')
     for t,a in D.items():
         o.append(f'static const u8 FM{t}[]={{'+','.join(str(used.index(m)) for m in a[1])+'};'); o.append(f'static const Fit FI{t}[]={{'+','.join(f'{{X_{m},{F(x)},{F(y)},{F(z)},{F(yaw)},{F(s)},{l}}}' for m,x,y,z,yaw,s,l in a[2] or [('fish',0,-99,0,0,1,0)])+'};')

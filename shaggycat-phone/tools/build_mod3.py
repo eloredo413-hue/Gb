@@ -7,7 +7,7 @@ A3=H+'/../art3/'; R3=H+'/../modern/3d/'; G3=H+'/../modern/gen_3d/'; TMP=phone.CK
 lin=lambda c:np.where(c<=.04045,c/12.92,((np.maximum(c,0)+.055)/1.055)**2.4)
 # what is taken from the modern flat game: its ground, its edges
 SAME={'top1':'top1','top4':'top4','top5':'top5','snow':'top5'}
-ROUGH=dict(ice=.12,check=.18,tile=.20,wtile=.16,gold=.30,metal=.42,floor=.42,goo=.10,door=.55,win=.75,cabinet=.50,panel=.55,toy=.35,clothb=.95,clothg=.95,clothr=.95,curtain=.92,rug=.97,snow=.62,top5=.55,lip5=.5,wood=.72,rock=.86,rocksnow=.78,stripe=.65,water=.1,roofr=.72,roofb=.72,roofg=.72,stain=.5,books=.6,sandb=.85)
+ROUGH=dict(castle=.58,stone=.46,cave=.6,plank1=.6,ice=.12,check=.18,tile=.20,wtile=.16,gold=.30,metal=.42,floor=.24,goo=.10,door=.55,win=.75,cabinet=.50,panel=.55,toy=.35,clothb=.95,clothg=.95,clothr=.95,curtain=.92,rug=.97,snow=.62,top5=.55,lip5=.5,wood=.72,rock=.86,rocksnow=.78,stripe=.65,water=.1,roofr=.72,roofb=.72,roofg=.72,stain=.5,books=.6,sandb=.85)
 # how bright each one is on the average (light, not paint)
 LUM=dict(grass=.150,top1=.150,moss=.085,top4=.085,hedge=.105,ivy=.120,bark=.115,path=.34,rock=.27,sand=.55,snow=.80,top5=.80,ice=.62,stone=.42,castle=.40,cobble=.36,blocks=.20,cave=.135,sandb=.46,bricks=.175,top2=.27,roofr=.165,roofb=.130,roofg=.140,floor=.27,wood=.24,stripe=.36,cabinet=.21,panel=.74,books=.12,clothb=.085,clothg=.10,clothr=.11,curtain=.095,rug=.23,paper=.56,tile=.40,wtile=.66,check=.33,metal=.27,gold=.42,toy=.24,banner=.10,goo=.26,plaster=.66,wallv=.33,win=.50,winv=.36,wins=.30,door=.36,stain=.27,trellis=.15,fill1=.17,fill3=.30,fill4=.11,fill5=.42,plank1=.22,plank2=.22,plank3=.24)
 def pic(n): return np.asarray(Image.open(n).convert('RGBA'),float)
@@ -43,6 +43,9 @@ def surfaces(M0):
         if r: M[m]=r
     for v,w in(('plasterv','wallv'),):
         if w in M: M[v]=M[w]
+    if 'cobble' in M: c,q=M['cobble']; l=lin(c/255); g=l@np.array([.2126,.7152,.0722]); M['cobble']=(np.clip(srgb((g[...,None]*.62+l*.38)*np.array([.80,.74,.67])),0,1)*255,q)      # grey harbour stones, not yellow ones
+    if 'rock' in M:      # the sides of hills and tiers: real rock with earth and moss in its hollows, not a wall of dots
+        c,q=M['rock']; l=lin(c/255); h=gf(l.mean(-1),6,mode='wrap'); k=np.clip((np.median(h)-h)/h.std()*.9-.1,0,1)[...,None]; M['fill1']=(np.clip(srgb(l*np.array([1.0,.90,.76])*(1-k)*.92+np.array([.075,.060,.022])*k),0,1)*255,q*1.15); M['fill5']=M['rocksnow']
     for t in range(6):
         if os.path.exists(BM.A2+f'lip{t}.webp') and f'fill{t}' in M: M[f'lip{t}']=edge_(t,M[f'fill{t}'])
     for n,t,b in(('lip5i',5,'ice'),('lip5p',5,'path'),('lip1s',1,'sand'),('lip1p',1,'path')):
@@ -159,6 +162,7 @@ def panorama(j):
             x=i*w+ph; xs=np.arange(x,x+w)%W_; y1=min(H_,y+h); y0=max(0,y); q=al[y0-y:y1-y]/255; o[y0:y1,xs]=o[y0:y1,xs]*(1-q)+c[y0-y:y1-y]*q
         z=int(y+h*.955); o[z:]=np.stack([__import__('scipy.ndimage').ndimage.gaussian_filter1d(o[z-6:z].mean(0)[:,i],40,mode='wrap') for i in range(3)],-1) if z<H_ else o[z:]
     L={1:(('far',2,.80,.78,.30,0),('mid',3,.74,.95,.12,500)),2:(('far',2,.86,.80,.34,0),('mid',3,.80,.95,.12,420)),3:(('far',3,.385,1.,.20,300),('mid',2,.57,.75,.06,900)),5:(('far',2,.86,.80,.22,0),('mid',3,.78,.95,.08,460))}[t]
+    L=L[:t!=2]      # hills in the haze; all that is nearer is real (far3.py)
     for l in L: lay(*l[:4],l[4]*(.5 if n else 1),l[5])
     f=np.clip((np.arange(H_)-HZ-150)/260,0,1)[:,None,None]; o=o*(1-f*.45)+hz*f*.45; o+=np.random.RandomState(1).uniform(-.6,.6,o.shape[:2]+(1,)); MO.jpeg(f'{R3}/sky{t}{"n" if n else ""}.tx',np.clip(o,0,255),1024,512,91 if not n else 88,0,.9); Image.fromarray(np.uint8(np.clip(o,0,255))).resize((1024,512),Image.LANCZOS).save(f'{H}/../build/art/pan{t}{n}.png'); return t,n,[int(v) for v in hz]
 if __name__=='__main__':
