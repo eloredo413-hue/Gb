@@ -8,7 +8,7 @@ from multiprocessing import Pool
 T0=time.time(); H=os.path.dirname(os.path.abspath(__file__)); O=H+'/../3d'; R=O+'/romfs/'; CK=assets.CK
 TY=dict(fish=1,blue=2,gold=3,box=4,crate=5,spring=6,lift=7,bell=8,sign=9,portal=10,milk=11,tuna=12,big=13,king=14,crumb=15,spikes=16,mouse=24,crow=25,robo=26,spider=27,dog=28,crab=29,puffer=30,frog=31,bat=32,door=20,bed=21,trophy=22,gate=23)
 ITEMS='fish gold milk tuna bell basket crate boxq used spring cheese spikes sign3 doorout doorin carton3 cartonc torch3'.split(); CAST='cat king mouse crow robo spider dog crab puffer frog bat'.split()
-WORLD=[list(w) for w in S3.WORLD]; WORLD[5][4]='rocks'; WORLD[3][5]='bollard'; WORLD[0]+=['bigsofa','bigtable','bigchair','biglamp','fridge','counter','stove','stool','foodbag','bowl']; WORLD[2]+=['bigclock']; WORLD[3]+=['palm']*4; WORLD[4]+=['cask']; EXTRA=['tuft','palm']; SC=sorted({n for w in WORLD for n in w}|set(EXTRA)); NOSHADOW=('fence','tuft')
+WORLD=[list(w) for w in S3.WORLD]; WORLD[5][4]='rocks'; WORLD[3][5]='bollard'; WORLD[0]+=['bigsofa','bigtable','bigchair','biglamp','fridge','counter','stove','stool','foodbag','bowl']; WORLD[2]+=['bigclock']; WORLD[3]+=['palm']*4+['lantern3']; WORLD[1][4]='lantern3'; WORLD[4]+=['cask']; EXTRA=['tuft','palm']; SC=sorted({n for w in WORLD for n in w}|set(EXTRA)); NOSHADOW=('fence','tuft')
 def fn(n): return next(getattr(m,n) for m in(scene3,cast3 if n in CAST else scene3,S3,props) if hasattr(m,n)) if n not in('pillar','pipes') else getattr(S3,n+'_3d') if not hasattr(scene3,n) else getattr(scene3,n)
 def stamp(*f): h=hashlib.sha1(); [h.update(open(p,'rb').read()) for p in f]; return h.hexdigest()
 TOOLS=[H+'/'+f for f in('hd.py','trace.c','cast3.py','life.py','moves.py','scene3.py','assets.py','mats3.py')]+[hd.DS+'/'+f for f in('kit.py','props.py','scenery3d.py','foes.py','shaggy.py')]
@@ -172,7 +172,7 @@ COL=[('58c0a0','2c8c80','f09820'),('78d050','309c40','2878e0'),('f8a050','d06030
 def screens(i):
     if i==0: hud.font(R+'font.tx',O+'/gen/ui_gen.h')
     if i==1: hud.icons(R+'icons.tx')
-    if i==2: assets.tex(R+'fx.tx',panel3.sparks(),64,64,'rgba4',mip=False)
+    if i==2: assets.tex(R+'fx.tx',panel3.sparks(),64,64,'rgba4',mip=False); import shutil; [shutil.copy(H+'/../new/romfs/'+a,R+b) for a,b in [('halo.tx','halo.tx'),('hall.tx','bk6.tx')]+[(f'far{t}0.tx',f'bk{t}.tx') for t in range(6)]]      # the glow, and the paintings for the loading screens
     if i==3: l=panel3.logo(('SHAGGY','CAT 3DS')); assets.tex(R+'logo.tx',l.reshape(256,2,512,2,4).mean((1,3)),256,128,'rgba8',mip=False)
     if i==4: panel3.save(R+'title.tx',panel3.title()); panel3.save(R+'plain.tx',panel3.paper('58a8f8','2060d0'))
     print('screen',i,round(time.time()-T0),'s',flush=True)

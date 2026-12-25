@@ -101,7 +101,7 @@ class World:
             for a,o in((l,1),(r,-1)): f([p(a,y+h-dn,bm),p(a,y-q-dn,e),p(a,y-q+up,e),p(a,y+h+up,bm)][::o],trim or wallm,solid=False,k=1.)
         if attic:                                                        # a little window under the ridge
             w=min(.95,h*.3); c=y+h*.36; U=[(12,57),(52,57),(52,8),(12,8)]
-            for a,o in((a1+.05,1),(a0-.05,-1)): P=[p(a,c-w,bm+w*o),p(a,c-w,bm-w*o),p(a,c+w*1.2,bm-w*o),p(a,c+w*1.2,bm+w*o)]; f(P,attic,solid=False,uv=U if axis=='x' else U[::-1],col=np.ones(3)*.97)
+            for a,o in((a1+.05,1),(a0-.05,-1)): P=[p(a,c-w,bm+w*o),p(a,c-w,bm-w*o),p(a,c+w*1.2,bm-w*o),p(a,c+w*1.2,bm+w*o)]; f(P,attic,solid=False,uv=U if axis=='x' else U[::-1],col=None if getattr(s,'real',0) else np.ones(3)*.97)
         y-=.12; f([p(a1,y,b1),p(a1,y,b0),p(a1,y+h,bm)],wallm); f([p(a0,y,b0),p(a0,y,b1),p(a0,y+h,bm)],wallm)
     def terrain(s,f,x0,z0,x1,z1,st,mat,steep='fill1',fl=None,cut=.62):
         """a landscape: f(x,z) -> height (nan: hole); mat: name or f(x,z,y)"""

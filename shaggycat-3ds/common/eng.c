@@ -78,7 +78,7 @@ static int lamp(void) {
     q->sky = fv(k[0] * a[0] * .52f, k[1] * a[1] * .55f, k[2] * a[2] * .62f, L_.rim); q->gnd = fv(k[0] * a[0] * .36f, k[1] * a[1] * .33f, k[2] * a[2] * .34f, 0); return nlamp++;
 }
 void e_fog(u32 rgb, int start, int end, int max) {
-    fogon = end > 0; if (!fogon || nfog >= 8) { fogon = 0; return; } float dat[257], s = qf(start), e = qf(end), m = max / 127.f; float vals[129]; for (int i = 0; i <= 128; i++) { float z = i ? FogLut_CalcZ(i / 128.f, znear, zfar) : zfar; float t = CLAMP((z - s) / (e - s), 0, 1); vals[i] = 1 - m * t; } for (int i = 0; i < 128; i++) dat[i] = vals[i], dat[i + 128] = vals[i + 1] - vals[i]; FogLut_FromArray(&lut[nfog], dat); fogc[nfog++] = rgb; clearc = rgb;
+    fogon = end > 0; if (!fogon || nfog >= 8) { fogon = 0; return; } float dat[257], s = qf(start), e = qf(end), m = max / 127.f; float vals[129]; for (int i = 0; i <= 128; i++) { float z = zfar + (znear - zfar) * i / 128.f; float t = CLAMP((z - s) / (e - s), 0, 1); vals[i] = 1 - m * t; } for (int i = 0; i < 128; i++) dat[i] = vals[i], dat[i + 128] = vals[i + 1] - vals[i]; FogLut_FromArray(&lut[nfog], dat); fogc[nfog++] = rgb; clearc = rgb;
 }
 static float scroll_[4]; void e_begin(void) {
     int cy = cosq(cam.yaw), sy = sinq(cam.yaw), cp = cosq(cam.pitch), sp = sinq(cam.pitch), r[9] = { cy, -(sy * sp >> 12), sy * cp >> 12, 0, cp, sp, -sy, -(cy * sp >> 12), cy * cp >> 12 }; for (int i = 0; i < 9; i++) camrot.m[i] = r[i], camR[i] = qf(r[i]); camrot.m[9] = camrot.m[10] = camrot.m[11] = 0;
@@ -187,7 +187,7 @@ static u32 same_[64]; static int nsame, at_ix, at_n; static void again(const u16
     u32 *d = gpuCmdBuf + gpuCmdBufOffset; memcpy(d, same_, nsame * 4); d[at_ix] += osConvertVirtToPhys(ix); d[at_n] = n; gpuCmdBufOffset += nsame;
 }
 static void scene(float iod) {
-    C3D_Mtx P = proj_(iod), D = P; for (int i = 0; i < 4; i++) D.r[2].c[i] -= P.r[3].c[i] * .00035f; curp = -1; env_(-1); int fog = -1, lam = -1, pas = -1, cull = -1, blend = -1, depth = -1, decal = -1; const C3D_FVec *bon = 0; int run_ = 0; int t0 = -2, t1 = -2; const void *vb = 0; float al = -1, last[14]; int have = 0, albr = -1;
+    C3D_Mtx P = proj_(iod), D = P; for (int i = 0; i < 4; i++) D.r[2].c[i] -= P.r[3].c[i] * .004f * znear / zfar; D.r[2].w -= .012f * znear / zfar; C3D_DepthMap(false, -1 / znear, 0);      /* depth grows evenly with the distance: with the usual way the chip's short numbers blur layers of paint into each other a few steps away */ curp = -1; env_(-1); int fog = -1, lam = -1, pas = -1, cull = -1, blend = -1, depth = -1, decal = -1; const C3D_FVec *bon = 0; int run_ = 0; int t0 = -2, t1 = -2; const void *vb = 0; float al = -1, last[14]; int have = 0, albr = -1;
     for (int pass = 0; pass < 4; pass++) for (int i = 0; i < ncmd; i++) {
         Cmd *c = cmd + i; if (c->pass != pass || c->n < 3) continue; int k = c->type == 2; if (curp != k) { use(k); decal = -1; lam = -1; bon = 0; vb = 0; al = -1; have = 0; }
         int dc = pass == 2; if (dc != decal) { decal = dc; C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, k ? uP : fP, dc ? &D : &P); }
@@ -205,7 +205,7 @@ static void scene(float iod) {
     }
 }
 static void over(int s, float iod) {
-    (void)iod; curp = -1; env_(-1); use(0); C3D_Mtx P; Mtx_OrthoTilt(&P, 0, s ? 256 : 320, 192, 0, 0, 1, false); C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, fP, &P); C3D_FVUnifSet(GPU_VERTEX_SHADER, fT, 1, 1, 1, 1); C3D_FVUnifSet(GPU_VERTEX_SHADER, fU, 0, 0, 0, 0); C3D_FVUnifSet(GPU_VERTEX_SHADER, fO, 0, 0, 0, 0); C3D_FVUnifSet(GPU_VERTEX_SHADER, fS, 1, 1, 1, 1);
+    (void)iod; curp = -1; env_(-1); use(0); C3D_DepthMap(true, -1, 0); C3D_Mtx P; Mtx_OrthoTilt(&P, 0, s ? 256 : 320, 192, 0, 0, 1, false); C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, fP, &P); C3D_FVUnifSet(GPU_VERTEX_SHADER, fT, 1, 1, 1, 1); C3D_FVUnifSet(GPU_VERTEX_SHADER, fU, 0, 0, 0, 0); C3D_FVUnifSet(GPU_VERTEX_SHADER, fO, 0, 0, 0, 0); C3D_FVUnifSet(GPU_VERTEX_SHADER, fS, 1, 1, 1, 1);
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false); C3D_CullFace(GPU_CULL_NONE); C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR); C3D_AlphaTest(false, GPU_GREATER, 0); C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE, GPU_ONE); buf(fvb[bak], sizeof(Wv));
     for (int i = 0; i < nfc; i++) if (fc[i].scr == s) { if (fc[i].tex >= 0) C3D_TexBind(0, &tex[fc[i].tex].t); env_(fc[i].tex >= 0); C3D_DrawArrays(GPU_TRIANGLES, fc[i].first, fc[i].n); }
 }

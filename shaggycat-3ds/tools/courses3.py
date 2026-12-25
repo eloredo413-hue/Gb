@@ -3,8 +3,14 @@ import numpy as np
 from world import *
 sin,cos,pi=np.sin,np.cos,np.pi
 def sm(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
-from courses import house,hid,toys,stack,cabin,disc,track,patches,tree,DARK
+from courses import house,hid,toys,cabin,disc,track,patches,tree,DARK,lamps
 import courses as DS_
+def stack(w,x,y0,z,r,h,smoke=1.,wall='bricks',rim='cobble',deep=1.1):
+    """a chimney: walls, a wider crown, and a real hole in the top of it with soot inside, from which smoke comes"""
+    y1=y0+h; c=y1-.55; R_=r+.18; q=r*.56; dark=np.array([.16,.13,.14]); w.box(x-r,y0-.4,z-r,x+r,c,z+r,wall,wall,skip='t'); hid(w,'box',x-R_,c,z-R_,x+R_,y1,z+R_,rim,rim); C_=lambda d,y:[(x-d,y,z+d),(x+d,y,z+d),(x+d,y,z-d),(x-d,y,z-d)]; O,o=C_(R_,y1),C_(q,y1); D=C_(q,y1-deep); B=C_(R_,c)
+    for i in range(4): j=(i+1)%4; w.quad([B[i],B[j],O[j],O[i]],rim,solid=False); w.quad([O[i],O[j],o[j],o[i]],rim,solid=False,k=1.05); w.quad([D[j],D[i],o[i],o[j]],wall,solid=False,col=np.array([dark,dark,dark*3.6,dark*3.6]).mean(0)*(.8+.15*(i&1)),cut=9)
+    w.quad(D,wall,solid=False,col=dark*.7); w.quad(B[::-1],rim,solid=False,k=.7)
+    if smoke: w.props.append((100,x,y1-.2,z,0,smoke,0))
 def torch(w,x,y,z,nx,nz):
     """a torch on a wall that looks along (nx,nz): the game draws it, with its flame and the light round it"""
     w.props.append((101,x+nx*.42,y+.45,z+nz*.42,float(np.degrees(np.arctan2(nx,nz)))%360,1.,0))
@@ -52,7 +58,7 @@ def doorleaf(w,x,y,z,d=1):
     for P in(((-1.32,0),(-1.32,.45),(-1.,.45),(-1.,0)),((1.,0),(1.,.55),(2.35,2.12),(2.62,1.95),(2.62,0))): w.prism([(x+a*d,z+b*d) for a,b in P],y,y+3.1)
 # ------------------------------------------------------------------ the yard at home
 def yard():
-    w=World('HOME',1,['grass','path'],water=-.55); w.lim=(-27.5, -27.5, 27.5, 27.5); w.start=(0,0,17)
+    w=World('HOME',1,['grass','path'],water=-.55); w.lim=(-27.5, -27.5, 27.5, 27.5); w.start=(0,0,17); lamps(w)
     def f(x,z): r=np.hypot(x-17,z-8); return .9*sm(20,27,max(abs(x),abs(z)))+(-2.6*(1-sm(3.4,7,r)))
     n0=len(w.R); land(w,f,-28,-28,28,28,4,'grass',[(17,8,9)]); patches(w,n0,[(oval(17,8,7.6,ph=1.),'sand','lip1s'),(oval(0,12,2.7,17.8,5,.0,56),'path','lip1p'),(oval(-9.4,2,10.6,2.7,5,.0,48),'path','lip1p')]); fence(w,-28,-28,28,28,4.2,'hedge')
     house(w,-10,-22,10,-9,8,5,'plaster','win','roofr',door=2); w.box(-5,0,-9,5,.6,-5.6,'floor','wood'); w.box(-5.3,4.2,-9,5.3,4.6,-5.2,'roofb','plaster',bot=True)
@@ -64,7 +70,7 @@ def yard():
     for x,z in((-20,12),(-12,19),(22,-6),(-23,-4),(9,20)): tree(w,x,z)
     for x,z in((-24,24),(24,24.5),(-8,24.5)): tree(w,x,z,1.15)
     for m,x,z,s,r in((1,-15,20,1.2,30),(2,-17,7.5,1.2,10),(2,-15,8.4,1.1,-15),(2,-19,6.8,1.3,20),(5,23.2,14.2,1.2,0),(5,-24,20,1.4,0),(1,12,-3.4,1.,80),(1,-6.6,-4,.9,0),(1,20.4,18.6,1.4,40),(1,-26,2,1.4,10),
-        (6,-3.6,-3.6,1.2,0),(6,3.6,-3.6,1.2,0),(6,-6.4,-7.9,1.,0),(7,5.4,10,1.3,20),(7,-22,8,1.4,-30),(8,-9.6,12.6,1.4,25),(5,-8.2,14,1.1,0),(5,-12.6,15.0,.9,0)): w.prop(m,x,z,yaw=r,size=s)
+        (6,-3.6,-3.6,1.2,0),(6,3.6,-3.6,1.2,0),(6,-6.4,-7.9,1.,0),(7,5.4,10,1.3,20),(7,-22,8,1.4,-30),(8,-9.6,12.6,1.4,25),(5,-6.4,16.2,1.1,0),(5,-13.6,10.2,.9,0),(4,-4.5,16.9,1.15,0),(4,4.4,11.2,1.15,0),(4,-4.6,4.,1.15,0),(4,4.6,4.4,1.15,0),(4,-12.6,-3.2,1.15,0),(4,-20.6,5.2,1.15,0),(4,12.2,-4.4,1.15,0)): w.prop(m,x,z,yaw=r,size=s)
     for x,z,r in((-3.4,18.2,90),(-3.4,15.4,90),(-3.4,12.6,90),(3.4,18.2,90),(3.4,15.6,90),(5.,8.4,0),(-5.4,5.2,0),(-8.2,5.2,0),(-11,5.2,0),(-5.4,-1.2,0),(-8.2,-1.2,0)): w.prop(3,x,z,yaw=r,size=1.3)
     # boxes of flowers under the windows, a chimney, a pergola over the way
     for x in(-8,8): w.box(x-1.5,4.5,-9,x+1.5,5.,-8.4,'ivy','wood',bot=True)
@@ -73,11 +79,11 @@ def yard():
     P=w.put; P('portal',-17,2,a=1); P('portal',0,-7.2,a=2); P('portal',17,2.6,a=3); P('portal',0,-15.5,a=4,dy=0); P('portal',23.5,-20,a=5); P('portal',-18.5,-20.5,a=6); P('portal',-17.8,-12,a=7)
     w.box(-3,12.2,-17.2,3,13.1,-13.8,'floor','wood'); w.obj[-4]=('portal',0,13.1,-15.5,0,4,0,0,0)                                                    # on the ridge of the roof
     P('door',0,-8.85,y=.6,a=8); doorleaf(w,0,.6,-9); P('sign',4.8,12.4,a=0); P('sign',-13.5,4.6,a=1); P('sign',6.6,-3.6,a=2); P('sign',-8,-7,a=3); P('spring',8.8,-4.6,a=30); w.ring(0,9,2.4,6); w.fish((17,14),(13.2,4.6),(12.5,8),(-20,12))
-    P('sign',12.6,14.6,a=11); [P('fish',17+sin(a)*2.2,8+cos(a)*2.2,y=-2.,dy=0) for a in(0,1.57,3.14,4.71)]; w.put('fish',0,-3,5.6); w.put('fish',2,-7,5.6); w.put('fish',-2,-7,5.6); return w
+    P('sign',12.6,14.6,a=11); [P('fish',17+sin(a)*2.2,8+cos(a)*2.2,y=-2.,dy=0) for a in(0,1.57,3.14,4.71)]; w.put('fish',0,-6.2,5.4); w.put('fish',2,-7,5.4); w.put('fish',-2,-7,5.4); return w
 # ------------------------------------------------------------------ 1
 def garden():
-    w=World('GARDEN HILL',1,['grass','path'],water=-.7); w.lim=(-35.5, -79.5, 35.5, 35.5); w.start=(0,0,31)
-    def f(x,z): m=max(abs(x),z,-z-44); return 1.6*sm(28,36,m)+(-3.4*(1-sm(4,9,np.hypot(x-22,z-20))))+(-3.2*(1-sm(5,9.5,np.hypot(x+21,z+60))))+.5*sin(x*.21)*cos(z*.19)*sm(20,26,np.hypot(x,z+10))*(1-sm(28,30,m))*sm(34,42,abs(z+38)+34)*sm(9.5,15,np.hypot(x+21,z+60))
+    w=World('GARDEN HILL',1,['grass','path'],water=-.7); w.lim=(-35.5, -79.5, 35.5, 35.5); w.start=(0,0,31); lamps(w)
+    def f(x,z): m=max(abs(x),z,-z-44); return 1.6*sm(28,36,m)+(-3.4*(1-sm(4,9,np.hypot(x-22,z-20))))+(-3.2*(1-sm(5,9.5,np.hypot(x+21,z+60))))+.5*sin(x*.21)*cos(z*.19)*sm(20,26,np.hypot(x,z+10))*(1-sm(28,30,m))*sm(34,42,abs(z+38)+34)*sm(9.5,15,np.hypot(x+21,z+60))*sm(8,12,np.hypot(x-24,z+28))
     n0=len(w.R); land(w,f,-36,-80,36,36,4,'grass',[(22,20,10.5),(-21,-60,11)]); patches(w,n0,[(oval(22,20,8.7),'sand','lip1s'),(oval(-21,-60,9.3,8.7,ph=2.),'sand','lip1s'),(oval(0,24.4,2.8,12.6,5,0.,48),'path','lip1p'),(oval(0,-41.5,2.8,10.,5,0.,44),'path','lip1p')]); fence(w,-36,-80,36,36,5,'hedge')
     # a hedge with a way through it, and the orchard behind
     for x0,x1 in((-36,-4.2),(4.2,36)): w.box(x0,-1,-38.6,x1,3.4,-37,'hedge','hedge',sfl=NOGRAB)
@@ -112,7 +118,7 @@ def garden():
     for x,z in((-6,24),(8,26),(-28,8),(-22,-6),(30,4),(28,-12),(-32,28),(13,33),(-19,33)): tree(w,x,z)
     tree(w,-8,-27,1.2); tree(w,-13.2,-3.6,1.05,top=5); tree(w,-14.,-20.,1.1,top=5)
     for m,x,z,s in((1,5,20,1.2),(1,-5,19,1.1),(5,12,22,1.4),(5,-26,16,1.6),(5,-23,19,1.2),(2,16,-22.6,1.2),(2,29,-22.8,1.2),(2,-14,27.4,1.2),(1,27.2,-19,1.3),(2,14,12,1.2),(1,-27,-10,1.2),(5,27.6,29.4,1.2),(1,-27.4,1,1.3)): w.prop(m,x,z,yaw=x*41,size=s)
-    w.prop(5,0,-22.5,size=1.6,top=10); w.prop(1,7.4,-4.4,size=.9,top=10); w.prop(7,-13.6,-6.4,size=1.1,top=5,yaw=70); w.prop(6,5.6,3.6,size=1.2,top=5,yaw=20); w.prop(6,-5.6,3.6,size=1.2,top=5,yaw=-20); w.prop(8,9.6,26,size=1.3,yaw=35); w.prop(3,24,-22.6,size=1.2,yaw=0); w.prop(7,-23.6,26.4,size=1.4)
+    w.prop(5,0,-22.5,size=1.6,top=10); w.prop(1,7.4,-4.4,size=.9,top=10); w.prop(7,-13.6,-6.4,size=1.1,top=5,yaw=70); w.prop(6,5.6,3.6,size=1.2,top=5,yaw=20); w.prop(6,-5.6,3.6,size=1.2,top=5,yaw=-20); w.prop(8,9.6,26,size=1.3,yaw=35); w.prop(3,20.2,-22.4,size=1.2,yaw=0); [w.prop(4,x,z,size=1.2) for x,z in((-4.2,27.5),(4.4,17.4),(22.8,-21.6),(-9,10.6),(-4.4,-33),(4.6,-44),(-9,-52),(12,-60))]; w.prop(7,-23.6,26.4,size=1.4)
     P=w.put; P("big",0,-10.5,a=0,d=4); w.golden('KING OF THE HILL',0,-10,kind='boss'); P('spring',-16,-24,a=44); w.golden('ABOVE THE IVY',-28,-28); P('lift',-19,-27,y=8.6,a=5,b=-2,c=2,d=4)
     P('bell',-14,22); w.obj[-1]=('bell',-14,w.floor(-14,22),22,0,32,0,0,0); w.golden('RING THE BELL, RUN TO THE ROOF',23,-28,kind='time',dy=1.); w.golden('EIGHT BLUE FISH',0,14,kind='blue',dy=2.6); w.golden('FIFTY FISH',0,20,kind='fifty')
     for x,z,d in((0,3,1),(15,-12,1),(-14.6,-12,1),(-13.8,25,1),(28,-28,1),(22,14.6,.6),(-28,8,6.4),(0,-17,1)): P('blue',x,z,dy=d)
@@ -128,7 +134,8 @@ def kitchen(w):
         if not y0: w.wall(a,b,0,8,'wtile',solid=False,ks=(.86,1))
     w.wall((37.4,-Z+.1),(44.6,-Z+.1),8.6,15.8,'win',solid=False,uv=[(0,64),(64,64),(64,0),(0,0)]); w.box(35.2,16,-Z,46.8,16.6,-Z+.76,'wood','wood',bot=True); [w.box(x-1.2,7,-Z,x+1.2,16,-Z+.6,'curtain','curtain',sfl=CLIMB,skip='bt') for x in(36.8,45.2)]
     big(w,15,33.5,0,-17); hid(w,'box',30,0,-20,37,6,-14,'metal','metal'); hid(w,'drum',34.94,-17,1.66,6,8.5,10,'metal','metal')
-    big(w,14,47,0,-17); hid(w,'box',37,0,-20,57,6,-14,'metal','metal'); big(w,13,60.5,0,-17); hid(w,'box',57,0,-20,64,14.4,-13.9,'metal','metal',sfl=NOGRAB)
+    big(w,14,47,0,-17); [hid(w,'box',a,0,b,c,h,d,'metal','metal') for a,b,c,d,h in((37,-20,40.04,-14,6),(44.36,-20,57,-14,6),(40.04,-20,44.36,-18.64,6),(40.04,-15.36,44.36,-14,6),(40.04,-18.64,44.36,-15.36,4.25))];      # the sink goes down, and a jump leads out of it
+    big(w,13,60.5,0,-17); hid(w,'box',57,0,-20,64,14.4,-13.9,'metal','metal',sfl=NOGRAB)
     w.box(48.4,10.6,-20,56,11.1,-17,'plank2','wood',bot=True); [w.box(x,9.6,-20,x+.4,10.6,-17.6,'wood','wood',skip='t') for x in(49.2,54.8)]; w.box(48.9,6.6,-17,51.1,11.02,-16.82,'clothr','clothr',sfl=CLIMB,bot=True)      # a cloth hangs from the shelf down to the worktop
     for x,h,a,b in((52.4,1.5,'clothb','roofb'),(54.7,2.3,'clothg','clothg')): w.drum(x,-18.5,.95,11.1,11.1+h*.8,12,'plank2',a); w.drum(x,-18.5,1.02,11.1+h*.8,11.1+h,12,'plank3',b,bot=True)
     for x,z,q in((52.4,-8.6,2.3),(56.6,-11.,4.3)): big(w,16,x,0,z,20,q); hid(w,'drum',x,z,.41*q,.84*q,q,10,'wood','wood',bot=True); hid(w,'drum',x,z,.30*q,0,.84*q,8,'wood','wood',cap=False,sfl=NOGRAB)
@@ -149,7 +156,7 @@ def bighouse():
     # windows and curtains on the far wall
     for cx in(-13,13):
         w.wall((cx-4,-Z+.1),(cx+4,-Z+.1),5,13,'win',solid=False,uv=[(0,64),(64,64),(64,0),(0,0)]); w.box(cx-7,13.6,-Z,cx+7,14.2,-Z+.76,'wood','wood',sfl=CLIMB,bot=True)      # the rail: claws hold in it, so he gets on top
-        for s in(-1,1): w.box(cx+s*5.5-1.5,.4,-Z,cx+s*5.5+1.5,13.6,-Z+.7,'curtain','curtain',sfl=CLIMB,skip='bt')
+        for s in(-1,1): w.box(cx+s*5.5-1.5,.4 if cx+s*5.5<-10 else 3.7,-Z,cx+s*5.5+1.5,13.6,-Z+.7,'curtain','curtain',sfl=CLIMB,skip='bt')
     # sofa, table and chairs: round models, and simple solid shapes inside them
     big(w,9,0,0,-15.2); hid(w,'box',-7,0,-18,7,3,-11.4,'clothb','clothb'); hid(w,'box',-7,3,-19.4,7,7.4,-16.6,'clothb','clothb'); [hid(w,'box',s*8.1-1.1,0,-19.4,s*8.1+1.1,4.8,-11,'clothb','clothb') for s in(-1,1)]; hid(w,'box',-5,3,-16.6,-1,4,-13,'clothr','clothr')
     big(w,10,0,0,2.5); hid(w,'box',-7.5,6.4,-2,7.5,7,7,'rug','wood',bot=True); [hid(w,'box',x-.5,0,z-.5,x+.5,6.4,z+.5,'wood','wood',skip='t') for x in(-6.4,6.4) for z in(-1,6)]
@@ -164,15 +171,15 @@ def bighouse():
     big(w,5,15,0,-17.4,0,3.2); hid(w,'box',10.96,0,-19.16,19.04,3.07,-15.64,'wood','cabinet'); hid(w,'box',11.9,3.07,-18.9,18.1,8.,-16.05,'metal','metal'); toys(w,20.6,0,-19.4,22.8,2.2,-17.2)
     for x,z,y,s in((-17,16,0,2.2),(-19.4,16.4,0,4.2),(-14.6,17,0,2.),(13,14,0,2.1),(15.2,15.2,0,4.2),(17.4,13.8,0,2.1),(23.6,18.4,0,2.2)): toys(w,x-1.1,y,z-1.1,x+1.1,y+s,z+1.1)
     big(w,12,0,0,2.5); hid(w,'drum',0,2.5,4.4,12.4,13.2,10,'clothr','clothr',bot=True); hid(w,'drum',0,2.5,.14,13.2,18,5,'metal','metal',cap=False)
-    P=w.put; P('big',-16,-5,a=2,d=5); w.golden('THE MAD VACUUM CLEANER',-16,-5,kind='boss'); w.golden('ON TOP OF THE BOOKSHELF',-23,-6.6); w.golden('UP THE CHIMNEY',23.6,-2,y=7.8,dy=1.2); P('bell',5,-14.4,a=40); w.golden('RING THE BELL, UP TO THE LAMP',1.7,2.9,kind='time',dy=1.1); w.golden('EIGHT BLUE FISH',0,-9,kind='blue',dy=2); w.golden('FIFTY FISH',0,16,kind='fifty')
+    w.box(22.2,0,-3.5,24.3,.25,-.5,'metal','metal'); w.props.append((102,23.2,.25,-2.,-90,1.3,0)); P=w.put; P('big',-16,-5,a=2,d=5); w.golden('THE MAD VACUUM CLEANER',-16,-5,kind='boss'); w.golden('ON TOP OF THE BOOKSHELF',-23,-6.6); w.golden('UP THE CHIMNEY',23.6,-2,y=7.8,dy=1.2); P('bell',5,-14.4,a=40); w.golden('RING THE BELL, UP TO THE LAMP',1.7,2.9,kind='time',dy=1.1); w.golden('EIGHT BLUE FISH',0,-9,kind='blue',dy=2); w.golden('FIFTY FISH',0,16,kind='fifty')
     P('lift',-15,2.5,y=15.4,a=9,b=-2,d=5); P('spring',18.6,8,a=44); P('spring',-6.4,6,y=7,a=36)
     for x,z,d,t in((-13,-19,1,15),(19,-4,1,9),(0,2.5,1.4,6),(0,-18,1,9),(-22.4,1,1,9),(15,-17,1,9),(15.2,15.2,1,9),(-19.4,16.4,1,9)): P('blue',x,z,dy=d,top=t)
-    w.ring(0,2.5,3.2,8,y=0); w.ring(0,2.5,3.6,8,y=7); w.fish((-5,-14),(-2,-13),(2,-13),(-4,-18),(4,-18),(12,-12),(16,-12),(20,-12),(-16,-10),(-16,-6),(-16,-2),(20,10),(23,8),(10,16),(-10,16),(-24,10),(-24,6),(-24,2),(-24,-2),(22,-2),(18.6,3),(18.6,-7)); [P('fish',-22.6,z,y=4.8) for z in(6,9,12)]; [P('fish',-22.6,z,y=8.8) for z in(-6,-3,0)]; [P('fish',-22.6,z,y=12.8) for z in(5,8,11)]
+    w.ring(0,2.5,3.2,8,y=0); w.ring(0,2.5,3.6,8,y=7); w.fish((-5,-14),(-2,-13),(2,-13),(-4,-18),(4,-18),(12,-12),(16,-12),(20,-12),(-16,-10),(-16,-6),(-16,-2),(20,10),(23,8),(10,16),(-10,16),(-24,10),(-24,6),(-24,2),(-24,-2),(19.4,-2),(18.6,3),(18.6,-7)); [P('fish',-22.6,z,y=4.8) for z in(6,9,12)]; [P('fish',-22.6,z,y=8.8) for z in(-6,-3,0)]; [P('fish',-22.6,z,y=12.8) for z in(5,8,11)]
     for t,x,z in(('mouse',-14,8),('mouse',14,6),('mouse',2,3),('spider',-13,10),('robo',14,-10),('dog',-18,-12),('bat',11.3,2)): P(t,x,z,y=9 if t=='spider' else 5 if t=='bat' else None,top=.5,c=4)
     P('box',-4,16.5,dy=2.4,a=3); P('box',4,16.5,dy=2.4,b=2); P('box',-24,10,dy=2.4,b=3); P('crate',22,-12,a=3); P('crate',23.4,-12,a=3); P('sign',3,13.6,a=5); return w
 # ------------------------------------------------------------------ 3
 def harbor():
-    w=World('HARBOR',3,['sand','floor'],water=0.); w.lim=(-39.5, -43.5, 83.5, 37.5); w.start=(0,0,33); w.low=-30
+    w=World('HARBOR',3,['sand','floor'],water=0.); w.lim=(-39.5, -43.5, 83.5, 37.5); w.start=(0,0,33); w.low=-30; w.HARD={**w.HARD,3:{**w.HARD[3],10:.2}}
     def f(x,z):
         y=-9+1.2*sin(x*.17)*cos(z*.2); y=max(y,-9+10.4*(1-sm(6,15,np.hypot(x-28,z-14)))); y=max(y,-9+9*(1-sm(3,14,np.hypot(x+24,z+22)))); y=max(y,-9+11.6*(1-sm(13,24,np.hypot(x-64,z+8)))); return y+7.*sm(34,42,max(-x,x-44,-z-2))
     w.terrain(f,-40,-44,84,24,4,'sand',steep=None); 
@@ -195,7 +202,7 @@ def harbor():
     for x,z,s,m in((-37,30,1.2,5),(35,33,1.2,5),(-14.8,4.6,1,5),(8.8,-5.4,1,5),(-9,34,1.1,2),(-7.6,35,1,2),(14,35,1.1,2),(22.6,18.6,1.2,4),(31.5,7.8,1.2,4),(-29,-24.6,1.1,2)): w.prop(m,x,z,yaw=x*31,size=s)
     w.prop(1,-22,8,y=-.25,yaw=40,size=1.5); w.prop(1,38,6,y=-.25,yaw=200,size=1.5); island(w)
     for t,x,z in(('crab',-20,27),('crab',4,26),('puffer',0,2),('puffer',14,-22),('puffer',-14,-6),('crow',4,12),('mouse',34,30),('crab',-27,-15)): P(t,x,z,y=-3 if t=='puffer' else 4.5 if t=='crow' else None,a=4)
-    P('lift',-6,-12,y=.5,a=-7,c=-4,d=5); P('box',0,28.6,dy=2.4,a=4); P('box',2.6,28.6,dy=2.4,b=2); P('sign',3.4,29.6,a=6); P('spring',12,-9,y=1.1,a=32) if 0 else None; P('milk',8.2,-15,top=9); return w
+    P('lift',-6,-12,y=.5,a=-7,c=-4,d=5); P('box',0,28.6,dy=2.4,a=4); P('box',2.6,28.6,dy=2.4,b=2); P('sign',3.4,29.6,a=6); P('spring',12,-9,y=1.1,a=32) if 0 else None; P('milk',9.4,-15,top=9); [w.prop(10,x,z,size=1.2) for x,z in((-6,25.4),(6.2,25.4),(-20.6,25.6),(20.4,25.6),(37.2,25.6),(-15.4,14.),(-12.5,4.7),(11.4,12.),(8.7,-1.),(22.8,-2.8),(-22.6,37.),(17.6,36.6))]; return w
 def beam(w,a,b,r,mat,k=1.,solid=False,uv=None):
     """a square bar from a to b, for the eye"""
     a,b=np.array(a,float),np.array(b,float); d=nrm(b-a); u=np.cross(d,[0,1.,0]); u=nrm(u) if np.linalg.norm(u)>.01 else np.array([1.,0,0]); v=np.cross(u,d); C_=[(-1,-1),(1,-1),(1,1),(-1,1)]; L=np.linalg.norm(b-a)*16; q=lambda p,c:p+u*c[0]*r+v*c[1]*r
@@ -287,18 +294,22 @@ def island(w):
 # ------------------------------------------------------------------ 4
 def rooftops():
     w=World('ROOFTOPS',2,['top2','blocks']); w.low=-16; w.start=(0,0,27)
+    BARE=set()                                                                        # (x,z) of pieces of wall without a window: something of wood is fixed there
     def b(x0,z0,x1,z1,y,top='roofb',edge=True,lit='winv',wall='wallv'):
         w.box(x0,-26,z0,x1,y,z1,top,wall,vis_=False) if 0 else None
         w.quad([(x0,y,z1),(x1,y,z1),(x1,y,z0),(x0,y,z0)],top)
         for a,c in(((x0,z1),(x1,z1)),((x1,z1),(x1,z0)),((x1,z0),(x0,z0)),((x0,z0),(x0,z1))):
             L=np.hypot(c[0]-a[0],c[1]-a[1]); n=max(1,int(round(L/4.6))); w.wall(a,c,-26,y,wall,vis=False); w.quad([(a[0],y-1,a[1]),(c[0],y-1,c[1]),(c[0],y,c[1]),(a[0],y,a[1])],'lip2',uv=[(0,16),(L*16,16),(L*16,0),(0,0)],solid=False)
-            w.quad([(a[0],y-13,a[1]),(c[0],y-13,c[1]),(c[0],y-1,c[1]),(a[0],y-1,a[1])],lit,uv=[(0,192),(n*64,192),(n*64,0),(0,0)],solid=False,ks=[.86,.86,1,1],cut=12.5); o=np.sign(c[1]-a[1])*.12,-np.sign(c[0]-a[0])*.12; A_,B_=(a[0]+o[0],a[1]+o[1]),(c[0]+o[0],c[1]+o[1]); w.quad([(A_[0],y-13,A_[1]),(B_[0],y-13,B_[1]),(B_[0],y-3.4,B_[1]),(A_[0],y-3.4,A_[1])],'mist',uv=[(0,63),(8,63),(8,0),(0,0)],col=np.ones(3),solid=False,cut=99)      # far below everything is lost in bright haze
+            for i in range(n):
+                p,q=[(a[0]+(c[0]-a[0])*t/n,a[1]+(c[1]-a[1])*t/n) for t in(i,i+1)]; no=any(min(p[0],q[0])-.01<=X<=max(p[0],q[0])+.01 and min(p[1],q[1])-.01<=Z<=max(p[1],q[1])+.01 for X,Z in BARE); w.quad([(p[0],y-13,p[1]),(q[0],y-13,q[1]),(q[0],y-1,q[1]),(p[0],y-1,p[1])],wall if no else lit,uv=[(0,192),(64,192),(64,0),(0,0)],solid=False,ks=[.86,.86,1,1],cut=12.5)
+            o=np.sign(c[1]-a[1])*.12,-np.sign(c[0]-a[0])*.12; A_,B_=(a[0]+o[0],a[1]+o[1]),(c[0]+o[0],c[1]+o[1]); w.quad([(A_[0],y-13,A_[1]),(B_[0],y-13,B_[1]),(B_[0],y-3.4,B_[1]),(A_[0],y-3.4,A_[1])],'mist',uv=[(0,63),(8,63),(8,0),(0,0)],col=np.ones(3),solid=False,cut=99)      # far below everything is lost in bright haze
+    BARE|={(1.,15.),(-19.,7.),(-12.,4.9),(16.,5.)}
     [b(*q,'roofr') for q in((-8,20,8,32,0),(-22,12,-10,24,2),(-6,4,8,15,3.6),(12,10,24,26,1.2),(14,-8,26,5,6),(-26,-10,-12,7,5.6),(-6,-16,8,-1,9),(14,-28,28,-13,11),(-28,-30,-13,-15,12.5),(-6,-32,2,-21,15.5),(3.4,-32,9,-21,19))]
     b(34,8,50,26,3.4,'roofr'); b(34,-10,46,2,7,'roofr'); b(34,-32,52,-14,10,'roofr')
     w.box(23.9,1.2,16,34.1,1.7,17.6,'plank2','wood',bot=True); w.box(25.9,6,-4.8,34.1,6.5,-3.2,'plank2','wood',bot=True); w.box(27.9,10,-24.8,34.6,10.5,-23.2,'plank2','wood',bot=True); [w.box(41,6.5+.5*i,-10.6-.62*i,42.8,7.5+.5*i-(0 if i else 0),-9.94-.62*i,'plank2','wood',bot=True) for i in range(6)]; w.box(38,3.4,1.98,39.8,7,2.2,'ivy','ivy',sfl=CLIMB,skip='t')
-    w.box(39.5,10,-28.5,46.5,24,-21.5,'stone','bricks',lip='lip2')                                                                                   # the clock tower: ledges round its corners lead up to the bell loft
+    w.box(39.5,10,-28.5,46.5,24,-21.5,'cobble','bricks')                                                                                   # the clock tower: ledges round its corners lead up to the bell loft
     def flight(x,z,dx,dz,y):
-        nx,nz=-dz,dx                                                                                                                                  # away from the wall
+        nx,nz=dz,-dx                                                                                                                                  # away from the wall
         for i in range(7): a,b=x+dx*(i+.5),z+dz*(i+.5); h=y+.5*(i+1); hx,hz=(.5,.95) if dx else (.95,.5); w.box(a-hx,h-.5-(.02 if i else .3),b-hz,a+hx,h,b+hz,'plank2','wood',bot=True)
         for i in(1,3,5): a,b=x+dx*(i+.5),z+dz*(i+.5); h=y+.5*(i+1)-.5; beam(w,(a+nx*.75,h,b+nz*.75),(a-nx*.95,h-1.7,b-nz*.95),.11,'wood',.8)
     for (x,z),y in zip(((47.45,-20.55),(38.55,-20.55),(38.55,-29.45),(47.45,-29.45),(47.45,-20.55)),(10,13.5,17,20.5,24)):
@@ -311,13 +322,13 @@ def rooftops():
     w.gable(-25.4,-9.4,-19.7,6.4,5.6+.35*2.7/2.85,2.7,'roofr','wallv','z',.35,trim='floor',attic='winv')      # its eaves rest on the roof itself
     # chimneys, water tower
     for x,z,y0,h in((-5,29,0,3),(20,22,1.2,3.4),(5.6,6,3.6,3),(24,2,6,3),(-4,-3,9,2.6),(26,-26,11,4),(-26,-17,12.5,3)): stack(w,x,y0,z,.8,h)
-    [w.drum(20+i*2.4,-20.5+j*2.4,.3,11,14.6,5,'wood','wood',cap=False) for i in(-1,1) for j in(-1,1)]; w.drum(20,-20.5,3.9,14.6,20,10,'wood','wood',lip='lip3',bot=True,a0=pi/10); w.drum(20,-20.5,4.2,20,22.6,10,'roofr','roofr',r1=.05,a0=pi/10); w.box(18.2,19.5,-16.85,21.8,19.95,-15.1,'plank2','wood',bot=True); [w.box(x-.12,18.0,-16.8,x+.12,19.5,-16.55,'wood','wood',skip='t') for x in(18.5,21.5)]; w.box(19,11,-15.1,21,19.9,-14.85,'ivy','ivy',sfl=CLIMB,bot=True)      # a balcony on the front of the tank; the ivy hangs from its edge, in front of all the wood
+    [w.drum(20+i*2.4,-20.5+j*2.4,.3,11,14.6,5,'wood','wood',cap=False) for i in(-1,1) for j in(-1,1)]; w.drum(20,-20.5,3.9,14.6,20,10,'wood','wood',lip='lip3',bot=True,a0=pi/10); w.drum(20,-20.5,4.2,20,22.6,10,'roofr','roofr',r1=.05,a0=pi/10,bot=True); w.box(18.2,19.5,-16.85,21.8,19.95,-15.1,'plank2','wood',bot=True); [w.box(x-.12,18.0,-16.8,x+.12,19.5,-16.55,'wood','wood',skip='t') for x in(18.5,21.5)]; w.box(19,11,-15.1,21,19.9,-14.85,'ivy','ivy',sfl=CLIMB,bot=True)      # a balcony on the front of the tank; the ivy hangs from its edge, in front of all the wood
     # ways across
     w.box(-10.2,1.2,17,-7.8,1.6,20.6,'plank2','wood',bot=True); w.box(8,2.2,12,12,2.7,13.4,'plank2','wood',bot=True); w.box(-12.2,5.0,-6,-5.8,5.5,-4.8,'plank2','wood',bot=True); w.box(8,8.6,-6,14.2,9.1,-4.6,'plank2','wood',bot=True) ; w.box(-13.2,12.6,-25,-5.8,13.1,-24,'plank2','wood',bot=True)
     def balcony(x0,z0,x1,z1,y,n):
         w.box(x0,y-.4,z0,x1,y,z1,'floor','wood',bot=True); nx,nz=n; mx,mz=(x0+x1)/2,(z0+z1)/2; hx,hz=(x1-x0)/2,(z1-z0)/2
         for s in(-.7,.7): x,z=(mx+s*hx,mz) if nz else (mx,mz+s*hz); a=(x-nx*hx,z-nz*hz); q=(a[0]+nx*(hx*1.4),a[1]+nz*(hz*1.4)); o=(.12*abs(nz),.12*abs(nx)); w.quad([(a[0]-o[0],y-1.7,a[1]-o[1]),(a[0]+o[0],y-1.7,a[1]+o[1]),(q[0]+o[0],y-.4,q[1]+o[1]),(q[0]-o[0],y-.4,q[1]-o[1])],'wood',solid=False,k=.8); w.quad([(q[0]-o[0],y-.4,q[1]-o[1]),(q[0]+o[0],y-.4,q[1]+o[1]),(a[0]+o[0],y-1.7,a[1]+o[1]),(a[0]-o[0],y-1.7,a[1]-o[1])],'wood',solid=False,k=.7)
-    balcony(-1.6,15,3.6,17.4,1.9,(0,1)); balcony(-20,7,-15.4,9.4,3.7,(0,1)); balcony(-12,1.4,-9.4,5.2,4.7,(1,0)); balcony(14.8,5,19.2,7.4,3.7,(0,1))
+    balcony(-1.1,15,3.1,17.4,1.9,(0,1)); balcony(-21.1,7,-16.9,9.4,3.7,(0,1)); balcony(-12,2.95,-9.4,6.8,4.7,(1,0)); balcony(14.2,5,17.8,7.4,3.7,(0,1))
     w.box(-6.16,5.0,-6.5,-6,9,-4.3,'ivy','ivy',sfl=CLIMB,skip='t',bot=True); w.box(8,2.7,12.1,8.0,3.6,13.3,'ivy','ivy') if 0 else None      # and ivy up the wall behind the plank
     P=w.put; P('crumb',9.8,8.6,y=4.4); P('crumb',12.2,6.2,y=5.2); P('lift',-9.6,-10,y=6.4,b=5,d=4); P('lift',10.6,-15,y=9.2,b=2,d=3); P('lift',-9.4,-19,y=12.6,b=1,c=-1,d=3); P('spring',17,-24,a=52); P('spring',-15,-13+.4,y=5.6,a=1) if 0 else None
     P('big',20,-1.6,a=1,d=5); w.golden('THE BIG CROW',20,-1.6,kind='boss'); w.golden('BETWEEN TWO WALLS',6,-27); w.golden('ON THE WATER TOWER',20,-17.2,top=20,dy=1.3) if 0 else w.golden('ON THE WATER TOWER',20,-16,top=21,dy=1.2); P('bell',-20.4,-22,a=26); w.golden('RING THE BELL, RUN BACK DOWN',0,26,kind='time'); w.golden('EIGHT BLUE FISH',1,-8,kind='blue',dy=2); w.golden('FIFTY FISH',0,23,kind='fifty')
@@ -355,10 +366,10 @@ def icecastle(w):
 def slidehall(w): DS_.slidehall(w)
 def snowhill():
     w=World('SNOWY HILL',5,['snow','ice'],water=None); w.glow=[(x,y,z,34,(.15,.19,.24)) for x,y,z in((-13,47,-97),(12,40,-76),(-12,28,-90),(10,20,-68),(-6,10,-82),(4,8,-60))];      # inside the ice shaft: clear, light blue, not dim
-    w.low=-14; w.lim=(-35.5, -35.5, 35.5, 35.5); w.start=(0,0,31); w.low=-14
+    w.low=-14; w.lim=(-35.5, -35.5, 35.5, 35.5); w.start=(-4,0,31); w.low=-14
     def f(x,z): m=max(-x,x-44,abs(z)); return 2.*sm(26,36,m)+.35*sin(x*.3)*cos(z*.27)*(1-sm(24,28,m))*sm(11,19,max(abs(x-58),abs(z+8)*1.15))
     lake=lambda x,z:np.hypot(x-20,z-18)<10.6
-    n0=len(w.R); w.terrain(lambda x,z:f(x,z) if not lake(x,z) else f(x,z)*0,-36,-36,80,36,4,'snow',steep=None); patches(w,n0,[(oval(20,18,8.8,ph=.7),'ice','lip5i'),(oval(0,26,2.8,10.4,5,0.,44),'path','lip5p')]); fence(w,-36,-36,80,36,6,'top5')
+    n0=len(w.R); w.terrain(lambda x,z:f(x,z) if not lake(x,z) else f(x,z)*0,-36,-36,80,36,4,'snow',steep=None); patches(w,n0,[(oval(20,18,8.8,ph=.7),'ice','lip5i'),(oval(-4,26,2.8,10.4,5,0.,44),'path','lip5p')]); fence(w,-36,-36,80,36,6,'top5')
     # the mountain
     w.drum(-4.7,-12.6,19.3,-.6,6,28,'snow','fill5','lip5'); w.drum(-6,-14,13,6,14,24,'snow','fill5','lip5'); w.drum(-6,-16,7.6,14,24,20,'snow','fill5','lip5')
     w.ramp(-7,6,-1,21.5,6,0,'z','path','fill5',base=-.4,land=1.6); w.spiral(-6,-14,12.6,16.4,-34,-114,6,14,'path','fill5',5.9,n=16)
@@ -366,13 +377,13 @@ def snowhill():
     cabin(w,-10.4,-21.8,-2.2,-16.6,24,h=4.8,rh=2.9,door=-6.3)
     slidehall(w); w.lim=(-35.5,-111.5,79.5,35.5); w.view=(-36,-36,80,36); w.wall((36,-36.3),(80,-36.3),0,60,'snow',NOGRAB|32,vis=False); icecastle(w); e=w.slideend
     for x,z in((-26,26),(26,26),(-28,14),(29.4,2),(12,27.6),(-14,27),(28.6,-14),(-20,30),(31.6,30),(-32,3),(31,14),(21,-28),(-24,-10),(-10,31.4)): tree(w,x,z,1.25+.2*sin(x*3+z),0)
-    w.prop(1,-22,22,size=1.9,yaw=30,r=1.5,h=4.4); w.prop(3,20,8.8,yaw=20,size=1.5); w.prop(5,4.,19,size=1.2); w.prop(5,-4.,24,size=1.2); w.prop(5,4.,30,size=1.2); w.prop(4,26,10,size=1.6); w.prop(4,-26,8,size=1.3); w.prop(4,4,-4,size=1.2,top=7)
+    w.prop(1,-22,22,size=1.9,yaw=30,r=1.5,h=4.4); w.prop(3,20,8.8,yaw=20,size=1.5); w.prop(5,.2,19.4,size=1.2); w.prop(5,-8.2,24,size=1.2); w.prop(5,.2,29,size=1.2); w.prop(4,26,10,size=1.6); w.prop(4,-26,8,size=1.3); w.prop(4,4,-4,size=1.2,top=7)
     w.box(-33,0,-32,-26,3,-26,'snow','fill5','lip5'); w.box(-33,3,-32,-29,8.4,-28,'snow','fill5','lip5'); w.box(-29,3,-31.4,-28.8,8.2,-28.6,'ivy','ivy',sfl=CLIMB,skip='t')
-    P=w.put; P('gate',-6.3,-16.45,y=24,a=1,b=2,c=-60); doorleaf(w,-6.3,24,-16.6); w.golden('RING THE BELL AND SLIDE',e[0],e[2],y=e[1]+1.2,kind='time'); w.golden('THE CABIN AT THE TOP',-10.6,-12.6,top=25) ; P('big',20,18,a=7,d=5); w.golden('THE FROZEN FROG',20,14,kind='boss'); w.golden('BEHIND THE ICE CLIFF',-31,-30); w.golden('EIGHT BLUE FISH',-4,15,kind='blue',dy=3); w.golden('FIFTY FISH',0,24,kind='fifty')
+    P=w.put; P('gate',-6.3,-16.45,y=24,a=1,b=2,c=-60); doorleaf(w,-6.3,24,-16.6); w.golden('RING THE BELL AND SLIDE',e[0],e[2],y=e[1]+1.2,kind='time'); w.golden('THE CABIN AT THE TOP',-10.6,-12.6,top=25) ; P('big',20,18,a=7,d=5); w.golden('THE FROZEN FROG',20,14,kind='boss'); w.golden('BEHIND THE ICE CLIFF',-31,-30); w.golden('EIGHT BLUE FISH',-4,15,kind='blue',dy=3); w.golden('FIFTY FISH',-4,24,kind='fifty')
     for x,z,d,t in((-4,12,1,9),(-18.4,-8,1,15),(-15,-19,1,15),(13,-12,1,7),(-22,27,1,9),(-28,-28.4,1,4),(30,-30,1,9),(3,-22,1,7)): P('blue',x,z,dy=d,top=t)
-    w.ring(20,18,6,8,y=0); w.ring(0,26,2.6,6); w.fish((-4,18),(-4,15),(-4,9),(-18.5,-5),(-18.5,-10),(-18.5,-15)); [P('fish',-4+sin(i*pi/6+.12)*16.2,-12+cos(i*pi/6+.12)*16.2,y=7.1) for i in range(12)]; w.fish((-20,16),(-26,20),(-30,20),(10,24),(32,20),(33,-6),(30,-24),(20,-32),(6,-33),(-10,-33)); w.ring(-6,-14,10.6,8,y=14)
+    w.ring(20,18,6,8,y=0); w.ring(-4,26,2.6,6); w.fish((-4,18),(-4,15),(-4,9),(-18.5,-5),(-18.5,-10),(-18.5,-15)); [P('fish',-4+sin(i*pi/6+.12)*16.2,-12+cos(i*pi/6+.12)*16.2,y=7.1) for i in range(12)]; w.fish((-20,16),(-26,20),(-30,20),(10,24),(32,20),(33,-6),(30,-24),(20,-32),(6,-33),(-10,-33)); w.ring(-6,-14,10.6,8,y=14)
     for t,x,z in(('mouse',10,18),('mouse',-14,20),('dog',-24,-20),('crow',28,-20),('mouse',17,-10),('mouse',-13,-20),('frog',-30,2),('crow',-10,10)): P(t,x,z,dy=3 if t=='crow' else 0)
-    P('box',-3,28,dy=2.4,a=4); P('box',3,28,dy=2.4,b=2); P('spring',12,-26,a=44); P('milk',-14.5,-21,top=15); w.golden('THE ICE CASTLE',58,-13.6,top=11); return w
+    P('box',-7,28,dy=2.4,a=4); P('box',-1,28,dy=2.4,b=2); P('spring',12,-26,a=44); P('milk',-14.5,-21,top=15); w.golden('THE ICE CASTLE',58,-13.6,top=11); return w
 # ------------------------------------------------------------------ 6
 def cellar():
     w=World('CELLAR',4,['cave','stone'],water=-1.2,inside=True); w.low=-13; w.start=(0,0,32); w.maptop=9; TO=((-7.9,3.,26,1,0),(7.9,3.,26,-1,0),(-19.9,3.2,12.4,1,0),(19.9,3.2,12.4,-1,0),(-4.6,3.2,-9.9,0,1),(4.6,3.2,-9.9,0,1),(-12.9,3.4,-26,1,0),(12.9,3.4,-26,-1,0),(-33.9,3.,9,1,0),(35.9,3.4,11,-1,0),(12,3.2,17.9,0,-1),(-12,3.2,17.9,0,-1),(-16,3.4,-37.9,0,1) if 0 else (-6,3.6,-37.9,0,1),(6,3.6,-37.9,0,1),(26.1,3.2,-2,1,0),(42.1,3.2,14,1,0),(69.9,3.6,18,-1,0),(50,3.4,21.9,0,-1),(60,3.4,21.9,0,-1),(60,3.6,-11.9,0,1)); w.glow=[(x+nx*1.3,y+.7,z+nz*1.3,9,(.60,.38,.12)) for x,y,z,nx,nz in TO]
@@ -411,7 +422,7 @@ def cellar():
     P('lift',-8,10,y=6.6,a=3,b=0,d=3) if 0 else None; P('lift',-7,-5,y=9.6,a=5,d=4); P('lift',5,-5,y=9.6,a=3,d=3); P('lift',-15,3,y=6.2,b=3,d=4); P('spring',-10,15.6,a=40); P('spring',14.6,-8.4,a=34) if 0 else None; P('lift',12,3,y=.2,b=9,d=5)
     for x,z,d,t in((-18,16.5,1,9),(-12,12,1,9),(12,12,1,9),(-18,3,1,-2),(18,3,1,-2),(-32.8,0,1,12),(35,16,1,9),(27.4,16,1,9)): P('blue',x,z,dy=d,top=t)
     w.ring(0,27,3,8); w.ring(0,-28,6,10); w.fish((-10,8.6),(-6,8.6),(6,8.6),(10,8.6),(-16,-3),(-8,-8),(8,-8),(16,-3),(-23,5),(-30,10),(-30.4,12),(-28,9),(23,5),(29,2),(32,2),(35,2),(33,-5.4),(35,-5.),(30,8),(0,-13),(0,3)); [P('fish',x,3,y=-3.6,dy=0) for x in(-14,-10,-6,6,10,14)]; [P('fish',-18,z,y=7.1) for z in(10,12.5,15)]; [P('fish',-18,z,y=10.1) for z in(-4,-6)]
-    for x,z in((29,10),(31,10),(33,10),(30,-2),(32,-2),(34,-2)): P('spikes',x,z)
+    for x,z in((30.4,10),(32.1,10),(33.8,10),(30,-2),(32,-2),(34,-2)): P('spikes',x,z,top=3)
     for t,x,z,c in(('spider',0,16,4),('bat',-10,2,0),('bat',10,-2,0),('robo',10,-7,0),('mouse',-15,10,0),('mouse',14,15,0),('spider',-30,8,4),('mouse',31,5.4,0),('robo',-6,14,0)): P(t,x,z,y=8 if t=='spider' and z>10 else 9 if t=='spider' else 4 if t=='bat' else None,c=c)
     for m,x,z,s,r,h in((0,-7.4,30,1.1,90,0),(5,6.6,30.4,1.2,0,0),(5,6.8,28.6,1.,0,0),(4,18.6,16,1.2,0,0),(5,-11,-36,1.2,0,0),(5,11,-36,1.2,0,0),(0,30.2,-7.3,1.,0,0)): w.prop(m,x,z,yaw=r,size=s,top=3)
     P('box',-4.4,24.4,dy=2.4,a=4); P('box',4.4,24.4,dy=2.4,b=2); P('sign',4,32,a=9); P('milk',35,-6.4,top=4); P('crate',-32.6,12.6,b=3); w.golden('IN THE WINE CELLAR',66,-9.6,top=10)

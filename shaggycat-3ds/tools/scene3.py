@@ -912,14 +912,17 @@ def fridge(at):
     m.shade=.9; return m
 def counter(at):
     m=Model(at); W=enamel('fff4e0','d4b898'); K=grain(*OAK,k=5,ax=0)
-    m.box((0,.10,-.06),(4.92,.20,1.30),plain('8c6c50','54402c'),(64,8),skip='td'); m.box((0,.77,-.03),(4.98,1.18,1.40),W,(96,24),skip='d')
+    m.box((0,.10,-.06),(4.92,.20,1.30),plain('8c6c50','54402c'),(64,8),skip='td'); m.box((0,.77,-.03),(4.98,1.18,1.40),W,(96,24),skip='dt')
     d=None; q=None
     for i in range(6):
         x=-2.07+i*.828; d=m.surf(cush((x,.64,.69),(.77,.80,.09),12),20,6,lambda P,N,A,B,x=x:(lambda r:over(np.clip(mix('fffaec','d8c0a0',.5-.5*smooth(-.6,.9,N[...,1])),0,1),(r>.80)&(r<.88),rgb('dcc4a4')))(np.maximum(np.abs(P[...,0]-x)/.385,np.abs(P[...,1]-.64)/.40)),(40,40),sym=False,share=d,fine=1); s=1 if i%2==0 else -1; m.surf(ball((x+s*.28,.72,.755),(.038,.038,.035)),9,5,plain('ffd880','a87830'),(8,6),sym=False,fine=1)
         if i!=1: q=m.surf(cush((x,1.21,.69),(.77,.24,.09),10),18,5,lambda P,N,A,B:np.clip(mix('fffaec','d8c0a0',.5-.5*smooth(-.6,.9,N[...,1])),0,1),(32,14),sym=False,share=q,fine=1); m.surf(ball((x,1.21,.755),(.038,.038,.035)),9,5,plain('ffd880','a87830'),(8,6),sym=False,fine=1)
-    m.surf(cush((0,1.425,.0),(5.0,.15,1.50),20),44,6,K,(160,56),sym=False,fine=1)
-    m.surf(cush((-1.20,1.488,.0),(1.24,.05,.98),8),28,5,plain('f4f8ff','98a4bc'),(40,20),sym=False,fine=1)
-    m.face([(-1.74,1.516,.41),(-.66,1.516,.41),(-.66,1.516,-.41),(-1.74,1.516,-.41)],lambda P,N,A,B:(lambda e,n:over(mix('58b8e8','a8e4fc',n),e>.90,rgb('8c9cb4')))(np.maximum(np.abs(A-.5),np.abs(B-.5))*2,noise(P*3,3.1,5)),(56,40))
+    for a,b,c,e in((-2.5,-.75,-1.74,.75),(-.66,-.75,2.5,.75),(-1.74,-.75,-.66,-.41),(-1.74,.41,-.66,.75)): m.box(((a+c)/2,1.425,(b+e)/2),(c-a,.15,e-b),K,(int(32*(c-a)),int(36*(e-b))),skip='')      # a worktop with a hole in it, and in the hole a basin of steel that goes down
+    st=lambda P,N,A,B:mix('8c98b0','f4f8ff',smooth(1.02,1.50,P[...,1])*.75+.2*noise(P*2,3.1,5)); y0,y1=1.04,1.512; X0,X1,Z0,Z1=-1.74,-.66,-.41,.41
+    X0+=.014; X1-=.014; Z0+=.014; Z1-=.014
+    for q in([(X0,y0,Z0),(X1,y0,Z0),(X1,y1,Z0),(X0,y1,Z0)],[(X1,y0,Z1),(X0,y0,Z1),(X0,y1,Z1),(X1,y1,Z1)],[(X0,y0,Z1),(X0,y0,Z0),(X0,y1,Z0),(X0,y1,Z1)],[(X1,y0,Z0),(X1,y0,Z1),(X1,y1,Z1),(X1,y1,Z0)]): m.face(q,st,(40,20))
+    m.face([(X0,y0,Z1),(X1,y0,Z1),(X1,y0,Z0),(X0,y0,Z0)],lambda P,N,A,B:(lambda r:over(over(mix('b4c0d4','dce6f4',noise(P*2,3.1,5)),r<.085,rgb('707c94')),r<.05,rgb('28303c')))(np.hypot(P[...,0]+1.2,P[...,2])),(56,40))
+    for a,b,c,e in((X0-.07,Z0-.07,X1+.07,Z0),(X0-.07,Z1,X1+.07,Z1+.07),(X0-.07,Z0,X0,Z1),(X1,Z0,X1+.07,Z1)): m.box(((a+c)/2,1.506,(b+e)/2),(c-a,.028,e-b),plain('f4f8ff','a8b4c8'),(max(6,int(24*(c-a))),max(6,int(24*(e-b)))),skip='')
     m.surf(limb([(-1.20,1.50,-.56),(-1.20,1.95,-.56),(-1.20,2.10,-.40),(-1.20,2.06,-.18),(-1.20,1.94,-.12)],[.05,.045,.042,.042,.045],ref=(1,0,0)),10,16,plain('f4f8ff','8890a8'),(12,40),sym=False,fine=1)
     for s,c in((-1,'5898f0'),(1,'f05858')): m.surf(lathe([(.06,1.50),(.05,1.60),(.085,1.62),(.085,1.67),(.001,1.69)],c=(-1.20+s*.22,0,-.56)),12,4,plain('f4f8ff','8890a8'),(12,8),sym=False,fine=1); m.surf(ball((-1.20+s*.22,1.69,-.56),(.035,.02,.035)),8,4,plain(c,c),(4,4),sym=False,fine=1)
     m.shade=.9; return m

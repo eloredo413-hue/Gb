@@ -423,7 +423,7 @@ def throne():
         w.wall(a,b,-6,2.4,'castle',solid=False,ks=(.5,.95)); w.wall(a,b,10.8,H,'castle',solid=False,ks=(.95,.62))
         for i in range(m):
             s=W_*i; g=(i%2==0) if m==8 else (i%2==0 if i<3 else i%2==1)
-            if g: k=(W_-6.4)/2; w.wall(p(s),p(s+k),2.4,10.8,'castle',solid=False); w.wall(p(s+W_-k),p(s+W_),2.4,10.8,'castle',solid=False); w.quad([(*p(s+k),)[:1]+(2.4,)+p(s+k)[1:],(p(s+W_-k)[0],2.4,p(s+W_-k)[1]),(p(s+W_-k)[0],10.8,p(s+W_-k)[1]),(p(s+k)[0],10.8,p(s+k)[1])],'stain',solid=False,uv=[(0,64),(64,64),(64,0),(0,0)],cut=99,col=np.array([1.,.97,.95]))
+            if g: k=(W_-6.4)/2; w.wall(p(s),p(s+k),2.4,10.8,'castle',solid=False); w.wall(p(s+W_-k),p(s+W_),2.4,10.8,'castle',solid=False); w.quad([(*p(s+k),)[:1]+(2.4,)+p(s+k)[1:],(p(s+W_-k)[0],2.4,p(s+W_-k)[1]),(p(s+W_-k)[0],10.8,p(s+W_-k)[1]),(p(s+k)[0],10.8,p(s+k)[1])],'stain',solid=False,uv=[(0,64),(64,64),(64,0),(0,0)],cut=99,col=None if getattr(w,'real',0) else np.array([1.,.97,.95]))
             else:
                 w.wall(p(s),p(s+W_),2.4,10.8,'castle',solid=False); c=a+e*(s+W_/2)+n*.12; q=lambda d:tuple(c+e*d)
                 w.quad([(q(-1.7)[0],4.6,q(-1.7)[1]),(q(1.7)[0],4.6,q(1.7)[1]),(q(1.7)[0],10.6,q(1.7)[1]),(q(-1.7)[0],10.6,q(-1.7)[1])],'banner',solid=False,uv=[(0,64),(64,64),(64,0),(0,0)],cut=99,col=np.array([1.,.96,.96]))

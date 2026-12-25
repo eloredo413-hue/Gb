@@ -167,6 +167,8 @@ static void lost(void) {                                                   // fe
     int i; if (g.act == A_DEAD) { i = g.tm; place(g.lastx, g.lasty, g.lastz, g.face); act(A_DEAD); g.tm = i; return; }      // hurt for the last time over an abyss: he lies where he last stood, once and for all
     g.hp -= 1; sfx(S_HURT); int h = g.hp; if (h <= 0) { i = g.face; place(g.lastx, g.lasty, g.lastz, i); g.hp = 0; act(A_DEAD); g.enter = -12; music(M_NONE); sfx(S_MEOW); return; } i = g.face; place(g.lastx, g.lasty + U(.1), g.lastz, i); g.hp = h; g.inv = 90; g.enter = -12;
 }
+// the green goo of the king's hall is no water: nobody swims in it. It stings, and he is back on firm ground
+static void goo(void) { sfx(S_SPLASH); spark(P_DROP, g.x, W->water, g.z, 10, 0); if (g.lasty < W->water) g.lastx = W->sx, g.lasty = W->sy, g.lastz = W->sz; lost(); }
 static int stickm = 4096; static int stick(int *h) {                       // where the pad points in the world
 #ifdef PAD
     if (padx | pady) { *h = wrap(g.cy + 16384 - at2(padx, pady)); stickm = CL(hyp(padx, pady), 1100, 4096); return 1; }      // a stick: any direction, any speed
@@ -234,6 +236,7 @@ static void onground(void) {
     if (g.ground && g.fl && g.fl->fl & HURT) { int a = g.face; hurt(g.x + sn(a), g.z + cs(a), 1); }
     if (!g.ground) { g.kind = J_FALL; if (g.act != A_HURT) act(A_AIR); g.vy = 0; g.combo = 0; }
     else if (g.act != A_BELLY || !g.fl || !(g.fl->fl & SLIDE)) if (g.fl && g.fl->n[1] > 3300 && !(g.fl->fl & HURT) && g.rideo < 0 && ++g.safet > 20) { g.safet = 0; g.lastx = g.x; g.lasty = g.y; g.lastz = g.z; }
+    if (crs == 7 && g.y < W->water - U(.5)) { goo(); return; }
     if (g.y < W->water - U(.75)) { act(A_SWIM); g.under = 0; g.ground = 0; sfx(S_SPLASH); spark(P_DROP, g.x, W->water, g.z, 8, 0); }
 }
 static int canhang(int x, int z, int y, int nx, int nz) {                  // a ledge in front, hands' height
@@ -289,6 +292,7 @@ static void inair(void) {
     if (g.act == A_WALL) { if (g.vy < -330) g.vy = -330; g.vx -= g.wn[0] / 60; g.vz -= g.wn[2] / 60; if (!s) { act(A_AIR); g.kind = J_FALL; } if (!(g.tick & 3)) spark(P_DUST, g.x, g.y + U(.5), g.z, 1, 0); }
     if (g.wallt && KD_ & K_B && (g.act == A_AIR || g.act == A_WALL)) { g.face = at2(g.wn[0], g.wn[2]); g.spd = 760; jump(J_KICK); }
 wet:
+    if (crs == 7 && g.y < W->water - U(.5) && g.act != A_DEAD) { goo(); return; }
     if (g.y < W->water - U(.6) && g.act != A_DEAD) { sfx(S_SPLASH); spark(P_DROP, g.x, W->water, g.z, 10, 0); g.under = g.act == A_DIVE || g.act == A_POUND ? 16 : g.vy < -1100 ? 6 : 0; int plunge = g.under > 8; act(A_SWIM); g.vy = plunge ? -560 : g.vy / 3; if (plunge) g.swipe = 14, g.spd = MIN_(hyp(g.vx, g.vz), 900); g.crouch = 0; }
     (void)wasy; if (g.y < W->low) lost();
 }

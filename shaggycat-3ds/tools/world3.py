@@ -16,6 +16,7 @@ def bent(v,p,q,f,W):
         x,y=(p-a).T; u=(x*(c[1]-a[1])-y*(c[0]-a[0]))/d; w=(y*(b[0]-a[0])-x*(b[1]-a[1]))/d; B=np.stack([1-u-w,u,w],1); k=B.min(1); g=k>best; best[g]=k[g]; B=np.clip(B,0,1); B/=B.sum(1,keepdims=True); v[g,:3]=(B@f[list(t),:3])[g]
     return v
 class World(world.World):
+    real=1                                                                        # every window gets the light of its wall
     crumb=2e-5
     def light(s,p,n,k=1.): return np.r_[np.asarray(n,float),float(k)]                # not a colour yet: which way the surface looks, and how bright it was meant to be
     def prop(s,m,*a,**k): super().prop(m,*a,**k)
