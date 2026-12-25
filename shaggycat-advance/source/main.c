@@ -16,7 +16,7 @@ IWRAM_CODE static void hblank(void) { int l = REG_VCOUNT + 1; if (l < 161 && vsl
 static struct { u16 dc, in, out, cnt, alpha, v; } screen; static vu8 newscreen;      // the layers, the window and the blending change together, in the blank
 static int turning, cs, sn;                                           // the world is turned: cosine and sine, 1/4096
 static u16 r_hofs[4], r_vofs[4], v_hofs[4], v_vofs[4];
-static const u32 *catp, *bigp, *kingp, *wavep; static int catat, bigat, kingat, waveat;
+static const u32 *catp, *bigp, *kingp, *wavep, *firep; static int catat, bigat, kingat, waveat, fireat, firen;
 // ------------------------------------------------------------------ the blank
 static vu32 kheld, kpress;                                              // keys are read in the blank, so that a quick tap counts even when a picture takes longer
 static void vblank(void) {
@@ -30,6 +30,7 @@ static void vblank(void) {
         if (bigp) { DMA3COPY(bigp, 0x06010000 + bigat * 32, 1024 | DMA32); bigp = 0; }
         if (kingp) { DMA3COPY(kingp, 0x06010000 + kingat * 32, 512 | DMA32); kingp = 0; }
         if (wavep) { DMA3COPY(wavep, 0x06000000 + waveat * 32, 16 | DMA32); wavep = 0; }
+        if (firep) { DMA3COPY(firep, 0x06000000 + fireat * 32, firen * 8 | DMA32); firep = 0; }
         if (newscreen) { newscreen = 0; REG_WIN0V = screen.v; REG_WININ = screen.in; REG_WINOUT = screen.out; REG_BLDCNT = screen.cnt; REG_BLDALPHA = screen.alpha; REG_DISPCNT = screen.dc; }
         memcpy(v_hofs, r_hofs, 8); memcpy(v_vofs, r_vofs, 8); memcpy(v_reg, a_reg, sizeof a_reg); vhline = hline; vhdest = hdest; vskyv = skyv; vskyon = skyon; vsline = sline;
         if (vsline) { REG_DISPSTAT |= LCDC_HBL; REG_IE |= IRQ_HBLANK; } else { REG_DISPSTAT &= ~LCDC_HBL; REG_IE &= ~IRQ_HBLANK; }
@@ -58,7 +59,7 @@ void fade_out(void) { for (int i = 7; i >= 0; i--) { bright(i * 2); frame(); fra
 void blank(void) {                                                    // everything off, to load something new
     hline = 0; skyon = 0; iris = -1; on = 0; turning = 0; a_reg[0] = a_reg[3] = 256; a_reg[1] = a_reg[2] = a_reg[4] = a_reg[5] = 0; hide(); memset(r_hofs, 0, 8); memset(r_vofs, 0, 8); bright(0); frame(); frame();
     REG_DISPCNT = 0; REG_BLDCNT = 0;                                   // no layers: the backdrop is black (a switched-off screen would be white)
-    REG_MOSAIC = 0; obase = 0; catp = bigp = kingp = wavep = 0;
+    REG_MOSAIC = 0; obase = 0; catp = bigp = kingp = wavep = firep = 0;
     memset(pal, 0, sizeof pal); u32 z = 0; CpuFastSet(&z, (void *)0x06000000, 0x6000 | FILL);
 }
 void show(void) { fade_in(); }
@@ -118,11 +119,11 @@ void scenery(int th, int withground) {
     for (int r = 0; r < 21; r++) { for (int c = 0; c < 64; c++) *cellat(29, c, r) = w->nearm[r * 64 + c]; for (int c = 0; c < 32; c++) *cellat(31, c, r) = w->farm[r * 32 + c]; }
     memcpy(pal, w->pal, 512); memcpy(skyt, w->sky, 168 * 2); for (int i = 168; i < 176; i++) skyt[i] = skyt[167];
     REG_BG0CNT = 0 | 0 << 2 | 25 << 8 | 1 << 14; REG_BG1CNT = 1 | 0 << 2 | 27 << 8 | 1 << 14; REG_BG2CNT = 2 | w->nb << 2 | 29 << 8 | 1 << 14; REG_BG3CNT = 3 | w->fb << 2 | 31 << 8;
-    waveat = w->wt; skyon = 1; skyat = 8 * 16 + 15; hdest = (u16 *)&REG_BG3HOFS;
+    waveat = w->wt; fireat = w->na; firen = w->nfire; firep = 0; skyon = 1; skyat = 8 * 16 + 15; hdest = (u16 *)&REG_BG3HOFS;
 }
 void lines(int x, int y, int th) {                                    // far scenery line by line: clouds drift, water ripples
-    static int b; b ^= 1; u16 *p = hbuf[b]; int slow = x * 14 >> 8, base = th == 2 || th == 3 ? slow : x >> 2, v = y >> 2, split = th == 1 ? 64 : th == 5 ? 56 : 0, cl = (x >> 3) + (vbl >> 3);
-    if (th == 5) cl = slow;                                            // slow: so little that the one sun (or moon) of the picture never comes round a second time
+    static int b; b ^= 1; u16 *p = hbuf[b]; int slow = x * 14 >> 8, base = th == 2 || th == 3 || th == 5 ? slow : x >> 2, v = y >> 2, split = th == 1 ? 64 : 0, cl = (x >> 3) + (vbl >> 3);
+                                                                      // slow: so little that the one sun (or moon) of the picture never comes round a second time
     for (int i = 0; i < 161; i++) { int l = i + v; p[i] = th == 1 && l > 15 && l < 45 ? slow : l < split ? cl : base; }
     if (th == 3) for (int i = 106; i < 161; i++) p[i] = base + (SINT[((i + v) * 12 + vbl * 2) & 255] >> 7);
     hline = p; hdest = (u16 *)&REG_BG3HOFS; r_vofs[3] = v; r_hofs[3] = base; r_hofs[2] = x >> 1; r_vofs[2] = y >> 1; skyv = v; skyon = 1;
@@ -192,8 +193,8 @@ static void objects(void) {                                           // fish, b
         if (b == B_FISH) spr(GR_FISH, (a + c) & 3, x, y + (SINT[(tick * 3 + c * 40) & 255] >> 7), 0, 1);
         else if (b == B_GOLD) spr(GR_FISH, 4 + ((a + c) & 3), x, y + (SINT[(tick * 3 + c * 40) & 255] >> 7), 0, 1);
         else if (b == B_BELL) {                                      // it swings, a glint runs over it, and it twinkles
-            int k = tick % 96; for (int i = 0; i < 2; i++) { int q = (tick + i * 41) % 82; if (q < 20) spr(GR_BITS, 1 + (q > 4 && q < 15 ? 2 : 0) - (q > 7 && q < 12), x + (i ? 11 : -9), y - (i ? 12 : 3), 0, 1); }
-            spr(GR_BELL, k < 36 ? k / 6 : k < 72 ? (k - 36) / 6 : 0, x - 8, y - 15, 0, 1);
+            int k = tick % 96; for (int i = 0; i < 2; i++) { int q = (tick + i * 41) % 82; if (q < 20) spr(GR_BITS, 1 + (q > 4 && q < 15 ? 2 : 0) - (q > 7 && q < 12), x + (i ? 11 : -9), y - (i ? 17 : 8), 0, 1); }
+            spr(GR_BELL, k < 36 ? k / 6 : k < 72 ? (k - 36) / 6 : 0, x - 8, y - 20 + (SINT[(tick * 2) & 255] >> 7), 0, 1);      /* it hovers */
         } else if (b == B_SPRING) { int k = boing && c == spx && r == spy ? boing : 0; spr(GR_SPRING, k > 19 || k == 15 ? 1 : k > 15 ? 2 : k > 10 ? 3 : k > 7 ? 1 : k > 4 ? 3 : 0, x - 8, y - 15, 0, 1); }
         else if (b == B_BASKET) spr(GR_BASKET, 0, x, y - 15, 0, 1);
     }
@@ -293,6 +294,7 @@ static void view(int catf, int fl) {                                  // everyth
     if (stage == BOSS) { if (iris < 0) hline = 0; r_hofs[1] = sx >> 1; r_vofs[1] = sy >> 1; }
     if (!(tick & 7)) wavep = WORLDS[theme].wave ? WORLDS[theme].wave + (tick >> 3 & 3) * 16 : 0;
     if (theme == 0 || theme == 2) wavep = 0;
+    if (!(tick % 7) && firen && stage != BOSS) firep = WORLDS[theme].fire + (tick / 7 & 3) * firen * 8;      // the fire in the hearth and in the stove
 }
 static const u16 BLA[] = { 0x0010, 0x070b, 0x1010, 0x070a, 0x1010, 0x1010 };
 #define LAYERS (stage == BOSS ? MODE_1 | BG0_ON | BG1_ON | BG2_ON | OBJ_ON | OBJ_1D_MAP : MODE_0 | BG0_ON | BG1_ON | BG2_ON | BG3_ON | OBJ_ON | OBJ_1D_MAP)

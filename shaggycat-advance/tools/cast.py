@@ -17,14 +17,14 @@ def paws(c,x,y,r=PK5,k=1.0,e=.4):
     T=turn(x,y,0,k); c.draw([(-1.7,-1.3),(0,-2.2),(2.2,-1.6),(3.1,-.4),(2.2,.5),(-1.6,.5)],r,T,k=.6,edge=e,light=0)
 def mouse(i):
     """a round house mouse; every part has its own whole outline"""
-    c=Toon(32,32); t=i/4; b=abs(sin(t))*.8; s=sin(t); T=turn(0,-b); ft=lambda p:(sin(t+p)*2.0,max(0,np.cos((t+p)*2*np.pi))*1.6); G=GREY
+    c=Toon(32,32); t=i/4; b=round(abs(sin(t))); s=sin(t); T=turn(0,-b); ft=lambda p:(sin(t+p)*2.0,max(0,np.cos((t+p)*2*np.pi))*1.6); G=GREY
     c.paint(c.limb([(9,25-b),(5,26.4-b),(3.2,22.6-b+s*.6),(5.2,19-b+s),(3.8,15.6-b+s)],[1.1,1.0,1.0,.9,.8]),PK5,k=.5,edge=1,light=0)
     for x,p in((11.4,.5),(20.6,0)): a,u=ft(p); c.oval(x+a,29-u,2.5,1.4,[PK5[1]]*5,edge=1,light=0)
     c.oval(22,14.4-b,4.2,4.8,G[:1]+G[:4],12,k=1,edge=1); c.oval(22.3,14.8-b,2.2,2.9,[PK5[1]]*5,12,k=.6,light=0)
     m=c.draw([(6.4,25),(7.2,20.6),(11,17.6),(16.6,17),(21.6,17.4),(25,20.2),(28.4,23.8),(27.8,26),(24.2,27.6),(17.6,28.6),(10,28.4)],G,T,k=1.6,edge=1)
     c.draw([(9,29),(11.4,26.8),(18,26.8),(23.6,25.8),(27.6,25),(25,28),(18,30)],CR5,T,k=.6,clip=m,light=0)
     c.oval(14.6,14-b,5.0,5.3,G,-14,k=1.1,edge=1); c.oval(14.8,14.4-b,3.0,3.4,PK5,-14,k=.8,light=0)
-    c.oval(22,21.6-b,1.5,2.0,K5,light=0); c.dot(21.4,20.2-b,W1[0],1,1); c.soft.add(c.col(W1[0]))
+    c.dot(21,20-b,K5[1],2,3)                                                                 # the same plain eye in every picture
     c.oval(27.8,23.4-b,1.7,1.6,PK5,k=.5,edge=1); c.oval(24.2,24.6-b,1.3,.8,PK5[1:4]+PK5[2:4],light=0)
     for x,p in((9.8,0),(18,.5)): a,u=ft(p); c.oval(x+a,29.4-u,2.7,1.5,PK5,k=.5,edge=1)
     return c.done(1)
@@ -145,42 +145,49 @@ def crab(i):
     c.draw([(9,27),(12,25.8),(16,26.6),(20,25.8),(23,27),(20,30.6),(12,30.6)],CR5,k=.7,clip=m,light=0); c.draw([(12.4,23),(16,24),(19.6,23),(18.6,26.2),(13.4,26.2)],K5,light=0); [c.draw([(a,23.4,1),(a+1.8,23.6,1),(a+.8,25.4,1)],WW,light=0) for a in(13.4,16.6)]
     for x,y in((10.4,21.4),(21,21.2),(23,23.2)): c.dot(x,y,CRB[3],1.1,1.1)
     return c.done()
-def puffer(i):                                # small and round, so that it fits between the two sides of a gap; smooth skin
-    c=Clay(32,32,m=6); c.tex='flat'; up=i<2; w=(i%2)*2-1; G=[(128,56,40),(224,128,48),(248,192,64),(255,224,112),(255,240,168)]
-    for a in(-68,-38,-8,22,52,128,158,188,218): x,y=16.4+8.9*np.sin(np.radians(a)),17.4-8.3*np.cos(np.radians(a)); c.draw([(-1.5,1.2,1),(0,-2.7,1),(1.5,1.2,1)],[ORG[0],ORG[1],ORG[3],ORG[3],ORG[4]],turn(x,y,a),k=.5,edge=.45,light=0)
-    c.draw([(9,15.6),(6.6,14),(3.6,12.4+w*.8,1),(4.2,17.4,1),(3.4,22-w*.8,1),(6.6,20.6),(9,19.4)],ORG,k=.8,edge=.45); [c.ink([(7.6,17.4+d*.5),(5,17.4+d*1.5)],ORG[1],.35) for d in(-1.6,1.6)]
-    m=c.draw([(7.6,17.4),(9.4,12.2),(13.6,9.4),(18.4,9.2),(23,11.8),(25.2,16.4),(24.4,21),(20.6,24.8),(15.4,25.6),(10.4,23.2)],G,k=1.5,edge=.5,light=1)
-    c.draw([(8,20.2),(12,20.4),(17,21),(21,20.6),(26,19.6),(24.6,24),(18,27),(11,26)],CR5,k=1.1,clip=m,light=0)
-    for x,y,a in((12.2,13.4,1.2),(15.6,11.4,1.1),(10.6,16.8,.9)): c.draw([(x-a,y),(x,y-a*.7),(x+a,y),(x,y+a*.7)],[G[1]]*5,light=0)
-    c.draw([(14.6,18),(11.6,18.2+w*.7),(10.4,20+w*.7),(12,21.6+w*.7),(15,20.8)],ORG,k=.6,edge=.45)
-    eye(c,17.6,14.8,1.9,.4,1.2); eye(c,22.8,15,1.3,.2,1.35)
-    c.draw([(20.4,20),(21.8,18.9),(23.6,18.9),(24.6,20),(23.4,21.4),(21.6,21.4)],K5 if up else TN5,k=.6,edge=.5,light=0); return c.done()
+def puffer(i):
+    """a round spiky ball with a pale belly, small fins and a little pout. 0,1 calm 2,3 mouth open"""
+    c=Toon(32,32); w=(i%2)*2-1; X,Y,Rr=17,16.4,10.6; G=[(136,72,24),(200,128,40),(240,184,72),(255,232,144),(255,232,144)]; SP=[(168,96,40),(224,160,72),(255,224,144)]
+    for a in range(0,360,24):
+        if 68<a<112 or 250<a<290: continue                                                  # room for the face and the tail
+        c.draw([(-1.7,1.4,1),(0,-3.0,1),(1.7,1.4,1)],SP,turn(X+(Rr+.2)*np.sin(np.radians(a)),Y-(Rr+.2)*np.cos(np.radians(a)),a),k=.4,edge=1,light=0)
+    c.draw([(7.6,16.4),(4.6,13.4+w*.6),(1.6,12.4+w,1),(2.6,16.4,1),(1.6,20.4-w,1),(4.6,19.4-w*.6)],ORG,k=.6,edge=1,light=0)
+    m=c.oval(X,Y,Rr,Rr-.6,G,k=2,edge=1); c.oval(X+1,Y+7.6,10,6.4,CR5,k=.9,clip=m,light=0)
+    for x,y,r in((12,10.4,1.5),(16.6,8.4,1.5),(9.6,14.6,1.3),(14,14,1.2)): c.oval(x,y,r,r,[G[1]]*5,clip=m,light=0)
+    c.draw([(14.4,17.4),(10.6,16.4+w),(8.8,19+w),(10.8,21.6+w),(14.4,20.4)],ORG,k=.5,edge=1,light=0)
+    for x,r in((19.8,2.9),(25.4,2.1)): c.oval(x,12.8,r,3.1,[W1[0]]*5,edge=1,light=0); c.oval(x+.8,13.2,1.2,1.8,K5,light=0)
+    if i<2: c.oval(24,18.8,2.2,1.5,PK5,k=.5,edge=1,light=0); c.ink([(22.4,18.8),(25.8,18.8)],PK5[0],.4)
+    else: c.oval(24,19.2,2.4,2.4,[TN5[0]]*5,edge=1,light=0); c.oval(24,20.2,1.4,1,[TN5[2]]*5,light=0)
+    return c.done(1)
 def frog(i):
-    """seen from the front, both sides alike. 0,1 breathing 2 up it goes 3 a blink 4 coming down"""
-    c=Toon(32,32); G=[(20,88,64),(48,148,72),(96,204,80),(184,240,128),(184,240,128)]; F=[G[0],G[0],G[1],G[1],G[1]]; j=i in(2,4); b=.8 if i==1 else 0; X=16
-    def foot(x,y,u,R=G): c.draw([(x-3.6,y+1.4,1),(x-3.8,y-.2),(x-1.4,y-1.6),(x+1.4,y-1.6),(x+3.8,y-.2),(x+3.6,y+1.4,1)],R,k=.4,edge=1,light=0); j and [c.ink([(x+a*.6,y-.6),(x+a,y+1.2)],G[0],.4) for a in(-1.4,1.4)]
-    hy=11.6 if i==2 else 14 if i==4 else 15.4+b
-    if j:
-        up=i==2
-        for u in(-1,1):                                                                 # long legs: stretched out below it, or spread before it lands
-            k=(X+u*(8.6 if up else 12),(21.4 if up else 19)); e=(X+u*(6.4 if up else 11.4),(27 if up else 25.4)); c.paint(c.limb([(X+u*5,hy+6),k],[3,2.4]),F,k=.8,edge=1,light=0); c.paint(c.limb([k,e],[1.7,1.3]),G,k=.6,edge=1,light=0); foot(e[0]+u*.6,e[1]+1.6,u)
-        m=c.oval(X,hy+5,7.4,6.4,G,k=1.6,edge=1); c.oval(X,hy+6.6,5,4.8,CR5,k=.8,clip=m,light=0)
-        for u in(-1,1): e=(X+u*(13.4 if up else 13.6),hy+(4.4 if up else -4.6)); c.paint(c.limb([(X+u*7.4,hy+3.6),(X+u*11,hy+(6.4 if up else 1.4)),e],[1.7,1.5,1.2]),G,k=.6,edge=1,light=0); c.oval(e[0],e[1],1.9,1.7,G,k=.4,edge=1,light=0)
+    """looking to the side it goes: squat, with one big fold of leg, a wide mouth and eyes on top. 0,1 breathing 2 up it goes 3 a blink 4 coming down"""
+    c=Toon(32,32); G=[(16,88,40),(32,144,48),(88,208,56),(200,248,120),(200,248,120)]; F=[G[0],G[0],G[1],G[1],G[1]]; Yl=[(200,152,48),(248,216,96),(255,248,184),(255,255,224),(255,255,224)]; b=1 if i==1 else 0
+    def toes(x,y,u=1,R=G): c.draw([(x-2.4,y+1,1),(x-1.6,y-1.2),(x+2,y-1.2),(x+4.6,y-.2),(x+4.6,y+1,1)] if u>0 else [(x-3,y-1,1),(x+1,y-1.4),(x+1.6,y+1.2),(x-1,y+3),(x-4,y+2.6,1)],R,k=.4,edge=1,light=0)
+    if i in(2,4):
+        up=i==2; T=turn(16,15.4,-24 if up else 14)
+        P=[T(-6,3),T(-10.6,6),T(-13.4,9.6)] if up else [T(-6,3),T(-11.4,.6),T(-10,8.6)]
+        q=[T(-4,4),(P[1][0]+3,P[1][1]+2),(P[2][0]+3.4,P[2][1]+1.4)]; c.paint(c.limb(q,[2.6,1.9,1.4]),F,k=.6,edge=1,light=0); toes(q[2][0],q[2][1],-1 if up else 1,F)          # the far leg
+        a_=[T(5,4),T(9,8) if up else T(9.4,8.6),T(12.4,7) if up else T(10.4,12)]; c.paint(c.limb([(x+2,y-.6) for x,y in a_],[1.6,1.5,1.4]),F,k=.4,edge=1,light=0)
+        m=c.draw([(-9,3.4),(-6,-1.6),(0,-4.6),(6,-4.4),(10,-1),(9,4),(4,6.8),(-3,7)],G,T,k=1.6,edge=1); c.draw([(-6,4.4),(2,3.6),(9.6,1),(10,6),(4,8.6),(-4,8.6)],Yl,T,k=.8,clip=m,light=0)
+        h=T(6.2,-3.4)
+        c.paint(c.limb(P,[3.4,2.4,1.6]),G,k=.8,edge=1); toes(P[2][0],P[2][1],-1 if up else 1); c.paint(c.limb(a_,[1.8,1.6,1.5]),G,k=.5,edge=1,light=0)
+        hx,hy=h; dy=-.9 if up else .9
     else:
-        for u in(-1,1): foot(X+u*10.6,29.6,u,F)
-        m=c.oval(X,23.4+b*.4,8.8,7.2-b*.3,G,k=1.6,edge=1); c.oval(X,25+b*.4,6.4,6,CR5,k=.9,clip=m,light=0)
-        for u in(-1,1): c.oval(X+u*9,25.4,4.4,4.6,G,k=1.2,edge=1); foot(X+u*10,29.8,u)
-        for u in(-1,1): c.paint(c.limb([(X+u*4.8,24),(X+u*4.6,28.6)],[1.7,1.3]),G,k=.6,edge=1,light=0); c.oval(X+u*4.6,29.8,2.5,1.3,G,k=.4,edge=1,light=0)
-        if i==1: c.oval(X,21.6,6,3,CR5,k=.9,edge=1,light=0)                              # it puffs up its throat
-    c.draw([(X-12,hy+1.4),(X-11.4,hy-2.6),(X-7,hy-5.4),(X,hy-5.6),(X+7,hy-5.4),(X+11.4,hy-2.6),(X+12,hy+1.4),(X+8.6,hy+5.2),(X,hy+6.8),(X-8.6,hy+5.2)],G,k=1.7,edge=1)
-    for u in(-1,1):
-        x,y=X+u*6.4,hy-6; c.oval(x,y,5,5,G,k=1.1,edge=1)
-        if i==3: c.ink([(x-3,y),(x,y+1.6),(x+3,y)],G[0],.6)
-        else: d=-.8 if i==2 else .9 if i==4 else 0; c.oval(x,y,3.7,3.7,[W1[0]]*5,edge=0,light=0); c.oval(x+1,y+.2+d,1.7,2.3,K5,light=0); c.dot(x+.3,y-1.7+d,W1[0],1.2,1.2); c.soft.add(c.col(W1[0]))
-    if j: c.draw([(X-7.6,hy-.2),(X,hy+.8),(X+7.6,hy-.2),(X+5.6,hy+4),(X,hy+5.4),(X-5.6,hy+4)],[TN5[0]]*5,edge=1,light=0); c.oval(X,hy+4,3.4,1.5,[TN5[2]]*5,light=0)
-    else: c.ink([(X-9.4,hy-.6),(X-8,hy+1.4),(X-4,hy+2.8),(X,hy+3.2),(X+4,hy+2.8),(X+8,hy+1.4),(X+9.4,hy-.6)],G[0],.5)
-    for u in(-1,1): c.dot(X+u*1.6-.5,hy-2.4,G[0],1,1); c.oval(X+u*9,hy+2.6,1.4,.9,[PK5[2]]*5,light=0)
-    c.soft.add(c.col(G[0])); c.scale(.88,16+c.m,31+c.m); return c.done(1)
+        toes(23.4,28.6,1,F); c.paint(c.limb([(20.6,22),(23,28)],[1.8,1.4]),F,k=.5,edge=1,light=0)
+        m=c.draw([(4.4,25.6),(6,20.6+b),(11,16+b),(18,13.4+b),(24,15+b),(26.4,20+b),(24,25.4),(18,28.4),(9,28.8)],G,k=1.9,edge=1)
+        c.draw([(12,28),(17,22+b),(27,18+b),(27,25),(20,30)],Yl,k=1,clip=m,light=0)
+        c.oval(9.8,23.6,5.4,4.6,G,-20,k=1.4,edge=1); c.draw([(3.4,29.8,1),(4.6,27.4),(9,26.8),(14.4,28),(15.4,29.8,1)],G,k=.5,edge=1,light=0)                             # the leg, folded
+        c.paint(c.limb([(17,22.4+b),(18.4,28)],[2,1.6]),G,k=.6,edge=1,light=0); toes(18,28.8)
+        hx,hy,dy=20.4,13.2+b,0
+    md=c.draw([(hx-8.6,hy+1.6),(hx-6.6,hy-2.6),(hx,hy-4),(hx+6,hy-2.4),(hx+8.6,hy+1.4),(hx+7,hy+5),(hx,hy+6.4),(hx-6.6,hy+5)],G,k=1.4,edge=1)
+    if i in(2,4): c.draw([(hx-3,hy+1.4),(hx+3,hy+2),(hx+9,hy+.8),(hx+7,hy+4.6),(hx+1,hy+5.4)],[TN5[0]]*5,clip=md,light=0); c.oval(hx+4,hy+4,2.6,1.2,[TN5[2]]*5,clip=md,light=0)
+    else: c.draw([(hx-5,hy+2.6),(hx+1,hy+3),(hx+9,hy+1.2),(hx+8,hy+6),(hx,hy+8),(hx-6,hy+6)],Yl,k=.7,clip=md,light=0); c.ink([(hx-5,hy+1.8),(hx-1,hy+2.6),(hx+4,hy+2.4),(hx+8.2,hy+.8)],G[0],.5)
+    c.dot(hx+6.4,hy-1,G[0],1,1); c.soft.add(c.col(G[0]))
+    for x,y,r in((hx+4.4,hy-4.4,3.2),(hx-1.6,hy-4.8,4.1)):
+        c.oval(x,y,r+.5,r+.6,G,k=.7,edge=1,light=0)
+        if i==3: c.ink([(x-r+1,y+.2),(x,y+1.4),(x+r-1,y+.2)],G[0],.5)
+        else: c.oval(x+.4,y+.1,r-.8,r-.6,[W1[0]]*5,light=0); c.oval(x+1.3,y+.4+dy,r*.34,r*.52,K5,light=0)
+    return c.done(1)
 # the Rat King, 64 x 64. For each picture: lean of the body, how far it sinks, width, head (x, y, turn), mouth (0 a sly smile, 1 open, 2 teeth clenched), eyes (0 angry, 1 shut tight, 2 giddy), near hand, far hand, feet (x, height) near and far, swing of the cape, sceptre (its turn, or None)
 KP=dict(
  idle0=(0,0,1,(0,0,0),0,0,(14,48),(50,50),(0,0),(0,0),0,4), idle1=(0,1,1.02,(0,1.2,1),0,0,(13.6,49),(50.4,51),(0,0),(0,0),.6,4),

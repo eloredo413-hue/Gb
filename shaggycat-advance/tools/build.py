@@ -49,11 +49,12 @@ KI=[KIND[n] for n in FUNC]+[0]*2+[1]*32+[1]*16+[2]*4+[0]*60; emit('KINDS',KI,'u8
 LIQ=[None,((24,96,208),(72,168,248),(200,240,255)),None,((16,80,200),(64,152,248),(208,240,255)),((32,120,40),(96,208,72),(216,255,160)),((40,96,200),(120,184,248),(240,250,255))]
 lay=kept('layers',('clay','worlds'),WO.layers)
 def less(l):                                   # two layers give up a colour: number 15 stands for the sky
-    (a,),p=l; p=[tuple(c) for c in p]; a=np.asarray(a).copy()
+    A,p=l; p=[tuple(c) for c in p]; A=[np.asarray(a).copy() for a in A]
     while len(p)>14:
-        n=np.bincount(a.reshape(-1),minlength=len(p)+1)[1:]; q=np.array(p,float); d=((q[:,None]-q[None])**2).sum(-1)*np.minimum(n[:,None],n[None]); d[np.diag_indices(len(p))]=1e18; i,j=sorted(np.unravel_index(d.argmin(),d.shape),key=lambda k:-n[k])
-        a[a==j+1]=i+1; a[a>j+1]-=1; del p[j]
-    return (a,),p
+        n=np.bincount(np.concatenate([a.reshape(-1) for a in A]),minlength=len(p)+1)[1:]; q=np.array(p,float); d=((q[:,None]-q[None])**2).sum(-1)*np.minimum(n[:,None],n[None]); d[np.diag_indices(len(p))]=1e18; i,j=sorted(np.unravel_index(d.argmin(),d.shape),key=lambda k:-n[k])
+        for a in A: a[a==j+1]=i+1; a[a>j+1]-=1
+        del p[j]
+    return A,p
 lay=[(less(f),less(n) if t==4 else n) for t,(f,n) in enumerate(lay)]; Wt=[]; prev=[]
 def art(th): return [GD.ground(th,*q,v) for v in(0,1) for q in L4],[GD.brick(th,*q) for q in L4]+[GD.plank(th,l,r) for r in(0,1) for l in(0,1)],GD.deco(th)
 from multiprocessing import Pool
@@ -84,7 +85,9 @@ for th in range(6):
         for f in range(4):                     # the surface moves; its two tiles are replaced as it goes
             s=2.4+1.3*np.sin((x/16+f/4)*2*np.pi); y=np.arange(8)[:,None]; an.append(np.where(y<s,0,np.where(y<s+1.4,3,np.where(y<s+2.4,2,1))))
         for t in(an[0][:,:8],an[0][:,8:]): S.k[('w',len(S.t))]=len(S.t); S.t.append(t.copy())
-        body=np.full((8,8),1); body2=body.copy(); body2[3,1:5]=2; b1=S.add(body); b2=S.add(body2); v=9<<12; fl[1]=[wt|v,wt+1|v,b1|v,b2|v]; fl[2]=[b1|v,b1|v,b2|v,b1|v]; emit(f'WAVE{th}',words(b''.join(enc(a[:,i:i+8]) for a in an for i in(0,8))),'u32')
+        body=np.full((8,8),1); body2=body.copy(); body2[2,2:6]=2; body2[3,1:3]=2; body2[3,5:7]=2; body[5,1:4]=2; body[1,5:7]=2
+        if th==4: body2[4:7,3:6]=[[0,3,0],[3,1,2],[0,2,0]]; body2[4,3]=body2[4,5]=body2[6,3]=body2[6,5]=1      # the slime has bubbles
+        b1=S.add(body); b2=S.add(body2); v=9<<12; fl[1]=[wt|v,wt+1|v,b1|v,b2|v]; fl[2]=[b1|v,b2|v,b2|v,b1|v]; emit(f'WAVE{th}',words(b''.join(enc(a[:,i:i+8]) for a in an for i in(0,8))),'u32')
     else: emit(f'WAVE{th}',[0],'u32')
     if th in(2,4,5):                           # light round a lamp, 3 x 3 blocks, brighter to the middle
         y,x=np.mgrid[0:48,0:48]; r=np.hypot(x-23.5,y-23.5); g=np.clip(((24-r)/24)*6+((x+y)%2)*.5,0,6).astype(int); pals[10]=pal16([(c*.18*k,c2*.18*k,c3*.18*k) for k,(c,c2,c3) in enumerate([(200,150,60)]*6,1)]); m=S.map(g,10)
@@ -92,14 +95,21 @@ for th in range(6):
             for i in range(3): fl[4+j*3+i]=m[j*2:j*2+2,i*2:i*2+2].reshape(-1)
     np_=len(S.t); emit(f'TILES{th}',S.data(),'u32'); emit(f'BLOCKS{th}',MT); emit(f'FBLOCKS{th}',fl)
     q=[]; first=np_
-    for k,((a,),_) in ((7,lay[th][1]),(8,lay[th][0])):
+    for k,(A,_) in ((7,lay[th][1]),(8,lay[th][0])):
+        a=A[0]
         base=0 if first<512 and k==7 else 1 if k==7 else 2
         if k==8 : base=min(2,first//512)
-        first=max(first,base*512); s=Set(first-base*512); a=np.where(a==0,15,a) if k==8 else a; m=s.map(a,k); q.append((base,first,len(s.t))); emit(f'{"NEAR" if k==7 else "FAR"}T{th}',s.data(),'u32'); emit(f'{"NEAR" if k==7 else "FAR"}M{th}',m); assert first-base*512+len(s.t)<=1024; first+=len(s.t)
+        first=max(first,base*512); s=Set(first-base*512); a=np.where(a==0,15,a) if k==8 else a; fire=[]
+        if len(A)>1:                           # the tiles where the fire burns are its own, and they are replaced as it goes
+            fire=[(y,x) for y in range(0,a.shape[0],8) for x in range(0,a.shape[1],8) if any((b[y:y+8,x:x+8]!=a[y:y+8,x:x+8]).any() for b in A[1:])]; s.t=[a[y:y+8,x:x+8].copy() for y,x in fire]
+        m=s.map(a,k)
+        for i,(y,x) in enumerate(fire): m[y//8,x//8]=i+s.first|k<<12
+        if k==7: emit(f'FIRE{th}',words(b''.join(enc(b[y:y+8,x:x+8]) for b in A for y,x in fire)) if fire else [0],'u32'); nfire=len(fire); assert nfire<=32,nfire
+        q.append((base,first,len(s.t))); emit(f'{"NEAR" if k==7 else "FAR"}T{th}',s.data(),'u32'); emit(f'{"NEAR" if k==7 else "FAR"}M{th}',m); assert first-base*512+len(s.t)<=1024; first+=len(s.t)
     assert first<=1600,(th,first); emit(f'BGPAL{th}',pals); emit(f'SKY{th}',c15(WO.sky(th)))
-    print('world',th,'tiles',np_,q[0][2],q[1][2],'of 1600:',first); Wt.append(f'{{TILES{th},NEART{th},FART{th},BLOCKS{th},FBLOCKS{th},NEARM{th},FARM{th},BGPAL{th},SKY{th},WAVE{th},{np_},{q[0][2]},{q[1][2]},{q[0][0]},{q[1][0]},{q[0][1]},{q[1][1]},{wt}}}'); prev.append((MT,S,pals,dl))
+    print('world',th,'tiles',np_,q[0][2],q[1][2],'of 1600:',first); Wt.append(f'{{TILES{th},NEART{th},FART{th},BLOCKS{th},FBLOCKS{th},NEARM{th},FARM{th},BGPAL{th},SKY{th},WAVE{th},FIRE{th},{np_},{q[0][2]},{q[1][2]},{q[0][0]},{q[1][0]},{q[0][1]},{q[1][1]},{wt},{nfire}}}'); prev.append((MT,S,pals,dl))
 hdr.append('#ifdef TABLES\nconst u16 CHIMNEYS[6][5][2] = { '+', '.join('{'+','.join('{%d,%d}'%q for q in __import__('worlds').CHIMNEYS.get(t,[])+[(0,0)])+'}' for t in range(6))+' };\n#endif\nextern const u16 CHIMNEYS[6][5][2];\n')
-hdr.append('typedef struct { const u32 *tiles, *neart, *fart; const u16 *blocks, *fblocks, *nearm, *farm, *pal, *sky; const u32 *wave; u16 nt, nn, nf, nb, fb, na, fa, wt; } World;\n#ifdef TABLES\nconst World WORLDS[] = { '+', '.join(Wt)+' };\n#endif\nextern const World WORLDS[];\n')
+hdr.append('typedef struct { const u32 *tiles, *neart, *fart; const u16 *blocks, *fblocks, *nearm, *farm, *pal, *sky; const u32 *wave, *fire; u16 nt, nn, nf, nb, fb, na, fa, wt, nfire; } World;\n#ifdef TABLES\nconst World WORLDS[] = { '+', '.join(Wt)+' };\n#endif\nextern const World WORLDS[];\n')
 # ---------------------------------------------------------------- the Rat King's platform: one picture that the hardware can turn, 256 colours
 def arena():
     from clay import Clay

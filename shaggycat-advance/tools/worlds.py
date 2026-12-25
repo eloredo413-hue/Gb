@@ -247,7 +247,9 @@ def far(th):
 ROOFS=[(6,78,18,1),(136,60,34,0),(204,92,10,1),(306,42,12,0),(352,64,30,1),(456,50,14,1)]
 RH=lambda w:min(26,int(w*.3)//2*2)
 CHIMNEYS={2:[(int(x+w*.68+5),134-h-RH(w)-17) for x,w,h,ch in ROOFS if ch],1:[(289,66)],5:[(136,66),(424,66)]}      # where smoke comes out
-def near(th):
+FLAME=0
+def near(th,flame=0):
+    global FLAME; FLAME=flame
     c=L(512,168,th); B=134; p=Pen(c)
     if th==0:
         W=[(136,64,48),(192,104,64),(232,152,96)]; DK=(80,32,48)
@@ -279,8 +281,9 @@ def near(th):
             p.S(p.R(x,B-54,x+64,B),BR,lo=(3,0),hi=(1,0))
             for j,y in enumerate(range(B-54,B,6)): p.F(p.R(x,y+5,x+64,y+6),BR[0]); [p.F(p.R(a,y,a+1,y+6),BR[0]) for a in range(x+6+(j&1)*6,x+64,12)]
             m=p.O(x+32,B-24,20,16)&(p.Y<B-24)|p.R(x+12,B-24,x+52,B); p.F(m|p.sh(m,-3,0)|p.sh(m,3,0)|p.sh(m,0,-3),ST[1],1); p.F(m,(56,24,48),1)
-            for a,h,w in((22,17,6),(42,17,6),(32,25,8)): p.F(p.P((x+a,B-4-h),(x+a+w,B-4-h//2),(x+a+w-2,B-3),(x+a-w+2,B-3),(x+a-w,B-4-h//2)),(255,120,32),1)
-            for a,h,w in((22,10,3),(42,10,3),(32,16,5)): p.F(p.P((x+a,B-4-h),(x+a+w,B-4-h//2),(x+a+w-1,B-3),(x+a-w+1,B-3),(x+a-w,B-4-h//2)),YL[1])
+            for u,(a,h,w) in enumerate(((21,15,6),(43,15,6),(32,23,8))):                # three tongues of fire that sway and leap, one picture after the other
+                t=(FLAME/4+u*.31)*2*np.pi; d=2.6*np.sin(t); e=3*np.cos(t)
+                for q,z,col in((1,1,(255,120,32)),(.56,.55,YL[1])): W_,H_=w*z,(h+e)*q; p.F(p.P((x+a+d*q,B-4-H_),(x+a+W_*.55+d*q*.5,B-4-H_*.62),(x+a+W_,B-4-H_*.3),(x+a+W_-2,B-3),(x+a-W_+2,B-3),(x+a-W_,B-4-H_*.3),(x+a-W_*.55+d*q*.5,B-4-H_*.62)),col,1 if q==1 else 0)
             p.S(p.R(x+16,B-5,x+48,B),OAK,lo=(0,2),hi=(0,1)); p.S(p.R(x-5,B-61,x+69,B-54),OAK,lo=(0,2),hi=(0,2))
             p.S(p.O(x+32,B-68,8)&(p.Y<B-61),OAK,lo=(2,0),hi=(1,1)); p.F(p.O(x+32,B-68,5),WT[1],1); p.F(p.R(x+32,B-72,x+33,B-67)|p.R(x+32,B-68,x+35,B-67),DK)
             for a in(8,55): p.S(p.R(x+a,B-71,x+a+3,B-61),CR,lo=(1,0),hi=None); p.F(p.P((x+a+1.5,B-78),(x+a+3.5,B-74),(x+a+1.5,B-72),(x+a-.5,B-74)),YL[1],1)
@@ -337,15 +340,18 @@ def near(th):
         def vp(x,y0,y1): p.S(p.R(x-4,y0,x+4,y1),M,lo=(3,0),hi=(2,0)); [p.S(p.R(x-6,y,x+6,y+5),M,lo=(4,0),hi=(2,0)) for y in(y0,y1-5) if 0<y<B]
         def hp(x0,x1,y): p.S(p.R(x0,y-4,x1,y+4),M,lo=(0,3),hi=(0,2)); [p.S(p.R(x,y-6,x+5,y+6),M,lo=(0,4),hi=(0,2)) for x in(x0,x1-5)]
         def knee(x,y): p.S(p.O(x,y,7),M,lo=(2,2),hi=(2,2))
-        def rack(x):
-            p.S(p.R(x,B-58,x+58,B),W,lo=(2,0),hi=(1,1))
-            for j in range(3):
-                for i in range(4): a,b=x+8+i*14,B-48+j*18; p.F(p.O(a,b,6),(40,24,56),1); r=[GR,RD,BL][(i+j)%3]; p.S(p.O(a,b,4),r,lo=(1,1),hi=None); p.F(p.R(a-2,b-2,a-1,b-1),WT[1]); p.F(p.O(a,b+.5,1.2),r[2])
-                p.F(p.R(x+2,B-39+j*18,x+56,B-38+j*18),W[0])
+        def rack(x):                               # shelves with bottles and jars that stand up
+            p.S(p.R(x,B-58,x+58,B),W,lo=(2,0),hi=(1,1)); r=random.Random(x)
+            for j,y in enumerate((B-54,B-36,B-18)):
+                p.F(p.R(x+4,y,x+54,y+15),(40,24,56),1); p.F(p.R(x+2,y+15,x+56,y+16),W[2])
+                for i in range(5):
+                    a=x+6+i*10; k=(GR,RD,BL)[(i*2+j)%3]
+                    if (i+j)%3: p.S(p.R(a+1,y+6,a+7,y+15),k,lo=(2,0),hi=(1,0)); p.F(p.R(a+3,y+2,a+5,y+6),k[1]); p.F(p.R(a+3,y+1,a+5,y+2),YL[1]); p.F(p.R(a+2,y+9,a+6,y+12),CR[1])
+                    else: p.S(p.R(a,y+7,a+8,y+15),CR,lo=(2,0),hi=(1,0)); p.F(p.R(a+1,y+5,a+7,y+7),W[2]); p.F(p.R(a+2,y+10,a+6,y+12),k[1])
         def lant(x): p.F(p.R(x,0,x+1,36),S[1],1); p.S(p.R(x-5,42,x+6,54),[YL[1],YL[2],YL[2]],lo=(3,0),hi=None); p.S(p.P((x-8,42),(x-1,35),(x+2,35),(x+9,42)),S,lo=(4,0),hi=(1,1)); p.S(p.R(x-7,54,x+8,57),S,lo=(0,1),hi=None)
         def web(x,s): [c.tube([(x,0),(x+s*30*np.cos(a),30*np.sin(a))],.35,[S[2]]) for a in(.1,.5,.9,1.3)]; [c.tube([(x+s*q*np.cos(a),q*np.sin(a)) for a in(.1,.5,.9,1.3)],.35,[S[2]]) for q in(9,18,26)]
         vp(74,-2,84); vp(118,84,B); hp(80,112,84); knee(74,84); knee(118,84); cask(p,18,B,W,S); cask(p,46,B,W,S); cask(p,32,B-23,W,S); lant(150); rack(168); web(256,1); barrel(p,254,B,W,S)
-        x=282; vp(306,-2,B-40); p.S(p.R(x,B-38,x+48,B),S,lo=(4,0),hi=(2,2)); p.S(p.R(x-3,B-42,x+51,B-37),S,lo=(0,2),hi=(0,1)); p.F(p.O(306,B-18,12),S[0],1); p.F(p.O(306,B-18,10),(255,104,40),1); p.F(p.O(306,B-15,7,6),YL[1]); [p.F(p.R(a,B-29,a+2,B-7),S[0]) for a in(299,305,311)]; [p.F(p.R(a,b,a+2,b+2),S[2]) for a in(285,325) for b in(B-34,B-5)]
+        x=282; vp(306,-2,B-40); p.S(p.R(x,B-38,x+48,B),S,lo=(4,0),hi=(2,2)); p.S(p.R(x-3,B-42,x+51,B-37),S,lo=(0,2),hi=(0,1)); p.F(p.O(306,B-18,12),S[0],1); p.F(p.O(306,B-18,10),(136,32,40),1); m=p.O(306,B-18,10); [(p.F(m&p.P((306+a_+2*np.sin((FLAME/4+i_*.3)*6.283),B-24-h_-3*np.cos((FLAME/4+i_*.3)*6.283)),(306+a_+w_,B-13),(306+a_+w_,B-7),(306+a_-w_,B-7),(306+a_-w_,B-13)),(255,104,40)),p.F(m&p.P((306+a_+np.sin((FLAME/4+i_*.3)*6.283),B-17-h_/2),(306+a_+w_*.6,B-11),(306+a_+w_*.6,B-7),(306+a_-w_*.6,B-7),(306+a_-w_*.6,B-11)),YL[1])) for i_,(a_,h_,w_) in enumerate(((-5,0,4),(5,0,4),(0,2,5)))]; [p.F(p.R(a,B-29,a+2,B-7),S[0]) for a in(299,305,311)]; [p.F(p.R(a,b,a+2,b+2),S[2]) for a in(285,325) for b in(B-34,B-5)]
         lant(356); rack(376); web(512,-1); vp(440,-2,46); hp(446,508,46); knee(440,46); vp(514,46,B); knee(514,46); cask(p,454,B,W,S); cask(p,482,B,W,S); cask(p,468,B-23,W,S)
         p.F(p.R(0,B,512,168),(40,32,80),1); p.S(p.R(0,B-1,512,B+5),S,lo=(0,2),hi=(0,1)); [p.F(p.R(x,B,x+1,B+5),S[0]) for x in range(0,512,20)]
     if th==5:
@@ -411,11 +417,15 @@ def hall():
     SL=[(16,96,56),(40,160,56),(112,224,72),(208,255,136)]
     for x,l,w in((18,11,5),(52,16,6),(84,8,4.4),(108,15,5.4),(142,10,5),(170,17,6),(204,9,4.6),(232,14,5.6)): c.draw([(x-w*1.7,147.6),(x+w*1.7,147.6),(x+w*.7,151),(x+w*.62,148+l),(x,151+l),(x-w*.62,148+l),(x-w*.7,151)],q4(SL),k=1,edge=1)
     o=c.low()[6:174,6:262]; return np.array([(20,14,44)]+list(c.pal)[0:])[o] if 0 else np.array([(0,0,0)]+list(c.pal))[o]
-def job(a): return (far if a[0] else near)(a[1])
+def job(a): return far(a[1]) if a[0] else near(*a[1:])
+LIT=(0,4)                                      # the rooms where a fire burns in the near layer: four pictures of it
 def layers():
     from multiprocessing import Pool
-    with Pool(4) as p: R=p.map(job,[(1,t) for t in range(6)]+[(0,t) for t in range(6)],1)
-    return [(limit([R[t][0]],R[t][1]),limit([R[t+6][0]],R[t+6][1])) for t in range(6)]
+    J=[(1,t) for t in range(6)]+[(0,t) for t in range(6)]+[(0,t,f) for t in LIT for f in(1,2,3)]
+    with Pool(4) as p: R=p.map(job,J,1)
+    from clay import merge
+    N=[limit(*merge([R[k] for k,j in enumerate(J) if j[0]==0 and j[1]==t])) for t in range(6)]
+    return [(limit([R[t][0]],R[t][1]),N[t]) for t in range(6)]
 def sky(th):
     S=np.array(SKY[th],float); t=np.linspace(0,len(S)-1,168); i=np.minimum(t.astype(int),len(S)-2); return S[i]+(S[i+1]-S[i])*(t-i)[:,None]
 if __name__=='__main__':
