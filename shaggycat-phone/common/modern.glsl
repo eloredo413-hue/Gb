@@ -45,7 +45,7 @@ flat in float cls; in vec3 bp, bn; in float fl; flat in float lay; uniform vec4 
 in vec4 vc; in vec2 vl;
 #endif
 uniform sampler2D s0, s1, s2, s4; uniform sampler2DShadow sh; uniform sampler3D s5; uniform sampler2DArray s6;
-uniform vec4 T, sky, fog, mat_; uniform vec3 sun, sunc, fil, filc, gnd, fogc; uniform vec4 lp[8]; uniform vec3 lc[8]; uniform int nl; uniform float dark, gloss, time;
+uniform vec4 T, sky, fog, mat_; uniform vec3 sun, sunc, fil, filc, gnd, fogc; uniform vec4 lp[8]; uniform vec3 lc[8]; uniform int nl; uniform float dark, gloss, time, dusk;
 #ifdef THROW
 void main() {
 #ifdef CUT
@@ -104,7 +104,7 @@ void main() {
 #ifdef GLOW
     c *= vc * vec4(mix(T.rgb * .55, vec3(1.25), c.a), 1.); o_ = vec4(fogged(lin(c.rgb) * mat_.x), 1.);
 #else
-    c *= vc * T; o_ = vec4(fogged(lin(c.rgb) * mat_.x), c.a);
+    c *= vc * T; o_ = vec4(fogged(lin(c.rgb) * mat_.x * (1. + mat_.w * smoothstep(.80, .97, c.r) * smoothstep(.02, .12, c.r - c.b))), c.a);      // mat_.w: lit windows
 #endif
 #elif defined(WATER)
     // the skin of water: small waves run over it, it mirrors the sky at a flat angle and shows its own depth from above; vl: how deep it is there (blocks), and whether that is known
@@ -120,7 +120,8 @@ void main() {
 #else
     float rough, metal = 0., spec = 1., thru = 0., sheen = 0., open = ao; vec3 N, al;
 #ifdef MODEL
-    al = lin(c.rgb * T.rgb); int k = int(cls + .5); vec4 m1 = M1[k], m2 = M2[k]; N = normalize(vn); vec3 Ng = N; rough = m1.x; metal = m1.y; spec = m1.z; thru = m2.z; sheen = m2.w; if (k == 8) { float w = smoothstep(.55, .95, fl); rough = mix(.8, rough, w); spec *= w; al *= mix(.55, 1., w); }
+    al = lin(c.rgb * T.rgb); int k = int(cls + .5); float lampy = 0., fq = fl; if (k == 14) { if (fl > .75) lampy = mix(1.25, 3.2, dusk); else if (dusk > .5) { al = vec3(1., .60, .24) * (.50 + .75 * dot(al, vec3(.33))); lampy = 2.4; } else { k = 8; fq = 1.; } }      // lamps shine by themselves, windows when it is dark
+    vec4 m1 = M1[k], m2 = M2[k]; N = normalize(vn); vec3 Ng = N; rough = m1.x; metal = m1.y; spec = m1.z; thru = m2.z; sheen = m2.w; if (k == 8) { float w = smoothstep(.55, .95, fq); rough = mix(.8, rough, w); spec *= w; al *= mix(.55, 1., w); }
 #ifdef TWO
     if (k == 7) { vec2 px = fwidth(u) * vec2(textureSize(s0, 0)); float far = smoothstep(2., 7., max(px.x, px.y)), g = dot(al, vec3(.3, .6, .1)); al = max(mix(al, (vec3(g) + (al - g) * 1.4) * 1.32, far), 0.); }      // small leaves blend into grey: from afar a crown keeps its own colour
     if (!gl_FrontFacing && k != 7) N = -N;      // leaves are lit as if the whole crown were round
@@ -131,7 +132,7 @@ void main() {
 #ifndef FUR
     if (m1.w > 0.) { vec3 w = pow(abs(bn), vec3(4.)); w /= w.x + w.y + w.z; vec3 q = bp * m2.y; vec4 x = texture(s6, vec3(q.zy, m2.x)), y = texture(s6, vec3(q.xz, m2.x)), z = texture(s6, vec3(q.xy, m2.x)); vec4 d = x * w.x + y * w.y + z * w.z; vec3 g = vec3(0., x.y - .5, x.x - .5) * w.x + vec3(y.x - .5, 0., y.y - .5) * w.y + vec3(z.x - .5, z.y - .5, 0.) * w.z; N = normalize(N + g * 1.5 * m1.w); al *= 1. + (d.z - .5) * .8 * m1.w; rough = clamp(rough + (d.w - .5) * .5 * m1.w, .05, 1.); open *= 1. - (.5 - min(d.z, .5)) * .6 * m1.w; }
 #endif
-    if (cls > 13.5 && cls < 14.5) { o_ = vec4(fogged(al * 2.2), T.a); return; }
+    if (lampy > 0.) { o_ = vec4(fogged(al * lampy), T.a); return; }
 #ifdef FUR
     // hairs: each one stands over a cell of the noise; it gets thinner towards its tip
     vec3 cell = bp * fur.z; float r = texture(s5, cell).r, r2 = texture(s5, cell * .37 + .3).r, th = lay * lay * .72 + .16 + (1. - fl) * .15 - r2 * .14, cov = clamp((r - th) / max(fwidth(r), .06) + .5, 0., 1.); if (fl < .03 || cov < .02) discard;

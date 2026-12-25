@@ -35,13 +35,17 @@ HAIRY={'cat','king','mouse','dog','bat','spider','crow'}
 WOODY={'basket','crate','boxq','post','lift3','table','shelf','clock','barrel','rack','chest','sled','tank','door3','cask','bigtable','boat','boat0','boat1','log3','fence','birdhouse3','bollard','pillar','sofa','stool','doorin','doorout','turned','OAK','NUT'}
 METALLY={'coil','spring','tuna','antenna','dish','acunit','pipes','anchor','lamppost','torchpost','torch3','lantern','robo','node0','node1','node2','node3','spikes','stove','fridge','bell'}
 STONY={'chimney','castle','house0','house1','house2','house3','house4','tower','igloo','rocks','rock','boulder','light','cottage','cottage2','shack','cabin','peak0','peak1','peak2','jar','crumb3'}
+WINDOWS={'cottage','cottage2','shack','cabin','house0','house1','house2','house3','house4','skylight'}
 LEAFY={'tree','treeg','treeo','treep','bush','bushp','bushy','sunflower','tulips','plant','pine','palm','leaf','frond','sprig','sprigs','petals','tuft'}
 CLOTHY={'sofa','cattree','cloth3','cloth4','cush','umbrella','washing','nets','bigsofa','bigchair','mat','flag'}
 def of(n,part,bone,c,P):
     k,f=of_(n,part,bone,c,P); return k,(np.ones(P.shape[:-1]) if k==GLASS and not(n=='cat' and part!='main') else f)
 def of_(n,part,bone,c,P):
     """(material, how long the hairs are at every corner)"""
-    h,s,v=colorsys.rgb_to_hsv(*np.clip(c,0,1)); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; r=np.ptp(P.reshape(-1,3),axis=0).max(); gold=.08<h<.17 and s>.45 and v>.5; pink=(h>.88 or h<.045) and s>.22 and v>.6; O=np.zeros(P.shape[:-1])
+    h,s,v=colorsys.rgb_to_hsv(*np.clip(c,0,1)); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; r=np.ptp(P.reshape(-1,3),axis=0).max(); gold=.102<h<.17 and s>.45 and v>.5; pink=(h>.88 or h<.045) and s>.22 and v>.6; O=np.zeros(P.shape[:-1])
+    y0,y1=y.min(),y.max(); e=np.sort(np.ptp(P.reshape(-1,3),axis=0))
+    if n=='lamppost' and y0>2.75 and y1<3.22 and v>.85 and s>.2 or n=='lamp' and y0>2.4 and v>.9 and s<.5 and r>.2 or n=='light' and y0>5.4 and y1<6.3 and v>.8 and .08<h<.18 and r>.6 or n=='tv' and .5<h<.62 and s>.25 and y0>1.2 and e[0]<.12 or n in('aquarium','lantern') and v>.6 and (.45<h<.62 if n=='aquarium' else .08<h<.17 and s>.25) and r>.3: return GLOW,O+1      # lamps and screens
+    if n in WINDOWS and e[0]<.06 and .42<e[1]<1.05 and (e[2]-e[1])/e[2]<.25 and y0>1. and v>.8 and (.48<h<.62 and .1<s<.45 or .05<h<.15 and s>.4 and v>.9): return GLOW,O+.5      # windows: glass by day, lit when it is dark
     if n in('mouse','king') and v>.8 and s<.24 and np.sort(np.ptp(P.reshape(-1,3),axis=0))[1]<(.12 if n=='mouse' else .10): return ENAMEL,O                    # whiskers, eyelights
     if n=='king' and bone=='head' and v>.8 and s<.24: return ENAMEL,O                # whiskers, teeth
     if n in HAIRY:
@@ -104,8 +108,10 @@ def model_(n):
 def natural(p,n):
     """paint as it is outdoors: less sweet"""
     c=p[...,:3]/255.; l=(c@np.array([.3,.59,.11]))[...,None]; k=1. if n in('cat',) else .84
-    if n=='gold': y=np.clip((c[...,:1]-c[...,2:])*9-.15,0,1); c=c*(1-y)+y*np.stack([.55+.45*l[...,0]**.6,.98*l[...,0]**.95*.80,.55*l[...,0]**2.2*.45],-1)        # real gold is warm, not green
+    if n=='gold': y=np.clip((c[...,:1]-c[...,2:])*9-.15,0,1); c=c*(1-y)+y*np.stack([.55+.45*l[...,0]**.6,.98*l[...,0]**.95*.765,.55*l[...,0]**2.2*.45],-1)        # real gold is warm, not green
     if n=='crow': c=c*.45+.55*l*np.array([.50,.60,1.05])            # a crow: nearly black, blue where the light catches it
+    VIO=dict(tower=(.34,1.30,.88,.70),skylight=(.75,1.02,1.,.96),lamppost=(.75,.67,.75,.88),pillar=(.75,1.10,1.02,.90),torchpost=(.75,1.10,1.02,.90),bollard=(.75,.82,.86,.90),chimney=(.75,1.05,1.,.93),acunit=(.75,.98,1.,1.),dish=(.75,.98,1.,1.),sled=(.5,1.,1.,1.),spikes=(.75,.96,1.,1.04))
+    if n in VIO: t,*k_=VIO[n]; q=np.clip((c[...,2:]-c[...,:1])*9,0,1)*np.clip((c[...,2:]-c[...,1:2])*14,0,1)*np.clip((t-(c.max(-1,keepdims=True)-c.min(-1,keepdims=True))/(c.max(-1,keepdims=True)+1e-3))*12+.4,0,1); c=c*(1-q)+q*l*np.array(k_)      # brick, stone and iron in their own colours, not violet
     c=l+(c-l)*k; c=c**1.08*.95; return np.concatenate([np.clip(c*255,0,255),p[...,3:]],-1)
 def model(a):
     from models import specks

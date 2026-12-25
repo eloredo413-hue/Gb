@@ -42,6 +42,9 @@ static void between(void) {
 }
 static void real_(void) { unsigned s = g.seed; int sh = g.shake; int more = sh > gc.shake; g = gc; g.seed = s; if (more) g.shake = sh; memcpy(ob, oc, sizeof ob); }
 // ------------------------------------------------------------------ models by number
+#ifdef MODERN
+static const Model *bigtree;      /* the tree with the house in it has a model of its own, with leaves of the right size */
+#endif
 static void need_(int k) { if (mdl[k]) return; char b[32]; snprintf(b, sizeof b, "%s.mdl", MDL[k]); mdl[k] = e_mdl(b); snprintf(b, sizeof b, "%s.tx", MDL[k]); mtx[k] = e_tex(b, 0); }
 static void drop(void) { for (int i = 0; i < NMDL; i++) if (mdl[i] && !stay[i]) e_mdlfree(mdl[i]), mdl[i] = 0, mtx[i] = -1; }
 // ------------------------------------------------------------------ a place
@@ -115,6 +118,10 @@ static int roofy, cheat; static void enter_(int n) {
     cdata = e_file(NAME("c%d.bin", n), 0); gm = e_file(NAME("g%d.bin", n), 0); wm_ = COURSE[n].water ? e_file(NAME("w%d.bin", n), 0) : 0; lm = e_file(NAME("h%d.bin", n), 0); gmesh = e_mesh(corners(gm), gm->nv, index_(gm), gm->ni); if (wm_) wmesh = e_mesh(corners(wm_), wm_->nv, index_(wm_), wm_->ni);
     course(cdata, n); clear_(); memcpy(need, NEED, sizeof need); if (cheat) memset(need, 0, sizeof need); golds_ = count_(); const u8 *q = (const u8 *)(W + 1); CYL = (void *)(q + W->off[6]); PR = (void *)(q + W->off[7]); shaft_ = 0; { u8 had[NMDL] = { 0 }; for (int i = 0; i < W->nprop; i++) if (PR[i].m < 100) { int k = SCN[THEME][PR[i].m]; if (!had[k] && !stay[k]) had[k] = 1, lfull_++; } }
     for (int i = 0; i < W->nprop; i++) if (PR[i].m < 100) { int k = SCN[THEME][PR[i].m]; if (!mdl[k]) lat_++; need_(k); if (mdl[k] && nlm < 40 && mq(mdl[k]->radius, PR[i].s) < U(4)) { int had = 0; for (int j = 0; j < nlm; j++) had |= lmodels[j] == k; if (!had) lsize[nlm] = PR[i].s, lmodels[nlm++] = k; } }
+#ifdef MODERN
+    { int big = 0; for (int i = 0; i < W->nprop; i++) big |= PR[i].m < 100 && SCN[THEME][PR[i].m] == X_tree && PR[i].s > 4 * ONE; if (big && !bigtree) bigtree = e_mdl("bigtree.mdl"); else if (!big && bigtree) e_mdlfree(bigtree), bigtree = 0; }
+#endif
+
     for (int i = 0; i < 3; i++) tlight[i] = i < COURSE[n].npage ? e_tex(NAME("l%d_%d.tx", n, i), 0) : -1; for (int i = 0; i < COURSE[n].nmat; i++) lat_++, mat_[i] = e_tex(MATS[COURSE[n].mat[i]], COURSE[n].mat[i] == MIST ? 1 : 3), lit__[i] = strncmp(MATS[COURSE[n].mat[i]], "m_win", 5) || t == 0 ? 0 : e_tex(MATS[COURSE[n].mat[i] + 1], 3);      /* the same wall by night: its panes shine */ twater = wm_ ? e_tex(MATS[n == 7 ? GOO : WATER], 3) : -1; twood = e_tex(MATS[WOOD], 3);
 #ifdef MODERN
     sow(n); ttuft = nbeds ? e_tex("tufts.tx", 0) : -1;
@@ -233,11 +240,12 @@ static void drawfoe(int i, int run, int far) {
     if (ob[i].t == O_USED + 100) { drawgone(i); return; }
     Obj *o = ob + i; int t = o->t, gone = t == O_USED + 100, big = 0; if (gone) t = o->was; if (t == O_BIG) big = 1, t = O_MOUSE + o->a; if (t < O_MOUSE || t > O_BAT) return; int k = t - O_MOUSE + 1, an = 0, sp = 256; Actor *a = &foe_[i];
     static const short SC[10] = { 0, 3700, 3500, 4100, 3800, 4200, 3800, 4000, 4300, 3300 }; int s = SC[k] * (big ? 11 : 4) / 4;
-    if (t == O_FROG) an = o->st ? 1 : 0; if (t == O_DOG) an = o->st ? 1 : 3; if (t == O_BAT) an = 0, sp = o->st ? 420 : 300; if (t == O_CROW) sp = 300; if (big) an = t == O_FROG && o->vy ? 1 : 0, sp = 200; if (gone) sp = 0;
-    if (a->m != mdl[X_mouse + k - 1]) { a->m = mdl[X_mouse + k - 1]; a->anim = an; a->pos = 0; a->blend = 0; } PLAY(a, an, 4); if (run) TICK(a, sp);
+    if (t == O_FROG) an = o->st ? 1 : 0, sp = an ? 310 : 256; if (t == O_DOG) an = o->st ? 1 : 3; if (t == O_BAT) an = 0, sp = o->st ? 420 : 300; if (t == O_CROW) sp = 300; if (big) an = t == O_FROG && o->vy ? 1 : 0, sp = 200; if (gone) sp = 0;
+    if (a->m != mdl[X_mouse + k - 1]) { a->m = mdl[X_mouse + k - 1]; a->anim = an; a->pos = i * 1931 % 2560; a->blend = 0; } PLAY(a, an, 4); if (run) TICK(a, sp);
     int y = o->y; if (t == O_SPIDER && !big) { e_poly(31, 24, F_FLAT | F_TWO); e_bind(-1); Mtx q; m_yaw(&q, v3(o->x, y + U(.6), o->z), g.cy, ONE); e_world(&q); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int h = ceil_at(o->x, o->hy, o->z) - y - U(.6); if (h > U(16)) h = U(16); e_vtx(-50, 0, 0); e_vtx(50, 0, 0); e_vtx(50, h, 0); e_vtx(-50, h, 0); }
     if (!gone && t != O_PUFFER) { big_ = 1; if (far > U(40)) dot(o->x, y, o->z, big ? 7000 : 2000); else shadow(o->x, y, o->z, big ? 7000 : 2000, 20); big_ = 0; }
-    Mtx w; if (!big && (t == O_MOUSE || t == O_DOG || t == O_CRAB || t == O_ROBO || (t == O_FROG && !o->st))) { static float px[NO], pz[NO]; if (far < U(40)) { int A = slope(o->x, y, o->z, o->yaw, U(.42)), B = slope(o->x, y, o->z, o->yaw + 8192, U(.32)); ease(px + i, A, 3, run); ease(pz + i, B, 3, run); } m_euler(&w, v3(o->x, y + (int)(ABS(px[i]) + ABS(pz[i])) / 50, o->z), -px[i], o->yaw, pz[i], s); } else m_yaw(&w, v3(o->x, y, o->z), o->yaw, s); if (gone) m_scale(&w, ONE, o->st ? -ONE : 900, ONE); if (big && o->st == 8) { int j = o->tm & 2 ? 260 : -260, q = ONE + MAX(o->tm, 0) * 18; m_scale(&w, q + j, q - j, q + j); } if (big && o->st == 9) { int m = o->tm, h = m < 6 ? ONE - m * 480 : m < 26 ? 1216 + (sinq(m * 5200) >> 6) : m < 34 ? 1216 + (m - 26) * 520 : ONE + (sinq((m - 34) * 5461) * MAX(0, 46 - m) >> 6), f = ONE + (ONE - h) * 2 / 5; m_scale(&w, f, h, f); if (m > 26) sp = 500; }      // flat as a pancake; then he shakes himself up again, over his full height and back
+    Mtx w; if (!big && (t == O_MOUSE || t == O_DOG || t == O_CRAB || t == O_ROBO || (t == O_FROG && !o->st))) { static float px[NO], pz[NO]; if (far < U(40)) { int A = slope(o->x, y, o->z, o->yaw, U(.42)), B = slope(o->x, y, o->z, o->yaw + 8192, U(.32)); ease(px + i, A, 3, run); ease(pz + i, B, 3, run); } m_euler(&w, v3(o->x, y + (int)(ABS(px[i]) + ABS(pz[i])) / 50, o->z), -px[i], o->yaw, pz[i], s); } else m_yaw(&w, v3(o->x, y, o->z), o->yaw, s); if (gone) m_scale(&w, ONE, o->st ? -ONE : 900, ONE); if (big && o->st == 8) { int j = o->tm & 2 ? 260 : -260, q = ONE + MAX(o->tm, 0) * 18; m_scale(&w, q + j, q - j, q + j); } if (big && o->st == 9) { int m = o->tm, h = m < 6 ? ONE - m * 480 : m < 26 ? 1216 + (sinq(m * 5200) >> 6) : m < 34 ? 1216 + (m - 26) * 520 : ONE + (sinq((m - 34) * 5461) * MAX(0, 46 - m) >> 6), f = ONE + (ONE - h) * 2 / 5; m_scale(&w, f, h, f); if (m > 26) sp = 500; }
+    if (t == O_FROG && !gone && !big) { static u8 leapt[NO]; float T = o->tm + al_, q = 0; if (o->st) leapt[i] = 1, q = CLAMP(ABS(o->vy) / 2, 0, 640); else if (T < 11 && leapt[i]) q = -1500 * expf(-T * .32f) * cosf(T * 1.1f); if (!o->st && T > 38) q -= MIN(T - 38, 7) * 140; m_scale(&w, ONE - (int)q / 2, ONE + (int)q, ONE - (int)q / 2); }      // flat as a pancake; then he shakes himself up again, over his full height and back
     lights(bright(o->x, y, o->z)); e_actor(a, mtx[X_mouse + k - 1], &w, 20, 31, (gone && o->st ? F_MIRROR : 0) | F_FOG | F_CAST); if (big && (o->st == 8 || (o->st == 9 && o->tm < 26))) e_part(a->m, 1);
 }
 // the door of the house: a frame in the wall, bright white light in it that nothing shades, and a glow round it and on the floor
@@ -340,7 +348,7 @@ static void drawworld(int run) {
 #ifdef MODERN
     { static const float DAY[6] = { 1.22f, 1.38f, 1.12f, 1.36f, 1.12f, 1.14f }; float n = nk / 32.f, d = shaft_ ? 1.08f : crs == 7 ? .98f : THEME == 4 ? .90f : inside_ ? 1.06f : DAY[THEME]; e_exp = d + (1 - d) * n; e_sat = (THEME == 2 || (inside_ && THEME == 0) ? .96f : 1.10f) - .04f * n; e_con = THEME == 4 ? .22f : crs == 7 ? .20f : inside_ ? .12f : .10f * n;      // by day the eye sees a bright, sunny place
       float along = ((cam.eye.x >> 4) * -1761.f + (cam.eye.z >> 4) * 1720.f) / (256.f * 2462) * .05f; static const u32 SUN[6] = { 0, 0xfff0c0, 0xffc484, 0xfff2d0, 0, 0xfff6e4 };
-      if (wet && crs != 7) e_rays(.5f + sinq(-cam.yaw) / 9000.f, 1.35f, .30f - .18f * n, mix8(0xb0f4ff, 0x6090e0, nk), 0, 2.f, along * 3); else if (!inside_ && THEME != 4 && crs != 7) e_sunrays(1720, 3277, 1761, .60f - .44f * n, mix8(SUN[THEME], 0x98b8ff, nk), .55f - .3f * n, 2.1f, along); }
+      if (wet && crs != 7) e_rays(.5f + sinq(-cam.yaw) / 9000.f, 1.35f, .30f - .18f * n, mix8(0xb0f4ff, 0x6090e0, nk), 0, 2.f, along * 3); else if (!inside_ && THEME != 4 && crs != 7) e_sunrays(1720, 3277, 1761, .46f - .30f * n, mix8(RAY[THEME], 0x98b8ff, nk), .55f - .3f * n, 2.1f, along); }
 #endif
     if (!inside_ && !wet) sky(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); int mist = 0;
 #ifdef MODERN
@@ -364,7 +372,11 @@ static void drawworld(int run) {
         const Prop *q = PR + i; if (ELSEWHERE(q->z)) continue;
         if (q->m == 100) { int z = e_seen(v3(q->x, q->y + U(2), q->z), U(4)); if (z && z < U(110)) for (int j = 0; j < 5; j++) { int l = (frameno + j * 26 + i * 13) & 127; sprite(1, v3(q->x + (sinq(l * 160 + j * 5000) >> 4) + l * 14, q->y + l * 90, q->z), mulq(2600 + l * 40, q->s), nk > 16 ? 0x8890b8 : 0xf4eef8, MIN(16, (127 - l) / 5), 43 + (j & 1), l * 40); } continue; }      // smoke from a chimney
         if (q->m == 101) { torch(q, i); continue; }
-        int k = SCN[THEME][q->m]; const Model *o = mdl[k]; if (!o) continue; int r = mq(o->radius, q->s), z = e_seen(v3(q->x, q->y + r / 3, q->z), r); if (!z) continue; if (r * 200 < z && z > U(60)) continue;
+        int k = SCN[THEME][q->m]; const Model *o = mdl[k]; if (!o) continue;
+#ifdef MODERN
+        if (k == X_tree && q->s > 4 * ONE && bigtree) o = bigtree;
+#endif
+        int r = mq(o->radius, q->s), z = e_seen(v3(q->x, q->y + r / 3, q->z), r); if (!z) continue; if (r * 200 < z && z > U(60)) continue;
         int dx = q->x - cam.eye.x, dz = q->z - cam.eye.z; if (z < g.dist - U(.7) && hyp(dx, dz) < (q->big & 1 ? U(2.6) : U(1.5)) && q->y < cam.eye.y) continue;      // the lens stands in it
         Mtx w; m_yaw(&w, v3(q->x, q->y, q->z), q->yaw, q->s); lights(q->big >> 8); e_model(o, mtx[k], &w, 20, 31, F_FOG);
         if (THEME == 5 && q->m == 5 && nk > 6 && z < U(130)) for (int j = 0; j < 2; j++) glow(8, v3(q->x, q->y + mulq(U(3.0), q->s), q->z), mulq(U(1.6) + j * U(3.4), q->s), 0xffc860, (26 - j * 12) * nk / 32, 0);      // the lamp shines at night

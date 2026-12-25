@@ -19,10 +19,12 @@ def art_(m):
     else: return None
     q=lin(c/255); u=(q@np.array([.2126,.7152,.0722])).mean(); g=LUM[m]/u if m in LUM else 1.; q=q*g; p=q.max(-1,keepdims=True); q*=np.where(p>.8,(.8+.2*(1-np.exp(-(p-.8)/.2)))/np.maximum(p,1e-6),1); print(m,round(g,2)) if g>3 or g<.4 else 0; c=np.clip(srgb(q),0,1)*255; return c,(s-127.5)/127.5*2.2
 srgb=BM.srgb
-def edge_(t,base):
+def edge_(t,base,flat=0):
     """an edge that hangs over what lies behind it, with its shade on it"""
     l=pic(BM.A2+f'lip{t}.webp'); n=pic(BM.A2+f'lip{t}n.webp')[...,:2]; q=l.shape[0]//4; o=l[...,3]>240; g={0:.10,1:.16,2:.27,3:.30,4:.10,5:.80}[t]/(lin(l[...,:3][o]/255)@np.array([.2126,.7152,.0722])).mean(); c=np.clip(srgb(lin(l[...,:3]/255)*g),0,1)*255; b,bs=base; k=l.shape[1]//b.shape[1]; l=np.concatenate([c,l[...,3:]],-1)[q:3*q]; n=(n[q:3*q]-127.5)/127.5*2.2
     if k>1: f=lambda x:x.reshape(x.shape[0]//k,k,x.shape[1]//k,k,-1).mean((1,3)); l=f(l); n=f(n)
+    if flat:                                                                  # on level ground nothing hangs: a rounded rim without icicles
+        from scipy.ndimage import grey_opening as go; a=l[...,3]; w=l.shape[1]; a=go(np.concatenate([a,a,a],1),(1,w//9))[:,w:2*w]; a=gf(a,(w/150,w/90),mode=('nearest','wrap')); l=np.dstack([l[...,:3],np.clip((a-127)*3+127,0,255)])
     a=l[...,3:]/255; h=l.shape[0]; b=b[:h]; bs=bs[:h]; w=l.shape[1]/512; sh=gf(np.roll(a[...,0],int(9*w),0),(6*w,4*w),mode=('nearest','wrap'))[...,None]; return b*(1-.55*sh)*(1-a)+l[...,:3]*a,bs*(1-a)+n*a
 def panes(m,c):
     """the same wall by night: behind the panes a lamp burns. Its clearness says what shines"""
@@ -40,7 +42,7 @@ def surfaces(M0):
     for t in range(6):
         if os.path.exists(BM.A2+f'lip{t}.webp') and f'fill{t}' in M: M[f'lip{t}']=edge_(t,M[f'fill{t}'])
     for n,t,b in(('lip5i',5,'ice'),('lip5p',5,'path'),('lip1s',1,'sand'),('lip1p',1,'path')):
-        if b in M: M[n]=edge_(t,M[b])
+        if b in M: M[n]=edge_(t,M[b],t==5)
     for w in('win','winv','wins'):
         if w in M: M[w+'n']=(panes(w,M[w][0]),M[w][1])
     return M
@@ -142,7 +144,7 @@ def panorama(j):
         z=int(y+h*.955); o[z:]=np.stack([__import__('scipy.ndimage').ndimage.gaussian_filter1d(o[z-6:z].mean(0)[:,i],40,mode='wrap') for i in range(3)],-1) if z<H_ else o[z:]
     L={1:(('far',2,.80,.78,.30,0),('mid',3,.74,.95,.12,500)),2:(('far',2,.86,.80,.34,0),('mid',3,.80,.95,.12,420)),3:(('far',3,.385,1.,.20,300),('mid',2,.57,.75,.06,900)),5:(('far',2,.86,.80,.22,0),('mid',3,.78,.95,.08,460))}[t]
     for l in L: lay(*l[:4],l[4]*(.5 if n else 1),l[5])
-    f=np.clip((np.arange(H_)-HZ-20)/220,0,1)[:,None,None]; o=o*(1-f*.8)+hz*f*.8; o+=np.random.RandomState(1).uniform(-.6,.6,o.shape[:2]+(1,)); MO.jpeg(f'{R3}/sky{t}{"n" if n else ""}.tx',np.clip(o,0,255),1024,512,91 if not n else 88,0,.9); Image.fromarray(np.uint8(np.clip(o,0,255))).resize((1024,512),Image.LANCZOS).save(f'{H}/../build/art/pan{t}{n}.png'); return t,n,[int(v) for v in hz]
+    f=np.clip((np.arange(H_)-HZ-150)/260,0,1)[:,None,None]; o=o*(1-f*.45)+hz*f*.45; o+=np.random.RandomState(1).uniform(-.6,.6,o.shape[:2]+(1,)); MO.jpeg(f'{R3}/sky{t}{"n" if n else ""}.tx',np.clip(o,0,255),1024,512,91 if not n else 88,0,.9); Image.fromarray(np.uint8(np.clip(o,0,255))).resize((1024,512),Image.LANCZOS).save(f'{H}/../build/art/pan{t}{n}.png'); return t,n,[int(v) for v in hz]
 if __name__=='__main__':
     t0=time.time(); w=sys.argv[1:]; say=lambda *s:print(*s,round(time.time()-t0),'s',flush=True); os.makedirs(A3,exist_ok=True); os.makedirs(R3,exist_ok=True); os.makedirs(G3,exist_ok=True); PR=int(os.environ.get('PROCS','2')); THR=int(os.environ.get('THR','2'))
     if w[0]=='keep':

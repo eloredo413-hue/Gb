@@ -24,7 +24,7 @@ enum { P_DUST, P_STAR, P_SHARD, P_DROP, P_LEAF, P_ZED, P_NUM, P_RING };
 enum { K_COME, K_ROAR, K_WALK, K_CROUCH, K_LEAP, K_LAND, K_WIND, K_THROW, K_OUCH, K_DIZZY, K_OFF };      // the king
 typedef struct { short x, y, vy; unsigned char t, was, st, hp; signed char d; unsigned char tm; int age; } Ent;
 typedef struct { short x, y; signed char d; unsigned char t, n; } Mover;       // t: 20 across, 21 up and down
-typedef struct { int x, y; short vx, vy; unsigned char t, life, max; } Bit;
+typedef struct { int x, y; short vx, vy; unsigned char t, life, max, of; } Bit;      // of: what it broke off from
 typedef struct { const unsigned char *map, *foes; unsigned short w, all; unsigned char theme; } Stage;      // w: without the hidden room
 #define NE 16
 #define NB 40

@@ -35,7 +35,7 @@ enum { DK_A = 1, DK_B = 2, DK_SEL = 4, DK_START = 8, DK_RIGHT = 16, DK_LEFT = 32
 typedef struct { int x, y, z; } V3;
 typedef struct { int m[12]; } Mtx;                      // x axis, y axis, z axis, place
 typedef struct { int nb, scale, nlists, radius, nanim, vofs, polys, nv; u32 tab[]; } Model;      // lists: place of the corners' numbers, how many
-typedef struct { const Model *m; s16 (*from)[12]; int anim, pos, blend, blen, bones; float turn; } Actor;    // pos: Q8 frames
+typedef struct { const Model *m; s16 (*from)[12]; int anim, pos, blend, blen, bones; float turn; int seen; float at[3], go[3], bend[3], bv[3], yaw, yv, tw, tv; } Actor;    // pos: Q8 frames
 #define NBONE 27
 static inline int mulq(int a, int b) { return (int)(((s64)a * b) >> 12); }
 static inline int divf32(int a, int b) { return b ? (int)(((s64)a << 12) / b) : 0x7fffffff; }
@@ -69,6 +69,8 @@ void e_poly(int alpha, int id, int flags);
 void e_model(const Model *m, int tex, const Mtx *w, int id, int alpha, int flags);
 void e_part(const Model *m, int n);
 void e_actor(Actor *a, int tex, const Mtx *w, int id, int alpha, int flags);
+extern float a_loose;      // how loosely head, ears and tail follow the body
+float a_low(const Actor *a);      // the lowest point of the pose he is in, in the model's own measure
 void a_play(Actor *a, int anim, int blend); void a_tick(Actor *a, int speed); int a_done(const Actor *a); void a_reset(Actor *a, int n); extern int a_grown, e_rate; extern float e_detail;
 void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o);
 void e_sun(float x, float y, float z, V3 mid, float half, float dark);      // shadows fall this way, round this place, so many blocks to each side; dark 0: none
@@ -107,6 +109,7 @@ void e_lod(int k);
 // ---- the modern version only (elsewhere these say nothing)
 extern float e_key, e_fill, e_hairs; void e_boost(float f);
 #ifdef MODERN
+void e_lit(float f); extern float e_lift, e_dusk;      // e_lit: lit windows in flat pictures shine by so much more; e_lift: how much of the night is taken off things marked F_BRIGHT; e_dusk: 1: lamps and windows are lit
 extern float e_sat, e_exp, e_con, e_bloom, e_vig; void e_rays(float x, float y, float power, u32 c, float need, float reach, float seed), e_sunrays(float x, float y, float z, float power, u32 c, float need, float reach, float seed); void e_point(V3 p, u32 rgb, float power, float reach);      // a lamp that lights whatever is near it
 #else
 static inline void e_point(V3 p, u32 c, float a, float r) { (void)p; (void)c; (void)a; (void)r; }

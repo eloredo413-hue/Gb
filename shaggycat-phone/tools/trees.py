@@ -47,7 +47,21 @@ def blob(m,c,r,box,seed,amp=.10,n=(12,8),scale=.80,lum=.45,lv=(0,1,2,3),cl=LEAF)
 def crown(m,C,n,size,boxes,seed,low=-.55,lift=.35,lv=(0,1,2,3),out=.92,flowers=None,cl=LEAF,tilt=.55):
     """branches all over the balls C (middle, reach), each looking outwards; the light meets them as if the crown were round"""
     r=np.random.RandomState(seed); C=[(np.array(c,float),np.array(a,float)) for c,a in C]; w=np.array([(a[0]*a[1]*a[2])**(2/3) for _,a in C]); w/=w.sum(); mid=sum(c*q for (c,_),q in zip(C,w)); P_=[]; tries=0; gap=size*.42
-    while len(P_)<n and tries<n*400:
+    if n>300:                                                                  # many: throw a lot at once, then keep those that are far enough from each other
+        from scipy.spatial import cKDTree as KD; N_=n*40; i=r.choice(len(C),N_,p=w); c_=np.array([c for c,_ in C])[i]; a_=np.array([a for _,a in C])[i]; d=norm(r.randn(N_,3)); p=c_+d*a_*out*r.uniform(.93,1.05,(N_,1)); ok=d[:,1]>=low
+        for j,(q,b) in enumerate(C): ok&=(i==j)|(np.linalg.norm((p-q)/(b*out),axis=1)>=.90)
+        p,nn=p[ok],norm(d/a_)[ok]; K=KD(p); best=None
+        for _ in range(14):
+            dead=np.zeros(len(p),bool); keep=[]
+            for z in range(len(p)):
+                if dead[z]: continue
+                keep.append(z); dead[K.query_ball_point(p[z],gap)]=True
+                if len(keep)>=n: break
+            best=keep
+            if len(keep)>=n: break
+            gap*=.90
+        P_=[(p[z],nn[z]) for z in best]
+    while len(P_)<n and tries<n*400 and n<=300:
         tries+=1; 
         if tries%(n*40)==0: gap*=.85
         c,a=C[r.choice(len(C),p=w)]; d=norm(r.randn(3)); p=c+d*a*out*r.uniform(.93,1.05)
@@ -74,11 +88,11 @@ def leafy(k,lum,k2=None,blossom=None):
 def fruit(m,P,rad,box,cl=SKIN):
     a=np.linspace(0,2*np.pi,11); b=np.linspace(-np.pi/2,np.pi/2,8); A,B_=np.meshgrid(a,b)
     for p in P: k=1-.16*np.exp(-((B_-np.pi/2)/.45)**2)-.08*np.exp(-((B_+np.pi/2)/.4)**2); d=np.stack([np.cos(B_)*np.sin(A),np.sin(B_),np.cos(B_)*np.cos(A)],-1); x,y,W,Hh=box; m.add(np.array(p)+d*rad*k[...,None],d,np.stack([(x+2+(W-4)*A/(2*np.pi))/1024,(y+2+(Hh-4)*(.5-B_/np.pi))/1024],-1),.85,cl,grid(11,8),(0,1)); m.add([[p[0]-.012,p[1]+rad*.8,p[2]],[p[0]+.012,p[1]+rad*.8,p[2]],[p[0]+.03,p[1]+rad*1.5,p[2]]],[[0,0,1]]*3,[((BK[0]+40)/1024,(BK[1]+40)/1024)]*3,.7,WOOD,[(0,1,2)],(0,))
-def surface(C,seed,n,low=-.3,k=.97):
+def surface(C,seed,n,low=-.3,k=.97,gap=.8):
     r=np.random.RandomState(seed); o=[]
     while len(o)<n:
         i=r.randint(len(C)); c,a=np.array(C[i][0],float),np.array(C[i][1],float); d=norm(r.randn(3)); p=c+d*a*k
-        if d[1]<low or d[1]>.8 or any(np.linalg.norm((p-np.array(q))/np.array(b))<1.0 for j,(q,b) in enumerate(C) if j!=i) or any(np.linalg.norm(p-q)<.8 for q in o): continue
+        if d[1]<low or d[1]>.8 or any(np.linalg.norm((p-np.array(q))/np.array(b))<1.0 for j,(q,b) in enumerate(C) if j!=i) or any(np.linalg.norm(p-q)<gap for q in o): continue
         o.append(p)
     return o
 def tree():
@@ -129,6 +143,23 @@ def palm():
         for j in range(nv-1): o=j*3; F+=[(o,o+3,o+4),(o,o+4,o+1),(o+1,o+4,o+5),(o+1,o+5,o+2)]
         m.add(G,NN,T,np.repeat(np.clip(.55+.5*v_,0,1),3),LEAF,F,(0,1,2)); sel=[0,2,12,14,24,26]; m.add([G[q] for q in sel],[NN[q] for q in sel],[T[q] for q in sel],.85,LEAF,[(0,2,3),(0,3,1),(2,4,5),(2,5,3)],(3,))
     fruit(m,[t+np.array([np.sin(b)*.20,-.16,np.cos(b)*.20]) for b in(.4,2.5,4.6)],.15,FR,WOOD); f=cell('frond',256,1024,None,.17,1); b=ballpic((.42,.28,.15),(.22,.14,.07),1); return m,[((0,0,256,1024),f),(BK,cell('bark',256,512,(.62,.50,.36),.20)),(FR,b)]
+def bark_(m,C,Rr,around,seed,roots=0,n=8,ph0=0.,lv=(0,1,2,3),st=.075,ridges=.020):
+    """the trunk or a limb of a very old tree: bark laid round it as often as is needed for its true size, with knots and ribs"""
+    from scipy.interpolate import CubicSpline as cs
+    C=np.array(C,float); k=np.linspace(0,1,len(C)); f=cs(k,C); Ln=np.linalg.norm(np.diff(f(np.linspace(0,1,60)),axis=0),axis=1).sum(); wide=2*np.pi*np.mean(Rr)/around; tall=wide*2; S_=max(1,int(round(Ln/tall))); per=max(3,int(np.ceil(Ln/S_/st))); nv=S_*per+1; na=around*n; v=np.linspace(0,1,nv); a=np.linspace(0,2*np.pi,na+1); P=f(v); D=norm(f(v,1)); u=norm(np.cross(D,[0,0,1.])); w=np.cross(D,u); ph=np.random.RandomState(seed).uniform(0,6.28,9); V=v[:,None]*Ln
+    r=np.interp(v,k,Rr)[:,None]*(1+.05*np.sin(a*3+ph[0]+V*1.1)+.035*np.sin(a*5+ph[1]-V*1.7)+ridges*np.sin(a*9+ph[2]+1.2*np.sin(V*2.3+ph[3]))+ridges*.7*np.sin(a*17+ph[4]+1.6*np.sin(V*3.1+ph[5]))+.018*np.sin(V*7+a*2+ph[6]))
+    if roots: r=r*(1+roots*np.exp(-V/.17)*(.35+1.3*np.clip(np.sin(a*6+ph[7]+.4*np.sin(a*2)),0,1)**1.4))
+    X=P[:,None]+r[...,None]*(np.cos(a)[None,:,None]*u[:,None]+np.sin(a)[None,:,None]*w[:,None]); X[:,-1]=X[:,0]; du=np.roll(X[:,:-1],-1,1)-np.roll(X[:,:-1],1,1); du=np.concatenate([du,du[:,:1]],1); dv=np.gradient(X,axis=0); N=norm(np.cross(du,dv)); O=X-P[:,None]; N*=np.sign((N*O).sum(-1,keepdims=True)); x,y,W,Hh=BK
+    for s in range(S_):
+        for i in range(around):
+            A=slice(i*n,i*n+n+1); B_=slice(s*per,s*per+per+1); g=np.linspace(0,1,n+1); h=np.linspace(0,1,per+1); g=g if i%2==0 else 1-g; h=h if s%2==0 else 1-h; T=np.stack(np.broadcast_arrays((x+3+(W-6)*g[None])/1024,((y+Hh-3)-(Hh-6)*h[:,None])/1024),-1); low=.55+.45*np.clip(V[B_]/.5,0,1) if roots else np.ones((per+1,1))*.9; m.add(X[B_,A],N[B_,A],T,np.broadcast_to(low,(per+1,n+1)),WOOD,grid(n+1,per+1),lv)
+def bigtree():
+    """the old tree with the house in it: the shape of 'tree', but made for its true size (five and a half times as large); its picture is the one of 'tree'"""
+    m=Mesh_(); bark_(m,[(0,-.05,0),(.03,.7,0),(-.03,1.5,.02),(.02,2.3,0),(0,3.2,0)],[.36,.285,.25,.235,.14],6,17,roots=.42)
+    for q,(C,R_) in enumerate((([(0,1.72,0),(.40,2.3,.10),(.88,2.85,.16)],[.15,.12,.06]),([(0,1.87,0),(-.42,2.4,.14),(-.88,2.85,.2)],[.14,.11,.06]),([(0,1.97,0),(.10,2.5,-.40),(0,2.9,-.8)],[.12,.10,.05]),([(.02,2.1,0),(.10,2.6,.45),(.14,3.0,.80)],[.11,.09,.05]),([(.45,2.36,.10),(.72,2.45,.42),(.95,2.70,.70)],[.07,.05,.03]),([(-.45,2.42,.14),(-.80,2.5,-.18),(-1.1,2.75,-.42)],[.07,.05,.03]))): bark_(m,C,R_,4 if q<4 else 2,q+2,n=6,st=.10,lv=(0,1,2) if q<4 else (0,1),ridges=.03)
+    C=[((0,3.55,0),(1.30,1.08,1.25)),((-.92,2.95,.22),(.86,.70,.80)),((.92,3.02,-.10),(.88,.74,.82)),((.12,2.92,.78),(.80,.62,.62)),((-.05,2.95,-.80),(.82,.64,.62))]
+    for i,(c,r) in enumerate(C): blob(m,c,r,HT,i,scale=.80,n=(24,14),lv=(0,1)); blob(m,c,r,HT,i,scale=.78,lv=(2,3))
+    crown(m,C,1150,.37,[S1,S2,S3],3,-.75,tilt=1.0); crown(m,[(c,tuple(np.array(r)*.90)) for c,r in C],420,.42,[S1,S2,S3],5,-.95,tilt=1.0,lv=(0,1)); fruit(m,surface(C,5,34,k=1.0,gap=.25),.034,FR); l,v=m.write(H+'/../modern/3d/bigtree.mdl'); print('bigtree',l,v)
 ALL='tree treeg treeo treep bush bushp bushy pine palm'.split()
 def make(n):
     m,c=globals()[n](); l,v=m.write(f'{R}{n}.mdl'); o,s=atlas(c); big=n in('tree','bush','pine','palm')
@@ -143,6 +174,7 @@ if __name__=='__main__':
             if f.endswith('.png'): Image.open(p).save(A3+n+'.webp',quality=93,method=4,alpha_quality=95)
             elif f.endswith('.npy'): s=np.nan_to_num(np.load(p).astype(float)); s=np.uint8(np.clip(s/2.2*127.5+128,0,255)); Image.fromarray(np.dstack([s,np.full(s.shape[:2],128,np.uint8)])).save(A3+n+'_n.webp',quality=92,method=4)
         w=w[2:]
+    if 'big' in w: bigtree()
     if 'make' in w:
         from multiprocessing import Pool
         with Pool(int(os.environ.get('PROCS','2'))) as p: print(*p.map(make,w[w.index('make')+1:] or ALL,1),sep='\n')

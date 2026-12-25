@@ -448,20 +448,42 @@ def fence(at):
 def sheet2(m,f,nu,nv,paint,tex,bones=None,share=None,off=(.005,0,0)):
     """a thin fin: the skin runs up one side and down the other, so that it can be seen from both and can be made simpler in the distance"""
     tri_=lambda u:1-np.abs(2*np.asarray(u,float)-1); o=V(*off)
-    def g(u,v): u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); s=tri_(u); k=np.where(u<.5,1.,-1.)*np.minimum(1,np.minimum(s,1-s)*6)*np.minimum(1,(1-v)*4); return f(s,v)+k[...,None]*o
-    return m.surf(g,nu*2,nv,(lambda P,N,A,B:paint(P,N,tri_(A),B)) if paint else None,tex,bones=bones,sym=False,share=share,fine=1)
+    def g(u,v): u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); s=tri_(u); k=np.where(u<.5,1.,-1.)*(.45+.55*np.minimum(1,np.minimum(s,1-s)*6)*np.minimum(1,(1-v)*4)); return f(s,v)+k[...,None]*o
+    pt=(lambda P,N,A,B:paint(P,N,tri_(A),B)) if paint else None
+    if hasattr(paint,'relief'): pt.relief=lambda P,N,A,B:paint.relief(P,N,tri_(A),B)
+    return m.surf(g,nu*2,nv,pt,tex,bones=bones,sym=False,share=share,fine=2 if hd.REAL else 1)
 def look_eye(c,d,iris='201420',white='ffffff',a=.62,b=.955):
     """an eye that looks along d, with a light in it"""
     c=V(*c); d=norm(V(*d)); g=norm(d+V(0,.42,.18))
     return lambda P,N,A,B:(lambda q:over(over(over(mix('c8ccdc',white,smooth(-.6,.6,q[...,1])),(q@d)>a-.07,rgb('5c3014')),(q@d)>a,rgb(iris)),(q@g)>b,rgb('ffffff')))(norm(P-c))
+def scales(A,B,nu=22,nv=19,R=1.34):
+    """scales that lie over each other like tiles, free edge to the tail: how far a point is from the root of its own scale (1: the rim), across it, a number of its own, how deep in the shade of the one in front, height"""
+    rv=B*nv; T=np.full(A.shape,2.); U_=np.zeros(A.shape); I=np.zeros(A.shape); sh=np.zeros(A.shape); on=np.zeros(A.shape,bool)
+    for k in(2,1,0,-1):      # from the head backwards: the first that covers the point lies on top
+        r=np.floor(rv)+k; q=A*nu+.5*(r%2); c=np.floor(q)+.5; du=(q-c)*1.16; dv=r-rv; e=np.hypot(du,np.maximum(dv,dv*.35))/(R*(.60+.40*np.clip(dv/R,0,1))); hit=~on&(e<1)&(dv>-.55)
+        gap=np.where(~on,e-1,9.); T=np.where(hit,e,T); U_=np.where(hit,du,U_); I=np.where(hit,np.sin(c*127.1+r*311.7)*43758.5%1,I); on|=hit; sh=np.where(~on|hit&False,np.maximum(sh,np.exp(-np.maximum(gap,0)/.10)),sh)
+        if k==2: S0=[]
+        S0.append((e,hit))
+    sh=np.zeros(A.shape); top=np.zeros(A.shape,bool)
+    for e,hit in S0: sh=np.where(~top&~hit,np.maximum(sh,np.exp(-np.maximum(e-1,0)/.13)),sh); top|=hit      # how near the rim of one that lies over it
+    T=np.clip(T,0,1); return T,U_,I,sh,.55*T+.9*(1-T**6)*0+.30*np.sqrt(np.clip(1-T**8,0,1))
 def fishy(at,a,hi,lo,fin,fin2):
-    """a round goldfish: scales, a pale belly, a veil of a tail with rays in it"""
+    """a round goldfish: scales with ridges and a bright rim, a pale belly, a gill, a veil of a tail with rays in it"""
     m=Model(at,dict(body=(None,(0,0,0)),tail=('body',(0,0,-.20)))); a,hi,lo,fin,fin2=map(rgb,(a,hi,lo,fin,fin2)); cr=rgb('fff4d8')
+    def head(y,z): return smooth(.085,.105,z+.55*y*y*4-.012)
     def sk(P,N,A,B):
-        y,z=P[...,1],P[...,2]; r=np.floor(B*15); q=A*18+.5*(r%2); u=q%1-.5; v=(B*15)%1; e=np.hypot(u,(v-.05)*.62); c=mix(mix(a,hi,smooth(-.02,.17,y)*.75),lo,smooth(.02,.21,y)*smooth(.35,-.2,N[...,2])*.35); c=mix(c,hi,.55*np.exp(-((e-.30)/.09)**2)); c=mix(c,lo,.50*smooth(.40,.52,e)); f=smooth(.10,.135,z); c=mix(c,mix(a,hi,.35+.4*smooth(-.1,.15,y)),f); c=mix(c,lo,.75*np.exp(-((z-.118-.20*y*y*4)/.011)**2)*(np.abs(y)<.15)); bl=smooth(-.03,-.10,y+.22*np.maximum(z-.05,0)); c=mix(c,cr,bl*.92)
-        c=mix(c,rgb('fff4b8'),.55*np.exp(-((y-.135)/.030)**2-((np.abs(P[...,0])-.055)/.030)**2)*(np.abs(z-.02)<.20)); ch=np.hypot(y+.012,z-.232); c=mix(c,rgb('ff6c50'),.45*np.exp(-(ch/.030)**2)*(np.abs(P[...,0])>.05)); m_=np.abs(y+.030-.35*np.abs(P[...,0]))<.0055; return over(c,m_&(z>.255),rgb('6c1c14'))
-    m.surf(limb([(0,.0,-.262),(0,0,-.235),(0,.004,-.17),(0,.010,-.07),(0,.012,.04),(0,.004,.14),(0,-.004,.225),(0,-.012,.285),(0,-.014,.318)],[(.012,.030),(.024,.052),(.052,.092),(.096,.160),(.118,.196),(.114,.172),(.090,.120),(.052,.062),.004],ref=(0,-1,0)),14,12,sk,(72,56),bones=['tail']*2+['body']*7,rows=[0,.05,.16,.32,.5,.66,.80,.92,1],fine=1)
-    ray=lambda n,k=1.:(lambda P,N,A,B:np.clip(mix(fin,fin2,smooth(.15,1.,B))*(1+.16*np.cos(A*n*2*pi)*smooth(.05,.4,B))[...,None],0,1))
+        y,z=P[...,1],P[...,2]; T,U_,I,sh,_=scales(A,B); f=head(y,z); bl=smooth(.0,-.105,y+.22*np.maximum(z-.05,0)); an=np.arctan2(U_,.35+T)
+        base=mix(mix(a,hi,smooth(-.03,.16,y)*.45),lo,smooth(.09,.215,y)*.55); base=mix(base,cr,bl*.80)
+        c=mix(base,lo,.62*smooth(.55,.0,T)*(1-.5*bl)); c=mix(c,hi,np.clip(.65*np.exp(-((T-.84)/.075)**2)+.22*smooth(.35,.75,T),0,1)); c=c*(1+.085*np.cos(an*34)*smooth(.25,.5,T)*smooth(.97,.85,T)+.05*np.cos(T*46)*smooth(.2,.5,T))[...,None]; c=c*(.93+.15*I)[...,None]
+        c=mix(c,lo*np.array([.62,.50,.55]),np.clip(.85*sh*(1-.45*bl)+.55*smooth(.955,1.,T)*(1-sh),0,1)); h_=mix(mix(a,hi,.35+.4*smooth(-.1,.15,y)),cr,bl*.85); c=mix(c,h_,f); g=z+.55*y*y*4-.012; c=mix(c,lo,.80*np.exp(-((g-.095)/.0085)**2)*(np.abs(y)<.16)); c=mix(c,hi,.6*np.exp(-((g-.118)/.010)**2)*(np.abs(y)<.15))
+        c=mix(c,rgb('fff4b8'),.35*np.exp(-((y-.135)/.030)**2-((np.abs(P[...,0])-.055)/.030)**2)*(np.abs(z-.02)<.20)); ch=np.hypot(y+.012,z-.232); c=mix(c,rgb('ff6c50'),.45*np.exp(-(ch/.030)**2)*(np.abs(P[...,0])>.05)); m_=np.abs(y+.030-.35*np.abs(P[...,0]))<.0055; return over(np.clip(c,0,1),m_&(z>.255),rgb('6c1c14'))
+    def relief(P,N,A,B):
+        y,z=P[...,1],P[...,2]; T,U_,I,sh,H=scales(A,B); g=z+.55*y*y*4-.012; an=np.arctan2(U_,.35+T); return (H*8.5+.22*np.cos(an*34)*smooth(.25,.5,T)*smooth(1,.85,T))*(1-head(y,z))+8.*smooth(.088,.106,g)
+    sk.relief=relief
+    m.surf(limb([(0,.0,-.262),(0,0,-.235),(0,.004,-.17),(0,.010,-.07),(0,.012,.04),(0,.004,.14),(0,-.004,.225),(0,-.012,.285),(0,-.014,.318)],[(.012,.030),(.024,.052),(.052,.092),(.096,.160),(.118,.196),(.114,.172),(.090,.120),(.052,.062),.004],ref=(0,-1,0)),14,12,sk,(76,68),bones=['tail']*2+['body']*7,rows=[0,.05,.16,.32,.5,.66,.80,.92,1],fine=1)
+    ray_=lambda n,k=1.:(lambda P,N,A,B:np.clip(mix(mix(fin,lo,.35*smooth(.3,0,B)),fin2,smooth(.15,1.,B))*(1+.17*np.cos(A*n*2*pi)*smooth(.05,.3,B)+.09*np.cos(A*n*6*pi+pi)*smooth(.35,.7,B)+.05*np.cos(B*34+3*np.cos(A*n*2*pi))*smooth(.1,.3,B))[...,None],0,1))
+    def ray(n):
+        q=ray_(n); q.relief=lambda P,N,A,B:(1.5*np.cos(A*n*2*pi)*smooth(.02,.25,B)+.5*np.cos(A*n*6*pi+pi)*smooth(.35,.7,B)); return q
     def tl(u,v): u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); s=2*u-1; an=s*1.05; L=(.115+.135*np.abs(s)**1.5)*1.18; r=.035+v*L; return np.stack([.022*np.sin(u*5*pi)*v,np.sin(an)*r*1.16,-.205-np.cos(an)*r],-1)
     sheet2(m,tl,10,3,ray(9),(72,28),'tail')
     dr=lambda u,v:(lambda u,v:np.stack([.010*np.sin(u*9)*v,.165-.10*np.abs(u-.42)**1.6+v*(.055+.075*np.sin(np.clip(u*1.05,0,1)*pi)**.8),.115-.235*u-.075*v],-1))(*np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float))); sheet2(m,dr,6,2,ray(7),(48,16),'body')

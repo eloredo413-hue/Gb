@@ -187,7 +187,7 @@ static int sy_;
 static void drawcat(int t) {
     Actor *a = &cat_; int an = 0, bl = 5, sp = 128, y = g.Y + 16, x = g.X + 8, s = 3300, sy = ONE, sx = ONE, roll = 0, eyes = 0; if (g.dead) { knocked(t); return; }
     if (g.warpt) { an = 12; }
-    else if (g.won && stage != BOSS) { if (g.won < 24) { an = 17; } else if (g.won < 48) an = 1, sp = 256; else an = 15; }
+    else if (g.won && stage != BOSS) { if (g.won <= 24) an = 21, sp = 24, bl = 3; else if (g.won < 44) an = g.won < 35 ? 3 : 4, bl = 3; else if (g.won < 49) an = 12, bl = 2; else an = 15, bl = 6; }
     else if (g.won) an = 15;
     else if (g.stop || g.inv > 92) { an = 8; bl = 2; int k = g.stop ? 7 - g.stop : 7 + (120 - g.inv); roll = (g.face ? -1 : 1) * (k < 7 ? k * 420 : MAX(0, 2940 - (k - 7) * 100)); eyes = 5; if (g.stop) sx = ONE + 500, sy = ONE - 420; }      // thrown back, bent over backwards
     else if (g.pounce) an = 20, bl = 3, sp = g.spin ? 140 : 400;
@@ -203,10 +203,12 @@ static void drawcat(int t) {
     int want = g.spin ? -420 : g.pounce ? 900 : !g.ground ? CLAMP(ABS(g.vy) * 6, 0, 420) : 0; static int wg; if (g.ground && !wg) squashy = an == 12 || sy_ ? -1500 : -700; sy_ = g.pounce; wg = g.ground; squashy += (want - squashy) / 4; sy += squashy; sx -= squashy / 2;
     if (g.mega) { int m = g.mega, k = m < 40 ? m * 26 : MIN(1040, (540 - m) * 26); s = 3300 + k * 6; if (m < 70 && (m & 4)) s = s * 7 / 8; }
     if (g.inv && g.inv < 92 && (g.inv & 7) < 3) return;
+    int Z_ = 0; if (g.won && stage != BOSS) {      /* down the post as far as its cushion, his paws round it, then off it: a hop round its front on to the ground beside it */
+        if (g.won <= 24) y = MIN(y, 217), x -= 6, Z_ = -F(.45f); else if (g.won < 44) { int k = g.won - 24, h = sinq(k * 819); y -= 7 * (20 - k) / 20 + (h * 17 >> 12); x -= MAX(0, 6 - k); Z_ = h * 9 / 10 + (k < 5 ? -F(.45f) * (5 - k) / 5 : 0); } }
     if (g.boing > 14) { int k = g.boing; y += k > 18 ? (22 - k) * 2 : 8; sy -= 900; sx += 500; }      // down with the pad
     if (g.warpt && g.warpt < 34) { int k = g.warpt; y -= k < 18 ? sinq(k * 910) * 12 >> 12 : 0; if (k > 10) { int q = MIN(k - 10, 16); y += q / 4; s = s * (32 - q) / 32; } }
     if (g.warpt > 27) return; if (!g.warpt && !g.wall) shadow(x, y, g.mega ? 26 : 10);
-    Mtx m; if (roll) model(&m, x, y, 0, catyaw(), roll, s, 11); else where(&m, x, y, 0, catyaw(), s);
+    Mtx m; if (roll) model(&m, x, y, 0, catyaw(), roll, s, 11); else where(&m, x, y, Z_, catyaw(), s);
     if (g.wall && an == 11) m.m[9] += g.wall * mulq(s, 2000);              // right up against the wall
     if (sy != ONE) m_scale(&m, sx, sy, sx);
     if (g.pounce && !g.spin) for (int i = 0; i < 6; i++) { int h = 14 + ((i * 7 + frameno / 2) % 5) * 7; e_bind(tfx); e_poly(31, 0, F_ADD | F_FLAT); e_quad(v3(WX(g.X + 8 - 11 + i * 9 / 2), WY(g.Y - 4 - h / 2), i & 1 ? 1500 : -1500), 800, h << 8, 0, 32, 16, 48, 0, 0xfff0c0, 18, 0); }      // the wind of the drop
@@ -294,7 +296,7 @@ static void drawthings(int c0, int c1, int run) {
             case B_GOLD: { V3 p = v3(WX(X), WY(Y - 6) + (sinq(frameno * 220) >> 4), 0); thing(X_gold, p.x, p.y, p.z, frameno * 220, 8800, F_BRIGHT); p.y += 700; glow(8, p, 13000 + (sinq(frameno * 250) >> 1), 0xffd860, 14, 0); glow(9, v3(p.x, p.y + 300, p.z + 900), 12000 + (sinq(frameno * 165) >> 1), 0xfff4c0, 15, frameno * 30); if (!(frameno & 15) && run) spark(P_STAR, X - 10 + (rnd() & 15), Y - 20 + (rnd() & 15), 0, 0, 16); break; }
             case B_SPRING: { int k = g.boing && g.spx == x && g.spy == y ? g.boing : 0, on = k > 0; coil_.anim = on; coil_.blend = 0; coil_.pos = on ? MIN(22 - k, 21) << 8 : 0; where(&m, X, Y, 0, 0, ONE); e_actor(&coil_, mtx[X_coil], &m, 7, 31, F_BRIGHT); break; }
             case B_BELL: where(&m, X, Y, -F(.35f), 0, F(.95f)); e_actor(&bell_, mtx[X_bell], &m, 7, 31, F_BRIGHT); break;
-            case B_POST: where(&m, X, Y, -F(.2f), 0, ONE); e_model(mdl[X_post], mtx[X_post], &m, 7, 31, F_BRIGHT); { V3 p = v3(WX(X), WY(Y) + F(7.7f), 0); glow(9, v3(p.x, p.y, p.z + 3000), 9000 + (sinq(frameno * 200) >> 1), 0xfff4c0, 14, frameno * 40); } break;
+            case B_POST: where(&m, X, Y, -F(.45f), 0, ONE); e_model(mdl[X_post], mtx[X_post], &m, 7, 31, F_BRIGHT); { V3 p = v3(WX(X), WY(Y) + F(7.7f), 0); glow(9, v3(p.x, p.y, p.z + 3000), 9000 + (sinq(frameno * 200) >> 1), 0xfff4c0, 14, frameno * 40); } break;
             case B_SPIKES: where(&m, X, Y, 0, 0, ONE); e_model(mdl[X_spikes], mtx[X_spikes], &m, 7, 31, F_BRIGHT); break;
             case B_CIN: case B_COUT: case B_CEND: { int w = g.warpt && ABS(g.X + 8 - X) < 14, k = w && g.warpt > 14 ? sinq((g.warpt - 14) * 2600) / 7 : 0; where(&m, X, Y, 0, 0, F(1.12f)); m_scale(&m, ONE + k, ONE - k, ONE + k); e_model(mdl[X_carton3], mtx[X_carton3], &m, 7, 31, F_BRIGHT); break; }
         }
@@ -332,7 +334,7 @@ static void drawworld(int run) {
     static const u32 SH[6] = { 0xd88840, 0xd88840, 0xe06848, 0xd88840, 0x9088c0, 0xa0e0ff };
     for (Bit *b = bit; b < bit + NB; b++) if (b->life) {
         int x = (b->x >> 4) + 4, y = (b->y >> 4) + 4, L = b->life, k = b->max, z = F(.55f); int al = L < 8 ? L * 4 - 1 : 31;
-        if (b->t == P_DUST) dotsprite(1, x, y, z, 1100 + (k - L) * 130, 0xffffff, MIN(al, 22), (int)(b - bit) * 5000); else if (b->t == P_STAR) dotsprite(0, x, y, z, 900 + MIN(L, k - L) * 220, 0xffe858, 31, L * 900); else if (b->t == P_SHARD) dotsprite(2, x, y, z, 2000, SH[theme], 31, L * 1700); else if (b->t == P_DROP) dotsprite(3, x, y, z, 1900, 0xa0d8ff, 31, 0); else if (b->t == P_ZED) dotsprite(4, x, y, z, 1800 + (k - L) * 20, 0xffffff, al, 0);
+        if (b->t == P_DUST) dotsprite(1, x, y, z, 1100 + (k - L) * 130, 0xffffff, MIN(al, 22), (int)(b - bit) * 5000); else if (b->t == P_STAR) dotsprite(0, x, y, z, 900 + MIN(L, k - L) * 220, 0xffe858, 31, L * 900); else if (b->t == P_SHARD) dotsprite(2, x, y, z, 2000, b->of == B_CRUMB || b->of == B_CRATE ? 0xb8743c : SH[theme], 31, L * 1700); else if (b->t == P_DROP) dotsprite(3, x, y, z, 1900, 0xa0d8ff, 31, 0); else if (b->t == P_ZED) dotsprite(4, x, y, z, 1800 + (k - L) * 20, 0xffffff, al, 0);
         else if (b->t == P_NUM) { char s[8]; sprintf(s, "%d", b->vx * 10); hud_at(0); hud_text((b->x >> 4) - g.cam - 2, (b->y >> 4) - g.camy, s, b->vx >= 50); }
     }
 }

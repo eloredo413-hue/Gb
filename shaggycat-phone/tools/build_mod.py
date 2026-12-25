@@ -20,10 +20,12 @@ GRADE={('fill',1):1.35,('top',1):np.array([2.25,2.05,1.5]),('lip',1):np.array([2
 def ground(j):
     k,t=j; c=load(f'{k}{t}'); s=np.asarray(Image.open(f'{A2}{k}{t}n.webp').convert('RGB'),float)[...,:2]; s=(s-127.5)/127.5*2.2; g=GRADE.get((k,t),1.); q=c.copy(); q[...,:3]=np.clip(((c[...,:3]/255)**2.2*g),0,1)**(1/2.2)*255; al=(c[...,3]<250).any()
     if al: q=bleed(q)
+    if k in('plank','brick') and al: a_=np.clip(c[...,3:]/255,0,1); q[...,:3]=c[...,:3]*a_+q[...,:3]*.20*(1-a_); al=False      # what shows between two boards is dark wood, never the country behind
     phone.tex(f'{R}{k}{t}.tx',q if al else q[...,:3],*SIZE[k],threads=1); MO.marked(f'{R}{k}{t}.tx',ROUGH.get((k,t),.88),THRU.get((k,t),0.)); MO.slopes(f'{R}{k}{t}.nx',s if k not in('fill','top') else s.reshape(s.shape[0]//2,2,s.shape[1]//2,2,2).mean((1,3))); return k,t
 def layer(j):
     l,t,n=j; c=load(f'{l}{t}{n}'); m=c[...,3]; k=c.shape[0]/256; rows=np.where((m>6).any(1))[0]; full=np.where((m<249).any(1))[0]; top=max(0,int(rows[0]/k)-1); solid=int(full[-1])+1 if len(full) else 0; solid=min(256,int(-(-solid//k))+1) if solid else 0
     if n==0 and t in(1,3,5): g={'far':.74,'mid':.84,'near':.92}[l]; q=c[...,:3]; m_=q.mean(-1,keepdims=True); c[...,:3]=np.clip((m_+(q-m_)*(1.22 if t<5 else 1.45))/255,0,1)**g*255      # full sun on the land
+    if t==2: q=c[...,:3]; mx=q.max(-1,keepdims=True); mn=q.min(-1,keepdims=True); R_,G_,B_=q[...,:1],q[...,1:2],q[...,2:]; v=np.clip((R_-G_)/(mx-mn+1e-3)*4-.35,0,1)*np.clip((B_-np.maximum(G_,R_*.93))/12,0,1); g_=(q@np.array([.3,.59,.11]))[...,None]; c[...,:3]=q*(1-.8*v)+.8*v*g_*np.array([1.03,1.,.97])      # no violet in the walls and chimneys
     if solid: c=bleed(c); MO.jpeg(f'{R}{l}{t}{n}.tx',c,512,256,91,1,.9)
     else: MO.jpeg(f'{R}{l}{t}{n}.tx',c[...,:3],512,256,91,1,.9)
     return [l,t,n,top,solid]

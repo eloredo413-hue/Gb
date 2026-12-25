@@ -125,7 +125,7 @@ static void drawcat(int t) {
         return;
     }
     else if (g.warpt) { an = 12; }
-    else if (g.won && stage != BOSS) { if (g.won < 24) { an = 17; } else if (g.won < 48) an = 1, sp = 256; else an = 15; }
+    else if (g.won && stage != BOSS) { if (g.won <= 24) an = 21, sp = 24, bl = 3; else if (g.won < 44) an = g.won < 35 ? 3 : 4, bl = 3; else if (g.won < 49) an = 12, bl = 2; else an = 15, bl = 6; }
     else if (g.won) an = 15;
     else if (g.stop || g.inv > 92) { an = 8; bl = 2; int k = g.stop ? 7 - g.stop : 7 + (120 - g.inv); roll = (g.face ? -1 : 1) * (k < 7 ? k * 420 : MAX(0, 2940 - (k - 7) * 100)); eyes = 5; if (g.stop) sx = ONE + 500, sy = ONE - 420; }      // thrown back, bent over backwards
     else if (g.pounce) an = 20, bl = 3, sp = g.spin ? 140 : 400;
@@ -142,9 +142,11 @@ static void drawcat(int t) {
     int want = g.spin ? -420 : g.pounce ? 900 : !g.ground && !g.dead ? CLAMP(ABS(g.vy) * 6, 0, 420) : 0; static int wg; if (g.ground && !wg) squashy = an == 12 || sy_ ? -1500 : -700; sy_ = g.pounce; wg = g.ground; squashy += (want - squashy) / 4; sy += squashy; sx -= squashy / 2;
     if (g.mega) { int m = g.mega, k = m < 40 ? m * 26 : MIN(1040, (540 - m) * 26); s = 3300 + k * 6; if (m < 70 && (m & 4)) s = s * 7 / 8; }
     if (g.inv && g.inv < 92 && (g.inv & 3) < 1) return;
+    int Z_ = 0; if (g.won && stage != BOSS) {      /* down the post as far as its cushion, his paws round it, then off it: a hop round its front on to the ground beside it */
+        if (g.won <= 24) y = MIN(y, 217), x -= 6, Z_ = 0; else if (g.won < 44) { int k = g.won - 24, h = sinq(k * 819); y -= 7 * (20 - k) / 20 + (h * 17 >> 12); x -= MAX(0, 6 - k); Z_ = h * 9 / 10 + (k < 8 ? 0 * (8 - k) / 8 : 0); } }
     if (g.boing > 14) { int k = g.boing; y += k > 18 ? (22 - k) * 2 : 8; sy -= 900; sx += 500; }      // down with the pad
     if (g.warpt && g.warpt < 34) { int k = g.warpt; y -= k < 18 ? sinq(k * 910) * 12 >> 12 : 0; if (k > 10) { int q = MIN(k - 10, 16); y += q / 4; s = s * (32 - q) / 32; } }
-    Mtx m; if (roll) model(&m, x, y, 0, catyaw(), roll, s, 11); else where(&m, x, y, 0, catyaw(), s);
+    Mtx m; if (roll) model(&m, x, y, 0, catyaw(), roll, s, 11); else where(&m, x, y, Z_, catyaw(), s);
     if (g.warpt > 27) return;
     if (g.wall && an == 11) m.m[9] += g.wall * mulq(s, 2000);              // right up against the wall
     if (sy != ONE) m_scale(&m, sx, sy, sx);
@@ -252,7 +254,7 @@ static void drawworld(int run) {
     static const u32 SH[6] = { 0xd88840, 0xd88840, 0xe06848, 0xd88840, 0x9088c0, 0xa0e0ff };
     for (Bit *b = bit; b < bit + NB; b++) if (b->life) {
         int x = (b->x >> 4) + 4, y = (b->y >> 4) + 4, L = b->life, k = b->max; int al = L < 8 ? L * 4 - 1 : 31;
-        if (b->t == P_DUST) sprite(1, x, y, 1700, 1100 + (k - L) * 130, 0xffffff, MIN(al, 22), 43, 0); else if (b->t == P_STAR) sprite(0, x, y, 1900, 900 + MIN(L, k - L) * 220, 0xffe858, 31, 44, L * 900); else if (b->t == P_SHARD) sprite(2, x, y, 1900, 2000, SH[theme], 31, 45, L * 1700); else if (b->t == P_DROP) sprite(3, x, y, 1900, 1900, 0xa0d8ff, 31, 46, 0); else if (b->t == P_ZED) sprite(4, x, y, 1900, 1800 + (k - L) * 20, 0xffffff, al, 47, 0);
+        if (b->t == P_DUST) sprite(1, x, y, 1700, 1100 + (k - L) * 130, 0xffffff, MIN(al, 22), 43, 0); else if (b->t == P_STAR) sprite(0, x, y, 1900, 900 + MIN(L, k - L) * 220, 0xffe858, 31, 44, L * 900); else if (b->t == P_SHARD) sprite(2, x, y, 1900, 2000, b->of == B_CRUMB || b->of == B_CRATE ? 0xb8743c : SH[theme], 31, 45, L * 1700); else if (b->t == P_DROP) sprite(3, x, y, 1900, 1900, 0xa0d8ff, 31, 46, 0); else if (b->t == P_ZED) sprite(4, x, y, 1900, 1800 + (k - L) * 20, 0xffffff, al, 47, 0);
         else if (b->t == P_NUM) { char s[8]; sprintf(s, "%d", b->vx * 10); hud_text((b->x >> 4) - g.cam - 2, (b->y >> 4) - g.camy, s, b->vx >= 50); }
     }
 }

@@ -11,7 +11,7 @@ ITEMS='fish gold milk tuna bell basket crate boxq used spring cheese spikes sign
 WORLD=[list(w) for w in S3.WORLD]; WORLD[5][4]='rocks'; WORLD[3][5]='bollard'; WORLD[0]+=['bigsofa','bigtable','bigchair','biglamp','fridge','counter','stove','stool','foodbag','bowl']; WORLD[2]+=['bigclock']; WORLD[3]+=['palm']*4; WORLD[4]+=['cask']; EXTRA=['tuft','palm']; SC=sorted({n for w in WORLD for n in w}|set(EXTRA)); NOSHADOW=('fence','tuft')
 def fn(n): return next(getattr(m,n) for m in(scene3,cast3 if n in CAST else scene3,S3,props) if hasattr(m,n)) if n not in('pillar','pipes') else getattr(S3,n+'_3d') if not hasattr(scene3,n) else getattr(scene3,n)
 def stamp(*f): h=hashlib.sha1(); [h.update(open(p,'rb').read()) for p in f]; return h.hexdigest()
-TOOLS=[H+'/'+f for f in('hd.py','trace.c','cast3.py','moves.py','scene3.py','assets.py','mats3.py')]+[hd.DS+'/'+f for f in('kit.py','props.py','scenery3d.py','foes.py','shaggy.py')]
+TOOLS=[H+'/'+f for f in('hd.py','trace.c','cast3.py','life.py','moves.py','scene3.py','assets.py','mats3.py')]+[hd.DS+'/'+f for f in('kit.py','props.py','scenery3d.py','foes.py','shaggy.py')]
 import ast,functools
 @functools.lru_cache(None)
 def parts():

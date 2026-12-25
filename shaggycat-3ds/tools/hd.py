@@ -53,6 +53,8 @@ class Hd(K0):
                 c=np.asarray(paint(Q,N,A,B),float); c=np.broadcast_to(c,Q.shape[:2]+(c.shape[-1],)) if c.ndim<3 else c; c=np.concatenate([c,np.ones(c.shape[:2]+(1,))],-1) if c.shape[-1]==3 else c
                 a=c[...,3:]; q=(c[...,:3]*a).reshape(h,SS,w,SS,3).mean((1,3)); a=a.reshape(h,SS,w,SS,1).mean((1,3)); q=kit.soften(q/np.maximum(a,1e-6),a[...,0]>=.5)*a; s.at.img[y0:y0+h,x0:x0+w]=np.concatenate([q/np.maximum(a,1e-6),a>=.5],-1)
                 if REAL: real_(s,(x0,y0,w,h))
+                if REAL and getattr(paint,'relief',None):      # a surface that says itself how high it is, in dots
+                    z=np.asarray(paint.relief(Q,N,A,B),float).reshape(h,SS,w,SS).mean((1,3)); dy,dx=np.gradient(z); s.at.slope[y0:y0+h,x0:x0+w]=np.clip(np.stack([-dx,dy],-1),-1,1)
             share=(x0,y0,w,h)
         if s.at.dry: return share
         x0,y0,w,h=share; gx,gy=[edge(q) for q in (w,h)]; fu,fv=finer(us,k),finer(vs,k); tcu=(1-np.abs(1-2*fu) if sym else (fu-us[0])/(us[-1]-us[0])); tcv=1-(fv-vs[0])/(vs[-1]-vs[0]); TX,TY=np.meshgrid(x0+gx+tcu*(w-2*gx),y0+gy+tcv*(h-2*gy))

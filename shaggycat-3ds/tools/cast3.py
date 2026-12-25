@@ -462,13 +462,24 @@ def clash(m,A,B,anims=None,every=1):
     return out
 
 def settled(f):
-    """knocked out they lie on their back or are pressed flat: no limb may then reach further out than the body does, or it would be in the ground"""
-    import functools
+    """the lively moves; whoever stands or walks has his lowest point just on the ground in every picture. knocked out they lie on their back or are pressed flat: no limb may then reach further out than the body does, or it would be in the ground"""
+    import functools,life
     @functools.wraps(f)
     def g(at):
-        m=f(at); Q=[q for q in m.lists.get('main',[]) if q.get('w') is not None]
+        m=life.lively(f(at),f.__name__); Q=[q for q in m.lists.get('main',[]) if q.get('w') is not None]
         if not Q or m.anims[-1][0]!='ko': return m
-        n,A,l=m.anims[-1]; A=np.array(A,float); R=np.concatenate([np.asarray(q['P'])[...,1].ravel() for q in Q]); lo,hi=min(0,R.min()),R.max()
+        R=np.concatenate([np.asarray(q['P'])[...,1].ravel() for q in Q]); g0=R.min()
+        for i,(n,A,l) in enumerate(m.anims[:-1]):
+            on=dict(sit=1,idle=1,stand=1,walk=1,roll=1,run=0).get(n)
+            if on is None or (f.__name__,n)==('mouse','walk'): on=0 if n=='walk' else None
+            if on is None: continue
+            A=np.array(A,float)
+            for k in range(len(A)):
+                r,t=A[k][:,:3,1],A[k][:,3,1]; y=9.
+                for q in Q: w=np.asarray(q['w'],float)[:,None]; h=lambda b:np.einsum('ric,rc->ri',q['P'],r[b])+t[b][:,None]; y=min(y,(h(np.asarray(q['b0']))*(1-w)+h(np.asarray(q['b1']))*w).min())
+                A[k][:,3,1]+=g0-y if on else max(0,g0-y)
+            m.anims[i]=(n,A,l)
+        n,A,l=m.anims[-1]; A=np.array(A,float); lo,hi=min(0,R.min()),R.max()
         for k in range(len(A)):
             r,t=A[k][:,:3,1],A[k][:,3,1]; Y=[]
             for q in Q: w=np.asarray(q['w'],float)[:,None]; h=lambda b:np.einsum('ric,rc->ri',q['P'],r[b])+t[b][:,None]; Y.append((h(np.asarray(q['b0']))*(1-w)+h(np.asarray(q['b1']))*w).ravel())
