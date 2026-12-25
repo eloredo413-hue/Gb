@@ -13,8 +13,8 @@ def coil(at):
     """a jump pad on a steel spring; the wire stretches between its two ends"""
     m=Model(at,dict(low=(None,(0,0,0)),top=('low',(0,.62,0)))); r=shiny_('f8485c','a01838','ffc8d0',.95); b=shiny_('5c74b8','2c3868','b8c8f8',.95)
     m.surf(cush((0,.085,0),(.94,.17,.84),7),18,5,b,(48,14),bones='low',sym=False,fine=1)
-    n=46; T=np.linspace(0,1,n); P=[(.265*np.sin(t*2*pi*3.6),.17+.45*t,.265*np.cos(t*2*pi*3.6)) for t in T]
-    m.surf(limb(P,[.002]+[.050]*(n-2)+[.002],ref=(0,1,0)),7,n-1,shiny_('eef2ff','6c78a4','ffffff',.90),(16,96),bones=[('low','top',float(t)) for t in T],sym=False,fine=1)
+    n=50; T=np.linspace(0,1,n); P=[((.27-.05*np.exp(-((t-.5)/.5)**2)*0)*np.sin(t*2*pi*4),.245+.335*t,.27*np.cos(t*2*pi*4)) for t in T]; m.surf(lathe([(.37,.150),(.37,.215),(.34,.232),(.31,.215),(.30,.190),(.001,.190)]),20,5,b,(48,12),bones='low',sym=False,fine=1); m.surf(lathe([(.001,.600),(.35,.600),(.37,.612),(.37,.660)]),20,3,r,(48,10),bones='top',sym=False,fine=1)
+    m.surf(limb(P,[.002]+[.043]*(n-2)+[.002],ref=(0,1,0)),8,n-1,shiny_('eef2ff','6c78a4','ffffff',.90),(16,96),bones=[('low','top',float(t)) for t in T],sym=False,fine=1)
     m.surf(cush((0,.715,0),(1.0,.19,.90),7),20,6,r,(56,16),bones='top',sym=False,fine=1); m.surf(lathe([(.36,.800),(.33,.822),(.001,.824)]),18,2,lambda P,N,A,B:over(np.broadcast_to(rgb('ffe0a0'),P.shape)*1.,(np.hypot(P[...,0],P[...,2]+.0)<.30)&(np.hypot(P[...,0],P[...,2])>.24),rgb('f8a830')),(32,8),bones='top',sym=False,fine=1)
     m.anim('still',1,lambda t:{}); m.anim('boing',22,lambda t:{'top':((0,0,0),(0,(-.34*smooth(0,.16,t)*(t<.2)+(t>=.2)*(-.34+.74*smooth(.2,.36,t)) if t<.36 else .40*np.cos((t-.36)*26)*np.exp(-(t-.36)*5.5)),0))},False); return m
 def threads(m,c,r,p,key='yarn',bones=None,share=None):
@@ -128,20 +128,21 @@ def cheeses(at):
     for x,y,r,h,c,d in((-.62,.58,.46,.36,'f0505c','982030'),(.50,.58,.50,.40,'ffc83c','b87814'),(-.30,1.68,.54,.40,'ffd048','b87c18'),(.78,1.68,.34,.30,'ffe080','c89030'),(-.66,2.78,.44,.36,'ffc83c','b87814'),(.52,2.78,.50,.38,'f0505c','982030')): wheel(m,(x,y,0),r,h,c,d)
     m.shade=.9; return m
 # ------------------------------------------------------------------ in the snow
-def present(m,c,s,col,rib,yaw=0):
+def present(m,c,s,col,rib,yaw=0,bow=1):
     sh={}
-    M=rot(0,yaw); k=col; f=lambda P,N,A,B:over(np.broadcast_to(rgb(col),P.shape)*(.84+.18*B)[...,None],np.abs(A-.5)<.085,rgb(rib)); t=lambda P,N,A,B:over(np.broadcast_to(rgb(col),P.shape)*1.06,(np.abs(A-.5)<.085)|(np.abs(B-.5)<.085),rgb(rib)); c=V(*c); m.box(c+V(0,s[1]*.44,0),(s[0],s[1]*.88,s[2]),f,(28,24),M=M,skip='td'); m.box(c+V(0,s[1]*.92,0),(s[0]*1.07,s[1]*.20,s[2]*1.07),f,(28,8),M=M,paints={'t':t}); y=c[1]+s[1]*1.02; q=min(s)*.26
+    M=rot(0,yaw); k=col; f=lambda P,N,A,B:over(np.broadcast_to(rgb(col),P.shape)*(.84+.18*B)[...,None],np.abs(A-.5)<.085,rgb(rib)); t=lambda P,N,A,B:over(np.broadcast_to(rgb(col),P.shape)*1.06,(np.abs(A-.5)<.085)|(np.abs(B-.5)<.085),rgb(rib)); c=V(*c); m.box(c+V(0,s[1]*.44,0),(s[0],s[1]*.88,s[2]),f,(28,24),M=M,skip='td'); m.box(c+V(0,s[1]*.92,0),(s[0]*1.07,s[1]*.20,s[2]*1.07),f,(28,8),M=M,skip='',paints={'t':t}); y=c[1]+s[1]*1.02; q=min(s)*.26
+    if not bow: return
     for e in(-1,1): P=[V(0,y,0),V(e*q*.7,y+q*.95,0),V(e*q*1.5,y+q*.75,0),V(e*q*1.3,y+q*.1,0),V(0,y,0)]; sh[rib]=m.surf(limb([V(c[0],0,c[2])+M@p for p in P],[(q*.12,q*.30),(q*.10,q*.38),(q*.12,q*.42),(q*.10,q*.34),(q*.08,q*.22)],ref=(0,0,1)),6,10,shiny_(rib,'808080' if rib=='fff4e4' else 'a01c30'),(8,24),share=sh.get(rib),fine=1)
     m.surf(ball((c[0],y+q*.12,c[2]),(q*.26,q*.22,q*.26)),7,5,plain(rib),(6,6),fine=1)
 def gifts(at):
-    m=Model(at); present(m,(-.42,0,-.10),(1.06,.98,.98),'4890f0','fff4e4',4); present(m,(.66,0,.12),(.86,.76,.82),'f05058','ffd048',-10); present(m,(-.38,1.06,-.10),(.72,.62,.70),'48b868','ff8890',16); m.shade=.9; return m
+    m=Model(at); present(m,(-.46,0,-.10),(1.06,.98,.98),'4890f0','fff4e4',4,bow=0); present(m,(.70,0,.12),(.86,.76,.82),'f05058','ffd048',-10); present(m,(-.42,1.004,-.10),(.72,.62,.70),'48b868','ff8890',16); m.shade=.9; return m
 def sled(at):
     m=Model(at); r=shiny_('f04c5c','981c34','ffc0c8',.95); a=None; s=None; W=grain('d8a058','94602c',ax=0)
     for z in(-.42,.42): a=m.surf(limb(**line([(-1.45,.075,z),(-.6,.06,z),(.6,.06,z),(1.25,.08,z),(1.62,.32,z),(1.62,.68,z),(1.34,.80,z),(1.18,.62,z)],.06),ref=(0,0,1)),7,27,r,(8,72),share=a,fine=1)
     for x in(-.95,0,.85):
         for z in(-.42,.42): s=m.surf(limb([(x,.08,z),(x+.04,.40,z)],[.042,.042],ref=(0,0,1)),6,1,r,(6,10),share=s,fine=1)
     for z in(-.36,0,.36): m.box((-.05,.45,z),(2.5,.08,.30),W,(56,5))
-    m.box((-.95,.39,0),(.12,.08,1.0),W,(5,24)); m.box((.85,.39,0),(.12,.08,1.0),W,(5,24)); present(m,(-.50,.49,0),(.86,.76,.78),'4890f0','fff4e4',3); present(m,(.42,.49,.04),(.66,.60,.64),'f05058','ffd048',-12); present(m,(-.46,1.30,0),(.54,.48,.52),'48b868','ff8890',14); m.shade=.9; return m
+    m.box((-.95,.39,0),(.12,.08,1.0),W,(5,24)); m.box((.85,.39,0),(.12,.08,1.0),W,(5,24)); present(m,(-.50,.492,0),(.86,.76,.78),'4890f0','fff4e4',3,bow=0); present(m,(.42,.49,.04),(.66,.60,.64),'f05058','ffd048',-12); present(m,(-.46,1.272,0),(.54,.48,.52),'48b868','ff8890',14); m.shade=.9; return m
 def shard_(m,p,k,h,q,pitch,c,d,e,sh=None):
     """a six-sided crystal, leaning by q"""
     M=rot(pitch,0,q); f=moved(lathe([(.16*k,0),(.215*k,.58*k*h),(.0015,1.06*k*h)]),M,p); g=lambda P,N,A,B:(lambda j:np.clip(over(mix(d,mix(c,e,hash2(j,0*j,5)*.65+.15*B),smooth(-.05,.35,B)+.15),np.abs(((A*6)%1)-.5)>.455,mix(c,e,.8*np.ones(A.shape))),0,1))(np.floor(A*6).astype(int)); return m.surf(f,6,2,g,(48,32),sym=False,hard=True,share=sh)
@@ -157,10 +158,42 @@ def cottage2(at): return house3(at,'f8d8b8','f0904c','8c68c0','7048a0',seed=4)
 def armlamp(at): return scene3.lamp(at)
 PROPS=[[('sofa',.95),('shelf',.98),('lamp',1.05),('table',1.1),('tv',1.1),('plant',1.25),('cattree',1.),('clock',.95),('aquarium',1.15)],
  [('tree',.98),('bush',1.05),('sunflower',1.45),('fence',1.4),('cottage',.98),('shroom',1.5),('tulips',1.1),('birdhouse3',1.05),('log3',1.25)],
- [('chimney',1.25),('tank',.98),('antenna',1.3),('acunit',1.45),('tower',.60),('washing',1.),('cottage2',.95),('dish',1.1),('skylight',1.0)],
+ [('chimney',1.25),('tank',.98),('antenna',1.3),('acunit',1.45),('ventpipe',1.25),('washing',1.),('flowerbox',1.3),('dish',1.1),('skylight',1.0)],
  [('light',.66),('boat',1.0),('barrel',1.55),('shack',.98),('umbrella',1.22),('bollard',1.55),('anchor',1.05),('nets',1.25),('palm',1.25)],
  [('rack',1.20),('pillar',1.),('torchpost',1.),('pipes',.80),('bottles',1.45),('barrel',1.6),('chest',1.3),('jar',1.15),('cheeses',.98)],
  [('pine',1.12),('snowman',1.0),('cabin',.98),('igloo',1.05),('rocks',1.6),('lamppost',1.15),('sled',1.1),('gifts',1.35),('crystals',1.1)]]
+def ventpipe(at):
+    """two bent pipes of tin that let the warm air out"""
+    m=Model(at); t=shiny_('b8c8e0','586890','ffffff',.94); m.surf(cush((0,.07,0),(1.7,.14,.92),8),18,4,trim('8c98b8'),(40,8),sym=False,fine=1); a=None; c=None
+    for x,h,k in((-.40,1.35,1),(.42,.92,1)):
+        a=m.surf(limb([(x,.10,0),(x,h*.6,0),(x,h,0),(x,h+.26,.10),(x,h+.34,.30),(x,h+.30,.46)],[.20,.20,.20,.205,.21,.21],ref=(1,0,0)),14,12,t,(40,48),sym=False,share=a,fine=1); c=m.surf(moved(lathe([(.21,-.02),(.27,-.02),(.27,.08),(.20,.10),(.17,.02),(.001,0.0)]),rot(96),(x,h+.295,.46)),16,5,lambda P,N,A,B:over(mix('586890','c8d8f0',smooth(-.6,.9,N[...,1]+.3*N[...,2])),B>.78,rgb('1c2038')),(40,20),sym=False,share=c,fine=1)
+        for y in(.32,h*.72): m.surf(lathe([(.20,y-.05),(.235,y-.03),(.235,y+.03),(.20,y+.05)],c=(x,0,0)),14,3,t,(32,6),sym=False,fine=1)
+    m.shade=.9; return m
+def flowerbox(at):
+    """a long wooden box with flowers"""
+    m=Model(at); W=grain('c07840','7c4820',k=6,ax=0); m.box((0,.34,0),(2.1,.52,.72),W,(60,18),skip=''); b=None
+    for y in(.12,.56): b=m.box((0,y,0),(2.2,.10,.82),W,(60,6),share=b)
+    for x in(-.85,.85): m.box((x,.05,0),(.16,.12,.80),W,(6,10))
+    m.box((0,.605,0),(2.0,.04,.66),plain('6c4024','4c2810'),(20,6)); lf=None; q=np.random.RandomState(4); g=plain('58c040','1c7830'); C=[('ff6890','c02860'),('ffd848','e09010'),('ffffff','c8c8f0'),('ff8848','d04818')]; F={}
+    for i in range(9):
+        x=-.88+i*.22; z=.16*((i%3)-1); h=.34+.16*q.rand(); m.surf(limb([(x,.60,z),(x+.03,.60+h*.5,z),(x,.60+h,z)],[.022,.020,.018]),5,2,g,(4,10),fine=1); lf=m.surf(ball((x+.07,.70,z+.06),(.15,.12,.06),ref=(.3,0,1)),7,4,g,(8,8),share=lf,fine=1); k=i%4; c,d=C[k]
+        for a in range(5): r=a*2*pi/5; F[k]=m.surf(ball((x+.095*np.cos(r),.62+h+.095*np.sin(r),z+.05),(.070,.070,.030)),7,4,plain(c,d),(6,6),share=F.get(k),fine=1)
+        F['m']=m.surf(ball((x,.62+h,z+.075),(.052,.052,.035)),7,4,plain('ffe070' if k!=1 else 'a85c20','c08018' if k!=1 else '6c3410'),(4,4),share=F.get('m'),fine=1)
+    m.shade=.9; return m
+# ------------------------------------------------------------------ far behind the way
+def islet(at):
+    """a little island: a hump of sand and grass with stones at its rim. its top is at 0, eight wide"""
+    m=Model(at)
+    def f(u,v): u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); a=2*pi*u; r=np.sin(v*pi*.5)**.8*4.0*(1+.07*np.sin(a*3+1)+.05*np.sin(a*5)); y=-1.7*(1-np.cos(v*pi*.5)**.55); return np.stack([r*np.sin(a),y,r*.62*np.cos(a)],-1)
+    F=lambda u,v:f(u,1-np.asarray(v,float)); m.surf(F,26,9,lambda P,N,A,B:over(over(mix('e0b468','ffe8a8',smooth(.2,.9,N[...,1])),noise(P,1.4,3)*.35+P[...,1]>-.42,mix('3c9c34','7cdc50',smooth(.3,.9,noise(P,3,5)))),P[...,1]<-1.25,rgb('b88848')),(96,48),sym=False,fine=1); k=None; st=world('stone',.6) if 0 else plain('b0b8d0','5c6488')
+    for a,r,s_ in((15,3.5,.42),(48,3.7,.30),(110,3.6,.50),(200,3.6,.44),(255,3.7,.34),(300,3.5,.55),(335,3.6,.30)): b=np.radians(a); k=m.surf(ball((r*np.sin(b),-1.15,r*.62*np.cos(b)),(s_*1.3,s_,s_)),9,6,st,(16,12),share=k,fine=1)
+    m.shade=.8; return m
+def balloon(at):
+    """a hot-air balloon with stripes and a basket"""
+    m=Model(at); C=['f04c58','ffd048','f8f4ec','4898f0']; p=lambda P,N,A,B:np.choose((np.floor(A*12)%4).astype(int)[...,None],[rgb(c)*np.ones(P.shape) for c in C])*(.72+.34*smooth(-.7,.8,N[...,1]*.7-N[...,0]*.4+N[...,2]*.3))[...,None]*(1-.18*(np.abs(((A*12)%1)-.5)>.46))[...,None]
+    m.surf(lathe([(.30,1.62),(.55,1.95),(1.00,2.55),(1.28,3.15),(1.33,3.75),(1.15,4.35),(.75,4.78),(.35,4.95),(.001,5.0)]),24,16,p,(192,96),sym=False,fine=1); w=grain('c88c4c','7c4c20',k=14,ax=0); m.surf(cush((0,.36,0),(.72,.66,.72),6),16,6,w,(48,24),sym=False,fine=1); m.surf(lathe([(.36,.74),(.001,.745)]),12,1,plain('3c2414'),(8,4),fine=1); m.surf(lathe([(.33,.66),(.42,.68),(.42,.76),(.33,.78)]),16,3,plain('7c4420','4c2810'),(32,6),sym=False,fine=1); r=None
+    for a in(45,135,225,315): b=np.radians(a); r=m.surf(limb([(.34*np.sin(b),.72,.34*np.cos(b)),(.34*np.sin(b),1.66,.34*np.cos(b))],[.018,.018]),4,1,plain('fff0d0','a08050'),(4,12),share=r,fine=1)
+    m.shade=.85; return m
 def torchpost(at):
     """a short pillar with a bowl of fire; the game paints the flame at (0, 2.62, 0)"""
     m=Model(at); st=world('stone',.45); tn=lambda P,N,A,B:st(P,N,A,B)*V(.96,.86,1.16); m.box((0,.16,0),(1.24,.32,1.24),tn,(28,8),skip='d'); m.box((0,.44,0),(1.02,.26,1.02),tn,(24,6),skip='d')
@@ -272,8 +305,13 @@ def rails(P2):
         m.shade=.9; return m
     return f
 def node(c,d):
+    """a button of coloured glass in a polished ring"""
     def f(at):
-        m=Model(at); m.surf(lathe([(.60,0),(.60,.07),(.54,.12),(.44,.125),(.43,.09)]),22,4,plain('fffaf0','c0a890'),(40,12),sym=False,fine=1); m.surf(lathe([(.435,.085),(.40,.17),(.25,.225),(.001,.24)]),22,4,shiny_(c,d,'ffffff',.965),(40,20),sym=False,fine=1); return m
+        m=Model(at); gd=lambda P,N,A,B:(lambda n:over(over(mix(mix('8c4c0c','ffc030',smooth(-.55,.25,n)),'fff2b0',smooth(.35,.85,n)),(np.abs(n-.02)<.07),rgb('a8640c')),n>.93,rgb('ffffff')))(N[...,1]*.62+N[...,2]*.62-N[...,0]*.42)
+        m.surf(lathe([(.60,0),(.625,.035),(.625,.075),(.605,.115),(.565,.145),(.515,.150),(.475,.130),(.460,.095)]),44,9,gd,(128,28),sym=False,fine=1)
+        def gl(P,N,A,B):
+            x,z=P[...,0]/.465,P[...,2]/.465; r=np.hypot(x,z); q=mix(d,c,smooth(.95,.10,r)); q=mix(q,rgb(c)*.45+.55,.55*np.exp(-(((x-.18)/.55)**2+((z-.52)/.30)**2)*1.6)); h=np.exp(-((((x+.20)*.90+(z+.42)*.30)/.36)**2+(((z+.42)*.95-(x+.20)*.25)/.17)**2)**2*1.1); q=mix(q,(1,1,1),.95*h); q=mix(q,(1,1,1),.95*smooth(.075,.045,np.hypot(x-.44,z+.40))); return mix(q,mix(d,'000000',.35),smooth(.90,1.0,r)*.7)
+        m.surf(lambda u,v:(lambda k:np.stack([k*np.sin(2*pi*np.asarray(u,float))*np.ones_like(np.asarray(v,float)),.095+.185*np.sqrt(np.maximum(0,1-(k/.47)**2)),k*np.cos(2*pi*np.asarray(u,float))*np.ones_like(np.asarray(v,float))],-1))(np.maximum(1e-3,.465*np.cos(np.asarray(v,float)*pi/2))*np.ones_like(np.asarray(u,float))),40,9,gl,(128,96),sym=False,fine=1); return m
     return f
 node0=node('9c98b4','6c6888'); node1=node('ff5060','b81c34'); node2=node('4ca8ff','1c60c8'); node3=node('ffd038','d08810')
 def boatc(h0,h1,a,b,c):

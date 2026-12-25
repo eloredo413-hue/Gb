@@ -1,6 +1,6 @@
 NAME := newshaggycat3ds
 TITLE := New Shaggy Cat 3DS
-TEXT := Who took all the fish?
+TEXT := Shaggy runs and jumps in 3D
 SRC := main game stages
 override EXTRA += -DVIEW=320 -DMAPW=512
 include ../common/common.mk

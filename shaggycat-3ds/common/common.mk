@@ -19,7 +19,7 @@ $(NAME).cia: build/$(NAME).elf build/$(NAME).smdh cia.rsf build/packed $(BNR)
 build/packed: $(wildcard romfs/*) ../tools/pack3.py | build
 	python3 ../tools/pack3.py romfs build/rom
 	touch $@
-build/$(NAME).smdh: icon.png | build
+build/$(NAME).smdh: icon.png Makefile | build
 	smdhtool --create "$(TITLE)" "$(TEXT)" "2026" $< $@
 build/$(NAME).elf: $(OBJ)
 	$(CC) -specs=3dsx.specs -g $(ARCH) -Wl,--gc-sections $^ -L$(PORT)/lib -L$(DEVKITPRO)/libctru/lib -lcitro3d -lctru -lvorbisidec -logg -lz -lm -o $@

@@ -8,6 +8,7 @@
 static const char *const SONG[] = { SONGS }, *const FXN[] = { EFFECTS };
 static const unsigned char ONCE[] = { ONCES };                    // these end in silence
 #define NFX (sizeof FXN / sizeof *FXN)
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define BUFS 4
 #define BUFLEN 8192
 static bool ok;
@@ -90,7 +91,10 @@ static void go(void) {
     for (int c = 1; c < 24; c++) { ndspChnSetInterp(c, NDSP_INTERP_POLYPHASE); ndspChnSetRate(c, 32000); ndspChnSetFormat(c, NDSP_FORMAT_MONO_PCM16); float m[12] = { .8f, .8f }; ndspChnSetMix(c, m); }
     s32 pr = 0x30;
     svcGetThreadPriority(&pr, CUR_THREAD_HANDLE);
-    th = threadCreate(player, NULL, 32 * 1024, pr - 1, -2, false);
+    // Taking music apart is hard work for this machine. It must not hold up the pictures, so it is done by a processor of its own: the third one of a New 3DS, or the part of the second one that games may have. If neither can be had, it is done in the time the game leaves over
+    extern int e_new; th = NULL; if (e_new) th = threadCreate(player, NULL, 32 * 1024, 0x18, 2, false);
+    if (!th && R_SUCCEEDED(APT_SetAppCpuTimeLimit(30))) th = threadCreate(player, NULL, 32 * 1024, 0x18, 1, false);
+    if (!th) th = threadCreate(player, NULL, 32 * 1024, MIN(pr + 1, 0x3f), -2, false);
 }
 static void halt(void) { quit = 1; if (th) { threadJoin(th, U64_MAX); threadFree(th); th = NULL; } for (int c = 0; c < 24; c++) ndspChnWaveBufClear(c); ndspExit(); }
 void snd_exit(void) { if (ok) halt(); ok = false; }

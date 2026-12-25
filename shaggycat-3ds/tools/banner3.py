@@ -63,7 +63,7 @@ def flower(x,z,h):
     y=ground(np.array(x),np.array(z)); c=np.array([x,y+.85,z]); o=[tube((x,y-.1,z),(x,y+.85,z),.06,.05,lambda X,N:np.broadcast_to(C('3c9a28'),X.shape),5,1,.5,False)]; b=C(h)
     for i in range(5): a=i*2*np.pi/5+.3; o.append(ball(c+[.24*np.cos(a),.24*np.sin(a),.02],(.21,.21,.10),lambda X,N:np.broadcast_to(b,X.shape),6,3,.5))
     o.append(ball(c+[0,0,.07],(.15,.15,.12),lambda X,N:np.broadcast_to(C('ffc020') if h!='ffe050' else C('f08020'),X.shape),6,3,.5)); return o
-# ---- the logo: thick golden letters on a thick blue board, to be read from both sides
+# ---- the logo: thick golden letters on a thick blue board, to be read from the front; its back is plain
 LW,LH=1024,512; SX=(13.8 if NEW else 16.2)/LW                                      # the board is that wide
 def letters():
     rows=('NEW SHAGGY','CAT 3DS') if NEW else ('SHAGGY','CAT 3DS'); f=lambda s:ImageFont.truetype(FT,s); M=np.zeros((LH,LW)); I=np.zeros((LH,LW)); pad=52; h=(LH-2*pad-22)/2; y=pad
@@ -122,14 +122,15 @@ def ears(p,holes):
 def sign(pos,yaw):
     """-> flat faces with the logo's picture, and the walls round them"""
     pic,M,B=board(); R=kit.rot(0,yaw,0); q=lambda p,z:np.stack([(p[:,0]+.5-LW/2)*SX,(LH/2-p[:,1]-.5)*SX,np.full(len(p),z)],1); flats=[]; walls=[]; gold=lambda X,N:C('e8940c')*(.80+.25*np.clip(N[...,1:2]+.3,0,1)); rim=lambda X,N:C('f0b428')*(.85+.2*np.clip(N[...,1:2],-1,1))
+    far=edt(B)*(edt(~M)>34)*(edt(B)>30); k=int(np.argmin(np.where(far>0,np.abs(np.mgrid[0:LH,0:LW][0]-LH/2),1e9))); plain_=np.array([[(k%LW+.5)/LW,(k//LW+.5)/LH]])      # one spot of bare board: the colour of its back
     for mask,eps,z0,z1,col in((B,4. if NEW else 2.2,0,.42,rim),(M,2.6 if NEW else 1.6,.42,.86,gold)):
         for p,hs in loops(mask,eps):
             V,T=ears(p,hs)
-            for s in(1,-1): W=q(V,z1); W=W*[s,1,s]; flats.append((W@R.T+pos,np.stack([(V[:,0]+.5)/LW,(V[:,1]+.5)/LH],1),np.array(T)[:,::-1],np.array([0,0,s])@R.T))
+            for s in((1,-1) if mask is B else(1,)): W=q(V,z1); W=W*[s,1,s]; flats.append((W@R.T+pos,np.stack([(V[:,0]+.5)/LW,(V[:,1]+.5)/LH],1) if s>0 else np.tile(plain_,(len(V),1)),np.array(T)[:,::-1],np.array([0,0,s])@R.T))
             for k,l in enumerate([p]+hs):
                 l=l if area(l)>0 else l[::-1]; l=l[::-1] if k else l; l=np.concatenate([l,l[:1]]); s=np.linalg.norm(np.diff(l,axis=0),axis=1); e=np.diff(l,axis=0)/s[:,None]; n2=np.stack([e[:,1],e[:,0]],1); n=n2+np.roll(n2,1,0); n=np.concatenate([n,n[:1]]); n=n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),.3)
                 for side in(1,-1):
-                    if mask is B and side<0: continue
+                    if side<0: continue
                     zs=(z1,-z1) if mask is B else (z1,z0); P=np.array([q(l,z) for z in zs])*[side,1,side]; nn=np.stack([n[:,0]*side,n[:,1],0*n[:,0]],1); walls.append(grid(P@R.T+pos,col,(nn@R.T)[None],.7)); walls[-1]['N']=np.broadcast_to(kit.norm(nn@R.T),P.shape)
     return pic,flats,walls
 def scene():

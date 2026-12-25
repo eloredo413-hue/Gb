@@ -56,7 +56,14 @@ def dog():
         def leg(p): return -32*S(t,p),46*up(C(t,p))
         a,b,c,d=leg(0),leg(.5),leg(.75),leg(.25)
         return {'':((2.5*S(2*t),0,3.5*S(t)),(0,.030*C(2*t),0)),'body':((0,5*S(t),0),(0,0,0),sq(.03*C(2*t,.05))),'fuL':(a[0],0,0),'fdL':(a[1],0,0),'fuR':(b[0],0,0),'fdR':(b[1],0,0),'huL':(c[0],0,0),'hdL':(c[1]*.85,0,0),'huR':(d[0],0,0),'hdR':(d[1]*.85,0,0),'head':(9+7*S(2*t,.1),10*S(t),4*S(t,.2)),'jaw':(12+8*S(2*t),0,0),'earL':(-6+18*S(2*t,.1),0,6*S(t)),'earR':(-6+18*S(2*t,.1),0,6*S(t)),'t1':(6,38*S(2*t),0),'t2':(0,30*S(2*t,-.15),0)}
-    return dict(sit=(60,sit,True,2),run=(12,run,True,3),stand=(48,stand,True,2),walk=(18,walk,True,2))
+    def dizzy(t):      # down flat like a rug with all paws out; he pushes himself up, sits there while his head goes round and round, and shakes it off at the end
+        fl=1-sm(.26,.40,t); imp=np.exp(-(t/.05)**2); up_=1-fl; k=up_*(1-sm(.80,.87,t)); w=2*pi*(t-.36)*4.2; sh=sm(.82,.88,t)*(1-sm(.96,1.,t)); tw=blip(t,.10,.012)+blip(t,.18,.012); push=np.exp(-((t-.33)/.05)**2)
+        return {'':((-30*up_+10*push,0,(9*np.sin(w-.8))*k),(0,-.345*fl-.05*imp-.065*up_,.05*up_)),'body':((0,0,0),(0,0,0),(1+.26*imp,1-.30*imp,1+.16*imp)),
+            'head':(4*fl+30*up_+15*np.cos(w)*k-10*push,30*np.sin(26*t*pi)*sh,19*np.sin(w)*k+12*fl),'jaw':(16+8*S(3*t),0,0),'fuL':(-78*fl+24*up_,-24*fl,0),'fuR':(-78*fl+24*up_,24*fl,0),'fdL':(56*fl,0,0),'fdR':(56*fl,0,0),'huL':(66*fl-62*up_,26*fl,14*up_),'huR':(66*fl-62*up_,-26*fl,-14*up_),'hdL':(-50*fl+96*up_,0,0),'hdR':(-50*fl+96*up_,0,0),
+            't1':(-26*fl+24*up_-30*tw,14*np.sin(w)*k,0),'t2':(-20*fl-20*tw,18*np.sin(w-.6)*k,0),'earL':(-6*fl+12*np.cos(w-.7)*k,0,30*fl+14*np.sin(w)*k+40*np.sin(26*t*pi+1)*sh),'earR':(-6*fl+12*np.cos(w-.7)*k,0,-30*fl+14*np.sin(w)*k+40*np.sin(26*t*pi+1)*sh)}
+    def mad(t):      # stiff legs, hackles up, two barks
+        b=blip(t,.25,.07)+blip(t,.72,.07); r=S(6*t); return {'':((-7*b,0,2.5*r),(0,.05*b,-.03*b)),'body':((0,0,0),(0,0,0),(1.05,1.06+.05*b,.98)),'head':(14-30*b,3*r,0),'jaw':(6+34*b,0,0),'fuL':(-12*b,0,5),'fuR':(-12*b,0,-5),'huL':(8,0,5),'huR':(8,0,-5),'earL':(-30,0,-14),'earR':(-30,0,14),'t1':(-34,8*r,0),'t2':(-20,10*r,0)}
+    return dict(sit=(60,sit,True,2),run=(12,run,True,3),stand=(48,stand,True,2),walk=(18,walk,True,2),dizzy=(56,dizzy,False,2),mad=(24,mad,True,2))
 def crab():
     def walk(t):      # sideways: it rocks from one row of legs to the other, claws up and clapping
         d={'':((3*S(2*t),6*S(t),9*S(t)),(.02*S(t),.045*abs(S(t)),0)),'body':((0,0,0),(0,0,0),sq(.05*C(2*t))),'cL':(10*S(t,.1),-8*S(t),16*S(t,.05)+6),'cR':(10*S(t,.35),-8*S(t),16*S(t,.05)-6),'kL':(0,0,24*up(S(2*t))**.6-4),'kR':(0,0,-24*up(S(2*t,.5))**.6+4)}

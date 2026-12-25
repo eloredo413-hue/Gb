@@ -47,8 +47,8 @@ int e_tex(const char *n, int rep) {
     if (ntex < 256 && n) snprintf(texn[ntex], 16, "%s", n);
 #endif
     if (ntex >= 256 || !n) return -1; int z; u8 *b = e_file(n, &z, 1); if (!b) { e_missing++; return -1; } u16 *h = (u16 *)b; Tx *t = tex + ntex; t->w = h[0]; t->h = h[1]; t->alpha = h[6]; int lv = h[5];
-    C3D_TexInitParams q = { .width = h[2], .height = h[3], .maxLevel = lv, .format = h[4], .type = GPU_TEX_2D, .onVram = false }; if (!C3D_TexInitWithParams(&t->t, NULL, q)) { linearFree(b); e_missing++; return -1; }
-    u8 *s = b + 16; for (int l = 0; l <= lv; l++) { u32 k; void *d = C3D_Tex2DGetImagePtr(&t->t, l, &k); memcpy(d, s, k); s += k; } C3D_TexFlush(&t->t); e_texbytes += z; linearFree(b);
+    C3D_TexInitParams q = { .width = h[2], .height = h[3], .maxLevel = lv, .format = h[4], .type = GPU_TEX_2D, .onVram = (rep & 4) && vramSpaceFree() > (u32)z + 65536 }; if (!C3D_TexInitWithParams(&t->t, NULL, q)) { q.onVram = false; if (!C3D_TexInitWithParams(&t->t, NULL, q)) { linearFree(b); e_missing++; return -1; } }
+    u8 *s = b + 16; if (q.onVram) { GSPGPU_FlushDataCache(b, z); for (int l = 0; l <= lv; l++) { u32 k; void *d = C3D_Tex2DGetImagePtr(&t->t, l, &k); C3D_SyncTextureCopy((u32 *)s, 0, (u32 *)d, 0, k, 8); s += k; } } else { for (int l = 0; l <= lv; l++) { u32 k; void *d = C3D_Tex2DGetImagePtr(&t->t, l, &k); memcpy(d, s, k); s += k; } C3D_TexFlush(&t->t); } e_texbytes += z; linearFree(b);
     C3D_TexSetFilter(&t->t, GPU_LINEAR, GPU_LINEAR); if (lv) C3D_TexSetFilterMipmap(&t->t, GPU_LINEAR); C3D_TexSetWrap(&t->t, rep & 1 ? GPU_REPEAT : GPU_CLAMP_TO_EDGE, rep & 2 ? GPU_REPEAT : GPU_CLAMP_TO_EDGE); return ntex++;
 }
 void e_texload(int i, const char *n) { gpu_idle(); C3D_TexDelete(&tex[i].t); int k = ntex; ntex = i; int r = e_tex(n, 0); if (r < 0) C3D_TexInit(&tex[i].t, 8, 8, GPU_RGB565), tex[i].w = tex[i].h = 8; ntex = k; }      // another picture in the same place
@@ -209,7 +209,7 @@ static void over(int s, float iod) {
     C3D_FogGasMode(GPU_NO_FOG, GPU_PLAIN_DENSITY, false); C3D_CullFace(GPU_CULL_NONE); C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR); C3D_AlphaTest(false, GPU_GREATER, 0); C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE, GPU_ONE); buf(fvb[bak], sizeof(Wv));
     for (int i = 0; i < nfc; i++) if (fc[i].scr == s) { if (fc[i].tex >= 0) C3D_TexBind(0, &tex[fc[i].tex].t); env_(fc[i].tex >= 0); C3D_DrawArrays(GPU_TRIANGLES, fc[i].first, fc[i].n); }
 }
-static void gpu_idle(void); static int was3d, fine_; float e_deep = 1; static u32 out1, out2;
+static void gpu_idle(void); static int was3d, coarse_; float e_deep = 1; static u32 out1, out2;
 // If the console cannot keep up, things further off get simpler, and then the picture is drawn with fewer dots; when there is time to spare they come back
 static void pace(void) {
     float t = C3D_GetDrawingTime(), c = C3D_GetProcessingTime(); static float mean; static int slow; mean += (MAX(t, c * .9f) - mean) * .2f;
@@ -217,7 +217,7 @@ static void pace(void) {
     extern float e_fake; if (e_fake) mean = e_fake * (e_detail * e_detail * .6f + .4f);
 #endif
     if (mean > 29) e_detail = MAX(.30f, e_detail * .96f); else if (mean < 22) e_detail = MIN(1.f, e_detail * 1.01f); slow = mean > 29 && e_detail < .6f ? slow + 1 : 0;
-    if (slow > 20 && fine_ && !was3d) { fine_ = 0; slow = 0; e_detail = .8f; gpu_idle(); C3D_RenderTargetDelete(mono); mono = C3D_RenderTargetCreate(480, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); out2 = (out2 & ~GX_TRANSFER_SCALING(3)) | GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_X); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); }
+    if (slow > 20 && coarse_ < 2 && !was3d) { slow = 0; e_detail = .8f; coarse_++; int w = coarse_ == 2 ? 240 : 480, h = 400, sc = coarse_ == 2 ? GX_TRANSFER_SCALE_NO : GX_TRANSFER_SCALE_X; gpu_idle(); C3D_RenderTargetDelete(mono); mono = C3D_RenderTargetCreate(w, h, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); out2 = (out2 & ~GX_TRANSFER_SCALING(3)) | GX_TRANSFER_SCALING(sc); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); }
 } static void gpu_idle(void) { C3D_FrameSync(); if (C3D_FrameBegin(0)) C3D_FrameEnd(0); C3D_FrameSync(); }
 static void submit(void) {
     e_2d(-1); u_flush(); GSPGPU_FlushDataCache(dv[bak], ndv * sizeof(Wv)); GSPGPU_FlushDataCache(fvb[bak], nfv * sizeof(Wv)); float sl = osGet3DSliderState(); int st = sl > .02f;
@@ -249,7 +249,7 @@ void e_init(void) {
     #define UL(v, q_, n) v = shaderInstanceGetUniformLocation(q_.p.vertexShader, n)
     UL(uP, skin, "projection"); UL(uT, skin, "tint"); UL(uS, skin, "sun"); UL(uSc, skin, "sunc"); UL(uF, skin, "fil"); UL(uFc, skin, "filc"); UL(uSk, skin, "sky"); UL(uG, skin, "gnd"); UL(uB, skin, "bones"); UL(fP, flat, "projection"); UL(fT, flat, "tint"); UL(fO, flat, "ofs"); UL(fS, flat, "scl"); UL(fU, flat, "uvo");
     u32 f = GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) | GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8);
-    e_new = fine_ = nw; mono = C3D_RenderTargetCreate(480, nw ? 800 : 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); for (int i = 0; i < 2; i++) eyes[i] = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); bot = C3D_RenderTargetCreate(240, 320, GPU_RB_RGBA8, -1);
+    e_new = nw; coarse_ = !nw; mono = C3D_RenderTargetCreate(480, nw ? 800 : 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); for (int i = 0; i < 2; i++) eyes[i] = C3D_RenderTargetCreate(240, 400, GPU_RB_RGBA8, GPU_RB_DEPTH24_STENCIL8); bot = C3D_RenderTargetCreate(240, 320, GPU_RB_RGBA8, -1);
     out1 = f; out2 = f | GX_TRANSFER_SCALING(nw ? GX_TRANSFER_SCALE_XY : GX_TRANSFER_SCALE_X); C3D_RenderTargetSetOutput(mono, GFX_TOP, GFX_LEFT, out2); C3D_RenderTargetSetOutput(bot, GFX_BOTTOM, GFX_LEFT, f);
     for (int i = 0; i < 2; i++) dv[i] = linearAlloc(NDV * sizeof(Wv)), fvb[i] = linearAlloc(NFV * sizeof(Wv)); bf = malloc(NBF / 4 * 2 * 16); e_light(0, 1700, -3000, -2300, 0xffffff); e_soft(0xffffff, 0x303848); SAY("init\n");
 }

@@ -212,10 +212,10 @@ def moves(m,ds):
     make(m,'crouch',24,crouch)
     def sit(t):
         b=S(3*t); l=18*(smooth(.12,.17,t)-smooth(.33,.38,t))-20*(smooth(.52,.57,t)-smooth(.76,.81,t)); k=smooth(.56,.60,t)-smooth(.74,.78,t); fl=.5+.5*S(4*t)
-        return dict(p=(0,-.150+.004*b,-.015),r=(-40+.5*b,0,0),hip=(-16,0,0),chest=(5+.8*b,0,0),head=(1-1.2*b+3*k,l,9*k-3*l/18),fl=(-.045,0,-.055,0),fr=(-.045,0,-.055,0),hl=(.055,.0,.20,0),hr=(.055,.0,.20,0),eL=(0,0,-14*pulse(t,.25,.009)-10*pulse(t,.28,.008)),eR=(0,0,14*pulse(t,.66,.009)),dirs=[(.45,0,-.9),(1,0,-.10),(.80,0,.80),(.30+.10*S(4*t),.22*fl,1)])
+        return dict(p=(0,-.092+.004*b,-.015),r=(-40+.5*b,0,0),hip=(-16,0,0),chest=(5+.8*b,0,0),head=(1-1.2*b+3*k,l,9*k-3*l/18),fl=(-.045,0,-.055,0),fr=(-.045,0,-.055,0),hl=(.055,.0,.20,0),hr=(.055,.0,.20,0),eL=(0,0,-14*pulse(t,.25,.009)-10*pulse(t,.28,.008)),eR=(0,0,14*pulse(t,.66,.009)),dirs=[(.45,0,-.9),(1,0,-.10),(.80,0,.80),(.30+.10*S(4*t),.22*fl,1)])
     make(m,'sit',96,sit)
     # curled up: chin on his paws, tail round him, the whole cat rising and falling with every breath
-    def sleep(t): b=S(t); d=S(t,-.08); return dict(p=(0,-.305+.010*b,0),r=(-1.2*b,0,4),hip=(2,-20,0),chest=(4+1.6*b,16,0),head=(15-1.6*d,20,9),fl=(-.06,-.01,.12,4),fr=(-.02,-.01,.08,4),hl=(.05,.0,.22,0),hr=(.07,.0,.17,0),eL=(6,0,8-12*pulse(t,.55,.02)),eR=(6,0,-8),dirs=[(.55,0,-.85),(1,0,.15),(.42,0,1),(-.05,.03+.02*b,1)],L=.9)
+    def sleep(t): b=S(t); d=S(t,-.08); return dict(p=(0,-.252+.010*b,0),r=(-1.2*b,0,4),hip=(2,-20,0),chest=(4+1.6*b,16,0),head=(15-1.6*d,20,9),fl=(-.06,-.01,.12,4),fr=(-.02,-.01,.08,4),hl=(.05,.0,.22,0),hr=(.07,.0,.17,0),eL=(6,0,8-12*pulse(t,.55,.02)),eR=(6,0,-8),dirs=[(.55,0,-.85),(1,0,.15),(.42,0,1),(-.05,.03+.02*b,1)],L=.9)
     make(m,'sleep',84,sleep)
     def crawl(t):      # belly to the floor, elbows out, one diagonal pair after the other
         d={}
@@ -234,6 +234,12 @@ def moves(m,ds):
                 r=d[a]; r=r if np.isscalar(r[0]) else r[0]; d[a]=(max(r[0],-97),r[1],r[2]+(6 if a=='fuL' else -6)*(r[0]<-60))
             return d
         return f
+    def win(t):      # he dances on his hind legs: a step to each side with a swing of the hips, a paw in the air every time, then both paws up and a little leap
+        d=S(2*t); q=smooth(.50,.56,t)*(1-smooth(.95,1,t)); w=(1-q)*d; b=abs(S(2*t)); h=sin(pi*np.clip((t-.66)/.24,0,1)); c=np.exp(-((t-.63)/.035)**2)+np.exp(-((t-.925)/.030)**2); up=lambda x:max(0.,x); a=h>.02
+        return dict(p=(.075*w,.175+.035*b*(1-q)+.34*h-.075*c,-.13),r=(-66+6*c-5*h,-14*w,9*w),hip=(4*c,9*w,-9*w),chest=(-3*h,-9*w,5*w),head=(2-7*h+4*c,-7*w,-11*w),
+            fl=(.05+.17*q,.05-.04*q,.05+.27*up(w)+.30*q-.10*c,-14+20*up(w)),fr=(.05+.17*q,.05-.04*q,.05+.27*up(-w)+.30*q-.10*c,-14+20*up(-w)),Gf=0,
+            hl=(.035+.03*q,.075*up(-w)+.40*h,.10,26*up(-w)+34*h),hr=(.035+.03*q,.075*up(w)+.40*h,.10,26*up(w)+34*h),eL=(-9*h+7*c,0,5*w+9*c),eR=(-9*h+7*c,0,5*w-9*c),tail=[(38+6*b,20*w,0),(20-14*h,30*S(2*t,-.12),0),(14-10*h,34*S(2*t,-.22),0),(6,38*S(2*t,-.32),0)])
+    make(m,'win',72,win)
     ds=[(n,k,clawfix(g) if n in('claw','claw2') else g,lp) for n,k,g,lp in ds]; done={a[0] for a in m.anims}
     for n,k,g,lp in ds:
         if n not in done: old(m,n,k,g,lp)

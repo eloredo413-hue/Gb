@@ -539,13 +539,20 @@ def spring(at):
         for z in(-1,1): m.surf(ball((x*.23,.424,z*.23),(.036,.018,.036)),8,4,plain('ffe070','b87818'),(8,6),bones='top',fine=1)
     m.anim('still',1,lambda t:{}); m.anim('boing',12,lambda t:{'top':((0,0,0),(0,.42*sin(t*3.5*pi)*(1-t),0))},False); return m
 def cheese(at):
-    """a wedge of cheese: holes with a shadow in them, a rind along the back"""
-    m=Model(at); R_=np.random.RandomState(5); H=[(R_.rand(3)*V(.60,.40,.60)-V(.30,.21,.36),.030+.050*R_.rand()) for _ in range(26)]
+    """a wedge of cheese with round edges, real holes in it and a rind along its back"""
+    m=Model(at); R_=np.random.RandomState(11); q=norm(V(.36,0,-.17)); NN=((V(0,0,1),.205),(V(q[0],0,q[2]),.150),(V(-q[0],0,q[2]),.150))
+    def raw(u,v):
+        u,v=np.broadcast_arrays(np.asarray(u,float),np.asarray(v,float)); a=2*pi*u; dx,dz=np.sin(a),np.cos(a); r=sum(np.maximum(1e-4,(n[0]*dx+n[2]*dz)/h)**11 for n,h in NN)**(-1/11.); b=(v-.5)*pi; k=np.cos(b)**(2/7.); y=np.sign(np.sin(b))*np.abs(np.sin(b))**(2/7.); return np.stack([dx*r*k,.19*y,dz*r*k+.03],-1)
+    H=[(raw(u,v),r) for u,v,r in((.30,.50,.075),(.40,.36,.050),(.24,.68,.045),(.36,.78,.040),(.66,.56,.080),(.75,.34,.048),(.58,.72,.045),(.80,.72,.040),(.50,.90,.052),(.18,.91,.045),(.86,.915,.050),(.36,.93,.036))]
+    def f(u,v):
+        P=raw(u,v); C=V(0,0,.02)
+        for o,r in H: d=np.linalg.norm(P-o,axis=-1); w=np.clip(1-(d/r)**2,0,1)**.5; n=norm(o-C); P=P-n*(w*r*.85)[...,None]
+        return P
     def p(P,N,A,B):
-        c=mix('e8a81c','ffe066',smooth(-.35,.8,N[...,1]*.8+N[...,2]*.25+.12)); e=np.minimum(np.minimum(A,1-A),np.minimum(B,1-B)); c=mix(c,rgb('fff4a8'),.65*smooth(.045,.012,e))
-        for o,r in H: q=P-o; d=np.linalg.norm(q,axis=-1); k=d/r; c=mix(c,mix('a85c08','e8a024',smooth(.6,-.8,q[...,1]/r)),smooth(1.,.90,k)); c=mix(c,rgb('fff4b0'),.7*np.exp(-((k-1.05)/.07)**2)*(q[...,1]<0))
+        o_=raw(A,B); c=mix('eca41c','ffe068',smooth(-.5,.8,N[...,1]*.8+N[...,2]*.3+.12)); back=smooth(.93,.97,N[...,2])*(o_[...,2]>.2); c=mix(c,mix('c86010','f8a838',.5+.5*np.sin(P[...,1]*26)**2),back)
+        for o,r in H: k=np.linalg.norm(o_-o,axis=-1)/r; c=mix(c,mix('9c4c04','e09820',smooth(.9,-.7,(o_-o)[...,1]/r)),smooth(1.02,.80,k)); c=mix(c,rgb('fff4b8'),.6*np.exp(-((k-1.08)/.08)**2))
         return c
-    a,b,c=(-.28,-.2,.24),(.28,-.2,.24),(0,-.2,-.36); u=lambda q:(q[0],.18,q[2]); rd=lambda P,N,A,B:mix('c05c10','f8a838',smooth(.0,1.,B)*.7+.2*np.sin(A*9)**2); m.face([a,b,u(b),u(a)],rd,(40,28)); m.face([b,c,u(c),u(b)],p,(48,32)); m.face([c,a,u(a),u(c)],p,(48,32)); m.face([u(a),u(b),u(c),u(c)],p,(48,48)); m.face([c,c,b,a][::1],p,(24,24)); return m
+    m.surf(f,54,24,p,(128,80),sym=False,fine=1); return m
 def spikes(at):
     """a row of steel thorns, each in a ring"""
     m=Model(at); s=None; r=None

@@ -43,7 +43,7 @@ def bleed(q):
 def shot(j):
     k,n=j
     if k=='map': q=bleed(art('map')); assets.tex(R+'map.tx',q,512,256,'rgba8'); return
-    if k=='hall': q=art('far60')[...,:3]; q=np.concatenate([q[:,:256][:,::-1],q,q[:,256:][:,::-1]],1); assets.tex(R+'hall.tx',q,512,256,'rgb565'); return
+    if k=='hall': q=art('far60')[...,:3]; assets.tex(R+'hall.tx',q,512,256,'rgb565'); return
     q=bleed(art(n)); a=(q[...,3]<250).any(); assets.tex(R+n+'.tx',q if a else q[...,:3],512,256,'rgba5551' if 0 else None)
 def rows_(c,z,k=.12): return c*(1-k*z[...,None])
 def tops(t):
@@ -76,10 +76,13 @@ def face():
     import icon3; q=icon3.pic(B.cast3.cat if hasattr(B,'cast3') else __import__('cast3').cat,((128,128),(128,256),(256,256)),notail=1,yaw=0,pitch=2,zoom=icon3.Z*.98,at=(0,1.10,.2)); h=icon3.halo(q,26,1.); c=np.zeros(q.shape); a=h[...,3:]; b=q[...,3:]; c[...,:3]=1*(1-b)+q[...,:3]*b; c[...,3]=np.maximum(a,b)[...,0]; return c.reshape(128,icon3.Z//128,128,icon3.Z//128,4).mean((1,3))*255
 def game(t):
     a,b,c=[('f4a860','c86830','d84848'),('78d050','309c40','2878e0'),('b078e0','6c3cb4','f07838'),('58c0f8','1c78d0','f08838'),('7c70c8','443888','a050c8'),('98d0fc','4c8ce0','7850d0')][t]; P=panel3; p=P.paper(a,b); p=P.card(p,8,5,248,48,c,12); dk=P.C(c)*.70; p=P.lay(p,P.rr(16,29,240,41,6),dk); p=P.lay(p,P.rr(18,31,238,39,4),P.C('fff8e8')); p=P.card(p,8,57,120,118,'fff0d0',12); p=P.card(p,136,57,248,184,c,16); d=lambda r:r-np.hypot(P.X-192,P.Y-113); p=P.lay(p,d(42),dk); p=P.lay(p,d(39),P.C('ffffff')); p=P.lay(p,d(36),P.C('fff0d4')); return P.card(p,8,127,120,184,'fff0d0',12)
+def halo_():
+    """light round a lamp: bright in the middle, falling away softly to nothing, without a rim"""
+    Y,X=np.mgrid[0:128,0:128]+.5; r=np.hypot(X-64,Y-64)/63; k=np.clip(1-r,0,1); a=(.55*k**2.2+.45*np.exp(-(r/.20)**2))*np.clip((1-r)/.25,0,1); a=a+(np.random.RandomState(1).rand(128,128)-.5)/255*1.5*(a>0); return np.dstack([np.full((128,128,3),255.),np.clip(a,0,1)*255])
 def screens(i):
     if i==0: hud.font(R+'font.tx',O+'/gen/ui_gen.h')
     if i==1: hud.icons(R+'icons.tx'); assets.tex(R+'face.tx',face(),64,64,'rgba8',mip=False)
-    if i==2: assets.tex(R+'fx.tx',panel3.sparks(),64,64,'rgba4',mip=False); assets.tex(R+'sea.tx',sea(),64,64,most=4); assets.tex(R+'wave.tx',wave(),64,64,most=4); clouds()
+    if i==2: assets.tex(R+'fx.tx',panel3.sparks(),64,64,'rgba4',mip=False); assets.tex(R+'halo.tx',halo_(),32,32,'rgba8',mip=False); assets.tex(R+'sea.tx',sea(),64,64,most=4); assets.tex(R+'wave.tx',wave(),64,64,most=4); clouds()
     if i==3: l=panel3.logo(('NEW SHAGGY','CAT 3DS')); assets.tex(R+'logo.tx',l.reshape(256,2,512,2,4).mean((1,3)),256,128,'rgba8',mip=False)
     if i==4: panel3.save(R+'title.tx',panel3.title()); panel3.save(R+'mapp.tx',panel3.places()); [panel3.save(f'{R}game{t}.tx',game(t)) for t in range(6)]
     if i==5: [assets.tex(f'{R}{n}.tx',c,64,64,'rgba8',mip=False) for n,c in sky3.bodies()]
@@ -88,7 +91,7 @@ SKYS={(0,0):[(0,'5cb4ff'),(1,'c8ecff')],(1,0):[(0,'2484f4'),(.45,'64bcff'),(1,'d
 if __name__=='__main__':
     t0=time.time(); os.makedirs(R,exist_ok=True); os.makedirs(O+'/gen',exist_ok=True); what=sys.argv[1:]
     ML=[]
-    for n in THINGS+NCAST+[n for w in WORLDS for n in w]+[named(n) for n in MAPS]: n not in ML and ML.append(n)
+    for n in THINGS+NCAST+['islet','balloon','cottage2','tower']+[n for w in WORLDS for n in w]+[named(n) for n in MAPS]: n not in ML and ML.append(n)
     B.SC=sorted(set(B.SC)|{n for n in ML if n not in THINGS+NCAST}); 
     if 'pics' in what: M=pickle.load(open(CK+'/new_models','rb'))
     else:
