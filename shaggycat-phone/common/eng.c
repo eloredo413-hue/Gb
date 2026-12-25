@@ -10,7 +10,12 @@
 #include <android/log.h>
 #define SAY(...) __android_log_print(4, "shaggy", __VA_ARGS__)
 #else
+#ifdef _WIN32
+#define SAY(...) do { char say_[1800]; snprintf(say_, sizeof say_, __VA_ARGS__); p_say(say_); } while (0)
+void p_say(const char *);
+#else
 #define SAY(...) fprintf(stderr, __VA_ARGS__)
+#endif
 #endif
 #ifndef GL_ETC1_RGB8_OES
 #define GL_ETC1_RGB8_OES 0x8D64
@@ -29,7 +34,13 @@ void m_yaw(Mtx *o, V3 p, int yaw, int s) { int c = mulq(cosq(yaw), s), n = mulq(
 void m_scale(Mtx *o, int sx, int sy, int sz) { for (int i = 0; i < 3; i++) { o->m[i] = mulq(o->m[i], sx); o->m[3 + i] = mulq(o->m[3 + i], sy); o->m[6 + i] = mulq(o->m[6 + i], sz); } }
 void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mulq(v.x, m[0]) + mulq(v.y, m[3]) + mulq(v.z, m[6]); o->y = m[10] + mulq(v.x, m[1]) + mulq(v.y, m[4]) + mulq(v.z, m[7]); o->z = m[11] + mulq(v.x, m[2]) + mulq(v.y, m[5]) + mulq(v.z, m[8]); }
 // ------------------------------------------------------------------ files and textures
-void (*e_busy)(void); static int inbusy; static void breathe(void) { if (e_busy && !inbusy) { inbusy = 1; e_busy(); inbusy = 0; } }
+void (*e_busy)(void); static int inbusy; static void breathe(void) { if (e_busy && !inbusy) { inbusy = 1;
+#ifdef __EMSCRIPTEN__
+    void busy_(void); busy_();      // by its name: the compiler has to see which functions may wait
+#else
+    e_busy();
+#endif
+    inbusy = 0; } }
 #ifndef BESIDE
 #ifdef ANDROID
 #define BESIDE 1
@@ -369,5 +380,11 @@ void e_init(void) { for (int i = 0; i <= 4096; i++) sintab[i] = (s16)lrintf(4096
 void u_touch(u32 *keys, float *px, float *py);      // ui.c: what the painted buttons say
 void e_input(void) {
     tapped = 0; Finger old[6]; memcpy(old, fin, sizeof old); memset(fin, 0, sizeof fin); for (int i = 0; i < 6; i++) { int id; float x, y; if (!p_finger(i, &id, &x, &y)) continue; Finger *f = fin + i; f->on = 1; f->id = id; f->x = x * ui_w; f->y = y * 192; f->x0 = f->x; f->y0 = f->y; for (int j = 0; j < 6; j++) if (old[j].on && old[j].id == id) f->x0 = old[j].x0, f->y0 = old[j].y0, f->t = old[j].t + 1; if (!f->t) tapped = 1, tapx = f->x, tapy = f->y; }
-    u32 h = p_keys(); float x, y, cx, cy; p_axis(&x, &y, &cx, &cy); if (h || fabsf(x) > .3f || fabsf(y) > .3f) pad_real = 600; else if (tapped) pad_real = 0; else if (pad_real) pad_real--; float l = sqrtf(x * x + y * y); if (l < .18f) x = y = 0; else { float q = MIN(1, (l - .18f) / .72f) / l; x *= q; y *= q; } u_touch(&h, &x, &y); if (x > .5f) h |= DK_RIGHT; if (x < -.5f) h |= DK_LEFT; if (y > .6f) h |= DK_UP; if (y < -.6f) h |= DK_DOWN; padx = FX(x); pady = FX(y); camx = FX(cx); camy = FX(cy); u32 p = held; held = h; down = h & ~p;
+    u32 h = p_keys(); float x, y, cx, cy; p_axis(&x, &y, &cx, &cy); 
+#ifdef DELUXE
+    pad_real = 600;      // no painted buttons on a computer
+#else
+    if (h || fabsf(x) > .3f || fabsf(y) > .3f) pad_real = 600; else if (tapped) pad_real = 0; else if (pad_real) pad_real--;
+#endif
+     float l = sqrtf(x * x + y * y); if (l < .18f) x = y = 0; else { float q = MIN(1, (l - .18f) / .72f) / l; x *= q; y *= q; } u_touch(&h, &x, &y); if (x > .5f) h |= DK_RIGHT; if (x < -.5f) h |= DK_LEFT; if (y > .6f) h |= DK_UP; if (y < -.6f) h |= DK_DOWN; padx = FX(x); pady = FX(y); camx = FX(cx); camy = FX(cy); u32 p = held; held = h; down = h & ~p;
 }

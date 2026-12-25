@@ -34,7 +34,7 @@ static void fadeout(void) { for (int i = 0; i > -17; i -= 2) { fade(i); e_vsync(
 #define WY(y) ((256 - (int)(y)) << 8)
 #define F(v) ((int)((v) * 4096))
 // ------------------------------------------------------------------ models by number
-static void need_(int k) { if (mdl[k]) return; char b[32]; snprintf(b, sizeof b, "%s.mdl", MDL[k]); mdl[k] = e_mdl(b); snprintf(b, sizeof b, "%s.tx", MDL[k]); mtx[k] = e_tex(b, 0); }
+static void need_(int k) { if (mdl[k]) return; char b[32]; snprintf(b, sizeof b, "%s.mdl", MDL[k]); const Model *m = e_mdl(b); snprintf(b, sizeof b, "%s.tx", MDL[k]); mtx[k] = e_tex(b, 0); mdl[k] = m; }      /* the picture first: the show while loading takes whatever is there */
 static void drop(void) { for (int i = 0; i < NMDL; i++) if (mdl[i] && !stay[i]) e_mdlfree(mdl[i]), mdl[i] = 0, mtx[i] = -1; }
 // ------------------------------------------------------------------ light
 static u32 dim(u32 c, int k) { return MIN(255, (int)(c >> 16) * k >> 8) << 16 | MIN(255, (int)(c >> 8 & 255) * k >> 8) << 8 | MIN(255, (int)(c & 255) * k >> 8); }
@@ -650,7 +650,7 @@ static Actor lc_; static void loading(void) {
 #ifdef BOXCHECK
     ltip++; lname_ = NM[ltip % 13];
 #endif
-    hud_word(ui_w / 2, 18, lname_, 20, 0xffd848, ltick); { float w = MIN(ui_w - 60, 260); hud_plate(ui_w / 2 - w / 2 - 8, 148, w + 16, 38, 9, 0x101838, 160); const char *tp = TIPS[ltip % (sizeof TIPS / sizeof *TIPS)]; int nl = lines(w, tp, 8.5f); wrapped(ui_w / 2, nl > 2 ? 151 : nl > 1 ? 154 : 162, w, tp, nl > 2 ? 7 : 8.5f, 0xffffff); static float z; float f = lfull_ ? MIN(1.f, lat_ / (float)lfull_) : 0; z = lat_ < 2 ? 0 : z + (f - z) * .2f; for (int i = 0; i < 10; i++) { int on = i < z * 10; hud_icon(on ? 1 : 10, ui_w / 2 - 67 + i * 15, 137 - (on && i + 1 >= z * 10 ? 3 : 0), 14, 0); } }
+    hud_word(ui_w / 2, 18, lname_, 20, 0xffd848, ltick); { float w = MIN(ui_w - 60, 260); hud_plate(ui_w / 2 - w / 2 - 8, 148, w + 16, 38, 9, 0x101838, 160); const char *tp = keyed(TIPS[ltip % (sizeof TIPS / sizeof *TIPS)]); int nl = lines(w, tp, 8.5f); wrapped(ui_w / 2, nl > 2 ? 151 : nl > 1 ? 154 : 162, w, tp, nl > 2 ? 7 : 8.5f, 0xffffff); static float z; float f = lfull_ ? MIN(1.f, lat_ / (float)lfull_) : 0; z = lat_ < 2 ? 0 : z + (f - z) * .2f; for (int i = 0; i < 10; i++) { int on = i < z * 10; hud_icon(on ? 1 : 10, ui_w / 2 - 67 + i * 15, 137 - (on && i + 1 >= z * 10 ? 3 : 0), 14, 0); } }
     e_end(); e_vsync(1);
 }
 static int tx_(const char *n, int rep) { lat_++; return e_tex(n, rep); }
@@ -688,7 +688,11 @@ static void stuff(int n, const char *name) {      // everything a stage shows
 static void goldrow(int bits, float x, float y, float z, float step_) { for (int i = 0; i < 3; i++) hud_icon(bits >> i & 1 ? 1 : 10, x + i * step_, y, z, 0); }
 static u32 dbgk; static int counters(void) {      // 1: the pause button was touched
     if (dbg_on) { static const char *const T[2][3] = { { "FLY", "NEXT STAGE", "STAGE BEFORE" }, { "STOP FLYING", "NEXT THING", "PUT IT DOWN" } }; static const u32 K[2][3] = { { DK_UP | DK_A, DK_DOWN | DK_B, DK_UP | DK_B }, { DK_UP | DK_A, DK_A, DK_B } };      // debug mode: buttons for the thumb, they stand for two keys at once
-        const char *h; for (int i = 0; i < 3; i++) if ((h = dbg_hint(i)) && pad_real) hud_text(ui_w / 2, 76 + i * 13, h, 9, 0xffffff, MID); for (int i = 0; i < 3; i++) if (hud_button(ui_l + 3, 55 + i * 17, ui_w < 300 ? 66 : 82, 15, T[dbg_fly][i], ui_w < 300 ? 5.6f : 6.6f, 0, dbg_fly && !i ? 0xc86030 : 0x3c68c8)) dbgk = K[dbg_fly][i]; }
+        const char *h; for (int i = 0; i < 3; i++) if ((h = dbg_hint(i)) && pad_real && !DESK_) hud_text(ui_w / 2, 76 + i * 13, h, 9, 0xffffff, MID); for (int i = 0; i < 3; i++) if (hud_button(ui_l + 3, 55 + i * 17, ui_w < 300 ? 66 : 82, 15, T[dbg_fly][i], ui_w < 300 ? 5.6f : 6.6f, 0, dbg_fly && !i ? 0xc86030 : 0x3c68c8)) dbgk = K[dbg_fly][i];
+#ifdef DELUXE
+        for (int i = 0; i < 3; i++) { char q[2] = { '1' + i, 0 }; hud_plate(ui_l + 87, 56.5f + i * 17, 12, 12, 6, 0x101838, 170); hud_text(ui_l + 93, 59.5f + i * 17, q, 6.5f, 0xffd848, MID); } int q = p_number(); if (q) dbgk = K[dbg_fly][q - 1];
+#endif
+    }
     if (dbg_fly) { char a[24], b[24]; dbg_text(a, b); hud_text(ui_w / 2, 42, a, 11, 0xffd848, MID); hud_text(ui_w / 2, 57, b, 9, 0xffffff, MID); }
     char b[24]; float l = ui_l, r = ui_r, m = ui_w / 2; hud_icon(5, l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); float x = hud_text(l + 20, 7, b, 10, 0xffffff, LEFT) + 13; hud_icon(0, x, 12, 18, 0); sprintf(b, "X%02d", fishes); hud_text(x + 9, 7, b, 10, 0xffffff, LEFT);
     int nar = ui_w < 300; float hs = nar ? 13 : 21; if (nar) m = (x + 9 + hud_width("X000", 10) + r - 28 - hud_width("000", 10) - 18) / 2;
@@ -703,8 +707,8 @@ static void restart(void) { begin(); memset(fyaw, 0, sizeof fyaw); a_reset(&cat_
 static int pausemenu(void) {
     int k = 0, in = 0, ctrl = ui_ctrl; sfx(S_COUNT); snd_volume(300); static const char *const O[3] = { "PLAY ON", "TRY AGAIN", "TO THE MAP" }; ui_ctrl = 0;
     for (int go = 0; !go;) {
-        e_input(); pace_(); if (down & KEY_DOWN && k < 2) k++, sfx(S_COUNT); if (down & KEY_UP && k) k--, sfx(S_COUNT); if (down & (KEY_START | KEY_B | DK_BACK)) k = 0, go = 1; if (down & KEY_A) go = 1; if (in < 8) in++;
-        hud_begin(); drawworld(0); float x = ui_w / 2, w = 150, dy = (8 - in) * (8 - in) * 1.2f; hud_plate(0, 0, ui_w, 192, 1, 0x101838, 12 * in); hud_word(x, 26 - dy, "PAUSE", 24, 0xffd848, frameno); for (int i = 0; i < 3; i++) if (hud_button(x - w / 2, 66 + i * 34 + dy, w, 28, O[i], 12, i == k, 0x3c68c8)) k = i, go = 1; goldrow(gold, x - 24, 176 + dy, 20, 24); picture();
+        e_input(); pace_(); if (down & KEY_DOWN && k < 2) k++, sfx(S_COUNT); if (down & KEY_UP && k) k--, sfx(S_COUNT); if (down & (KEY_START | KEY_B | DK_BACK)) k = 0, go = !shut_(); if (down & KEY_A) go = !shut_(); if (in < 8) in++;
+        hud_begin(); drawworld(0); float x = ui_w / 2, w = 150, dy = (8 - in) * (8 - in) * 1.2f; hud_plate(0, 0, ui_w, 192, 1, 0x101838, 12 * in); hud_word(x, 26 - dy, "PAUSE", 24, 0xffd848, frameno); for (int i = 0; i < 3; i++) if (hud_button(x - w / 2, 66 + i * 34 + dy, w, 28, O[i], 12, i == k, 0x3c68c8)) k = i, go = 1; goldrow(gold, DESK_ ? ui_r - 62 : x - 24, (DESK_ ? 181 : 176) + dy, 20, 24); if (desk_menu(174 + dy, 0) && tapped) go = 0; picture();
     }
     ui_ctrl = ctrl; snd_volume(1024); sfx(S_POWER); was_ = e_vbl(); return k;
 }
@@ -797,7 +801,7 @@ static int worldmap(void) {
 #ifdef BOXCHECK
         int node = frameno % 13; int lives = frameno % 100;
 #endif
-        { char b[40]; float tz = ui_w < 300 ? 10 : 15, w = MAX(MAX(hud_width(NM[node], tz) + 28, tz * 10), node < 12 ? 0 : hud_width("HE STOLE EVERY FISH!", 8) + 22), x = ui_w / 2; hud_card(x - w / 2, 5, w, node < 12 ? 44 : 38, 0x3478d8); hud_text(x, 11 + (15 - tz) / 2, NM[node], tz, 0xffffff, MID); if (node < 12) goldrow(sv.gold[node], x - 24, 38, 18, 24); else hud_text(x, 30, "HE STOLE EVERY FISH!", 8, 0xffd848, MID); hud_icon(5, ui_l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); hud_text(ui_l + 20, 7, b, 10, 0xffffff, LEFT); sprintf(b, "%d/36", golds()); hud_text(ui_r - 3, 7, b, 10, 0xffffff, RIGHT_); hud_icon(1, ui_r - 14 - hud_width(b, 10), 12, 18, 0); const char *hint = pad_real ? "A  PLAY   B  MAIN MENU" : "TOUCH A PLACE, OR: A  PLAY   B  MAIN MENU"; float hz = 8, hw = hud_width(hint, hz); if (hw > ui_w - 36) hz *= (ui_w - 36) / hw, hw = ui_w - 36; hud_plate(ui_w / 2 - hw / 2 - 11, 174, hw + 22, 15, 7.5f, 0x101838, 130); hud_text(ui_w / 2, 181.6f - hz / 2, hint, hz, 0xffffff, MID); }
+        { char b[40]; float tz = ui_w < 300 ? 10 : 15, w = MAX(MAX(hud_width(NM[node], tz) + 28, tz * 10), node < 12 ? 0 : hud_width("HE STOLE EVERY FISH!", 8) + 22), x = ui_w / 2; hud_card(x - w / 2, 5, w, node < 12 ? 44 : 38, 0x3478d8); hud_text(x, 11 + (15 - tz) / 2, NM[node], tz, 0xffffff, MID); if (node < 12) goldrow(sv.gold[node], x - 24, 38, 18, 24); else hud_text(x, 30, "HE STOLE EVERY FISH!", 8, 0xffd848, MID); hud_icon(5, ui_l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); hud_text(ui_l + 20, 7, b, 10, 0xffffff, LEFT); sprintf(b, "%d/36", golds()); hud_text(ui_r - 3, 7, b, 10, 0xffffff, RIGHT_); hud_icon(1, ui_r - 14 - hud_width(b, 10), 12, 18, 0); const char *hint = DESK_ ? desk_pad ? "A  PLAY    B  MAIN MENU" : "SPACE  PLAY    ESC  MAIN MENU" : pad_real ? "A  PLAY   B  MAIN MENU" : "TOUCH A PLACE, OR: A  PLAY   B  MAIN MENU"; float hz = 8, hw = hud_width(hint, hz); if (hw > ui_w - 36) hz *= (ui_w - 36) / hw, hw = ui_w - 36; hud_plate(ui_w / 2 - hw / 2 - 11, 174, hw + 22, 15, 7.5f, 0x101838, 130); hud_text(ui_w / 2, 181.6f - hz / 2, hint, hz, 0xffffff, MID); }
         mapscene(ex, ez);
         for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); int k = i > OPEN ? 0 : i == OPEN ? 1 : sv.gold[i] == 7 || (i == BOSS && sv.crown) ? 3 : 2, q = k == 1 ? sinq(frameno * 500) / 12 : 0; V3 o = onmap(n.x / 16.f, n.z / 16.f, ROH(NODEAT[i]) + (MODERN_ ? .0f : .02f)); if (!MODERN_) blob(o, .72f, .72f, 90); thing(X_node0 + k, o.x, o.y, o.z, 0, 3500 + q, 0); }
         float nd = 99; for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); nd = MIN(nd, hypotf((n.x - p.x) / 256.f, (n.z - p.z) / 256.f * LONG)); } V3 o = onmap(p.x / 16.f, p.z / 16.f, ROH(at) + (MODERN_ ? .16f * CLAMP((.80f - nd) * 4, .1f, 1.f) : .16f)); blob(v3(o.x, o.y, o.z), .62f, .5f, 100);
@@ -821,9 +825,9 @@ static void title(void) {
         hud_begin(); float mx = ui_w / 2; if (!out && hud_button(MODERN_ ? ui_r - 58 : mx - 26, 175, 52, 14, "SELECT", 7, 0, 0x586890)) down |= KEY_SELECT;
         { static const u16 CODE[7] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_A, KEY_B, KEY_SELECT }; static int code; int hit = down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B | KEY_SELECT | KEY_START | KEY_L | KEY_R | KEY_X | KEY_Y); if (hit && !out) code = hit == CODE[code] ? code + 1 : hit == KEY_UP; if (code > 4 && down & KEY_A) down &= ~KEY_A;      // up down left right A B select; the A of it does not start the game
           if (code == 7) { code = 0; cheat = dbg_on = out = 1; sel = 0; wipe = 0; sfx(S_POWER); } }
-        { int y = 13; while (y > 2 && kind(g.X + 8, y * 16 + 8) & (SOLID | THIN)) y--; static int cy = 208; int w = y * 16; g.Y = cy += (w - cy) / 4; } g.face = 0; if (down & DK_BACK && !out) { if (wipe) wipe = 0, sel = 0; else p_leave(); }
+        { int y = 13; while (y > 2 && kind(g.X + 8, y * 16 + 8) & (SOLID | THIN)) y--; static int cy = 208; int w = y * 16; g.Y = cy += (w - cy) / 4; } g.face = 0; if (down & DK_BACK && !out && !shut_()) { if (wipe) wipe = 0, sel = 0; else if (!DESK_) p_leave(); }
         intro_ = MODERN_; drawworld(1); intro_ = 0; float lw = MIN(ui_w * .50f, 172), pop = 1 + sinq(frameno * 200) / 220000.f; hud_pic(tlogo, mx - lw / 2 * pop, 2 + lw / 4 * (1 - pop), lw * pop, lw / 2 * pop, 255);
-        int pick = 0; if (!out) { if (has) { if (down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) sel ^= 1, sfx(S_COUNT); const char *A[2] = { wipe ? "NO, GO BACK" : "CONTINUE", wipe ? "YES, ERASE IT" : "NEW GAME" }; if (wipe) hud_text(mx, 100, "ERASE THE OLD GAME?", 10, 0xffd848, MID); for (int i = 0; i < 2; i++) if (hud_button(mx - 94 + i * 97, 112, 91, 24, A[i], 10, sel == i, 0x3c68c8)) sel = i, pick = 1; } else { if (hud_button(mx - 52, 101, 104, 25, "PLAY", 14, 1, 0x3c68c8)) pick = 1; } if (down & (KEY_A | KEY_START)) pick = 1; }
+        int pick = 0; if (!out) { if (has) { if (down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) sel ^= 1, sfx(S_COUNT); const char *A[2] = { wipe ? "NO, GO BACK" : "CONTINUE", wipe ? "YES, ERASE IT" : "NEW GAME" }; if (wipe) hud_text(mx, 100, "ERASE THE OLD GAME?", 10, 0xffd848, MID); for (int i = 0; i < 2; i++) if (hud_button(mx - 94 + i * 97, 112, 91, 24, A[i], 10, sel == i, 0x3c68c8)) sel = i, pick = 1; } else { if (hud_button(mx - 52, 101, 104, 25, "PLAY", 14, 1, 0x3c68c8)) pick = 1; } if (down & (KEY_A | KEY_START)) pick = !shut_(); if (desk_menu(175, 1) && tapped) pick = 0; }
         if (pick) { if (has && sel == 1 && !wipe) wipe = 1, sel = 0, sfx(S_COUNT); else if (wipe && sel == 0) wipe = 0, sfx(S_COUNT); else out = 1, sfx(S_MEOW); }
         if (out) fd -= e_rate; else if (fd < 0) fd = MIN(0, fd + e_rate); fade(MAX(-16, fd)); if (fd < -17) break; picture();
     }
@@ -845,8 +849,18 @@ static void icon(void) {      // the picture for the app, taken by tools/icon.py
     stuff(2, "ICON"); for (int i = 0;; i++) { e_input(); hud_begin(); LUP = -500; country(3); Mtx m; m_yaw(&m, v3(-1000, -5700, F(2)), 1500, 10700); a_play(&cat_, 0, 1); e_actor(&cat_, tcat, &m, 20, 31, F_CAST); e_part(cat_.m, 1); e_part(cat_.m, 6); m_euler(&m, v3(F(.72f), F(.62f), F(4.1f)), 1500, -6500, 1800, 5200); put_(X_gold, &m, 0); fade(0); picture(); }
 }
 #endif
+#ifdef __EMSCRIPTEN__
+void busy_(void) { loading(); }
+#endif
+#ifdef DELUXE
+const char *const DESK[][3] = { { "WALK", "ARROWS, OR A D", "LEFT STICK" }, { "RUN", "HOLD SHIFT", "HOLD X" }, { "JUMP", "SPACE", "A" }, { "THROW YARN", "SHIFT, OR X", "X" }, { "POUNCE, CARTONS", "DOWN, OR S", "DOWN" }, { "SPARE ITEM", "TAB", "LB" }, { "PAUSE", "ESC", "START" }, { "FULL SCREEN", "F11", "F11" }, { "GRAPHICS", "F2", "F2" } }; const int NDESK = sizeof DESK / sizeof *DESK;
+#endif
 int game_main(void) {
-    e_init(); view_w = CLAMP((int)ui_w, 256, 440); ui_init(); fade(-16); mcat = e_mdl("cat.mdl"); tcat = e_tex("cat.tx", 0); tfx = e_tex("fx.tx", 0); tface = e_tex("face.tx", 0); static const u8 THINGS[] = { X_fish, X_gold, X_milk, X_tuna, X_yarn, X_crate, X_boxq, X_used, X_cheese, X_spikes, X_bell, X_coil, X_post, X_crumb3, X_lift3, X_carton3 }; for (unsigned i = 0; i < sizeof THINGS; i++) need_(THINGS[i]), stay[THINGS[i]] = 1; mark0 = e_texmark();
+    e_init(); view_w = CLAMP((int)ui_w, 256, 440); ui_init();
+#ifdef DELUXE
+    e_warm();
+#endif
+    fade(-16); mcat = e_mdl("cat.mdl"); tcat = e_tex("cat.tx", 0); tfx = e_tex("fx.tx", 0); tface = e_tex("face.tx", 0); static const u8 THINGS[] = { X_fish, X_gold, X_milk, X_tuna, X_yarn, X_crate, X_boxq, X_used, X_cheese, X_spikes, X_bell, X_coil, X_post, X_crumb3, X_lift3, X_carton3 }; for (unsigned i = 0; i < sizeof THINGS; i++) need_(THINGS[i]), stay[THINGS[i]] = 1; mark0 = e_texmark();
     cat_.m = mcat; bell_.m = mdl[X_bell]; coil_.m = mdl[X_coil]; save_init("newshaggy.sav"); if (!sv_load(&sv, sizeof sv) || sv.magic != MAGIC || sv.sum != sum()) { memset(&sv, 0, sizeof sv); sv.magic = MAGIC; } snd_init();
 #ifdef ICON
     icon();

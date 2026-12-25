@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@TITLE@</title>
+<meta name="claude:search" content="@SEARCH@">
+<style>
+:root{color-scheme:dark;--sky:#1c5fb8;--deep:#0d2f6b;--gold:#ffc23c;--rust:#b85010}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:#fff;font:17px/1.5 Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;outline:0;touch-action:none}
+#front{position:fixed;inset:0;overflow:auto;display:grid;place-items:end;padding:16px 24px 5vh;background:var(--sky) url(front.jpg) center/cover;transition:opacity .6s}
+#front.gone{opacity:0;pointer-events:none}
+#card{width:min(430px,100%);display:grid;gap:14px;justify-items:center;text-align:center;padding:20px 24px 22px;border-radius:26px;background:rgba(10,28,66,.78)}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#keys{margin:0;color:#dbe8ff;font-size:16px;text-wrap:balance}
+#keys b{color:var(--gold);font-weight:800}
+#line{width:100%;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden}
+#fill{height:100%;width:0;border-radius:7px;background:var(--gold)}
+#say{margin:0;font-size:15px;color:#c8daf8}
+button{min-height:60px;padding:0 54px;border:0;border-radius:30px;background:linear-gradient(#ffb93f,#ea7a14);color:#fff;font:800 27px/1 Nunito,"Trebuchet MS",system-ui,sans-serif;letter-spacing:.02em;text-shadow:0 2px 0 rgba(120,50,0,.55);box-shadow:0 5px 0 #a34d08;cursor:pointer}
+button:hover{filter:brightness(1.08)}button:active{transform:translateY(4px);box-shadow:0 1px 0 #a34d08}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+@media(max-width:760px){#front{place-items:end center}}
+@media(prefers-reduced-motion:reduce){#front{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="@TITLE@, the game"></canvas>
+<main id="front">
+  <h1>@TITLE@</h1>
+  <div id="card">
+    <p id="keys">@KEYS@</p>
+    <div id="line" role="progressbar" aria-label="Loading"><div id="fill"></div></div>
+    <p id="say" aria-live="polite">Loading the game</p>
+    <button id="go" hidden>Play</button>
+  </div>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id), canvas = $('game');
+// ---- what plat_web.c needs of the page
+var M = {
+  canvas, files: new Map(), saved: {}, key: '@KEY@:', audio: null, next: 0, want: false, let: 0, nolock: false, click: false, tried: 0, noInitialRun: false,
+  print: t => console.log(t), printErr: t => console.log(t),
+  sorry(t) { $('front').classList.remove('gone'); $('front').hidden = false; $('line').hidden = $('go').hidden = true; $('say').textContent = t; },
+  // the mouse turns the picture: the browser is asked to keep the arrow inside. Some refuse; then the arrow's way across the picture counts
+  lock() {
+    const t = performance.now(); if (t < this.tried) return; this.tried = t + 1600;
+    const no = () => { if (++this.refused > 2) this.nolock = true; }; try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(no); } catch (e) { no(); }
+  }, refused: 0,
+  preRun: [() => { const FS = M.FS; try { FS.mkdir('/save'); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(M.key)) FS.writeFile('/save/' + k.slice(M.key.length), Uint8Array.from(atob(localStorage.getItem(k)), c => c.charCodeAt(0))); } } catch (e) {} }],
+};
+window.Module = M;
+// ---- keys, mouse
+const VK = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space: 32, Enter: 13, NumpadEnter: 13, Escape: 27, Tab: 9, Backspace: 8, ShiftLeft: 16, ShiftRight: 16, ControlLeft: 17, ControlRight: 17, F1: 112, F2: 113, F11: 122 };
+for (let i = 0; i < 26; i++) VK['Key' + String.fromCharCode(65 + i)] = 65 + i; for (let i = 0; i < 10; i++) VK['Digit' + i] = 48 + i;
+let on = false;
+const key = (e, dn) => { if (!on) return; const k = VK[e.code]; if (!k || e.metaKey || (e.ctrlKey && k > 64 && k < 91 && !M._w_playing())) return; e.preventDefault(); if (!e.repeat) M._w_key(k, dn); };
+addEventListener('keydown', e => key(e, 1)); addEventListener('keyup', e => key(e, 0));
+canvas.addEventListener('pointerdown', e => { if (!on) return; e.preventDefault(); canvas.focus(); M.click = true; const b = e.button == 2 ? 1 : e.button == 1 ? 2 : 0; if (M.audio) M.audio.resume(); if (M._w_playing() && document.pointerLockElement != canvas && !M.nolock) { M.tried = 0; M.lock(); return; } move(e); M._w_button(b, 1); });
+addEventListener('pointerup', e => { if (on) M._w_button(e.button == 2 ? 1 : e.button == 1 ? 2 : 0, 0); });
+const move = e => { const r = canvas.getBoundingClientRect(); M._w_move((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, (e.movementX || 0) * .0006, (e.movementY || 0) * .0006); };
+addEventListener('mousemove', e => { if (on) move(e); }); canvas.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('pointerlockchange', () => { if (!on) return; const l = document.pointerLockElement == canvas; if (l) M.refused = 0; M._w_held(l ? 1 : 0); if (!l && M.want && !M.let) { M._w_key(27, 1); setTimeout(() => M._w_key(27, 0), 60); } M.let = 0; });      // Escape gives the arrow back: the game pauses
+addEventListener('blur', () => { if (on) M._w_focus(0); }); addEventListener('focus', () => { if (on) M._w_focus(1); });
+document.addEventListener('visibilitychange', () => { if (M.audio) document.hidden ? M.audio.suspend() : M.audio.resume(); });
+// ---- loading
+const PACKS = @PACKS@, ALL = PACKS.reduce((a, p) => a + p[1], 0); let got = 0;
+const grab = async ([name, size]) => {
+  for (let n = 0; ; n++) { let mine = 0; try {
+    const r = await fetch(name); if (!r.ok) throw new Error(name + ': ' + r.status); const b = new Uint8Array(size), R = r.body.getReader();
+    for (;;) { const { done, value } = await R.read(); if (done) break; b.set(value, mine); mine += value.length; got += value.length; $('fill').style.width = 100 * got / ALL + '%'; $('say').textContent = `Loading the game: ${got / 1e6 | 0} of ${ALL / 1e6 | 0} MB`; }
+    if (mine != size) throw new Error(name + ': incomplete'); return b;
+  } catch (e) { got -= mine; if (n > 2) throw e; await new Promise(r => setTimeout(r, 800 * (n + 1))); } }
+};
+(async () => {
+  try {
+    const [wasm, ...packs] = await Promise.all(PACKS.map(grab));
+    for (const p of packs) { const v = new DataView(p.buffer), n = v.getInt32(8, true); for (let i = 0; i < n; i++) { const o = 12 + i * 60; let s = ''; for (let c = o; p[c]; c++) s += String.fromCharCode(p[c]); const at = v.getUint32(o + 48, true), z = v.getUint32(o + 52, true), b = p.subarray(at, at + z); M.files.set(s, z == v.getUint32(o + 56, true) ? b : new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())); } }
+    M.wasmBinary = wasm; $('line').hidden = true; $('say').textContent = 'Best with sound, in full screen (F11)'; $('go').hidden = false; $('go').focus();
+  } catch (e) { M.sorry('The game could not be loaded. Check the connection and load the page again. (' + e.message + ')'); }
+})();
+$('go').onclick = () => {
+  const A = window.AudioContext || window.webkitAudioContext; try { M.audio = new A({ sampleRate: 44100, latencyHint: 'interactive' }); M.audio.resume(); } catch (e) {}
+  $('go').hidden = true; $('say').textContent = 'Starting'; const s = document.createElement('script'); s.src = 'game.js'; s.onerror = () => M.sorry('game.js could not be loaded. Load the page again.');
+  M.onRuntimeInitialized = () => { on = true; canvas.focus(); $('front').classList.add('gone'); setTimeout(() => { $('front').hidden = true; }, 700); }; document.body.append(s);
+};
+}
+</script>
+</body>
+</html>

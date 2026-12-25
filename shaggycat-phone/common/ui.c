@@ -9,7 +9,14 @@ void ui_init(void) { tfont = e_tex("font.tx", 0); ticon = e_tex("icons.tx", 0); 
 static u32 rgba(u32 c, int a) { return (c >> 16 & 255) | (c & 0xff00) | (c & 255) << 16 | (u32)a << 24; }
 static u32 mixc(u32 a, u32 b, int k) { u32 o = 0; for (int s = 0; s < 24; s += 8) o |= ((((a >> s & 255) * (16 - k) + (b >> s & 255) * k) >> 4) & 255) << s; return o; }
 static Op *put(int k, float x, float y) { static Op none; Op *o = nop < 260 ? op + nop++ : &none; memset(o, 0, sizeof *o); o->kind = k; o->x = x; o->y = y; return o; }
-void hud_begin(void) { nop = 0; float l, r; p_inset(&l, &r); ui_l = MAX(l * ui_w, 3); ui_r = ui_w - MAX(r * ui_w, 3); }
+#ifdef DELUXE
+static void note_(void);
+#endif
+void hud_begin(void) { nop = 0; float l, r; p_inset(&l, &r); ui_l = MAX(l * ui_w, 3); ui_r = ui_w - MAX(r * ui_w, 3);
+#ifdef DELUXE
+    note_();
+#endif
+}
 #ifdef MODERN
 #define GAP .075f
 #define SPC .34f
@@ -28,7 +35,27 @@ void hud_sign(int k, float x, float y, float r, u32 c, int al) { Op *o = put(O_S
 void hud_plate(float x, float y, float w, float h, float r, u32 c, int al) { Op *o = put(O_PLATE, x, y); o->w = w; o->h = h; o->z = r; o->col = rgba(c, al); }
 void hud_turned(int t, float x, float y, float w, float h, float a, float s0, float t0, float s1, float t1, u32 c) { Op *o = put(O_PIC, x, y); o->tex = t; o->w = w; o->h = h; o->a = a; o->r[0] = s0; o->r[1] = t0; o->r[2] = s1; o->r[3] = t1; o->col = c; }
 void hud_pic(int t, float x, float y, float w, float h, int al) { hud_turned(t, x + w / 2, y + h / 2, w, h, 0, 0, 1, 1, 0, rgba(0xffffff, al)); }
-int hud_button(float x, float y, float w, float h, const char *s, float z, int on, u32 c) { int t = 0; float sw = hud_width(s, z); if (sw > w - 9) z *= (w - 9) / sw; for (int i = 0; i < 6; i++) if (fin[i].on && fin[i].x > x && fin[i].x < x + w && fin[i].y > y && fin[i].y < y + h) t = 1; hud_card(x, y + (t ? 1.5f : 0), w, h, on || t ? 0xf89018 : c); hud_text(x + w / 2, y + (t ? 1.5f : 0) + (h - z) / 2 - .6f, s, z, 0xffffff, MID); return tapped && tapx > x - 2 && tapx < x + w + 2 && tapy > y - 2 && tapy < y + h + 2; }
+int hud_button(float x, float y, float w, float h, const char *s, float z, int on, u32 c) { int t = 0; float sw = hud_width(s, z); if (sw > w - 9) z *= (w - 9) / sw; for (int i = 0; i < 6; i++) if (fin[i].on && fin[i].x > x && fin[i].x < x + w && fin[i].y > y && fin[i].y < y + h) t = 1; 
+#ifdef DELUXE
+    { float X, Y; if (!on && !t && p_mouse(&X, &Y) && X * ui_w > x && X * ui_w < x + w && Y * 192 > y && Y * 192 < y + h) c = mixc(c, 0xffffff, 6); }      // the arrow is on it
+#endif
+    hud_card(x, y + (t ? 1.5f : 0), w, h, on || t ? 0xf89018 : c); hud_text(x + w / 2, y + (t ? 1.5f : 0) + (h - z) / 2 - .6f, s, z, 0xffffff, MID); return tapped && tapx > x - 2 && tapx < x + w + 2 && tapy > y - 2 && tapy < y + h + 2; }
+#ifdef DELUXE
+// ------------------------------------------------------------------ what only a computer shows
+static char note[60]; static int notet; int desk_card;
+void hud_note(const char *s) { snprintf(note, sizeof note, "%s", s); notet = p_vbl() + 110; }
+static void note_(void) { int k = notet - p_vbl(); if (!*note || k < 0 || k > 200) { *note = 0; return; } float w = hud_width(note, 9) + 24; hud_plate(ui_w / 2 - w / 2, 150, w, 18, 9, 0x101838, MIN(k * 12, 190)); if (k > 12) hud_text(ui_w / 2, 154.2f, note, 9, 0xffffff, MID); }
+extern const char *const DESK[][3]; extern const int NDESK;
+static void desk_help(void) {      // two columns: what he does, and the key for it
+    float w = 268, x = ui_w / 2 - w / 2, st = 13.2f, h = NDESK * st + 34, y = 96 - h / 2; hud_plate(0, 0, ui_w, 192, 1, 0x101838, 120); hud_plate(x - 2, y - 2, w + 4, h + 4, 10, 0xe08828, 255); hud_plate(x, y, w, h, 8.5f, 0xfff6dc, 255); hud_ink(ui_w / 2, y + 8, desk_pad ? "GAMEPAD" : "KEYS AND MOUSE", 12, 0xb85010, MID);
+    for (int i = 0; i < NDESK; i++) { float Y = y + 27 + i * st, z = 8, z2 = 8, q = hud_width(DESK[i][1 + desk_pad], z); if (q > w - 134) z2 *= (w - 134) / q; hud_ink(x + 12, Y, DESK[i][0], z, 0xb85010, LEFT); hud_ink(x + 124, Y + (z - z2) / 2, DESK[i][1 + desk_pad], z2, 0x283880, LEFT); }
+}
+int shut_(void) { int c = desk_card; desk_card = 0; return c; }
+int desk_menu(float y, int leave) {
+    int c = desk_card;
+    char b[40]; snprintf(b, sizeof b, "GRAPHICS: %s", e_gname()); float x = ui_l + 2, z = 6.4f; int r = 0; if (hud_button(x, y, 34, 14, "KEYS", z, desk_card, 0x586890)) desk_card ^= 1, r = 1; x += 37; if (hud_button(x, y, 86, 14, b, z, 0, 0x586890)) e_graphics((e_glevel + 3) % 4, 1), r = 1; x += 89; if (hud_button(x, y, 60, 14, "FULL SCREEN", z, 0, 0x586890)) p_window(), r = 1; x += 63; if (leave && !desk_web && hud_button(x, y, 34, 14, "QUIT", z, 0, 0x586890)) p_leave(), r = 1; if (c && tapped) desk_card = 0; if (desk_card) desk_help(); return r || c;
+}
+#endif
 // ------------------------------------------------------------------ drawing
 static float letters(float x, float y, const char *s, float z, u32 c, int line) {      // line: with the dark line round them
     for (int k; (k = *s & 127); s++) { if (!gi[k]) { x += SPC * z; continue; } const typeof(GLY[0]) *g = GLY + gi[k] - 1; float q = z / LH, gx = g->x - 13, gy = g->y - 13 + (line ? 512 : 0), gw = g->w + 26, gh = LH + 26; e_flat(x - 13 * q, y - 13 * q, gw * q, gh * q, gx / 1024, 1 - gy / 1024, (gx + gw) / 1024, 1 - (gy + gh) / 1024, tfont, c); x += (g->w / (float)LH + GAP) * z; } return x;
@@ -40,6 +67,9 @@ static void round_(float x, float y, float w, float h, float r, u32 a, u32 b) { 
 static void turned(const Op *o) { float c = cosf(o->a), s = sinf(o->a), w = o->w / 2, h = o->h / 2, p[8]; static const signed char Q[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }; for (int i = 0; i < 4; i++) { float X = Q[i][0] * w, Y = Q[i][1] * h; p[i * 2] = o->x + X * c - Y * s; p[i * 2 + 1] = o->y + X * s + Y * c; } e_flat4(p, o->r[0], o->r[1], o->r[2], o->r[3], o->tex, o->col); }
 static void btn_(int k, float x, float y, float r, u32 c) { float u = (k % 4) / 4.f, v = 1 - (k / 4) / 4.f; e_flat(x - r, y - r, 2 * r, 2 * r, u + .002f, v - .002f, u + .248f, v - .248f, tbtn, c); }
 static void drawop(const Op *o) {
+#ifdef SHOWN      /* for the picture on the page of the browser version: the logo, no buttons */
+    if (getenv("ONLYPIC") && o->kind != O_PIC) return;
+#endif
     switch (o->kind) {
         case O_TEXT: letters(o->x, o->y, o->s, o->z, rgba(o->col, 255), 1); break; case O_INK: letters(o->x, o->y, o->s, o->z, rgba(o->col, 255), 0); break;
         case O_WORD: { float x = from(o->x, o->s, o->z, MID); char b[2] = { 0 }; int i = 0; for (const char *s = o->s; *s; s++, i++) { b[0] = *s & 127; float p = o->a < 0 ? 0 : sinf((o->a - i * 5) * .11f), y = o->y - (p > .3f ? (p - .3f) * .56f * o->z : 0); x = letters(x, y, b, o->z, rgba(o->col, 255), 1); } break; }

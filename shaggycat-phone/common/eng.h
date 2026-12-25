@@ -1,6 +1,16 @@
 // The engine of the phone versions. It understands what the engines of the DS and 3DS versions say, so all of them share their rules; what comes out is drawn with OpenGL ES 2 at the full size of the screen.
 // Numbers are Q12 (4096 = 1) unless noted. A picture is written down as a list first and drawn at its end.
 #pragma once
+#ifdef DELUXE
+#include "desk.h"
+#define DESK_ 1
+#else      // a phone
+#define DESK_ 0
+#define keyed(s) (s)
+#define desk_menu(y, l) 0
+#define shut_() 0
+#define desk_pad 0
+#endif
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>

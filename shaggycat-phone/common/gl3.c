@@ -10,7 +10,16 @@ static void corners(int k, GLuint b); static const float QU[4][3] = { { -1, -1, 
 static void deluxe_(void);
 #endif
 enum { V_MODEL = 1, V_TEX = 2, V_ALPHA = 4, V_CUT = 8, V_LIGHT = 16, V_SHADOW = 32, V_FOG = 64, V_THROW = 128, V_NRM = 256, V_WAVE = 512, V_FUR = 1024, V_TWO = 2048, V_FLAT = 4096, V_WATER = 8192, V_GLOW = 16384, V_SWAY = 32768, V_PRE = 65536, V_MIRROR = 131072 };
-typedef struct { GLuint p; int key; GLint P, S, B, T, U, O, C, A, X, Y, R, sun, sunc, fil, filc, sky, gnd, fog, fogc, gloss, dark, time, dusk, fur, mat_, lp, lc, nl, G, near, dof; } Prog; static Prog prog[96]; static int nprog; static Prog down_, up_, film_, rays_, nook_, soft_, flat_[3];
+typedef struct { GLuint p; int key; GLint P, S, B, T, U, O, C, A, X, Y, R, sun, sunc, fil, filc, sky, gnd, fog, fogc, gloss, dark, time, dusk, fur, mat_, lp, lc, nl, G, near, dof; } Prog; 
+#ifdef DELUXE
+#define NPROG 200
+#else
+#define NPROG 96
+#endif
+static Prog prog[NPROG]; static int nprog; static Prog down_, up_, film_, rays_, nook_, soft_, flat_[3];
+#ifdef DELUXE
+static struct { Prog *p; GLuint v, f; } begun[200]; static int nbegun, lazy;
+#endif
 static GLuint piece(GLenum k, const char *d, const char *b) { const char *s[5] = { "#version 300 es\n", d, G_all, G_air, b };
 #ifdef SHOWN      /* tests: every shader into a file, for the validator */
     if (getenv("SHDUMP")) { static int n; char f[300]; snprintf(f, sizeof f, "%s/s%03d.%s", getenv("SHDUMP"), n++, k == GL_VERTEX_SHADER ? "vert" : "frag"); FILE *o = fopen(f, "w"); if (o) { for (int i = 0; i < 5; i++) fputs(s[i], o); fclose(o); } }
@@ -18,24 +27,48 @@ static GLuint piece(GLenum k, const char *d, const char *b) { const char *s[5] =
 #ifdef SHOWN      /* tests: another wording of a line, to try things without building: SHREP="old|new" */
     { const char *r = getenv("SHREP"), *c = r ? strchr(r, '|') : 0; if (c) { int n = c - r; char o[400]; memcpy(o, r, n); o[n] = 0; for (int i = 3; i < 5; i++) { const char *q = strstr(s[i], o); if (!q) continue; char *z = malloc(strlen(s[i]) + strlen(c) + 1); memcpy(z, s[i], q - s[i]); strcpy(z + (q - s[i]), c + 1); strcat(z, q + n); s[i] = z; } } }
 #endif
-    GLuint g = glCreateShader(k); glShaderSource(g, 5, s, 0); glCompileShader(g); GLint ok; glGetShaderiv(g, GL_COMPILE_STATUS, &ok); if (!ok) { char l[1500]; glGetShaderInfoLog(g, sizeof l, 0, l); SAY("shader: %s\n%s\n", l, d); } return g; }
+    GLuint g = glCreateShader(k); glShaderSource(g, 5, s, 0); glCompileShader(g);
+#ifdef DELUXE
+    if (lazy) return g;
+#endif
+    GLint ok; glGetShaderiv(g, GL_COMPILE_STATUS, &ok); if (!ok) { char l[1500]; glGetShaderInfoLog(g, sizeof l, 0, l); SAY("shader: %s\n%s\n", l, d); } return g; }
+static void named(Prog *p);
 static void link_(Prog *p, const char *d, const char *vs, const char *fs) {
-    p->p = glCreateProgram(); GLuint v = piece(GL_VERTEX_SHADER, d, vs), f = piece(GL_FRAGMENT_SHADER, d, fs); glAttachShader(p->p, v); glAttachShader(p->p, f); glLinkProgram(p->p); GLint ok; glGetProgramiv(p->p, GL_LINK_STATUS, &ok); if (!ok) { char l[800]; glGetProgramInfoLog(p->p, sizeof l, 0, l); SAY("link: %s\n%s\n", l, d); } glDeleteShader(v); glDeleteShader(f);
+    p->p = glCreateProgram();
+#ifdef DELUXE
+    if (lazy && nbegun < 200) { GLuint a = piece(GL_VERTEX_SHADER, d, vs), b = piece(GL_FRAGMENT_SHADER, d, fs); glAttachShader(p->p, a); glAttachShader(p->p, b); glLinkProgram(p->p); begun[nbegun].p = p; begun[nbegun].v = a; begun[nbegun++].f = b; return; }
+#endif
+    GLuint v = piece(GL_VERTEX_SHADER, d, vs), f = piece(GL_FRAGMENT_SHADER, d, fs); glAttachShader(p->p, v); glAttachShader(p->p, f); glLinkProgram(p->p); GLint ok; glGetProgramiv(p->p, GL_LINK_STATUS, &ok); if (!ok) { char l[800]; glGetProgramInfoLog(p->p, sizeof l, 0, l); SAY("link: %s\n%s\n", l, d); } glDeleteShader(v); glDeleteShader(f); named(p);
+}
+static void named(Prog *p) {
     #define L(n) p->n = glGetUniformLocation(p->p, #n)
     L(A); L(X); L(Y); L(R); L(P); L(S); L(B); L(T); L(U); L(O); L(C); L(sun); L(sunc); L(fil); L(filc); L(sky); L(gnd); L(fog); L(fogc); L(gloss); L(dark); L(time); L(dusk); L(fur); L(mat_); L(lp); L(lc); L(nl); L(G); L(near); L(dof); glUseProgram(p->p); static const char *const SN[] = { "s0", "s1", "s2", "sh", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11", "s12", "s13", "s14" }; for (int i = 0; i < 15; i++) { GLint l = glGetUniformLocation(p->p, SN[i]); if (l >= 0) glUniform1i(l, i); }
 }
+#ifdef DELUXE
+// On a computer every shader is begun first and asked about later: the driver works on many at a time
+static void ended_(int i) { Prog *p = begun[i].p; GLint ok; glGetProgramiv(p->p, GL_LINK_STATUS, &ok); if (!ok) { char l[1500]; GLuint g[2] = { begun[i].v, begun[i].f }; for (int j = 0; j < 2; j++) { glGetShaderiv(g[j], GL_COMPILE_STATUS, &ok); if (!ok) { glGetShaderInfoLog(g[j], sizeof l, 0, l); SAY("shader %x: %s\n", p->key, l); } } glGetProgramInfoLog(p->p, sizeof l, 0, l); SAY("link %x: %s\n", p->key, l); } glDeleteShader(begun[i].v); glDeleteShader(begun[i].f); named(p); }
+static void linked(void) { for (int i = 0; i < nbegun; i++) ended_(i); nbegun = lazy = 0; }
+#endif
 static Prog *cur_; static Prog *use(int key) {
     if (key < 0) { cur_ = 0; return 0; } if (cur_ && cur_->key == key) return cur_; for (int i = 0; i < nprog; i++) if (prog[i].key == key) { cur_ = prog + i; glUseProgram(cur_->p); return cur_; }
-    if (nprog >= 96) return prog; Prog *p = prog + nprog++; memset(p, 0, sizeof *p); p->key = key; static const char *const W[] = { "MODEL", "TEX", "ALPHA", "CUT", "LIGHT", "SHADOW", "FOG", "THROW", "NRM", "WAVE", "FUR", "TWO", "FLAT", "WATER", "GLOW", "SWAY", "PRE", "MIRROR" }; char d[480] = ""; for (int i = 0; i < 18; i++) if (key >> i & 1) strcat(d, "#define "), strcat(d, W[i]), strcat(d, "\n"); link_(p, d, G_vs, G_fs); return cur_ = p;
+    if (nprog >= NPROG) return prog; Prog *p = prog + nprog++; memset(p, 0, sizeof *p); p->key = key;
+#ifdef SHOWN
+    if (getenv("KEYLOG")) { FILE *l = fopen(getenv("KEYLOG"), "a"); if (l) fprintf(l, "%d\n", key), fclose(l); }
+#endif
+     static const char *const W[] = { "MODEL", "TEX", "ALPHA", "CUT", "LIGHT", "SHADOW", "FOG", "THROW", "NRM", "WAVE", "FUR", "TWO", "FLAT", "WATER", "GLOW", "SWAY", "PRE", "MIRROR" }; char d[480] = ""; for (int i = 0; i < 18; i++) if (key >> i & 1) strcat(d, "#define "), strcat(d, W[i]), strcat(d, "\n"); link_(p, d, G_vs, G_fs); return cur_ = p;
 }
 // ------------------------------------------------------------------ the pictures it is drawn on
+#ifdef DELUXE
+static int most_ = 4; static void ggiven(void);
+#endif
 static GLuint qbuf, sbuf, fbuf, shfb, shtx, detail, hairs, black; static struct { GLuint fb, tx, ms, msc, msd, dp; int w, h; } hd_; static struct { GLuint fb, tx; int w, h; } bl_[7], prv_, dep_, nk_[2]; static int seen_; int e_fx = 3; float e_dof[4], e_nook = 1.15f, e_nookr = .85f, znum_[2]; static int msaa = 4, half_, ext_; static float clock_, rs_ = 1; float e_sat = 1.04f, e_exp = 1.f, e_con = .10f, e_bloom = .055f, e_vig = .28f;
 static void (*rtms)(GLenum, GLenum, GLenum, GLuint, GLint, GLsizei); static void (*rbms)(GLenum, GLsizei, GLenum, GLsizei, GLsizei); void *p_gl(const char *name);
 static void tex_(int u, GLuint t) { static GLuint on[10]; if (u < 0) { memset(on, 255, sizeof on); return; } if (on[u] == t) return; on[u] = t; glActiveTexture(GL_TEXTURE0 + u); glBindTexture(u == 5 ? GL_TEXTURE_3D : u == 6 ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D, t); }
 static GLuint plane(int w, int h, GLenum f, GLenum a, GLenum b) { GLuint t; glGenTextures(1, &t); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t); glTexImage2D(GL_TEXTURE_2D, 0, f, w, h, 0, a, b, 0); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); return t; }
 static int whole(const char *n) { GLenum e = glCheckFramebufferStatus(GL_FRAMEBUFFER); if (e != GL_FRAMEBUFFER_COMPLETE) SAY("%s: %x\n", n, e); return e == GL_FRAMEBUFFER_COMPLETE; }
 #ifdef DELUXE
-#define TALL 1440
+static int tall_ = 1440;
+#define TALL tall_
 #define DEEP(x) (x)      /* what lies in the water is looked for in this picture: it has to be exact */
 #else
 #define TALL 1080
@@ -67,8 +100,15 @@ static void details_(void) {      // detail.bin: eight fine surfaces, 256 dots s
     int z; u8 *b = p_asset("detail.bin", &z), *o = b; static u8 flat[256 * 256 * 4 * 8]; if (!b || z < (int)sizeof flat) { memset(flat, 128, sizeof flat); o = flat; } glGenTextures(1, &detail); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D_ARRAY, detail); glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 256, 256, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE, o); glGenerateMipmap(GL_TEXTURE_2D_ARRAY); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR); free(b);
 }
 static void gl_(void) {
+
+#ifdef DELUXE
+    lazy = 1; nbegun = 0;
+#endif
     nprog = 0; use(-1); tex_(-1, 0); corners(-1, 0); memset(&hd_, 0, sizeof hd_); memset(&prv_, 0, sizeof prv_); memset(&dep_, 0, sizeof dep_); memset(nk_, 0, sizeof nk_); for (int i = 0; i < 4; i++) glEnableVertexAttribArray(i); glGenBuffers(1, &sbuf); glGenBuffers(1, &fbuf); link_(&down_, "", G_quad, G_down); link_(&up_, "", G_quad, G_up); link_(&film_, "", G_quad, G_film); link_(&rays_, "", G_quad, G_rays); link_(&nook_, "", G_quad, G_nook); link_(&soft_, "", G_quad, G_soft); link_(flat_, "", G_vs, G_flatfs); link_(flat_ + 1, "#define TEX\n", G_vs, G_flatfs); link_(flat_ + 2, "#define TEX\n#define ALPHA\n", G_vs, G_flatfs);
     int f32 = has("GL_EXT_color_buffer_float") || !strncmp((const char *)glGetString(GL_VERSION), "OpenGL ES 3.2", 13); half_ = f32 ? 2 : has("GL_EXT_color_buffer_half_float") ? 1 : 0; if (has("GL_EXT_multisampled_render_to_texture")) rtms = p_gl("glFramebufferTexture2DMultisampleEXT"), rbms = p_gl("glRenderbufferStorageMultisampleEXT"); GLint n = 0; glGetIntegerv(GL_MAX_SAMPLES, &n); msaa = MIN(4, n);
+#ifdef DELUXE
+    most_ = msaa; ggiven();
+#endif
     glGenFramebuffers(1, &shfb); glGenTextures(1, &shtx); glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, shtx); glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, SHN, SHN, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, 0); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindFramebuffer(GL_FRAMEBUFFER, shfb); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shtx, 0); GLenum no = GL_NONE; glDrawBuffers(1, &no); glReadBuffer(GL_NONE); whole("shadows"); glBindFramebuffer(GL_FRAMEBUFFER, 0); hairs_(); details_(); glGenBuffers(1, &qbuf); glBindBuffer(GL_ARRAY_BUFFER, qbuf); glBufferData(GL_ARRAY_BUFFER, sizeof QU, QU, GL_STATIC_DRAW); corners(-1, 0);
 #ifdef DELUXE
@@ -189,6 +229,33 @@ static void submit(void) {
     if (hd_.ms) { glBindFramebuffer(GL_READ_FRAMEBUFFER, hd_.ms); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, hd_.fb); glBlitFramebuffer(0, 0, hd_.w, hd_.h, 0, 0, hd_.w, hd_.h, GL_COLOR_BUFFER_BIT, GL_NEAREST); glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, DC); } else glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, DC);
     film(); over(); GLenum e = glGetError(); static int said; if (e && said++ < 5) SAY("gl: %x\n", e);
 }
+#ifdef DELUXE
+#include "ui.h"
+// How beautiful: 0 for the smallest computers .. 3. It steps down by itself while the computer cannot keep up, unless the player has chosen
+int e_glevel = 3; static int byhand_, given;
+const char *e_gname(void) { static const char *const N[] = { "FAST", "MEDIUM", "HIGH", "BEST" }; return N[e_glevel]; }
+static void glevel(int l) { static const short T[4] = { 600, 900, 1080, 1440 }; e_glevel = l = CLAMP(l, 0, 3); tall_ = T[l]; e_quality = l ? l > 2 ? 2 : 1 : 0; e_hairs = l > 1 ? 1 : l ? .75f : .5f; e_fx = l > 1 ? 3 : l; msaa = MIN(l ? 4 : 2, most_); rs_ = 1; hd_.w = 0; }
+void e_graphics(int l, int hand) { glevel(l); byhand_ = hand; char p[400]; snprintf(p, sizeof p, "%s/graphics", p_dir()); FILE *f = fopen(p, "wb"); if (f) fputc('0' + e_glevel, f), fputc(hand ? 'h' : 'a', f), fclose(f); SAY("graphics: %s\n", e_gname()); }
+static void ggiven(void) { if (given) { glevel(e_glevel); return; } given = 1; int l = 3; char p[400]; snprintf(p, sizeof p, "%s/graphics", p_dir()); FILE *f = fopen(p, "rb"); if (f) { int c = fgetc(f) - '0', h = fgetc(f); if (c >= 0 && c < 4) l = c; byhand_ = h == 'h'; fclose(f); }
+#ifdef SHOWN
+    if (getenv("GLEVEL")) l = atoi(getenv("GLEVEL")), byhand_ = 1;
+#endif
+    glevel(l); }
+void e_warm(void) {      // every shader of the game (assets/warm.txt was written down while all of it was played through) is made now and not when it is first looked at
+    int z; char *b = p_asset("warm.txt", &z); if (!b) return; lazy = 1; nbegun = 0; for (char *s = b, *e; ; s = e) { int k = (int)strtol(s, &e, 10); if (e == s) break; int f = 0; for (int i = 0; i < nprog; i++) f |= prog[i].key == k; if (!f) use(k); } lazy = 0; use(-1); free(b); int par = has("GL_KHR_parallel_shader_compile"), n = nbegun, at = 0; static u8 ok[200]; memset(ok, 0, sizeof ok);
+    while (at < n) { int did = 0; for (int i = 0; i < n; i++) if (!ok[i]) { GLint r = 1; if (par) glGetProgramiv(begun[i].p->p, 0x91B1, &r); if (!r) continue; ended_(i); ok[i] = 1; at++; if (!par && ++did > 1) break; }
+        use(-1); e_begin(); hud_begin(); hud_text(ui_w / 2, 84, "GETTING EVERYTHING READY", 11, 0xffffff, MID); hud_text(ui_w / 2, 122, "THIS TAKES LONGER ONLY THE FIRST TIME", 7, 0x90a8d8, MID); float w = 180, x = ui_w / 2 - w / 2; hud_plate(x, 104, w, 8, 4, 0x283860, 255); hud_plate(x, 104, MAX(8, w * at / n), 8, 4, 0xffb030, 255); e_vsync(1); }
+    nbegun = 0; use(-1);
+}
+static void pace3(int late) {      // a second and a half with too few pictures: one step down
+    extern void (*e_busy)(void); static int slow, n, hold;
+#ifdef SHOWN
+    if (getenv("NOPACE")) return;
+#endif
+    if (byhand_ || e_busy) { slow = n = 0; hold = 60; return; } if (hold) { hold--; return; } n++; slow += late; if (n < 60) return; int bad = slow > n / 3, worst = slow > n * 9 / 10; n = slow = 0; static int again; again = bad ? again + 1 : 0; if (again < 2) return; again = 0; hold = 90;
+    if (e_glevel) e_graphics(MAX(0, e_glevel - (worst && e_glevel > 2 ? 2 : 1)), 0); else if (rs_ > .56f) { rs_ *= .85f; hd_.w = 0; SAY("picture %d%%\n", (int)(rs_ * 100)); }
+}
+#else
 static void pace3(int late) {      // cannot keep up: first fewer hairs, then a slightly smaller picture. It never grows back by itself: better even than sharp
     static int bad, n;
 #ifdef SHOWN
@@ -196,3 +263,4 @@ static void pace3(int late) {      // cannot keep up: first fewer hairs, then a 
 #endif
     bad += late ? 3 : bad > 0 ? -1 : 0; if (++n < 120) { bad = 0; return; } if (bad > 110) { bad = 0; n = 0; if (e_fx & 2) e_fx = 1; else if (e_hairs > .6f) e_hairs *= .7f; else if (e_fx) e_fx = 0; else if (rs_ > .56f) rs_ *= .85f; SAY("picture %d%%, hairs %d%%\n", (int)(rs_ * 100), (int)(e_hairs * 100)); }
 }
+#endif

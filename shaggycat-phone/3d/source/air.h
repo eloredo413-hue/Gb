@@ -19,3 +19,11 @@ static void lawns(void) {      // a meadow of real blades wherever the ground is
     if (!nbeds) return; int gnd = -1; for (int i = 0; i < COURSE[g_n].nmat; i++) { const char *s = MATS[COURSE[g_n].mat[i]]; if (!strcmp(s, "m_grass.tx") || (gnd < 0 && !strcmp(s, "m_top1.tx")) || (gnd < 0 && !strcmp(s, "m_moss.tx"))) gnd = mat_[i]; } if (gnd < 0) return; lights(256);
     e_lawn(0, tlight, gnd, 1, 1, 1, THEME == 4 ? .7f : 1, 0, 0, 0);
 }
+static void rush(float s) {      // the lawn he runs over while a garden loads: 64 blocks that join on to themselves
+    static int have; if (!have) { have = 1; int n = 0, cap = 64 * 330; Tuft *T = malloc(cap * sizeof *T); u32 r = 977;
+        #define R1 ((r = r * 1664525u + 1013904223u) >> 8) * (1.f / 16777216)
+        while (n < cap) { Tuft *t = T + n; float q = R1; t->x = 64 * R1; t->y = 0; t->z = 5.6f - 34 * q * (.45f + .55f * q); t->lu = t->lv = 0; r = r * 1664525u + 1013904223u; t->yaw = r >> 24; t->h = 70 + (r >> 12 & 63); t->kind = (r >> 8 & 31) ? 0 : 5; t->tint = r >> 16; n++; }
+        #undef R1
+        e_sow(2, T, 0, n); free(T); }
+    static const int NO_[3] = { -1, -1, -1 }; for (int k = (int)floorf((s - 32) / 64); k * 64 < s + 32; k++) e_lawn(2, NO_, lgnd, 1, 1, 1, .72f, k * 64 - s, 0, 0);
+}
