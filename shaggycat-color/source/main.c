@@ -344,7 +344,7 @@ static void load(void) {
     const u8 *p; u8 n, v, r, w, b = theme == 5 ? 12 : theme == 6 ? 16 : 4 + theme; u16 c, o;
     off(); common();
     vcopy(SPR2_B, (u8 *)0x8800, SPR2, SPR2_N);                   // the second half of the first bank: only while a stage is played
-    if (stage == BOSS) { vcopy(KINGT_B, (u8 *)0x8800 + SPR2_N, KINGT, KINGT_N); pcopy(KINGPAL_B, 40, KINGPAL, 4); VBK_REG = 1; vcopy(HALLT_B, (u8 *)0x9000, HALLT, HALLT_N); VBK_REG = 0; }
+    if (stage == BOSS) { vcopy(KINGT_B, (u8 *)0x8800 + SPR2_N, KINGT, KING0); pcopy(KINGPAL_B, 40, KINGPAL, 16); VBK_REG = 1; vcopy(KINGT_B, (u8 *)0x8BC0, KINGT + KING0, KINGT_N - KING0); vcopy(HALLT_B, (u8 *)0x9000, HALLT, HALLT_N); VBK_REG = 0; }
     vcopy(b, (u8 *)0x9000, TIL[theme], TILN[theme] > 2048 ? 2048 : TILN[theme]);
     pcopy(b, 0, PALS[theme], 28);
     SWITCH_ROM(b); memcpy(META, MET[theme], 160); memcpy(MATT, MAT[theme], 160); memcpy(ROW, ROWS[theme], 48);
@@ -424,7 +424,7 @@ static u8 play(void) {                                           // 1 won, 0 los
         scroll(); objects(); if (shake) shake--;
         on = 0; draw_cat();
         if (stage == BOSS) king();
-        entities(); draw_objects(); bits();
+        entities(); if (stage == BOSS) { kingtail(); if (ouch) stars(); catdust(); } draw_objects(); bits();
         parallax(); hide(on);
         if (won) break;
         if (!fly && ++tsub == 50) { tsub = 0; if (timer) { timer--; hudnew |= 2; if (!timer) { dead = 1; break; } } }

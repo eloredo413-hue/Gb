@@ -28,21 +28,17 @@ for n,a in zip(SP.FO,fo): add(s1,'T_'+n.upper(),a)
 add(s1,'T_CROWN',SP.CROWN)
 s2=[]                                         # the second half of the first bank: poses that only a stage needs, and behind them the king
 for n,a in SP.STAGE.items(): D('T_'+n.upper(),128+len(s2)//16); s2+=enc816(a)
-kt=[]; kf=[]; ka=[]
-for p in KG.POSES:                            # every pose is a list of sprites: face and crown first, the cape last
-    a=KG.pose(p); L=[]; D('K_'+p.upper(),len(ka)); ka.append(len(kf))
-    for r in range(3):
-        for c in range(6):
-            t=a[r*16:r*16+16,c*8:c*8+8]
-            if not t.any(): continue
-            for f in(0,1,2,3):
-                q=t[:,::-1] if f&1 else t; q=enc816(q[::-1] if f&2 else q)
-                if q in kt: break
-            else: f=0; q=enc816(t); kt.append(q)
-            L.append((dict(K=1,G=0,R=2)[KG.pal(c,r)],r,c,kt.index(q),f))
-    L.sort(); kf+=[len(L)]
-    for o,r,c,k,f in L: kf+=[c*8,r*16,128+len(s2)//16+k*2,(6,2,4)[o]|f<<5]
-kt=sum(kt,[]); assert len(s2)+len(kt)<=2048,(len(s2)//16,len(kt)//16); emit(18,'SPR2',s2); emit(18,'KINGT',kt); emit(11,'KF',kf); emit(11,'KFAT',ka,'uint16_t'); emit(18,'KINGPAL',np.r_[0,c15(KG.COL['K'])],'uint16_t'); print('king',len(kt)//16,'tiles; poses',len(s2)//16)
+kt=[]; kf=[]; ka=[]; k0=128+len(s2)//16; k1=188   # his tiles lie behind those poses, and what does not fit there in the second bank, behind the letters (tiles 128-186)
+for p in KG.POSES:                            # every pose is a list of sprites: x, y, tile, colours
+    L=KG.sprites(p); D('K_'+p.upper(),len(ka)); ka.append(len(kf)); kf.append(len(L)); print(p,max(sum(1 for q in L if q[1]<=y<q[1]+16) for y in range(48)),end=', ')
+    for x,y,k,t in L:
+        for f in(0,1,2,3):
+            q=t[:,::-1] if f&1 else t; q=enc816(q[::-1] if f&2 else q)
+            if q in kt: break
+        else: f=0; q=enc816(t); kt.append(q)
+        i=kt.index(q); m=(256-k0)//2; kf+=[x,y,k0+i*2 if i<m else k1+(i-m)*2,(2,3,4,5,6)[k]|f<<5|(8 if i>=m else 0)]
+assert len(kt)<=m+(256-k1)//2,(len(kt),m); kt=sum(kt,[]); emit(18,'SPR2',s2); emit(18,'KINGT',kt); D('KING0',m*32); emit(11,'KF',kf); emit(11,'KFAT',ka,'uint16_t')
+emit(18,'KINGPAL',np.concatenate([np.r_[0,c15([KG.RGB[KG.CH.index(c)] for c in q])] for q in KG.SETS[:4]]),'uint16_t'); print('king',len(kt)//32,'of',m+(256-k1)//2)
 for n in('frog1','frog2','bat1','bat2','bath'): add(s1,'T_'+n.upper(),SP.outline(SP.A(SP.ALL[n])))
 sk=SC.spikes()[:,:8]; add(s1,'T_SPIKE',sk); add(s1,'T_FLAKE',SP.FLAKE); add(s1,'T_SNOWMAN',SP.SNOWMAN); add(s1,'T_COLL',SP.COLL); th_=np.zeros((16,8),int); th_[::2,0]=3; th_[1::2,0]=1; add(s1,'T_THREAD',th_)
 emit(2,'SPR0',s0); emit(2,'SPR1',s1); emit(2,'OBJPAL',np.concatenate([np.r_[0,c15(p)] for p in SP.PALS]),'uint16_t')
@@ -56,7 +52,7 @@ fnt=[np.full((8,8),1)]+[g(c) for c in art.FONT]+[heart,nohe,fish,nofi,clock,face
 fr=np.full((8,8),1); tp=fr.copy(); tp[1]=2; tp[2]=3; tp[3]=2; lf=tp.T.copy(); tl=fr.copy(); tl[1,2:]=2; tl[2:,1]=2; tl[2,2:]=3; tl[2:,2]=3; tl[3,3:]=2; tl[3:,3]=2
 fnt+=[tl,tp,tl[:,::-1],lf,lf[:,::-1],tl[::-1],tp[::-1],tl[::-1,::-1]]; D('C_FRAME',b0+7)
 for i,n in enumerate(('HEART','NOHEART','GOLD','NOGOLD','CLOCK','FACE','ARROW')): D('C_'+n,b0+i)
-hdr.append('#define FONTSTR "'+art.FONT+'"\n'); emit(2,'FONTT',sum((enc(t) for t in fnt),[])); assert len(fnt)<=96; emit(2,'HUDPAL',c15(SC.HUD),'uint16_t')
+assert 128+len(fnt)<=k1; hdr.append('#define FONTSTR "'+art.FONT+'"\n'); emit(2,'FONTT',sum((enc(t) for t in fnt),[])); assert len(fnt)<=96; emit(2,'HUDPAL',c15(SC.HUD),'uint16_t')
 # ---------------------------------------------------------------- blocks
 FUNC=['empty','top','inner','block','plank','crate','box','milk','used','fish','spikes','spring','crumb','bell','bk1','bk2','life','gold','spikeair','spikepit']
 KIND=dict(empty=0,top=1,inner=1,block=1,plank=2,crate=17,box=33,milk=33,used=1,fish=8,spikes=4,spring=1,crumb=2,bell=64,bk1=128,bk2=128,life=33,gold=8,tuft=0,snowman=0,spikeair=4,spikepit=4)

@@ -12,11 +12,14 @@ void whirl(u8 n) BANKED {                                         // head over h
     if (face) n = -n;
     spr(X, Y, n & 1 ? T_SPIN : T_HURT, n & 2 ? S_FLIPX | S_FLIPY : 0);
 }
+void catdust(void) BANKED {
+    if (dust) { dust--; spr1((s16)(dustx - cam) + dust - 6, dusty + 11 - (8 - dust), T_DROP, 0); spr1((s16)(dustx - cam) + 14 - dust, dusty + 11 - (8 - dust), T_DROP, 0); }
+}
 void draw_cat(void) BANKED {
     u8 f; static const u8 WALK[] = { F_WALK1, F_WALK3, F_WALK2, F_STAND };
-    if (dust) { dust--; spr1((s16)(dustx - cam) + dust - 6, dusty + 11 - (8 - dust), T_DROP, 0); spr1((s16)(dustx - cam) + 14 - dust, dusty + 11 - (8 - dust), T_DROP, 0); }
+    if (stage != BOSS) catdust();                                // before the king they come last: a full line must not cost him an arm
     if (swipe) still = 0;
-    if (ouch) { still = 0; if (ground && ouch < 38) spr(X, Y, T_DAZE, ouch & 4 ? S_FLIPX : 0); else whirl(ouch > 38 ? 0 : (38 - ouch) >> 2); stars(); return; }
+    if (ouch) { still = 0; if (ground && ouch < 38) spr(X, Y, T_DAZE, ouch & 4 ? S_FLIPX : 0); else whirl(ouch > 38 ? 0 : (38 - ouch) >> 2); if (stage != BOSS) stars(); return; }
     if (swipe > 5) f = F_SWIPE;
     else if (!ground) f = vy < -22 ? F_JUMP : vy < 22 ? F_TOP : F_FALL;
     else if (((keys & J_LEFT) && vx > 8) || ((keys & J_RIGHT) && vx < -8)) { f = F_SKID; if (!dust && (tick & 4)) { dust = 8; dustx = X; dusty = (u8)Y; } }

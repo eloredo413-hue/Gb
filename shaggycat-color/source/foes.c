@@ -143,11 +143,12 @@ void entities(void) BANKED {
 
 
 // ------------------------------------------------------------------ the Rat King
+static OAM_item_t tail;
 void king(void) BANKED {
     u8 i, b, t, prop, k, y; s16 dx, x; OAM_item_t *o; Ent *e; const u8 *p; static u8 kthrow;
     if (!khp) {                                                    // beaten: he shakes, leaps up once more and falls out of the picture
         if (kt) { kt--; if (kt > 100 && !(kt & 7)) { puff(kx + (DIV_REG & 15), (u8)(ky >> 4) + (kt & 15)); sfx(S_HIT); } if (kt == 100) { kv = -60; sfx(S_BOOM); } if (!kt) won = 1; }
-        if (kt < 100) { ky += kv; if (kv < 90) kv += 3; if (ky > 170 << 4) { ky = 170 << 4; return; } }
+        if (kt < 100) { ky += kv; if (kv < 90) kv += 3; if (ky > 170 << 4) { ky = 170 << 4; tail.y = 0; return; } }
         kinv = 2;
     }
     else {
@@ -171,16 +172,18 @@ void king(void) BANKED {
         if (b && !kinv) { khp--; kinv = 80; if (!kjump) kt = 12; earn(20); sfx(S_HIT); if (khp == 4) spawn(E_MILK, 72, 16); if (!khp) { kt = 150; music(M_NONE); sfx(S_BOOM); inv = 200; } }
     }
     // his picture: a list of sprites for every pose
-    if (kinv) { k = K_HURT; if (kinv < 72) ring(kx + 8, (u8)(ky >> 4) - 21, tick); }
-    else k = kjump ? K_JUMP : kthrow ? K_THROW : tick & 16 ? K_STAND : K_STEP;
+    if (kinv) { k = kjump || kinv > 56 || (!khp && kt < 100) ? K_HURT : K_DIZZY; }
+    else k = kjump ? K_JUMP : kthrow ? K_THROW : kt < 9 || (u8)(kt - 17 - (khp << 3)) < 8 ? K_CROUCH : tick & 16 ? K_STAND : K_STEP;      // he ducks before a leap or a throw, and when he lands
     if (kthrow) kthrow--;
     p = KF + KFAT[k]; o = &oam[on]; x = (u8)kx; y = (u8)(ky >> 4);
     for (i = *p++; i && on < 40; i--, on++, o++) {
         t = *p++; b = y + *p++; if (b > 160) b = 0; o->y = b; o->tile = p[0]; prop = p[1]; p += 2;
-        if (kd > 0) { t = 40 - t; prop ^= S_FLIPX; }
+        if (kd < 0) { t = 40 - t; prop ^= S_FLIPX; }             /* he is drawn as he looks to the right */
         o->x = (u8)x + t; o->prop = kinv > 74 ? (prop & 0xf8) | 4 : prop;
     }
+    if (on) { o--; on--; tail = *o; }
 }
+void kingtail(void) BANKED { if (on < 40) oam[on++] = tail; if (khp && kinv && kinv < 72) ring(kx + 8, (u8)(ky >> 4) - 21, tick); }    // the tip of his tail comes after everything else: if a line is too full, that is what is missing
 
 // ------------------------------------------------------------------ leaves, sparkles, drops
 static u8 bx[6], by[6]; static u16 was;

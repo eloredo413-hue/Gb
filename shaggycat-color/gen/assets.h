@@ -65,23 +65,26 @@ extern const uint8_t EYEX[12];
 #define T_WAVE 168
 #define K_STAND 0
 #define K_STEP 1
-#define K_JUMP 2
-#define K_THROW 3
-#define K_HURT 4
+#define K_CROUCH 2
+#define K_JUMP 3
+#define K_THROW 4
+#define K_HURT 5
+#define K_DIZZY 6
 extern const uint8_t SPR2[672];
 #define SPR2_N 672
 #define SPR2_B 18
-extern const uint8_t KINGT[1056];
-#define KINGT_N 1056
+extern const uint8_t KINGT[2016];
+#define KINGT_N 2016
 #define KINGT_B 18
-extern const uint8_t KF[365];
-#define KF_N 365
+#define KING0 1376
+extern const uint8_t KF[487];
+#define KF_N 487
 #define KF_B 11
-extern const uint16_t KFAT[5];
-#define KFAT_N 5
+extern const uint16_t KFAT[7];
+#define KFAT_N 7
 #define KFAT_B 11
-extern const uint16_t KINGPAL[4];
-#define KINGPAL_N 4
+extern const uint16_t KINGPAL[16];
+#define KINGPAL_N 16
 #define KINGPAL_B 18
 #define T_FROG1 84
 #define T_FROG2 88

@@ -1,58 +1,199 @@
-"""The Rat King: 48 x 48, drawn as a left half that is mirrored, so that he and his cape are even. Colours 0 none, 1 light, 2 middle, 3 dark.
-Which set of colours a tile gets: the outer columns are cape (red), the crown between the ears is gold, all the rest is fur."""
+"""The Rat King, 48 x 48, dot by dot, as he looks to the right. A sprite has three colours and ten fit on a line, so he is drawn in strips: each strip keeps
+to one set of colours, and he takes five to seven sprites on a line, which leaves room for the cat. Letters: m fur, k his muzzle, teeth and collar, p pink, c belly, r red, w white, L g gold, b its brown line, # dark line."""
 import numpy as np
-from PIL import Image,ImageDraw
-POSES=['stand','step','jump','throw','hurt']
-def half(p,arm=False):
-    im=Image.new('L',(24,48),0); d=ImageDraw.Draw(im); q=1 if p=='step' else 0; arm=arm or p in('jump','hurt'); y=q
-    # cape: from the shoulders outwards, with a white hem; it flies up when he jumps
-    if p=='jump': d.polygon([(7,30),(3,28),(0,31),(0,42),(2,44),(4,42),(7,44)],fill=2); d.line([(7,30),(3,28),(0,31),(0,43),(2,45),(4,43),(7,45)],fill=3); d.line([(0,40),(2,42),(4,40),(7,42)],fill=1); d.line([(0,41),(2,43),(4,41),(7,43)],fill=1); d.line([(4,32),(3,38)],fill=3); d.line((2,32,1,37),fill=1)
-    else: d.polygon([(7,29),(4,31),(1,37),(0,43),(0,47),(7,47)],fill=2); d.line([(7,29),(4,31),(1,37),(0,43),(0,47),(7,47)],fill=3); d.rectangle((1,43,7,46),fill=1); d.point([(2,44),(5,45)],fill=3); d.line([(5,34),(4,42)],fill=3); d.line([(3,35),(2,41)],fill=1)
-    # feet
-    if p=='jump': d.ellipse((12,41,20,46),fill=1,outline=3); d.line((14,46,18,46),fill=3)
-    else: d.rounded_rectangle((10-q,43,20-q,47),2,fill=1,outline=3); d.line((13-q,45,13-q,46),fill=3); d.line((16-q,45,16-q,46),fill=3)
-    # body with a round light belly
-    d.ellipse((8,29+y,39,46),fill=2,outline=3); d.ellipse((14,34+y,33,45),fill=1); d.line((23,41+y,23,42+y),fill=2)
-    # arm
-    if arm: d.polygon([(13,34),(8,27),(9,23),(12,24),(16,31)],fill=2,outline=3); d.ellipse((8,19,13,24),fill=1,outline=3)
-    else: d.polygon([(12,32+y),(8,34+y),(8,39+y),(13,40+y),(16,35+y)],fill=2); d.line([(14,33+y),(15,37+y),(13,40+y)],fill=3); d.ellipse((9,37+y,14,42+y),fill=1,outline=3); d.line((11,40+y,11,41+y),fill=3)
-    # collar of white fur
-    d.polygon([(8,30+y),(16,30+y),(24,30+y),(24,37+y),(16,36+y),(8,33+y)],fill=1); d.line([(8,34+y),(16,37+y),(24,38+y)],fill=3); d.line((8,29+y,12,29+y),fill=3); d.point([(10,31+y),(13,34+y),(17,33+y),(20,36+y)],fill=3)
-    # ear
-    d.ellipse((7,7+y,19,19+y),fill=2,outline=3); d.ellipse((10,10+y,16,17+y),fill=1); d.line((9,12+y,11,9+y),fill=1)
-    # head: a rat's, narrow, with a long snout that hangs over the collar
-    d.polygon([(24,14+y),(15,16+y),(12,20+y),(13,25+y),(17,30+y),(24,32+y)],fill=2); d.line([(24,14+y),(15,16+y),(12,20+y),(13,25+y),(17,30+y),(20,32+y)],fill=3)
-    d.polygon([(24,21+y),(20,23+y),(17,27+y),(18,31+y),(21,33+y),(24,33+y)],fill=1); d.line([(18,31+y),(21,33+y),(24,33+y)],fill=3)
-    # whiskers
-    d.line((16,28+y,9,26+y),fill=3); d.line((17,30+y,10,31+y),fill=3); d.point([(19,28+y),(20,30+y)],fill=3)
-    # eye
-    if p=='hurt': d.line((14,19,18,21),fill=3); d.line((14,23,18,21),fill=3)
-    else: d.rectangle((14,19+y,19,23+y),fill=1); d.line([(13,17+y),(20,21+y)],fill=3); d.line([(13,18+y),(20,22+y)],fill=3); d.line((14,24+y,18,24+y),fill=3); d.line((13,19+y,13,23+y),fill=3); d.point((19,23+y),fill=3)
-    # nose, and two big teeth
-    d.rectangle((21,23+y,24,26+y),fill=3); d.rectangle((22,24+y,22,24+y),fill=1); d.line((23,27+y,23,29+y),fill=3); d.line((20,30+y,23,29+y),fill=3)
-    if p in('hurt','jump'): d.rectangle((20,30+y,24,34+y),fill=3); d.rectangle((21,30+y,22,32+y),fill=1)
-    else: d.rectangle((20,31+y,24,35+y),fill=3); d.rectangle((21,31+y,22,34+y),fill=1)
-    a=np.asarray(im).astype(int).copy()
-    # crown: gold, only in the tile between the ears
-    k=ImageDraw.Draw(z:=Image.new('L',(24,48),0)); k.polygon([(16,4+y),(20,9+y),(23,2+y),(24,2+y),(24,15+y),(17,15+y)],fill=2); k.line([(16,4+y),(20,9+y),(23,2+y)],fill=3); k.line([(16,4+y),(17,15+y),(24,15+y)],fill=3); k.line((18,13+y,24,13+y),fill=1); k.rectangle((22,9+y,24,11+y),fill=1); k.line((17,7+y,18,11+y),fill=1); k.line((23,5+y,23,7+y),fill=1); k.point((23,1+y),fill=3); k.point((16,3+y),fill=3)
-    a[:16,16:]=np.asarray(z)[:16,16:]
-    return a
+SETS=('mk#','pc#','rw#','mp#','Lgb')
+CH='.mkpcrwLgb#'
+RGB=np.array([(0,0,0),(168,136,208),(255,244,224),(240,120,136),(255,224,184),(224,40,64),(255,248,240),(255,255,216),(255,200,56),(136,72,24),(40,20,56)])
+def A(s,w=0):
+    R=s.split(); w=w or max(map(len,R)); [print('too long:',r) for r in R if len(r)>w]; return np.array([[CH.index(c) for c in r.ljust(w,'.')[:w]] for r in R])
+TOP="""
+................
+...............b
+.........b....bL
+..####..bLb...bL
+.#mmmm#.bLb..bgg
+#mmpppm#bgb..bgg
+#mpppppmbggb.bgL
+#mpppppmbgggbggL
+#mpppppmbgggggLL
+#mpppppmbgggggLL
+#mmpppmmbggggggL
+.#mmmmmmbggggggg
+..#mmmmmbLLLLLLL
+...#mmmmbggggggg
+...#mmmmbggggggg
+...#mmmmbbbbbbbb
+"""
+EYES=dict(angry="""
+...#mmm###mmmmmmmm###mmmm#..............
+...#mmm#####mmmm#####mmmm#.....####.....
+...#mmmm#kk#########mmmmkk#...#pppp#....
+..#mmmmm#kkk###kk###mmmkkkk###pcppp#....
+...#mmmm#kkkk##kkk##mmkkkkkk##ppppp#....
+...#mmmm#kkk###kk###mkkkkkkkk#pppp##....
+..#mmmmmm#kk##m#k##mkkkk#kk#kk####......
+...#mmmmmm####mm###kkkkkkkkkkkk#........
+""",shut="""
+...#mmmmmmmmmmmmmmmmmmmmm#..............
+...#mmmm##mmmmmmmmm##mmmm#.....####.....
+...#mmmmm##mmmmmmm##mmmmkk#...#pppp#....
+..#mmmmmmmm##mmm##mmmmmkkkk###pcppp#....
+...#mmmmmmmm##m##mmmmmkkkkkk##ppppp#....
+...#mmmmmm##mmmmm##mmkkkkkkkk#pppp##....
+..#mmmmm##mmmmmmmmm##kkk#kk#kk####......
+...#mmmmmmmmmmmmkkkkkkkkkkkkkkk#........
+""",giddy="""
+...#mmmm####mmmm####mmmmm#..............
+...#mmm#kkkk#mm#kkkk#mmmm#.....####.....
+...#mm#kk###k##kk###k#mmkk#...#pppp#....
+..#mmm#k#kk#k##k#kk#k#mkkkk###pcppp#....
+...#mm#k#k##k##k#k##k#kkkkkk##ppppp#....
+...#mmm#k#kk#mm#k#kk#kkkkkkkk#pppp##....
+..#mmmmm####mmkk####kkkk#kk#kk####......
+...#mmmmmmmmmmmkkkkkkkkkkkkkkkk#........
+""")
+MOUTH=dict(sly="""
+..#mmmmmmmmmmkkkk#kk##########..........
+...#mmmmmmmmkk#kkkkkk##kk#kk#...........
+....#mmmmmmmkkk#######kkk#kk#...........
+....##mmmmmmkkkkkkkkkk#######...........
+......########kkkkkkk##.................
+..............########..................
+""",open="""
+..#mmmmmmmmmmkkkk#k############.........
+...#mmmmmmmmkkk##rrrrrr#kk#kk#..........
+....#mmmmmmmkkk#rrrrrrr#kk#kk#..........
+....##mmmmmmkkk#rrrrrrrr#####...........
+......##mmmmkkk##rrrrrrr#k#.............
+........####kkkk########kk#.............
+............##kkkkkkkkkkk#..............
+..............###########...............
+""",teeth="""
+..#mmmmmmmmmmkkkk#k#############........
+...#mmmmmmmmkk#kk#kk#kk#kk#kk#..........
+....#mmmmmmmkk#kk#kk#kk#kk#kk#..........
+....##mmmmmmkkk##############...........
+......########kkkkkkkkkkkk#.............
+..............############..............
+""")
+DOWN="""
+.............###########
+...........##kkkkkkkkkkk
+..........#kkkkkkkkkkkkk
+..........#kk#kkkk#kkkkk
+..........#kkkkkkkkkkkkk
+.........#m##kkk#kkkk#kk
+.......#rr#mmm##########
+......#rr#mmmmm#cccccccc
+.....#rrr#mmmmm#cccccccc
+.....#rrr#mmmm##cccccccc
+....#rrrr#mm#pppp##ccccc
+....#rrrr##pppppp##ccccc
+...#rrrrr##p#p#pp#cccccc
+...#rrrrr#m#######cccccc
+...########mmmm#cccccccc
+...#wwwww#mmmmm#pccccccc
+...#ww#ww##mm###ppcccccc
+...#wwwww#pppppp##pppppp
+...#wwww#ppppppppp##pppp
+...#wwww#pppppppppp#pppp
+...#wwww#pp#pp#pppp#####
+...#####################
+"""
+UP="""
+.###....................
+#ppp##........##########
+#pppppp#....##kkkkkkkkkk
+#p#p#pp#...#kkkkkkkkkkkk
+.#ppppm###kkk#kkkk#kkkkk
+..##mmmmm#kkkkkkkkkkkkkk
+....##mmmm##kkk#kkkk#kkk
+"""
+UP2="""
+.....####...............
+....#pppp#....##########
+....#ppppp#.##kkkkkkkkkk
+....#p#p#p##kkkkkkkkkkkk
+.....#ppppp#k#kkkk#kkkkk
+.....####mm#kkkkkkkkkkkk
+......##mmmm##kk#kkkk#kk
+"""
+OPEN="""
+...#rrr##mmmmm##########
+..#rrrrr#mmmmmmmmccccccc
+..#rrrrr#mmmmmmmcccccccc
+.#rrrrrr#mmmmmmmcccccccc
+.#rrrrrr#mmmmmmmcccccccc
+.#rrrrrr#mmmmmmmcccccccc
+.#rrrrrr#mmmmmmmcccccccc
+.########mmmmmmmcccccccc
+.#wwwwww#mmmmmmmcccccccc
+.#w#www##mmmmmmmpccccccc
+..#www##.#mmmmmmmppccccc
+...###...##mmmmm##pppppp
+........#pppppppp#######
+........#pppppppppp#....
+........#pp#pp#pppp#....
+........############....
+"""
+UP+=OPEN; UP2+=OPEN
+TAIL="""
+..#....
+.#p#...
+.#p#...
+..#p#..
+..#pp#.
+..#pp#.
+.#pp#..
+.#pp#..
+#ppp#..
+#ppp#..
+#ppp##.
+.#pppp#
+..#ppp#
+...####
+"""
+TAIL2="""
+.##.....
+#pp#....
+#pp##.##
+#pppp#pp
+.#pppppp
+..######
+"""
+# eyes, mouth, his arms, how far his head sinks (rows of the body go away)
+KP=dict(stand=('angry','sly',DOWN,DOWN,0),step=('angry','sly',DOWN,DOWN,1),crouch=('angry','teeth',DOWN,DOWN,4),jump=('angry','open',UP,UP2,0),throw=('angry','open',DOWN,UP2,0),hurt=('shut','open',UP,UP2,1),dizzy=('giddy','open',DOWN,DOWN,2))
+POSES=list(KP); HX=6
+def over(a,b,x,y): h,w=b.shape; v=a[y:y+h,x:x+w]; b=b[:v.shape[0],:v.shape[1]]; v[b>0]=b[b>0]
 def pose(p):
-    h=half(p); a=np.hstack([h,h[:,::-1]])
-    if p=='throw': a[:,:24]=half('stand',True)      # one arm high above his head
-    if p!='hurt':                             # he looks to the left; the picture is turned when he faces the other way
-        y=1 if p=='step' else 0
-        for x in(15,30): a[22+y:24+y,x:x+2]=3; a[21+y,x]=3
-    return a
-def pal(c,r): return 'R' if c in(0,5) else 'G' if r==0 and c in(2,3) else 'K'
-COL=dict(K=[(255,236,208),(156,112,168),(48,24,64)],R=[(255,248,240),(232,72,72),(72,24,48)],G=[(255,255,216),(255,200,56),(136,72,24)])
+    ey,mo,l,r,dn=KP[p]; a=np.zeros((48,48),int); L=A(l,24); R=A(r,24)[:,::-1]
+    if l is DOWN: t=A(TAIL); over(a,t,0,47-len(t))
+    for x,h in((0,L),(24,R)): h=np.delete(h,[len(h)-1-i for i in(13,12,14,7)][:dn],0); over(a,h,x,48-len(h))
+    if l is UP: t=A(TAIL2); over(a,t,0,48-len(t))
+    t=A(TOP,16); over(a,np.hstack([t,t[:,::-1]]),HX,dn); over(a,np.vstack([A(EYES[ey],40),A(MOUTH[mo],40)]),HX,16+dn); return a
+def cover(b):
+    """the fewest sprites that show every dot of a strip 16 high -> [(x, set)]"""
+    from scipy.optimize import milp,LinearConstraint,Bounds
+    from scipy.sparse import csc_matrix
+    ys,xs=np.nonzero(b); at={v:i for i,v in enumerate(zip(ys,xs))}; V=[];r=[];c=[]
+    for k,s in enumerate(SETS):
+        ok=np.isin(b,[CH.index(q) for q in s])
+        for x in range(0,41):
+            q=[at[y,u] for u in range(x,x+8) for y in range(16) if ok[y,u]]
+            if q: r+=q; c+=[len(V)]*len(q); V.append((x,k))
+    M=csc_matrix((np.ones(len(r)),(r,c)),shape=(len(ys),len(V))); n=np.asarray(M.sum(0)).ravel()
+    z=milp(1000-n*.01,constraints=LinearConstraint(M,1,np.inf),integrality=np.ones(len(V)),bounds=Bounds(0,1)); return [V[i] for i in np.nonzero(z.x>.5)[0]]
+def sprites(p):
+    """-> [(x, y, set, 16 x 8 dots 0-3)], the face first; the tail last, which is what goes when a line is full"""
+    a=pose(p); dn=KP[p][4]; a=np.vstack([a,np.zeros((dn,48),int)]); o=[]; back=np.zeros_like(a)
+    for i in(1,0,2):
+        y=dn+i*16; b=a[y:y+16]; L=[]
+        for x,k in cover(b): t=b[:,x:x+8]; v=np.zeros((16,8),int); [v.__setitem__(t==CH.index(q),j+1) for j,q in enumerate(SETS[k])]; L.append((x,y,k,v)); back[y:y+16,x:x+8][v>0]=t[v>0]
+        o+=sorted(L,key=lambda q:(q[2]==3 and q[0]<2,(4,0,1,2,3).index(q[2]),q[0]))
+    assert (back==a).all(),p; return o
 if __name__=='__main__':
     import sys
-    W=Image.new('RGB',(5*300,300),(200,160,180))
-    for i,p in enumerate(POSES):
-        a=pose(p); im=np.zeros((48,48,3),np.uint8); im[:]=(200,160,180)
-        for y in range(48):
-            for x in range(48):
-                if a[y,x]: im[y,x]=COL[pal(x//8,y//16)][a[y,x]-1]
-        W.paste(Image.fromarray(im).resize((288,288),0),(i*300+6,6))
-    W.save(sys.argv[1])
+    from PIL import Image
+    Z=int(sys.argv[2]) if len(sys.argv)>2 else 5; I=np.zeros((48,56*len(POSES),3),np.uint8); I[:]=(96,168,160)
+    for i,p in enumerate(POSES): m=pose(p); v=I[:,i*56+4:i*56+52]; v[m>0]=RGB[m[m>0]]
+    Image.fromarray(I).resize((I.shape[1]*Z,48*Z),0).save(sys.argv[1])

@@ -41,7 +41,7 @@ void put(u8 c, u8 r, u8 v); void debug(void) BANKED; void debughelp(void) BANKED
 void body(u8 f, u8 flip) BANKED; void whirl(u8 n) BANKED; void draw_cat(void) BANKED; void draw_objects(void) BANKED;
 extern u8 EYE[16], boing, spx, spy, obt[14], oby[14], obn, anim, still, dust, dusty; extern u16 obx[14], dustx;
 // foes.c
-void entities(void) BANKED; void stars(void) BANKED; void king(void) BANKED; void movers(void) BANKED; void room(void) BANKED; void furniture(void) BANKED; void bits(void) BANKED;
+void entities(void) BANKED; void stars(void) BANKED; void king(void) BANKED; void kingtail(void) BANKED; void catdust(void) BANKED; void movers(void) BANKED; void room(void) BANKED; void furniture(void) BANKED; void bits(void) BANKED;
 // ui.c
 void title(void) BANKED; u8 worldmap(void) BANKED; void card(void) BANKED; void ending(void) BANKED; void gameover(void) BANKED;
 void save_load(void) BANKED; void save_stage(void) BANKED; u8 goldcount(void) BANKED;
