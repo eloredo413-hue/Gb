@@ -4,62 +4,50 @@ from clay import Clay,merge,turn
 FUR=[(18,10,44),(32,28,72),(56,58,100),(100,114,172),(100,114,172)]; WH=[(120,112,176),(176,184,232),(255,255,255)]; EYE=[(88,136,40),(192,232,64)]; PINK=[(208,80,120),(255,160,160)]
 LINE=(0,0,0)
 WP=[WH[0],WH[1],WH[2],WH[2],WH[2]]
-def shaggy(W=32,H=32,k=1.0,ox=0,oy=0,bx=13.5,by=21,br=0,brx=7.6,bry=5.2,hx=21.2,hy=14.6,hr=0,legs=None,tail=None,eye='open',ear=0,mouth=0,squash=1,belly=0,look=0,paw=None):
+CO=[(16,14,34),(28,28,54),(50,52,88),(98,114,176),(98,114,176)]; W3=[(136,142,190),(200,208,240),(255,255,255)]; EY=[(72,140,40),(184,236,64)]
+# the face is set dot by dot: k black, w white, s its shade, g and G the green of the eyes, p pink, r the mouth, . the coat
+EYES={'open':[' ggg     gg  ','gwkkg w wkg  ','gkkkg w kkg  ','gkkkg wwkkg  ',' GGG wwwwGG  '],'shut':['             ','      w      ','      w      ','l   l wwl l  ',' lll wwwwll  '],
+ 'happy':['             ',' ggg  w  gg  ','g   g w g  g ','      ww     ','     wwww    '],'ouch':['ll    w    l ','  ll  w  ll  ','   ll wwl    ','  ll wwwwll  ','ll  wwwww  l ']}
+SNOUT={0:['  .wwwwkkwww ','ss.wwwwwkwwww','  swwwwkwkwws','ss.ssss   ss '],1:['   wwwwkkwww ','  wwwwwwkwwww','  swwwrrrrwws','   ss.rpp.s  ']}
+def shaggy(W=32,H=32,k=1.0,ox=0,oy=0,bx=13.5,by=21,br=0,brx=7.6,bry=5.2,hx=21.2,hy=14.6,hr=0,legs=None,tail=None,eye='open',ear=0,mouth=0,paw=None):
     """legs: (hip x, foot x, foot y) for far front, far back, near front, near back; the body sits at bx,by"""
-    c=Clay(W,H,LINE,m=6); c.tex='fur'; c.texk=max(1,k*.62); q=lambda x,y:(ox+x*k,oy+y*k); LT=FUR[4]
+    c=Clay(W,H,LINE,m=6); c.tex='flat'; q=lambda x,y:(ox+x*k,oy+y*k); FA=[CO[0],CO[0],CO[1],CO[1],CO[1]]; WN=[W3[0],W3[1],W3[2],W3[2],W3[2]]; WF=[W3[0],W3[0],W3[1],W3[1],W3[1]]
     legs=legs or [(18,18.5,30.4),(9,8.5,30.4),(17,17,30.4),(8,7,30.4)]; tail=tail or [(6.5,20),(3,18),(2.2,13),(4,9)]
-    z=1.5*min(k,1.6)
-    def leg(h,fx,fy,near):
+    def leg(h,fx,fy,near):                                                             # slim, black down to the paw
         hyp=by+(1.2 if near else .8); up=min(1,max(0,(30.4-fy)/3+.35)); mx=(h+fx)/2+(.9 if h>12 else -1.5)*up; my=(hyp+fy)/2+(0 if h>12 else .4)
-        return c.limb([q(h,hyp),q(mx,my),q(fx,fy-1.2)],[(3.0 if h<12 else 2.5)*k,1.75*k,1.35*k])
-    def foot(fx,fy,near):                                                              # a paw with toes
-        T=turn(*q(fx,fy),0,k*1.14); c.draw([(-1.5,-2.5),(.6,-2.6),(2.5,-1.6),(2.9,-.2),(1.8,.55),(-1.2,.55),(-1.9,-.6)],WP if near else WH[:1]*3+WH[1:2]*2,T,k=.8*k,edge=.45*k if near else .3*k,light=0)
-        if near and k>1.4: [c.ink([(a,-.9),(a+.1,.3)],WH[0],.2*k,T) for a in(.6,1.7)]
-    D=[FUR[0],FUR[0],FUR[1],FUR[1],FUR[1]]
+        return c.limb([q(h,hyp),q(mx,my),q(fx,fy-1.2)],[(3.3 if h<12 else 2.6)*k,1.9*k,1.45*k])
+    def foot(fx,fy,near): c.draw([(-1.6,-2.0),(.3,-2.4),(2.0,-1.8),(2.5,-.4),(1.8,.55),(-1.3,.55),(-1.9,-.5)],WN if near else WF,turn(*q(fx,fy),0,k),k=.7*k,edge=.42*k,light=0)
     tail=[(max(p[0],2.9),p[1]) for p in tail]                                              # the tail keeps room for its line
-    t=c.limb([q(*p) for p in tail],[1.6*k]+[1.95*k]*(len(tail)-2)+[1.0*k]); c.paint(t,FUR,k=z*.8)
-    for l in legs[:2]: c.paint(leg(*l,0),D,light=0); foot(l[1],l[2],0)
+    t=c.limb([q(*p) for p in tail],[1.7*k]+[2.0*k]*(len(tail)-2)+[1.45*k]); c.paint(t,CO,k=1.1); x,y=q(*tail[-1]); c.paint(t&(np.hypot(c.x-x,c.y-y)<2.5*k),WN,k=.6,light=0)      # and its white tip
+    for l in legs[:2]: c.paint(leg(*l,0),FA,light=0); foot(l[1],l[2],0)
     a=np.radians(br); ca,sa=np.cos(a),np.sin(a); R=lambda x,y:q(bx+x*ca-y*sa,by+x*sa+y*ca); u,v=brx/7.6,bry/5.2
-    bod=c.mask([(-7.6*u,-1.6*v),(-5.6*u,-4.9*v),(-1.4*u,-4.7*v),(3.2*u,-5.1*v),(7*u,-3.8*v),(8*u,.4*v),(6.2*u,4.4*v),(1.8*u,3.9*v),(-2.4*u,4.3*v),(-6.4*u,4.6*v),(-8.2*u,2.2*v)],R)
+    bod=c.mask([(-7.9*u,-1.2*v),(-6.4*u,-4.6*v),(-2*u,-5.3*v),(3.2*u,-5.2*v),(7*u,-3.8*v),(8*u,.4*v),(6.2*u,4.4*v),(1.8*u,4.3*v),(-2.4*u,4.6*v),(-6.6*u,4.7*v),(-8.4*u,2.2*v)],R)
     bod|=c.limb([R(4*u,-1.4),q(hx-1.8,hy+3)],[4.0*k,3.7*k])
     for l in legs[2:]: bod|=leg(*l,1)
-    c.paint(bod,FUR,k=z)
-    bib=[(8*u,-2),(9.4*u,2*v),(6.6*u,5.4*v),(5.2*u,3.4*v,1),(3.9*u,4.4*v,1),(3.9*u,1.4*v,1),(2.6*u,1.0*v,1),(4.2*u,-2.4*v)]; bm=c.mask(bib,R)|c.limb([R(5.6*u,0),q(hx+.6,hy+4)],[2.0*k,2.6*k])
-    c.paint(bm&(c.C>=0),WP,k=z*.8,light=0)                                       # the white front, with a ragged edge
-    if br<60: c.ink([(-6.6*u,-.8*v),(-3.4*u,-2.4*v),(-.9*u,.2*v),(-1.5*u,3*v)],FUR[0],.38*k,R); c.ink([(-5.8*u,-2.9*v),(-3.2*u,-3.5*v)],FUR[3],.45*k,R)      # the haunch
-    c.ink([(2.4*u,-1*v),(3.0*u,1.2*v),(2.2*u,3.4*v)],FUR[0],.32*k,R)
+    c.paint(bod,CO,k=1.35*k)
+    bm=c.mask([(8.4*u,-3.2*v),(9.6*u,1.0*v),(7.6*u,4.2*v),(5.6*u,4.9*v,1),(4.9*u,2.6*v,1),(3.2*u,2.7*v,1),(3.5*u,.5*v,1),(1.9*u,-.2*v,1),(3.6*u,-3*v)],R)|c.limb([R(5.4*u,-.4),q(hx+.4,hy+4)],[2.6*k,3.0*k])
+    c.paint(bm&(c.C>=0),WN,k=1.0*k,light=0)                                      # the white scarf, with a ragged edge
+    if br<60: c.ink([(-5.6*u,-2.6*v),(-2.6*u,-1.6*v),(-1.6*u,1.0*v),(-2.4*u,3.4*v)],CO[0],.40*k,R)      # the haunch: one clean line
     for l in legs[3:]+legs[2:3]: foot(l[1],l[2],1)
     if paw:                                                                            # a paw swinging out, claws and all
-        c.paint(c.limb([R(4,1),q(*paw[0]),q(*paw[1])],[2.5*k,2.0*k,1.7*k]),FUR,k=z*.8,edge=.5*k); T=turn(*q(*paw[1]),0,k); c.draw([(-1.6,-2),(.8,-2.4),(2.4,-1),(2.4,1.2),(.8,2.3),(-1.6,1.9)],WP,T,k=.8*k,edge=.45*k,light=0)
-        for d in(-1.4,.1,1.6): c.ink([(1.8,d),(3.7,d+.5)],WH[2],.42*k,T)
-    T=turn(*q(hx-.6,hy-.2),hr,k*1.14); e=ear                                                       # the head: ears, cheek tufts, muzzle in one outline
-    P=[(-5.9,-2.4),(-5.4-e*2.2,-9.4+e*2.8,1),(-1.5,-5.5,1),(1.7,-5.6,1),(4.7-e*1.6,-9.3+e*2.6,1),(5.9,-3.2),(6.9,-.6),(8.1,1.7),(7.3,3.9),(4.5,5.6),(.6,5.7),(-3,5.0),(-5.2,6.0,1),(-5.5,3.9,1),(-7.7,3.6,1),(-6.6,1.0,1)]
-    hm=c.draw(P,FUR,T,k=z*.9,edge=.45*k)
-    c.draw([(-4.9,-3.9,1),(-5.0-e*1.9,-7.6+e*2.4,1),(-2.4,-5.2,1)],PINK[:1]+PINK[:1]+PINK+PINK[1:],T,k=.6*k,clip=hm); c.draw([(2.6,-5.2,1),(4.5-e*1.4,-7.7+e*2.2,1),(5.1,-4.2,1)],PINK[:1]*2+PINK[:1]*3,T,k=.6*k,clip=hm)
-    c.draw([(2.4,-5.2,1),(3.5,-2.2),(5.4,.2),(8,1.4),(7.6,4),(4.6,5.8),(1.4,5.4),(-.9,3.8,1),(.5,2.2),(1.5,-.2)],WH[:1]+WH[:1]+WH[2:]*3,T,k=z*.7,clip=hm,light=0)
-    c.ink([(-6.9,3.2),(-4.4,2.9)],FUR[3],.3*k,T)
-    E=[]
-    for ex,w in((-.8,1.55),(4.6,1.05)):                                                # eyes
-        ex+=look*.3
-        if eye=='open': E.append((T(ex,-.5),ex<2))
-        elif eye=='shut': c.ink([(ex-w,-.8),(ex,.2),(ex+w,-.8)],WH[1] if ex<2 else LINE,.45*k,T)
-        elif eye=='happy': c.ink([(ex-w,.2),(ex,-1.2),(ex+w,.2)],EYE[1],.52*k,T)
-        elif eye=='ouch': c.ink([(ex-w,-1.7),(ex+w*.6,-.6)],WH[2] if ex<2 else LINE,.5*k,T); c.ink([(ex-w,.6),(ex+w*.6,-.6)],WH[2] if ex<2 else LINE,.5*k,T)
-    c.draw([(5.9,1.3),(7.3,1.4),(7.5,2.2),(6.5,2.7,1),(5.8,2.1)],[FUR[1]]*5,T,k=.5*k,light=0)
-    if mouth: c.draw([(2,2.8),(4.3,3),(6,2.7),(5.4,5),(3.8,5.6),(2.4,4.8)],[LINE,(120,32,64),(120,32,64),PINK[0],PINK[0]],T,k=.6*k,edge=.3*k); c.draw([(3,4.4),(4.6,4.2),(4.4,5.3),(3.4,5.3)],PINK[:1]*5,T,light=0)
-    else: c.ink([(6.3,2.8),(5.6,3.8),(3.6,4.1)],WH[0],.3*k,T); c.ink([(5.6,3.8),(6.8,3.9)],WH[0],.3*k,T)
-    fix=[]
-    if k<1.3:
-      for (x,y),near in E:                                                             # open eyes are placed dot by dot
-        x,y=int(round(x)),int(round(y))
-        for r,row in enumerate((' kkk ','kwwgk','kwkkk','kgkkk','kgkkk',' ggg ') if near else ('kk','wk','kk','gg')):
-            for p,ch in enumerate(row):
-                X,Y=x-(2 if near else 1)+p,y-3+r
-                if ch!=' ' and 0<=X<W and 0<=Y<H: fix.append((X,Y,{'k':LINE,'w':(255,255,255),'g':EYE[1]}[ch]))
-    else:
-      for (x,y),near in E:
-        w=1.75 if near else 1.2; T=turn(x,y,hr,k*1.2); c.draw([(-w,-.6),(-w*.5,-2.3),(w*.6,-2.4),(w,-.8),(w*.8,1.5),(-w*.6,1.6)],[EYE[0],EYE[0],EYE[1],(208,255,160),(208,255,160)],T,k=.9*k,edge=.5*k); c.draw([(.1,-1.7),(.9,-1.5),(1.0,1),(.4,1.5),(-.2,.8)],[LINE]*5,T,light=0); c.dot(*T(-.9,-1.6),WH[2],.7*k,.8*k)
-      for d in(-.5,.7,1.9): c.ink([(1.4,3+d*.5),(-3.6,2.6+d*1.5)],WH[1],.12*k,turn(*q(hx,hy),hr,k))
+        c.paint(c.limb([R(4,1),q(*paw[0]),q(*paw[1])],[2.5*k,2.0*k,1.7*k]),CO,k=1.2*k,edge=.5*k); T=turn(*q(*paw[1]),0,k); c.draw([(-1.6,-2),(.8,-2.4),(2.4,-1),(2.4,1.2),(.8,2.3),(-1.6,1.9)],WN,T,k=.8*k,edge=.45*k,light=0)
+        for d in(-1.4,.1,1.6): c.ink([(1.8,d),(3.7,d+.5)],W3[2],.42*k,T)
+    # the head: round, tall ears, a little cheek fur, and only a hint of a snout
+    T=turn(*q(hx-.4,hy-.2),hr,k); e=ear; far=[(1.9,-5.3,1),(6.6-e*2.2,-10.6+e*3.4,1),(7.6,-2.8,1)]; nr=[(-7.0,-2.2,1),(-6.4-e*2.6,-10.8+e*3.6,1),(-.9,-5.5,1)]
+    c.draw(far,CO,T,k=.8*k,edge=.45*k); c.draw([(3.6,-5.0,1),(6.2-e*2.0,-8.7+e*2.8,1),(6.7,-3.6,1)],[PINK[0]]*5,T,k=.5*k,light=0)
+    hm=c.mask([(-7.2,-.6),(-6.3,-3.9),(-3.4,-5.7),(1.2,-6.1),(5.4,-5.0),(7.5,-2.0),(8.3,1.2),(7.9,3.6),(5.4,5.4),(1.2,6.0),(-3.2,5.6),(-5.6,5.1),(-7.7,4.9,1),(-7.0,3.2),(-8.3,2.5,1)],T)|c.mask(nr,T); c.paint(hm,CO,k=1.25*k,edge=.45*k)
+    c.draw([(-5.7,-3.4,1),(-5.9-e*2.3,-8.6+e*3.0,1),(-2.4,-5.2,1)],[PINK[0],PINK[0],PINK[1],PINK[1],PINK[1]],T,k=.6*k,light=0)
+    fix=[]; cx,cy=T(0,0); r=np.radians(hr); A=EYES[eye]+SNOUT[int(bool(mouth))]; CH={'k':LINE,'w':W3[2],'s':W3[1],'g':EY[1],'G':EY[0],'l':W3[1],'p':PINK[1],'r':(120,32,64)}
+    if abs(hr)<25:                                                                     # a tilted head: whole rows and columns are shifted, so that no dot gets lost
+        sh=np.tan(r)*.85
+        for j,row in enumerate(A):
+            for i,ch in enumerate(row):
+                if ch not in ' .': X=i-4.5; Y=j-2.6; fix.append((int(np.floor(cx-round(sh*(Y-1))+X+.5)),int(np.floor(cy+round(sh*(X-1.5))+Y+.5)),CH[ch]))
+    else:                                                                              # turned far round: every dot looks up which part of the face lies there
+        for y in range(H):
+            for x in range(W):
+                dx,dy=x-cx,y-cy; i=int(np.floor(dx*np.cos(r)+dy*np.sin(r)+4.5+.5)); j=int(np.floor(-dx*np.sin(r)+dy*np.cos(r)+2.6+.5))
+                if 0<=j<len(A) and 0<=i<len(A[j]) and A[j][i] not in ' .': fix.append((x,y,CH[A[j][i]]))
     return c.done(fix=fix)
 COAT=[tuple(int((sum(q)/3*.62+v*.38)*.80) for v in q) for q in FUR]      # his coat is really black: less blue than in the game
 def portrait(sway=0,eye='open'):
@@ -125,10 +113,10 @@ def poses():
     for i in range(4):                         # sitting, the tail tip taps
         s=[0,.6,1,.6][i]; add('sit',bx=12.6,by=23.6,brx=6.2,bry=6.4,br=-34,hx=17.4,hy=12.8,legs=[(16,17.6,30.4),(9,12.6,30.6),(15,15.8,30.4),(9,11.4,30.6)],tail=[(7,28.4),(4,29.4),(1.8,28.4),(1.6,26-s*2.6)],eye='shut' if i==3 else 'open')
     for i in range(2): add('sleep',bx=14,by=25.6-i*.5,brx=9.4,bry=5.0+i*.45,hx=21.4,hy=24.6-i*.25,hr=8,legs=[(19,22,30.4),(9,11,30.6),(18,24,30.6),(9,9,30.6)],tail=[(5.4,27.6),(3,30),(8,30.6),(13.4,30.2)],eye='shut')
-    add('hurt',br=-18,by=20,hx=18.8,hy=13,hr=-18,legs=[(18,24,22),(9,5,28),(16,22,26),(8,3.4,25)],tail=[(6.6,22),(3.4,20),(3.4,15),(1.4,12)],eye='ouch',mouth=1,ear=.9)
-    for i in range(2): add('flop',br=90,bx=15.6,by=17.6+i*.5,brx=6.4,bry=6,hx=16.4,hy=22.4+i*.5,hr=34,legs=[(18,23,22),(12,10,8.4),(13,8.6,23),(19,20.4,8.6)],tail=[(15,11),(14,7),(16.4+i*2,4),(14.6+i*3,1.6)],ear=.9,mouth=1)
+    add('hurt',br=-18,by=20,hx=18.8,hy=13,hr=-9,legs=[(18,24,22),(9,5,28),(16,22,26),(8,3.4,25)],tail=[(6.6,22),(3.4,20),(3.4,15),(1.4,12)],eye='ouch',mouth=1,ear=.9)
+    for i in range(2): add('flop',bx=14.2,by=21.4,brx=5.6,bry=6.6,br=-6+i*12,hx=16.4,hy=13,hr=-9+i*18,legs=[(17,26.8,11.4+i*7),(11,[22.4,20.4][i],30.2-i*1.6),(12,4.8,18.4-i*7),(12,[7.6,9.6][i],28.6+i*1.6)],tail=[(9,25),(5.4,25.5),(3.4,23+i*2),(3.0,19+i*4)],ear=.8,mouth=1,eye='ouch')      # a yelp, all four paws in the air
     add('crouch',by=24.4,bry=4.6,brx=8,hx=21.6,hy=20.4,legs=[(18,20,30.4),(9,9,30.4),(17,18.6,30.4),(8,7,30.4)],tail=[(6,24),(2.6,24),(1.6,20),(3.4,17)],ear=.35)
-    for i in range(2): add('win',bx=13.6,by=22,brx=5.4,bry=7,br=-8,hx=16.6,hy=11.6,legs=[(17,23+i,14.6-i*2),(10,10.6,30.4),(12,8.4-i,16.4-i*2),(13,15.4,30.4)],tail=[(9,27),(5,28),(3,24),(4.4-i*1.4,20)],eye='happy',mouth=1)
+    for i in range(2): add('win',bx=13.6,by=22,brx=5.4,bry=7,br=-8,hx=16.6,hy=11.6,legs=[(17,26.6+i*.4,17.6-i*3.4),(10,10.6,30.4),(12,5.6-i*.6,18.6-i*3.4),(13,15.4,30.4)],tail=[(9,27),(5,28),(3,24),(4.4-i*1.4,20)],eye='happy',mouth=1)
     return F
 def draw(k): return shaggy(**k)
 def frames():

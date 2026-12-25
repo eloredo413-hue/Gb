@@ -226,7 +226,10 @@ def fish(i,gold=0):
 def small(n):
     c=Clay(16,16,m=6)
     if n=='milk': c.poly([(5,5),(11,5),(13,8),(13,15),(3,15),(3,8)],[STL[2],STL[3],(230,240,255),(255,255,255)],g=(1,.3)); c.rect(3,9.4,13,13.2,BLUE[2:4],g=(1,0)); c.ball(8,11.3,1.8,1.5,W1); c.rect(5.4,1.4,10.6,4.6,RED[1:4],g=(1,0),edge=.3)
-    if n=='life': c.poly([(2,8),(2.4,.8),(7,4.4)],FUR[1:],g=(1,1)); c.poly([(9,4.4),(13.6,.8),(14,8)],FUR[1:],g=(1,1)); c.ball(8,8.6,6.6,6,FUR); c.ball(8,11.6,3.8,2.8,WH,add=.1); c.poly([(7,3.6),(9,3.6),(9.6,9),(6.4,9)],WH,g=(0,1),lo=.9); [(c.ball(x,7.8,1.5,1.8,[(136,232,72)],edge=.3),c.ball(x,8,.5,1.3,BLK)) for x in(4.7,11.3)]; c.ball(8,10,1.1,.8,PINK)
+    if n=='life':                                      # his face, dot by dot, the same as on the sprite
+        A=['...k........k...','..kfk......kfk..','..kfpk....kpfk..','.kfppfkkkkfppfk.','.kfpfhhhhhhfpfk.','.kffffffffffffk.','kffgggfwwfgggffk','kffgkgfwwfgkgffk','kffgkgfwwfgkgffk','kfffGfwwwwfGfffk','kffffwwkkwwffffk','ksswwwwkkwwwwssk','.kffwwkwwkwwffk.','.kssfsssssfsssk.' ,'..kkddddddddkk..','....kkkkkkkk....']
+        A[13]='.kssfssddssfssk.'; import cat as K; C={'k':K.LINE,'d':K.CO[1],'f':K.CO[2],'h':K.CO[3],'p':K.PINK[1],'g':K.EY[1],'G':K.EY[0],'w':K.W3[2],'s':K.W3[1]}; pal=[K.LINE]+[C[q] for q in 'dfhpgGws']
+        return np.array([[0 if ch=='.' else pal.index(C[ch])+1 for ch in r] for r in A]),pal
     if n=='cheese': c.poly([(1.6,9),(12,2.4),(14.4,8)],GOLD[3:],edge=.3); c.poly([(1.6,9),(14.4,8),(14.4,14),(1.6,14.4)],GOLD[2:4],g=(1,0),edge=.3); [c.ball(x,y,r,r,GOLD[:2]) for x,y,r in((5,11.6,1.4),(10,10.4,1.1),(11,13,1))]
     if n=='heart': [c.ball(x,6,3.6,3.6,RED,edge=.2) for x in(5,11)]; c.poly([(1.8,7.6),(14.2,7.6),(8,14.4)],RED[1:4],g=(1,1)); [c.ball(x,6,3.4,3.4,RED) for x in(5,11)]; c.ball(4.4,4.6,1.2,1,W1)
     if n=='noheart': [c.ball(x,6,3.6,3.6,[(64,56,88)]) for x in(5,11)]; c.poly([(1.8,7.6),(14.2,7.6),(8,14.4)],[(64,56,88)])
