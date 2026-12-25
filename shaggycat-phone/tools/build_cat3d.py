@@ -28,8 +28,9 @@ def mats():
     cap=lambda n,t:(lambda l,c:c*(l/c.mean((0,1))*.55+.45))(art(f'lip{t}')[70:110][art(f'lip{t}')[70:110][...,3]>220][:,:3].mean(0),n)
     M['grass']=np.clip(cap(M['grass'],1)*1.04,0,255); M['top1']=M['grass']; M['top4']=M['moss']; M['top5']=M['snow']
     f={t:art(f'fill{t}')[...,:3] for t in range(6)}; f[1]=grade(f[1],1.05,.96,132)
+    rocky=lambda c:(lambda m,g:c*(1-m)+(np.clip(g*.92,0,255)*np.array([1.05,.97,.89]))*m)(np.clip((c[...,2:3]-c[...,:1]-46)/30,0,1),c.mean(-1,keepdims=True)); g5=f[5].mean(-1,keepdims=True); f[5]=np.clip(g5*.80*np.array([1.05,.97,.89]),0,255)      # below the snow there are rocks, not ice
     for t in range(6): M[f'fill{t}']=f[t]; M[f'lip{t}']=lip(t,f[t]); M[f'plank{t}']=np.asarray(Image.open(H+f'/../art/plank{t}.webp').convert('RGB'),float)[:,:512]
-    M['lip5i']=lip(5,M['ice']); M['lip5p']=lip(5,M['path']); M['lip1s']=lip(1,M['sand']); M['lip1p']=lip(1,M['path']); m=B.mist(); M['mist']=m; return {k:np.clip(v,0,255) for k,v in M.items()}
+    l5=lip(5,f[5]); M['lip5']=np.concatenate([l5[:52],rocky(l5[52:])]); M['lip5i']=lip(5,M['ice']); M['lip5p']=lip(5,M['path']); M['lip1s']=lip(1,M['sand']); M['lip1p']=lip(1,M['path']); m=B.mist(); M['mist']=m; return {k:np.clip(v,0,255) for k,v in M.items()}
 def size(v): return v.shape[1]//8,v.shape[0]//8
 def matjob(a): m,c=a; w,h=size(c) if m!='mist' else (c.shape[1]//4,c.shape[0]//4); return phone.tex(f'{R}m_{m}.tx',c,w,h)
 # ------------------------------------------------------------------ the wide land round about: 4096 x 2048 dots for half a turn, a quarter of a turn high; the horizon is at .703 of it

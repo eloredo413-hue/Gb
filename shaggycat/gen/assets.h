@@ -113,8 +113,8 @@ extern const uint8_t LV9[777];
 #define LV9_N 777
 extern const uint8_t EN9[28];
 #define EN9_N 28
-extern const uint8_t LV10[847];
-#define LV10_N 847
+extern const uint8_t LV10[845];
+#define LV10_N 845
 extern const uint8_t EN10[40];
 #define EN10_N 40
 extern const uint8_t LV11[1101];
