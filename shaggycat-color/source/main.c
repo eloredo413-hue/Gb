@@ -2,9 +2,9 @@
 u8 keys, down, tick;
 // ------------------------------------------------------------------ the blank: scenery that scrolls slower than the ground
 // The two bands of scenery are 96 tiles. Every frame they are copied again, moved a little, from one of eight copies in the cartridge.
-static u8 plx, plxbank, nb, na, fb, fa; u8 scx, scy; static const u8 *nearp, *farp;
+static u8 plx, plxbank, onb, ona, ofb, ofa, dn, df, pg, two[2][24], oscx, oscy; u8 scx, scy; static const u8 *nearp, *farp;
 // The living room's near band is 64 tiles long and always new: each column of the map has four tiles of its own, and only furniture is copied, a list of runs made ready beforehand.
-u8 wide, runs, sent, has[85], fhas[8]; const u8 *next_;        // a run: bank, from (high, low), to (high, low), blocks - 1
+u8 wide, runs, sent, has[85], fhas[8], pend, nrun; const u8 *next_, *nlist;        // a run: bank, from (high, low), to (high, low), blocks - 1
 static void send(void) __naked {
 __asm
     ld a, (_runs)
@@ -32,22 +32,14 @@ __asm
     ret
 __endasm;
 }
-static void dma(const u8 *from, u16 to, u8 n) {                  // n blocks of 16 bytes
-    if (!n) return;
-    HDMA1_REG = (u16)from >> 8; HDMA2_REG = (u8)from; HDMA3_REG = to >> 8; HDMA4_REG = (u8)to; HDMA5_REG = n - 1;
+static u8 *run(u8 *o, const u8 *from, u16 to, u8 n) {               // one more run for the list: n blocks of 16 bytes
+    if (n) { *o++ = plxbank; *o++ = (u16)from >> 8; *o++ = (u8)from; *o++ = to >> 8; *o++ = (u8)to; *o++ = n - 1; nrun++; }
+    return o;
 }
 static void vbl(void) {
     u8 b, v;
     SCX_REG = scx; SCY_REG = scy;
-    if (plx) {
-        b = CURRENT_BANK; v = VBK_REG; SWITCH_ROM(plxbank); VBK_REG = 1;
-        if (wide) { send(); sent = 1; }
-        else {
-        dma(nearp + ((u16)nb << 10) + ((u16)na << 6), 0x9000, (16 - na) << 2); dma(nearp + ((u16)nb << 10), 0x9000 + ((u16)(16 - na) << 6), na << 2);
-        dma(farp + ((u16)fb << 9) + ((u16)fa << 6), 0x9400, (8 - fa) << 2); dma(farp + ((u16)fb << 9), 0x9400 + ((u16)(8 - fa) << 6), fa << 2);
-        }
-        VBK_REG = v; SWITCH_ROM(b);
-    }
+    if (plx && !sent) { b = CURRENT_BANK; v = VBK_REG; VBK_REG = 1; send(); sent = 1; VBK_REG = v; SWITCH_ROM(b); }      // only what has moved: there is time for a hundred blocks and no more
     tick++;
     snd_tick();
 }
@@ -72,7 +64,18 @@ static void pcopy(u8 bank, u8 at, const u16 *from, u8 n) { u8 b = CURRENT_BANK; 
 
 // ------------------------------------------------------------------ screens and text
 u8 META[160], MATT[160], ROW[48]; static u8 KD[64]; u8 line[21];
-void hide(u8 from) { u8 *p = (u8 *)shadow_OAM + (from << 2); for (; from < 40; from++, p += 4) *p = 0; }
+// Sprites are written into one list while the other is on the screen. hide() ends a picture: from the next blank on it shows, with the scenery that belongs to it.
+#define OAM2 ((OAM_item_t *)0xD800)
+OAM_item_t *oam;
+void hide(u8 from) {
+    u8 *p = (u8 *)oam + (from << 2);
+    for (; from < 40; from++, p += 4) *p = 0;
+    CRITICAL {
+        SET_SHADOW_OAM_ADDRESS(oam);
+        if (pend) { pend = 0; scx = oscx; scy = oscy; next_ = nlist; runs = nrun; sent = 0; }
+    }
+    oam = oam == OAM2 ? (OAM_item_t *)shadow_OAM : OAM2;
+}
 u8 code(char c) { static const char F[] = FONTSTR; u8 i; if (c >= 'A' && c <= 'Z') return c - 'A' + 1; for (i = 26; F[i]; i++) if (F[i] == c) return i + 1; return 0; }
 void cells(u8 x, u8 y, u8 n) {                                   // line[] onto the window (letters live in bank 1 from tile 128)
     u8 i; static u8 b[21];
@@ -83,7 +86,7 @@ void text(u8 x, u8 y, const char *s) { u8 n = 0; while (*s && n < 20) line[n++] 
 void digits(u8 *o, u16 v, u8 n) { while (n--) { o[n] = 27 + v % 10; v /= 10; } }
 void vcopy(u8 bank, u8 *to, const u8 *from, u16 n) { u8 b = CURRENT_BANK; SWITCH_ROM(bank); vmemcpy(to, from, n); SWITCH_ROM(b); }
 // The scenery copy takes most of the blank, and display_off waits for one certain line of it: stop the copy first or it waits for ever.
-static void off(void) { plx = 0; if (LCDC_REG & 0x80) { vsync(); display_off(); } scx = scy = 0; SCX_REG = SCY_REG = 0; hide(0); }
+static void off(void) { plx = pend = 0; if (LCDC_REG & 0x80) { vsync(); display_off(); } scx = scy = 0; SCX_REG = SCY_REG = 0; hide(0); }
 static void common(void) {                                       // letters, sprites and their colours; the window is all blank
     VBK_REG = 1; vcopy(FONTT_B, (u8 *)0x8800, FONTT, FONTT_N); vcopy(SPR1_B, (u8 *)0x8000, SPR1, SPR1_N); fill_win_rect(0, 0, 32, 32, 0x8f);
     VBK_REG = 0; vcopy(SPR0_B, (u8 *)0x8000, SPR0, SPR0_N); fill_win_rect(0, 0, 32, 32, 128);
@@ -116,7 +119,7 @@ void picture(u8 n) {                                             // 0 title, 1 e
 
 // ------------------------------------------------------------------ the game's state
 u8 map[2048];                                                    // columns of eight blocks
-u8 stage, theme, width, lives, hearts, fishes, inv, gold, goldx[3], shake;
+u8 stage, theme, width, lives, hearts, fishes, inv, ouch, gold, goldx[3], shake;
 u16 score, timer;
 u16 px; s16 py; s8 vx, vy;                                       // the cat, in 1/16 pixel
 u8 ground, face, dead, won, ride, wasair;
@@ -142,13 +145,16 @@ static u8 *cellp(u16 x, u8 y) { return &map[((x >> 1) & 0xfff8) | (y >> 4)]; }
 u8 kind(u16 x, s16 y) { if (y < 0 || y > 127) return 0; return KD[*cellp(x, (u8)y)]; }
 static u8 cols, colx, colt[16], cola[16];                        // a column made ready, drawn in the next blank
 static void column(u16 c) {                                      // one column of 8-pixel tiles
-    u8 i, t, r, q, *m = &map[(c >> 1) << 3], s = ((u8)c & 1) << 1;
+    u8 i, t, r, q, b, *m = &map[(c >> 1) << 3], s = ((u8)c & 1) << 1; u16 o;
     colx = (u8)c & 31;
     for (i = 0, r = 0; i < 8; i++) {
         q = (u8)(*m++ << 2) | s;
         do {
             t = META[q];
-            if (t == 255) { cola[r] = ROW[32 + r]; colt[r] = ROW[r] + (((u8)c & ROW[16 + r]) << 2); }
+            if (t == 255) {
+                if (theme == 6) { o = ((u16)r << 4) + (r << 2) + (u8)c; b = CURRENT_BANK; SWITCH_ROM(HALLM_B); cola[r] = HALLA[o]; colt[r] = HALLM[o]; SWITCH_ROM(b); }      // the hall is one picture
+                else { cola[r] = ROW[32 + r]; colt[r] = ROW[r] + (((u8)c & ROW[16 + r]) << 2); }
+            }
             else { cola[r] = MATT[q]; colt[r] = t; }
             r++; q++;
         } while (r & 1);
@@ -157,19 +163,28 @@ static void column(u16 c) {                                      // one column o
 }
 static void drawcol(void) { if (!cols) return; cols = 0; VBK_REG = 1; set_bkg_tiles(colx, 0, 1, 16, cola); VBK_REG = 0; set_bkg_tiles(colx, 0, 1, 16, colt); }
 // fish, bells, springs and baskets are sprites, so that the scenery shows behind them
-static u16 obx[14]; static u8 oby[14], obt[14], obn, obc = 255;
-static void objects(void) {
-    u8 c = cam >> 4, i, r, *m; u16 n;
+u16 obx[14]; u8 oby[14], obt[14], obn; static u8 obc = 255;
+static u8 OB[64];                                                // which blocks are objects
+static void scan(u8 n) {                                         // the objects of one column
+    u8 r, v, *m = &map[(u16)n << 3];
+    for (r = 0; r < 128; r += 16) { v = *m++; if (OB[v] && obn < 14) { obx[obn] = (u16)n << 4; oby[obn] = r; obt[obn++] = v; } }
+}
+static void unlist(u8 n, u8 y) {                                 // take a column off the list, or (y < 128) only one of its blocks
+    u8 i, k; u16 x = (u16)n << 4;
+    for (i = 0, k = 0; i < obn; i++) { if (obx[i] == x && (y == 255 || oby[i] == y)) continue; if (i != k) { obx[k] = obx[i]; oby[k] = oby[i]; obt[k] = obt[i]; } k++; }
+    obn = k;
+}
+static void objects(void) {                                      // the list follows the view, a column at a time
+    u8 c = cam >> 4, i;
     if (c == obc) return;
-    obc = c; obn = 0; m = &map[(u16)c << 3]; n = c;
-    for (i = 0; i < 11; i++, n++) for (r = 0; r < 8; r++) {
-        c = *m++;
-        if (c >= B_FISH && c <= B_SPIKEAIR && c != B_SPIKES && c != B_CRUMB && c != B_BK2 && c != B_LIFE && c != B_SPIKEPIT && obn < 14 || c == B_SNOWMAN && obn < 14) { obx[obn] = n << 4; oby[obn] = r << 4; obt[obn++] = c; }
-    }
+    if (obc != 255 && c == obc + 1) { unlist(obc, 255); scan(c + 10); }
+    else if (obc != 255 && c + 1 == obc) { unlist(obc + 10, 255); scan(c); }
+    else { obn = 0; for (i = 0; i < 11; i++) scan(c + i); }
+    obc = c;
 }
 void put(u8 c, u8 r, u8 v) {                              // change a block, on screen too
     drawcol();
-    map[((u16)c << 3) | r] = v; obc = 255;
+    map[((u16)c << 3) | r] = v; unlist(c, r << 4); if (OB[v] && obn < 14) { obx[obn] = (u16)c << 4; oby[obn] = r << 4; obt[obn++] = v; }
     column((u16)c << 1); drawcol(); column(((u16)c << 1) + 1); drawcol();
 }
 static u8 goldbit(u8 c) { return c == goldx[0] ? 1 : c == goldx[1] ? 2 : 4; }
@@ -219,12 +234,12 @@ static void hud(void) { hudtop(); hudlow(); hudnew = 0; }
 void spr1(s16 x, s16 y, u8 t, u8 prop) {                         // 8 x 16, on the screen
     OAM_item_t *o;
     if (x < -7 || x > 159 || y < -15 || y > 143 || on > 39) return;
-    o = &shadow_OAM[on++]; o->y = (u8)y + 16; o->x = (u8)x + 8; o->tile = t; o->prop = prop;
+    o = &oam[on++]; o->y = (u8)y + 16; o->x = (u8)x + 8; o->tile = t; o->prop = prop;
 }
 void spr(u16 wx, s16 wy, u8 t, u8 prop) {                        // 16 x 16, in the world
     s16 x = wx - cam; OAM_item_t *o;
     if (x < -15 || x > 159 || wy < -15 || wy > 143 || on > 38) return;
-    o = &shadow_OAM[on]; on += 2;
+    o = &oam[on]; on += 2;
     o[0].y = o[1].y = (u8)wy + 16; o[0].prop = o[1].prop = prop;
     if (prop & S_FLIPX) { o[0].x = x + 16; o[1].x = x + 8; } else { o[0].x = x + 8; o[1].x = x + 16; }
     o[0].tile = t; o[1].tile = t + 2;
@@ -235,15 +250,14 @@ void hurt(void) {
     if (inv || dead) return;
     hearts--; hudnew = 1; sfx(S_HURT);
     if (!hearts) { dead = 1; return; }
-    inv = 100; vy = -44; vx = face ? 18 : -18;
+    inv = 128; ouch = 44; if (stage != BOSS) shake = 8; vy = -48; vx = face ? 18 : -18; swipe = 0;
 }
-static u8 reached, boing, spx, spy;
-static u8 sink(void) { return boing > 19 || boing == 15 ? 3 : boing > 15 ? 6 : 0; }      // how far a spring's pad is down, under the cat
+u8 boing, spx, spy; static u8 reached;
 static void cat(void) {
     u8 k, k2, e, lim; s16 oy; u16 nx; Mover *m;
     if (ride) { m = &mov[ride - 1]; py = ((s16)m->y - 16) << 4; if (m->t == 20 && m->n && m->n < 201) px += m->d << 4; }     // carried, but not while it rests
     if (down & J_A) buffer = 6; else if (buffer) buffer--;
-    if (inv) inv--;
+    if (inv) inv--; if (ouch && --ouch > 39) return;             // for a moment everything stands still
     if (boing) {                                                 // the pad gives way, then shoots the cat up, and trembles a little
         boing--;
         if (boing > 14) return;
@@ -251,7 +265,7 @@ static void cat(void) {
     }
     // left and right: B runs, and swipes when it is pressed
     lim = keys & J_B ? 32 : 20;
-    if (inv < 84) {
+    if (!ouch) {
         if (keys & J_RIGHT) { face = 0; if (vx < (s8)lim) vx += 2; else if (vx > (s8)lim) vx -= 2; }
         else if (keys & J_LEFT) { face = 1; if (vx > -(s8)lim) vx -= 2; else if (vx < -(s8)lim) vx += 2; }
         else if (vx > 1) vx -= 2; else if (vx < -1) vx += 2; else vx = 0;
@@ -312,7 +326,7 @@ static void cat(void) {
     wasair = !ground;
     if (Y > 130) { dead = 2; if (theme == 3) sfx(S_SPLASH); return; }
     // what the cat is touching
-    if (*cellp(X + 7, 80) == B_BELL) { put((X + 7) >> 4, 5, B_EMPTY); check = X >> 4; sfx(S_BELL); earn(5); }
+    if (*cellp(X + 7, 80) == B_BELL) { check = (X + 7) >> 4; put(check, 5, B_EMPTY); spawn(E_RING, (u16)check << 4, 80 - BELLUP); sfx(S_BELL); earn(5); }
     for (k = 4; k < 16; k += 9) {
         e = kind(X + 7, Y + k);
         if (!(e & (FISHY | GOAL | HURTS))) continue;
@@ -324,56 +338,13 @@ static void cat(void) {
         }
     }
 }
-static u8 EYE[16];
-static void body(u8 f, u8 flip) {                                // fur, with eyes and nose in their own colours
-    u8 e = EYE[f]; s16 Y0 = Y; Y += sink();
-    if (f != F_SLEEP) spr1((s16)(X - cam) + (flip ? 8 - e : e), Y, T_EYES + (f << 1), 1 | flip);
-    if (crowned && f != F_SLEEP) spr(X + (flip ? 4 - e : e - 5), Y - 6, T_CROWN, V1 | 6 | flip);
-    spr(X, Y, f << 2, flip); Y = Y0;
-}
-static void draw_cat(void) {
-    u8 f; static const u8 WALK[] = { F_WALK1, F_WALK3, F_WALK2, F_STAND };
-    if (dust) { dust--; spr1((s16)(dustx - cam) + dust - 6, dusty + 11 - (8 - dust), T_DROP, 0); spr1((s16)(dustx - cam) + 14 - dust, dusty + 11 - (8 - dust), T_DROP, 0); }
-    if (swipe) still = 0;
-    if (inv > 84 || (inv > 60 && !ground)) { body(F_HURT, face ? S_FLIPX : 0); return; }
-    if (swipe > 5) f = F_SWIPE;
-    else if (!ground) f = vy < -22 ? F_JUMP : vy < 22 ? F_TOP : F_FALL;
-    else if (((keys & J_LEFT) && vx > 8) || ((keys & J_RIGHT) && vx < -8)) { f = F_SKID; if (!dust && (tick & 4)) { dust = 8; dustx = X; dusty = (u8)Y; } }
-    else if (vx) { anim += vx > 20 || vx < -20 ? 3 : 2; f = WALK[(anim >> 4) & 3]; still = 0; }
-    else {
-        if (still < 250) still++;
-        f = still > 240 ? F_SLEEP : still > 70 ? (tick & 32 ? F_SIT : F_SIT2) : F_STAND;
-        if (f == F_SLEEP) { spr1((s16)(X - cam) + 10 + ((tick >> 5) & 3), Y - 4 - ((tick >> 3) & 7), T_Z, 0); }
-    }
-    if (vx || !ground || keys) still = still > 1 && !keys && ground ? still : 0;
-    if (inv & 4) return;
-    body(f, face ? S_FLIPX : 0);
-}
-static void draw_objects(void) {
-    u8 i, t, b = (tick >> 4) & 1;
-    for (i = 0; i < 2; i++) if (mov[i].t) { spr(mov[i].x, mov[i].y, T_MOVER, 5); spr(mov[i].x + 16, mov[i].y, T_MOVER + 4, 5); }
-    for (i = 0; i < obn; i++) {
-        t = obt[i];
-        switch (t) {
-            case B_FISH: spr(obx[i], oby[i], b ? T_FISH2 : T_FISH, 5); break;
-            case B_GOLD: spr(obx[i], oby[i], b ? T_FISH2 : T_FISH, 6); if (tick & 8) spr1((s16)(obx[i] - cam) + ((tick >> 4) & 7), oby[i] + ((tick >> 2) & 8) , T_SPARK, 0); break;
-            case B_SPIKEAIR: spr1((s16)(obx[i] - cam), oby[i], T_SPIKE, V1); spr1((s16)(obx[i] - cam) + 8, oby[i], T_SPIKE, V1); break;
-            case B_SPRING:
-                t = T_SPRING0;
-                if (boing && spx == (u8)(obx[i] >> 4) && spy == oby[i]) t = boing > 19 || boing == 15 ? T_SPRING1 : boing > 15 ? T_SPRING2 : boing > 10 || boing < 7 ? T_SPRING0 : T_SPRING1;
-                spr1((s16)(obx[i] - cam), oby[i], t, 4); spr1((s16)(obx[i] - cam) + 8, oby[i], t, 4 | S_FLIPX); break;
-            case B_SNOWMAN: spr(obx[i], oby[i], T_SNOWMAN, V1 | 4); spr(obx[i], oby[i] + 16, T_SNOWMAN + 4, V1 | 4); break;
-            case B_BELL: spr(obx[i], oby[i], T_BELL, 6 | (tick & 32 ? S_FLIPX : 0)); break;
-            case B_BK1: spr(obx[i], oby[i], T_BASKET, 5); spr(obx[i] + 16, oby[i], T_BASKET + 4, 5); break;
-        }
-    }
-}
-
+u8 EYE[16];
 // ------------------------------------------------------------------ playing a stage
 static void load(void) {
     const u8 *p; u8 n, v, r, w, b = theme == 5 ? 12 : theme == 6 ? 16 : 4 + theme; u16 c, o;
     off(); common();
-    if (stage == BOSS) { VBK_REG = 1; vcopy(2, (u8 *)0x8000 + ((u16)T_KING << 4), KINGT, KINGT_N); VBK_REG = 0; pcopy(KINGPAL_B, 40, KINGPAL, 4); }
+    vcopy(SPR2_B, (u8 *)0x8800, SPR2, SPR2_N);                   // the second half of the first bank: only while a stage is played
+    if (stage == BOSS) { vcopy(KINGT_B, (u8 *)0x8800 + SPR2_N, KINGT, KINGT_N); pcopy(KINGPAL_B, 40, KINGPAL, 4); VBK_REG = 1; vcopy(HALLT_B, (u8 *)0x9000, HALLT, HALLT_N); VBK_REG = 0; }
     vcopy(b, (u8 *)0x9000, TIL[theme], TILN[theme] > 2048 ? 2048 : TILN[theme]);
     pcopy(b, 0, PALS[theme], 28);
     SWITCH_ROM(b); memcpy(META, MET[theme], 160); memcpy(MATT, MAT[theme], 160); memcpy(ROW, ROWS[theme], 48);
@@ -381,6 +352,7 @@ static void load(void) {
     SWITCH_ROM(2); wide = !stage;
     if (wide) { memcpy(has, LONGHAS, 85); memcpy(fhas, FARHAS, 8); room(); }        // the living room
     memset(KD, 0, sizeof KD); memcpy(KD, KINDS, KINDS_N);
+    memset(OB, 0, sizeof OB); OB[B_FISH] = OB[B_GOLD] = OB[B_SPIKEAIR] = OB[B_SPRING] = OB[B_SNOWMAN] = OB[B_BELL] = OB[B_BK1] = 1;
     SWITCH_ROM(3);
     p = FOE[stage]; for (n = 0; ; ) { v = list[n] = p[n]; n++; if (v == 255) break; list[n] = p[n]; n++; list[n] = p[n]; n++; }
     memset(map, 0, sizeof map);
@@ -391,9 +363,18 @@ static void load(void) {
     for (c = 0; c < (u16)w << 3; c++) if (map[c] == B_GOLD && n < 3) { goldx[n] = c >> 3; if (gold & (1 << n)) map[c] = B_EMPTY; n++; }
 }
 static void parallax(void) {                                     // near scenery at half the speed, far scenery at a quarter
-    u8 n = (u8)((cam >> 1) - cam), f = (u8)((cam >> 2) - cam);
+    u8 n = (u8)((cam >> 1) - cam), f = (u8)((cam >> 2) - cam), s, a, *o;
     if (wide) furniture();
-    CRITICAL { scx = (u8)cam; scy = shake ? (shake & 2 ? 2 : 0) : 0; nb = n & 7; na = (n >> 3) & 15; fb = f & 7; fa = (f >> 3) & 7; }
+    else if (theme == 6) { nrun = 0; nlist = two[0]; }
+    else {
+        if (sent) dn = df = 0;
+        s = n & 7; a = (n >> 3) & 15; if (s != onb || a != ona) { dn = 1; onb = s; ona = a; }
+        s = f & 7; a = (f >> 3) & 7; if (s != ofb || a != ofa) { df = 1; ofb = s; ofa = a; }
+        nrun = 0; pg ^= 1; nlist = o = two[pg];
+        if (df) { o = run(o, farp + ((u16)ofb << 9) + ((u16)ofa << 6), 0x9400, (8 - ofa) << 2); o = run(o, farp + ((u16)ofb << 9), 0x9400 + ((u16)(8 - ofa) << 6), ofa << 2); }
+        if (dn) { o = run(o, nearp + ((u16)onb << 10) + ((u16)ona << 6), 0x9000, (16 - ona) << 2); o = run(o, nearp + ((u16)onb << 10), 0x9000 + ((u16)(16 - ona) << 6), ona << 2); }
+    }
+    oscx = (u8)cam; oscy = shake ? (shake & 2 ? 2 : 0) : 0; pend = 1;
 }
 static void begin(void) {                                        // put the cat at the start or at the bell
     u8 i; u16 x = check ? check : 2;
@@ -401,14 +382,15 @@ static void begin(void) {                                        // put the cat 
     next = list; while (*next != 255 && *next < x) next += 3;
     if (check) map[((u16)check << 3) + 5] = map[((u16)check << 3) + 13] = B_EMPTY;
     x <<= 8; px = x; py = 80 << 4; vx = vy = 0; X = px >> 4; Y = 80;
-    hearts = 3; inv = 0; face = boing = 0; swipe = still = anim = dead = won = sprung = buffer = ride = wasair = dust = shake = 0; ground = coyote = 1;
+    hearts = 3; inv = ouch = 0; face = boing = 0; swipe = still = anim = dead = won = sprung = buffer = ride = wasair = dust = shake = 0; ground = coyote = 1;
     timer = 300; tsub = 0;
     end = (((u16)width << 4) - 16) << 4;
-    khp = stage == BOSS ? 8 : 0; kx = 116; ky = 64 << 4; kt = 90; kinv = kjump = 0; kd = -1;
+    khp = stage == BOSS ? 8 : 0; kx = 104; ky = 64 << 4; kt = 90; kinv = kjump = 0; kd = -1;
     cam = X < 72 ? 0 : X - 72; if (cam > ((u16)width << 4) - 160) cam = ((u16)width << 4) - 160;
     coldrawn = cam >> 3; obc = 255; objects();
+    if (coldrawn) { column(coldrawn - 1); drawcol(); }            // the one to the left as well
     for (i = 0; i < 22 && coldrawn + i < (u16)width << 1; i++) { column(coldrawn + i); drawcol(); }
-    parallax(); plx = 1;
+    onb = ofb = 255; sent = 1; parallax(); plx = 1;
 }
 static void scroll(void) {
     u16 want = X < 72 ? 0 : X - 72, m = ((u16)width << 4) - 160; u16 c;
@@ -416,8 +398,8 @@ static void scroll(void) {
     if (want > cam + 3) cam += 3; else if (want + 3 < cam) cam -= 3; else cam = want;
     c = cam >> 3;
     if (c != coldrawn) {
-        if (c > coldrawn) { coldrawn = c; if (c + 20 < (u16)width << 1) column(c + 20); }
-        else { coldrawn = c; column(c); }
+        if (c > coldrawn) { coldrawn = c; if (c + 21 < (u16)width << 1) column(c + 21); }      // one more than the screen shows: it is there in time even if a frame takes too long
+        else { coldrawn = c; if (c) column(c - 1); }
     }
 }
 static u8 play(void) {                                           // 1 won, 0 lost a life
@@ -434,7 +416,7 @@ static u8 play(void) {                                           // 1 won, 0 los
         if (down & J_START) {
             sfx(S_BELL); bright(2); text(7, 0, "PAUSED"); do frame(); while (!(down & J_START)); bright(4); hud();
         }
-        movers();
+        movers(); mood = !ground || vx > 20 || vx < -20 ? 2 : vx ? 1 : 0;
         if (dbg) { debug(); if (skip) break; }
         if (!fly) cat();
         if (dead) break;
@@ -443,14 +425,14 @@ static u8 play(void) {                                           // 1 won, 0 los
         on = 0; draw_cat();
         if (stage == BOSS) king();
         entities(); draw_objects(); bits();
-        hide(on); parallax();
+        parallax(); hide(on);
         if (won) break;
         if (!fly && ++tsub == 50) { tsub = 0; if (timer) { timer--; hudnew |= 2; if (!timer) { dead = 1; break; } } }
     }
-    shake = 0; parallax(); if (skip) return 0;
+    shake = 0; scy = 0; if (skip) return 0;
     if (dead) {
-        music(M_NONE); hearts = 0; hud(); sfx(S_HURT); wait(20);
-        if (dead == 1) { vy = -64; while (Y < 140) { frame(); if (vy < 60) vy += 4; py += vy; Y = py >> 4; on = 0; body(F_HURT, (face ? S_FLIPX : 0) | (vy > 0 ? S_FLIPY : 0)); draw_objects(); hide(on); } }
+        music(M_NONE); hearts = 0; hud(); sfx(S_HURT); if (dead == 1) { on = 0; whirl(0); draw_objects(); hide(on); for (i = 16; i--; ) { scy = i & 2; frame(); } } wait(20);
+        if (dead == 1) { vy = -64; while (Y < 140) { frame(); if (vy < 60) vy += 4; py += vy; Y = py >> 4; on = 0; whirl(tick >> 2); draw_objects(); hide(on); } }
         wait(50); fade_out(); return 0;
     }
     music(M_CLEAR);
@@ -470,7 +452,7 @@ void main(void) {
         BGP_REG = 0x1b; LCDC_REG = LCDCF_ON | LCDCF_BG8800 | LCDCF_BGON;
         while (1) vsync();
     }
-    cpu_fast(); snd_init(); { u8 b = CURRENT_BANK; SWITCH_ROM(EYEX_B); memcpy(EYE, EYEX, EYEX_N); SWITCH_ROM(b); }
+    cpu_fast(); memset(OAM2, 0, 160); oam = OAM2; snd_init(); { u8 b = CURRENT_BANK; SWITCH_ROM(EYEX_B); memcpy(EYE, EYEX, EYEX_N); SWITCH_ROM(b); }
     CRITICAL { add_VBL(vbl); }
     set_interrupts(VBL_IFLAG); enable_interrupts();
     save_load();

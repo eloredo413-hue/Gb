@@ -3,7 +3,7 @@ import os,sys,pickle
 import numpy as np
 from PIL import Image
 H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H); R=os.path.dirname(H)+'/gen/'; os.makedirs(R,exist_ok=True)
-import art,blocks as BK,scenery as SC,sprites as SP,levels,music,pics
+import art,blocks as BK,scenery as SC,sprites as SP,king as KG,hall as HL,levels,music,pics
 hdr=['#pragma once\n']; banks={}
 def emit(b,n,v,t='uint8_t'):
     v=[int(x) for x in np.asarray(v).reshape(-1)]; hdr.append(f'extern const {t} {n}[{len(v)}];\n#define {n}_N {len(v)}\n#define {n}_B {b}\n'); banks.setdefault(b,[]).append((f'const {t} {n}[{len(v)}]={{'+','.join(map(str,v))+'};\n',len(v)*(2 if '16' in t else 1)))
@@ -20,16 +20,29 @@ for i,(g,o,f) in enumerate(cat): D('F_'+SP.ORDER[i].upper(),i); s0+=enc816(g)
 D('T_EYES',len(s0)//16)
 for g,o,f in cat: s0+=enc816(o)
 emit(2,'EYEX',[f for _,_,f in cat])
-add(s0,'T_FISH',SP.GOLD); add(s0,'T_FISH2',SP.FISH2); add(s0,'T_BELL',SP.BELL); [add(s0,f'T_SPRING{k}',SP.spring(k*3)) for k in(0,1,2)]; add(s0,'T_BASKET',SP.basket()); add(s0,'T_MOVER',SP.MOVER)
+add(s0,'T_FISH',SP.GOLD); add(s0,'T_FISH2',SP.FISH2); [add(s0,f'T_SPRING{k}',SP.spring(k*3)) for k in(0,1,2)]; add(s0,'T_BASKET',SP.basket()); add(s0,'T_MOVER',SP.MOVER)
 for i,n in enumerate(('Z','SPARK','LEAF','DROP')): add(s0,'T_'+n,SP.BITS[i])
 fo=[SP.outline(SP.A(SP.ALL[n])) for n in SP.FO]
 for n,a in zip('COLR',SP.LETTERS): add(s0,'T_BIG'+n,a)
 for n,a in zip(SP.FO,fo): add(s1,'T_'+n.upper(),a)
 add(s1,'T_CROWN',SP.CROWN)
-k1=SP.A(art.KING1); k2=np.vstack([np.zeros((2,32),int),k1[:22],k1[24:]]); k1[:6]=0; k2[:8]=0
-for k,src,dy in((k1,SP.A(art.KING1),0),(k2,SP.A(art.KING1),2)):     # keep the ears, the crown is a sprite of its own
-    k[5+dy,:]=np.where((np.arange(32)<7)|(np.arange(32)>16),src[5],0)
-kt=enc816(np.vstack([k1,k2]))+enc816(SP.CAPE)+enc816(SP.COLLAR); D('T_KING',len(s1)//16); assert len(s1)+len(kt)<=2048; emit(2,'KINGT',kt); emit(2,'KINGPAL',np.r_[0,c15([(255,236,200),(150,108,160),(48,24,64)])],'uint16_t')       # the king's tiles take the place of these:
+s2=[]                                         # the second half of the first bank: poses that only a stage needs, and behind them the king
+for n,a in SP.STAGE.items(): D('T_'+n.upper(),128+len(s2)//16); s2+=enc816(a)
+kt=[]; kf=[]; ka=[]
+for p in KG.POSES:                            # every pose is a list of sprites: face and crown first, the cape last
+    a=KG.pose(p); L=[]; D('K_'+p.upper(),len(ka)); ka.append(len(kf))
+    for r in range(3):
+        for c in range(6):
+            t=a[r*16:r*16+16,c*8:c*8+8]
+            if not t.any(): continue
+            for f in(0,1,2,3):
+                q=t[:,::-1] if f&1 else t; q=enc816(q[::-1] if f&2 else q)
+                if q in kt: break
+            else: f=0; q=enc816(t); kt.append(q)
+            L.append((dict(K=1,G=0,R=2)[KG.pal(c,r)],r,c,kt.index(q),f))
+    L.sort(); kf+=[len(L)]
+    for o,r,c,k,f in L: kf+=[c*8,r*16,128+len(s2)//16+k*2,(6,2,4)[o]|f<<5]
+kt=sum(kt,[]); assert len(s2)+len(kt)<=2048,(len(s2)//16,len(kt)//16); emit(18,'SPR2',s2); emit(18,'KINGT',kt); emit(11,'KF',kf); emit(11,'KFAT',ka,'uint16_t'); emit(18,'KINGPAL',np.r_[0,c15(KG.COL['K'])],'uint16_t'); print('king',len(kt)//16,'tiles; poses',len(s2)//16)
 for n in('frog1','frog2','bat1','bat2','bath'): add(s1,'T_'+n.upper(),SP.outline(SP.A(SP.ALL[n])))
 sk=SC.spikes()[:,:8]; add(s1,'T_SPIKE',sk); add(s1,'T_FLAKE',SP.FLAKE); add(s1,'T_SNOWMAN',SP.SNOWMAN); add(s1,'T_COLL',SP.COLL); th_=np.zeros((16,8),int); th_[::2,0]=3; th_[1::2,0]=1; add(s1,'T_THREAD',th_)
 emit(2,'SPR0',s0); emit(2,'SPR1',s1); emit(2,'OBJPAL',np.concatenate([np.r_[0,c15(p)] for p in SP.PALS]),'uint16_t')
@@ -65,7 +78,7 @@ def bandtiles(Fa,Ne):
 E_=None; prev=[]
 for th in range(7):
     b=(4,5,6,7,8,12,16)[th]; Fa,Ne,rw=SC.bands(th)
-    near,far=bandtiles(Fa,Ne)
+    near,far=bandtiles(Fa,Ne) if th<6 else ([0],[0])                  # the hall stands still
     emit(b,f'NEAR{th}',near); emit(b,f'FAR{th}',far)
     a,bb=SC.ground(th); q=BK.pawbox(); tf=SC.tufts(th)
     def full(t,p): return [(t[:8],p),(t[8:],p)]
@@ -88,7 +101,7 @@ for th in range(7):
         elif n=='spikes': blk(floor(SC.spikes(l,r)),N,3)
         elif n=='spikepit': blk(pit(SC.spikes()),N,3)
         elif n=='crumb': blk(SC.crumb(),2,N)
-        elif n=='tuft': blk(floor(tf[i-TUFT]),N,3)
+        elif n=='tuft': q_=tf[i-TUFT]; blk(*((q_[0],N,q_[1]) if isinstance(q_,tuple) else (floor(q_),N,3)))
         else: blk(e,N,N)
     tl=[];mt=[];ma=[]
     def tid(t):
@@ -104,9 +117,10 @@ for th in range(7):
         else: base.append(tid(rw[r][0])); mask.append(0); at.append(rw[r][1])
     if th==3: D('WAVETILE',base[12])
     assert len(tl)<255,len(tl)
-    emit(b,f'TILES{th}',sum(tl,[])); emit(b,f'META{th}',mt+[0]*(160-len(mt))); emit(b,f'MATT{th}',ma+[0]*(160-len(ma))); emit(b,f'ROWS{th}',base+mask+at); emit(b,f'PAL{th}',c15(SC.PAL[th]),'uint16_t')
+    emit(b,f'TILES{th}',sum(tl,[])); emit(b,f'META{th}',mt+[0]*(160-len(mt))); emit(b,f'MATT{th}',ma+[0]*(160-len(ma))); emit(b,f'ROWS{th}',base+mask+at); emit(b,f'PAL{th}',c15(SC.PAL[th] if th<6 else SC.PAL[6][:2]+HL.PALS),'uint16_t')
     prev.append((B,rw,Fa,Ne)); print(SC.WORLD[th],len(tl),'tiles',sum(n for _,n in banks[b]),'bytes')
 assert len(mt)<=160
+ht,hm,ha,hi,_=HL.make(); assert len(ht)<=128; emit(18,'HALLT',sum((enc(t) for t in ht),[])); emit(18,'HALLM',hm); emit(18,'HALLA',[a|8 for a in ha]); print('hall',len(ht),'tiles')
 Fa,Wd=SC.living(); emit(13,'FARL',bandtiles(Fa,np.zeros((32,128),int))[1])     # the living room: the first stage. Its near strip is 64 tiles long and fills two banks, 32 columns in each: [shift][column][row]
 for h in(0,1): emit(14+h,f'LONG{h}',sum((enc(np.roll(Wd,-k,1)[r*8:r*8+8,c*8:c*8+8]) for k in range(8) for c in range(h*32,h*32+32) for r in range(4)),[]))
 full=np.array([[np.roll(Wd,-k,1)[:,c*8:c*8+8].any() for c in range(64)] for k in range(8)]); emit(2,'LONGHAS',[sum(int(full[k,c%64])<<k for k in range(8)) for c in range(85)])      # which of its columns are more than bare wall, at every shift
@@ -135,7 +149,7 @@ for i,(th,names) in enumerate(levels.STAGES):
             if c=='#' and y and r[y-1][x]=='#': gm[y,x]=2
             if c=='^' and y!=5: gm[y,x]=FUNC.index('spikepit' if y>5 else 'spikeair')      # high up they are sprites: the scenery shows behind them
     for y in range(8):                         # no more than three fish side by side, a line of the screen holds ten sprites
-        for x in range(w-10): assert sum(gm[y,x+j] in(9,17) for j in range(10))<=4,(i,x,y)
+        for x in range(w-10): assert sum(gm[y,x+j] in(9,17) for j in range(10))<=4,(i,x,y); assert not all(gm[y,x+j] in(9,17) for j in range(4)),(i,x,y)
     solid=lambda v:KIND[FUNC[v]]&1; o=gm.copy()
     for y in range(8):
         for x in range(w):
@@ -165,6 +179,22 @@ pt=np.zeros((32,32),int); pt[:16,:16]=paw; pt[16:,16:]=paw; pt[:16,16:]=2; pt[16
 emit(2,'PAWS',sum((enc(pt[y*8:y*8+8,x*8:x*8+8]) for y in range(4) for x in range(4)),[]))
 emit(2,'PAWPAL',c15([(248,176,72),(255,208,112),(240,152,56),(255,192,96), (96,184,240),(136,208,255),(72,160,224),(112,192,248), (176,136,224),(200,168,240),(152,112,208),(184,144,232), (88,200,176),(128,224,200),(64,176,160),(104,208,184), (240,128,152),(255,160,176),(224,104,136),(248,144,168), (136,184,240),(184,216,255),(112,160,224),(160,200,248), (216,120,152),(240,152,176),(192,96,136),(224,136,168)]),'uint16_t')
 rd,ra=pics.curve(pics.NODES); emit(1,'ROAD',sum(([int(round(x)),int(round(y))] for x,y in rd),[])); emit(1,'STOP',ra,'uint16_t')     # the way over the map, a point for every pixel
+def ways(rd,ra):
+    """the map's controls follow the road: for every stage, what right, left, up and down do: 1 on to the next one, 2 back, 0 nothing"""
+    G=[]
+    for i,p in enumerate(ra):
+        w=[0]*4
+        for far in(0,1):                      # first the way the road leaves, then where the other stage lies
+            for v,q in((1,i+1),(2,i-1)):
+                if not 0<=q<len(ra): continue
+                j=ra[q] if far else p+(9 if v==1 else -9); dx,dy=rd[j][0]-rd[p][0],rd[j][1]-rd[p][1]
+                for a,b,k in((dx,dy,0),(dy,dx,3)):
+                    if abs(a)>=max(4,abs(b)*(.5 if far else 1)):
+                        k=k if a>0 else 5-k if k==3 else 1
+                        if not w[k] and v not in(w if not far else ()): w[k]=v
+        G+=w; print('stage',i,' '.join(f'{n}:{("-","next","back")[x]}' for n,x in zip(('right','left','up','down'),w)))
+    return G
+emit(1,'WAYS',ways(rd,ra))
 # ---------------------------------------------------------------- music
 SO=music.songs(); D('NSONG',len(SO))
 for i,(t,once,ch) in enumerate(SO):
@@ -178,4 +208,4 @@ for (n,I,a,p),b in zip(pickle.load(open(pc,'rb')),(9,9,10)):
 open(R+'assets.h','w').write('#include <stdint.h>\n'+''.join(hdr))
 for k,v in banks.items():
     n=sum(x for _,x in v); assert n<=16384,(k,n); open(R+f'b{k}.c','w').write(f'#pragma bank {k}\n#include <stdint.h>\n'+''.join(x for x,_ in v))
-print({k:sum(x for _,x in v) for k,v in banks.items()},'sprites',len(s0)//16,len(s1)//16,'blocks',NB)
+print({k:sum(x for _,x in v) for k,v in banks.items()},'sprites',len(s0)//16,len(s1)//16,len(s2)//16+len(kt)//16,'blocks',NB)

@@ -111,5 +111,5 @@ void furniture(void) BANKED {
             z -= m; a += m; j = (j + m) & 63;
         }
     }
-    CRITICAL { page = p; next_ = todo[p]; runs = r; sent = 0; }
+    page = p; nlist = todo[p]; nrun = r;
 }

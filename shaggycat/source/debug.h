@@ -22,7 +22,7 @@ void debug(void) BANKED {
     s = held < 12 ? 16 : 48;
     if (keys & J_RIGHT) { face = 0; px += s; if (px > end) px = end; } else if (keys & J_LEFT) { face = 1; if (px < s) px = 0; else px -= s; }
     if (keys & J_DOWN) { py += s; if (py > 112 << 4) py = 112 << 4; } else if (keys & J_UP) { py -= s; if (py < 0) py = 0; }
-    X = px >> 4; Y = py >> 4; vx = vy = 0; inv = 1; hearts = 3; hudnew = 0;
+    X = px >> 4; Y = py >> 4; vx = vy = 0; ouch = 0; inv = 1; hearts = 3; hudnew = 0;
     c = (X + 8) >> 4; r = ((u8)Y + 8) >> 4; t = &THING[thing];
     if (down & J_A) { do { if (++thing == NTHING) thing = 0; } while (THING[thing].e && !HERE(THING[thing].e)); seen = 0; sfx(S_BUMP); }
     else if (down & J_B) {

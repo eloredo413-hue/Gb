@@ -1,11 +1,11 @@
 #include <stdint.h>
 #pragma once
-extern const uint8_t CATS[576];
-#define CATS_N 576
-extern const uint8_t FOES[448];
-#define FOES_N 448
-extern const uint8_t ZOO[1344];
-#define ZOO_N 1344
+extern const uint8_t CATS[704];
+#define CATS_N 704
+extern const uint8_t FOES[704];
+#define FOES_N 704
+extern const uint8_t ZOO[1600];
+#define ZOO_N 1600
 extern const uint8_t ZOOAT[12];
 #define ZOOAT_N 12
 #define F_STAND 0
@@ -17,16 +17,22 @@ extern const uint8_t ZOOAT[12];
 #define F_SWIPE 6
 #define F_SIT 7
 #define F_HURT 8
-#define T_CHEESE 36
-#define T_MILK 40
-#define T_LIFE 44
-#define T_PUFF1 48
-#define T_PUFF2 52
-#define T_FISHY 56
-#define T_BITS 60
+#define F_SPIN 9
+#define F_DAZE 10
+#define T_CHEESE 44
+#define T_MILK 48
+#define T_LIFE 52
+#define T_PUFF1 56
+#define T_PUFF2 60
+#define T_FISHY 64
+#define T_BITS 68
+#define T_WAVE 72
+#define T_BELL0 76
+#define T_BELL1 80
+#define T_BELL2 84
 extern const uint8_t KING[512];
 #define KING_N 512
-#define T_FREE 64
+#define T_FREE 88
 extern const uint8_t FONTT[800];
 #define FONTT_N 800
 #define C_HEART 44
@@ -39,36 +45,40 @@ extern const uint8_t FONTT[800];
 #define NFONT 50
 extern const uint8_t TILES0[1568];
 #define TILES0_N 1568
-extern const uint8_t META0[160];
-#define META0_N 160
+extern const uint8_t META0[176];
+#define META0_N 176
 extern const uint8_t TILES1[1376];
 #define TILES1_N 1376
-extern const uint8_t META1[148];
-#define META1_N 148
+extern const uint8_t META1[164];
+#define META1_N 164
 extern const uint8_t TILES2[1520];
 #define TILES2_N 1520
-extern const uint8_t META2[180];
-#define META2_N 180
+extern const uint8_t META2[196];
+#define META2_N 196
 extern const uint8_t TILES3[1776];
 #define TILES3_N 1776
-extern const uint8_t META3[172];
-#define META3_N 172
-extern const uint8_t TILES4[1296];
-#define TILES4_N 1296
-extern const uint8_t META4[148];
-#define META4_N 148
+extern const uint8_t META3[188];
+#define META3_N 188
+extern const uint8_t TILES4[1232];
+#define TILES4_N 1232
+extern const uint8_t META4[164];
+#define META4_N 164
 extern const uint8_t TILES5[1776];
 #define TILES5_N 1776
-extern const uint8_t META5[176];
-#define META5_N 176
-extern const uint8_t KINDS[33];
-#define KINDS_N 33
-extern const uint8_t LV0[563];
-#define LV0_N 563
+extern const uint8_t META5[192];
+#define META5_N 192
+extern const uint8_t TILES6[3120];
+#define TILES6_N 3120
+extern const uint8_t META6[312];
+#define META6_N 312
+extern const uint8_t KINDS[37];
+#define KINDS_N 37
+extern const uint8_t LV0[555];
+#define LV0_N 555
 extern const uint8_t EN0[28];
 #define EN0_N 28
-extern const uint8_t LV1[683];
-#define LV1_N 683
+extern const uint8_t LV1[675];
+#define LV1_N 675
 extern const uint8_t EN1[25];
 #define EN1_N 25
 extern const uint8_t LV2[555];
@@ -83,16 +93,16 @@ extern const uint8_t LV4[629];
 #define LV4_N 629
 extern const uint8_t EN4[22];
 #define EN4_N 22
-extern const uint8_t LV5[859];
-#define LV5_N 859
+extern const uint8_t LV5[861];
+#define LV5_N 861
 extern const uint8_t EN5[31];
 #define EN5_N 31
-extern const uint8_t LV6[749];
-#define LV6_N 749
+extern const uint8_t LV6[755];
+#define LV6_N 755
 extern const uint8_t EN6[43];
 #define EN6_N 43
-extern const uint8_t LV7[883];
-#define LV7_N 883
+extern const uint8_t LV7[887];
+#define LV7_N 887
 extern const uint8_t EN7[58];
 #define EN7_N 58
 extern const uint8_t LV8[679];
@@ -103,16 +113,16 @@ extern const uint8_t LV9[777];
 #define LV9_N 777
 extern const uint8_t EN9[28];
 #define EN9_N 28
-extern const uint8_t LV10[827];
-#define LV10_N 827
+extern const uint8_t LV10[847];
+#define LV10_N 847
 extern const uint8_t EN10[40];
 #define EN10_N 40
-extern const uint8_t LV11[1063];
-#define LV11_N 1063
+extern const uint8_t LV11[1101];
+#define LV11_N 1101
 extern const uint8_t EN11[40];
 #define EN11_N 40
-extern const uint8_t LV12[81];
-#define LV12_N 81
+extern const uint8_t LV12[119];
+#define LV12_N 119
 extern const uint8_t EN12[1];
 #define EN12_N 1
 #define NSTAGE 13

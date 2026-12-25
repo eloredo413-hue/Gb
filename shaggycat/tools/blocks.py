@@ -83,6 +83,7 @@ def plank(th,l=0,r=0):
     if th==1: t[1]=1; t[1,::4]=0; t[1,1::4]=0; t[2:5]=2; t[3,3:6]=1; t[3,11:14]=1
     if th==2: t[1:5,7]=3; t[1:5,15]=3; t[1:4,6]=2; t[1:4,14]=2
     if th==4: t[3,2:6]=2; t[2,9:13]=2
+    if th==6: t[2:4]=1; t[2,::4]=0; t[3,2::4]=2
     if th==5: t[1:3]=0; t[2,3:5]=1; t[2,10:13]=1
     if th==3: t[2:5]=2; t[2,3:5]=0; t[2,11:13]=0; t[3,3:5]=3; t[3,11:13]=3
     t=cap(t,l,r,slice(0,6))
@@ -134,6 +135,8 @@ def ground(th):
     elif th==4:                               # the boards of the pier, on beams
         a=Z(1); a[0]=3; a[1]=0; a[7]=3; a[2:7,7]=2; a[2:7,15]=2; a[6]=2; a[3,1:5]=2; a[4,10:13]=2; q=Z(3); q[:,2:7]=1; q[:,2]=0; q[:,6]=2; q[:,10:15]=1; q[:,10]=0; q[:,14]=2; a[8:]=q[8:]; a[9:11]=np.where(a[9:11]==3,2,a[9:11])
         b=q.copy(); b[4]=np.where(b[4]==3,2,b[4]); b[12]=np.where(b[12]==3,2,b[12])
+    elif th==6:                               # the marble of the throne hall
+        c=np.kron(np.array([[1,2],[2,1]]),np.ones((8,8),int)); c[7::8]=3; c[:,7::8]=3; c[0::8]=np.where(c[0::8]==3,3,0); a=c.copy(); a[0]=3; a[1]=0; b=c
     elif th==5:                               # snow over ice
         d=[5,6,7,6,5,6,8,7,5,6,7,8,6,5,7,6]; a=Z(1); a[0]=3
         for x in range(16): a[1:d[x],x]=0; a[d[x],x]=2
@@ -144,9 +147,13 @@ def ground(th):
         a=Z(2)
         for y in(0,8): a[y]=3; a[y+1]=1
         a[1:8,7]=3; a[1:8,8]=1; a[9:16,15]=3; a[9:16,0]=1
-        b=a.copy(); b[a==1]=2
+        b=a                                   # the same light on every layer
     return a,b
 def block(th):
+    if th==6:                                 # a pillar
+        t=Z(1)
+        for x,v in enumerate((3,0,1,2,0,1,1,2,0,1,1,2,0,1,2,3)): t[:,x]=v
+        return t
     if th==4:                                 # a shipping crate
         t=frame(1); t[2:14,2:14]=1
         for x in(4,7,10): t[2:14,x]=2; t[2:14,x+1]=0
@@ -339,6 +346,40 @@ def pine(d):
 def snowman(d):
     d.ellipse((1,14,14,30),outline=1); d.ellipse((3,5,12,14),fill=0,outline=1); d.rectangle((5,0,10,4),fill=1); d.line((3,5,12,5),fill=1); d.point([(6,9),(9,9),(8,18),(8,22),(8,26)],fill=1); d.line((3,15,12,15),fill=1)
 FLAKE=A('\n'.join(['|                |']*3+['|       .        |','|     . . .      |','|      ...       |','|    .......     |','|      ...       |','|     . . .      |','|       .        |']+['|                |']*2+['|            .   |','|           ...  |','|            .   |','|                |']))
+def throne():                                 # the Rat King's hall: curtains, candles and the throne; 160 x 96
+    from PIL import Image,ImageDraw
+    im=Image.new('L',(160,96),0); d=ImageDraw.Draw(im)
+    for y in range(6):                        # a papered wall
+        for x in range(10):
+            X,Y=x*16+8,y*16+8
+            d.line((X,Y-2,X,Y+2),fill=1); d.line((X-2,Y,X+2,Y),fill=1); d.point([(X-1,Y-1),(X+1,Y-1),(X-1,Y+1),(X+1,Y+1)],fill=1); d.point((X-8,Y-8),fill=1)
+    # the throne: a high back with a crown on it, a cushion, arms, two steps
+    d.rectangle((66,32,93,82),fill=0,outline=2); d.rectangle((68,34,91,80),outline=1); d.rectangle((70,36,89,60),fill=1)
+    for y in range(40,60,8):
+        for x in range(74 if y//8%2 else 78,88,8): d.rectangle((x,y,x+1,y+1),fill=0)
+    d.rectangle((64,28,69,33),fill=0,outline=2); d.rectangle((90,28,95,33),fill=0,outline=2); d.point([(66,30),(92,30)],fill=1)
+    d.polygon([(71,32),(71,22),(75,27),(79,19),(80,19),(84,27),(88,22),(88,32)],fill=1,outline=2); d.rectangle((72,30,87,31),fill=0)
+    d.rectangle((62,56,69,82),fill=0,outline=2); d.rectangle((90,56,97,82),fill=0,outline=2); d.rectangle((60,52,70,57),fill=1,outline=2); d.rectangle((89,52,99,57),fill=1,outline=2)
+    d.rectangle((70,62,89,70),fill=0,outline=2); d.rectangle((72,64,87,66),fill=1); d.line((65,60,65,80),fill=1); d.line((94,60,94,80),fill=1)
+    d.rectangle((56,83,103,89),fill=0,outline=2); d.line((58,85,101,85),fill=1); d.rectangle((48,89,111,96),fill=0,outline=2); d.line((50,91,109,91),fill=1); d.line((50,93,109,93),fill=1)
+    for X in(40,120):                         # candles
+        d.rectangle((X-1,50,X,90),fill=1); d.rectangle((X-5,90,X+4,95),fill=1); d.line((X-7,95,X+6,95),fill=2)
+        d.arc((X-8,38,X+7,57),0,180,fill=2); d.line((X-1,46,X-1,58),fill=2); d.line((X,46,X,58),fill=2)
+        for x,y in((X-8,46),(X-1,42),(X+6,46)):
+            d.rectangle((x-1,y-7,x+2,y),fill=0,outline=2); d.line((x,y-12,x,y-9),fill=2); d.line((x+1,y-11,x+1,y-9),fill=2)
+    a=np.asarray(im).astype(int).copy()
+    c=np.zeros((96,24),int)-1                 # a curtain, gathered by a cord
+    for y in range(96):
+        w=22-(13*np.sin(np.pi*min(y,58)/58/2)**2 if y<58 else 13-(y-58)*.17)
+        for x in range(int(w)+1):
+            u=x/w*4; c[y,x]=2 if x>=int(w) or u%1<.2 else 1 if u%1<.62 else 0
+    c[56:60]=-1; c[56:60,:12]=1; c[55,:12]=c[60,:12]=2; c[56:60,11]=2; c[57,:11]=0
+    for s in(0,1):
+        q=a[:,16:40] if not s else a[:,120:144][:,::-1]; q[c>=0]=c[c>=0]
+    for x in range(160):                      # the valance above
+        k=x%16; h=12+int(round(4*np.sin(np.pi*(k+.5)/16))); a[:h,x]=1; a[h-3,x]=0; a[h,x]=2; a[:h-4,x]=2 if k in(0,) else 0 if k in(5,6,10) else 1
+    a[0]=2; a[1]=0
+    return a
 def sea():                                    # the top of the water, and below
     a=Z(1); a[:3]=0
     for x in range(16): y=(2,2,1,1,2,2,3,3)[x%8]; a[:y,x]=0; a[y,x]=3; a[y+1,x]=0
@@ -353,4 +394,5 @@ def back(th):
     if th==0: e[4,4]=e[12,12]=1; return e,dict(window=window(),lamp=LAMP,frame=PICTURE)
     if th==1: return e,dict(cloud=cloud(),fence=np.hstack([FENCE,FENCE]),flower=FLOWER)
     if th==2: return e,dict(moon=moon(),star=STAR,town=town())
+    if th==6: return e,dict(hall=throne())
     e[3,2:7]=1; e[11,9:14]=1; return e,dict(pipe=pipe(),crack=CRACK,vent=VENT)

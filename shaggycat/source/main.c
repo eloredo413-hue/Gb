@@ -1,7 +1,7 @@
 #include "game.h"
 u8 keys, down, tick;
 static u8 split;                                                 // what the mid-screen interrupt does: 0 nothing, 1 picture, 2 game
-static u8 scx;
+static u8 scx, quake;
 static void lcd(void) {
     if (split == 1) LCDC_REG &= ~LCDCF_BG8000;                   // a picture's lower half has its own tiles
     else if (split == 2) LCDC_REG &= ~LCDCF_OBJON;               // no sprites over the status bar
@@ -10,13 +10,13 @@ static void vbl(void) {
     tick++;
     if (split == 1) LCDC_REG |= LCDCF_BG8000;
     else if (split == 2) { LCDC_REG |= LCDCF_OBJON; }
-    SCX_REG = scx;
+    SCX_REG = scx; if (quake) SCY_REG = --quake & 2;
     snd_tick();
 }
 void frame(void) { u8 k; vsync(); k = joypad(); down = k & ~keys; keys = k; }
 
 // ------------------------------------------------------------------ screens and text
-static u8 META[192], KD[64], line[21];
+static u8 META[384], KD[96], line[21];
 static void bright(u8 lv) { static const u8 B[4] = { 0xe4, 0x90, 0x40, 0 }, O[4] = { 0xe0, 0x90, 0x40, 0 }; BGP_REG = B[lv]; OBP0_REG = O[lv] ; OBP1_REG = lv ? 0 : 0x2c; }
 static void wait(u8 n) { while (n--) frame(); }
 static void fade_out(void) { u8 i; for (i = 1; i < 4; i++) { bright(i); wait(4); } }
@@ -51,7 +51,7 @@ static void picture(const u8 *p) {
 
 // ------------------------------------------------------------------ the game's state
 u8 map[2048];                                                    // columns of eight blocks
-u8 stage, theme, width, lives, hearts, fishes, inv;
+u8 stage, theme, width, lives, hearts, fishes, inv, ouch;          // ouch: how long he is still knocked about
 u16 score, timer;
 u16 px; s16 py; s8 vx, vy;                                       // the cat, in 1/16 pixel
 u8 ground, face, dead, won;
@@ -68,22 +68,22 @@ u8 on;
 
 static const u8 *const LEVEL[] = { LV0, LV1, LV2, LV3, LV4, LV5, LV6, LV7, LV8, LV9, LV10, LV11, LV12 };
 static const u8 *const FOE[] = { EN0, EN1, EN2, EN3, EN4, EN5, EN6, EN7, EN8, EN9, EN10, EN11, EN12 };
-static const u8 *const TIL[] = { TILES0, TILES1, TILES2, TILES3, TILES4, TILES5 };
-static const u8 *const MET[] = { META0, META1, META2, META3, META4, META5 };
-static const u16 TILN[] = { TILES0_N, TILES1_N, TILES2_N, TILES3_N, TILES4_N, TILES5_N };
-static const u8 METN[] = { META0_N, META1_N, META2_N, META3_N, META4_N, META5_N };
-static const u8 THEME[] = { 0, 1, 2, 3, 5, 4, 4 };                // of every world
+static const u8 *const TIL[] = { TILES0, TILES1, TILES2, TILES3, TILES4, TILES5, TILES6 };
+static const u8 *const MET[] = { META0, META1, META2, META3, META4, META5, META6 };
+static const u16 TILN[] = { TILES0_N, TILES1_N, TILES2_N, TILES3_N, TILES4_N, TILES5_N, TILES6_N };
+static const u16 METN[] = { META0_N, META1_N, META2_N, META3_N, META4_N, META5_N, META6_N };
+static const u8 THEME[] = { 0, 1, 2, 3, 5, 4, 6 };                // of every world
 
 // ------------------------------------------------------------------ map
 static u8 *cellp(u16 x, u8 y) { return &map[((x >> 1) & 0xfff8) | (y >> 4)]; }
 u8 kind(u16 x, s16 y) { if (y < 0 || y > 127) return 0; return KD[*cellp(x, (u8)y)]; }
 static void column(u16 c) {                                       // one column of 8-pixel tiles
     static u8 buf[16]; u8 i, *m = &map[(c >> 1) << 3], *o = buf; const u8 *q; u8 s = ((u8)c & 1) << 1;
-    for (i = 0; i < 8; i++) { q = &META[(u8)(*m++ << 2) | s]; *o++ = *q++; *o++ = *q; }
+    for (i = 0; i < 8; i++) { q = &META[((u16)*m++ << 2) | s]; *o++ = *q++; *o++ = *q; }
     set_bkg_tiles((u8)c & 31, 0, 1, 16, buf);
 }
 void put(u8 c, u8 r, u8 v) {                              // change a block, on screen too
-    u8 b[4]; const u8 *q = &META[(u8)(v << 2)];
+    u8 b[4]; const u8 *q = &META[(u16)v << 2];
     map[((u16)c << 3) | r] = v;
     b[0] = q[0]; b[1] = q[2]; b[2] = q[1]; b[3] = q[3];
     set_bkg_tiles((c << 1) & 31, r << 1, 2, 2, b);
@@ -142,7 +142,7 @@ void hurt(void) {
     if (inv || dead) return;
     hearts--; hudnew = 1; sfx(S_HURT);
     if (!hearts) { dead = 1; return; }
-    inv = 100; vy = -44; vx = face ? 18 : -18;
+    inv = 128; ouch = 44; quake = 8; vy = -48; vx = face ? 18 : -18; swipe = 0;
 }
 static u8 reached, boing, spx, spy;
 static u8 sink(void) { return boing > 19 || boing == 15 ? 3 : boing > 15 ? 6 : 0; }      // how far the pad is down, under the cat
@@ -155,7 +155,7 @@ static void cat(void) {
     u8 k, k2, e, lim; s16 oy; u16 nx; Mover *m;
     if (ride) { m = &mov[ride - 1]; py = ((s16)m->y - 16) << 4; if (m->t == 20 && m->n && m->n < 201) px += m->d << 4; }     // carried, but not while it rests
     if (down & J_A) buffer = 6; else if (buffer) buffer--;
-    if (inv) inv--;
+    if (inv) inv--; if (ouch && --ouch > 39) return;             // for a moment everything stands still
     if (boing) {                                                 // the pad gives way, then shoots the cat up, and trembles a little
         boing--; springy();
         if (boing > 14) return;
@@ -163,7 +163,7 @@ static void cat(void) {
     }
     // left and right: B runs, and swipes when it is pressed
     lim = keys & J_B ? 32 : 20;
-    if (inv < 84) {
+    if (!ouch) {
         if (keys & J_RIGHT) { face = 0; if (vx < (s8)lim) vx += 2; else if (vx > (s8)lim) vx -= 2; }
         else if (keys & J_LEFT) { face = 1; if (vx > -(s8)lim) vx -= 2; else if (vx < -(s8)lim) vx += 2; }
         else if (vx > 1) vx -= 2; else if (vx < -1) vx += 2; else vx = 0;
@@ -222,7 +222,7 @@ static void cat(void) {
     }
     if (Y > 130) { dead = 2; if (theme == 3) sfx(S_SPLASH); return; }
     // what the cat is touching
-    if (*cellp(X + 7, 80) == B_BELL) { put((X + 7) >> 4, 5, B_EMPTY); check = X >> 4; sfx(S_BELL); earn(5); }
+    if (*cellp(X + 7, 80) == B_BELL) { check = (X + 7) >> 4; put(check, 5, B_EMPTY); spawn(E_RING, (u16)check << 4, 80); sfx(S_BELL); earn(5); }
     for (k = 4; k < 16; k += 9) {
         e = kind(X + 7, Y + k);
         if (!(e & (FISHY | GOAL | HURTS))) continue;
@@ -234,11 +234,15 @@ static void cat(void) {
         }
     }
 }
+static void whirl(u8 n) {                                         // head over heels: quarter turns, away from what hit him
+    if (face) n = -n;
+    spr(X, Y, n & 1 ? F_SPIN << 2 : F_HURT << 2, n & 2 ? S_FLIPX | S_FLIPY : 0);
+}
 static void draw_cat(void) {
     u8 f;
-    if (swipe || !ground || inv > 84) still = 0;
-    if (inv > 84 || (inv > 60 && !ground)) { spr(X, Y, F_HURT << 2, face ? S_FLIPX : 0); return; }
-    if (inv & 4) return;
+    if (swipe || !ground || ouch) still = 0;
+    if (ouch) { if (ground && ouch < 38) spr(X, Y, F_DAZE << 2, ouch & 4 ? S_FLIPX : 0); else whirl(ouch > 38 ? 0 : (38 - ouch) >> 2); stars(); return; }
+    if (inv & 4 && (stage != BOSS || khp)) return;
     if (swipe > 5) f = F_SWIPE;
     else if (!ground) f = vy < -22 ? F_JUMP : vy < 22 ? F_TOP : F_FALL;
     else if (vx) { anim += vx > 20 || vx < -20 ? 3 : 2; f = anim & 16 ? (anim & 32 ? F_WALK2 : F_WALK1) : (anim & 32 ? F_WALK1 : F_STAND); still = 0; }
@@ -248,22 +252,23 @@ static void draw_cat(void) {
 
 // ------------------------------------------------------------------ playing a stage
 static void load(void) {
-    const u8 *p, *q; u8 n, v, r, w; u16 c, o; static const u8 COMMON[] = { T_MILK, T_LIFE, T_PUFF1, T_CHEESE, T_FISHY };
+    const u8 *p, *q; u8 n, v, r, w; u16 c, o; static const u8 COMMON[] = { T_MILK, T_LIFE, T_PUFF1, T_CHEESE, T_FISHY, T_BELL0 };
     theme = THEME[stage >> 1];
     clean(); kingt = 0;                                          // the king's or the ferry's picture
     o = (128 - NFONT) * 16; c = TILN[theme]; if (c < o) o = c;     // background tiles 0-127 live at 9000, the rest at 8800
     vcopy(2, (void *)(0x9000 + (u16)NFONT * 16), TIL[theme], o);
     if (c > o) vcopy(2, (void *)0x8800, TIL[theme] + o, c - o);
-    vcopy(2, (void *)0x8000, CATS, CATS_N); vcopy(2, (void *)(0x8000 + CATS_N), FOES, FOES_N);
+    vcopy(6, (void *)0x8000, CATS, CATS_N); vcopy(6, (void *)(0x8000 + CATS_N), FOES, FOES_N);
     SWITCH_ROM(2); memcpy(META, MET[theme], METN[theme]); memset(KD, 0, sizeof KD); memcpy(KD, KINDS, KINDS_N);
     SWITCH_ROM(3);
     p = FOE[stage]; for (n = 0; ; ) { v = list[n] = p[n]; n++; if (v == 255) break; list[n] = p[n]; n++; list[n] = p[n]; n++; }
-    SWITCH_ROM(2); memset(tile, 0, sizeof tile); memcpy(tile + E_MILK, COMMON, 5); r = T_FREE;      // only the animals that live here
+    SWITCH_ROM(6); memset(tile, 0, sizeof tile); memcpy(tile + E_MILK, COMMON, 6); r = T_FREE;      // only the animals that live here
+    w = c > o ? 128 + (u8)((c - o) >> 4) : 128; w = (w + 3) & 252;          // sprites that do not fit in the first half go behind the scenery's last tiles
     for (q = list; *q != 255; q += 3) {
         v = q[2] < 20 ? q[2] : FERRY; if (v == FERRY ? kingt : tile[v]) continue;
-        n = ZOOAT[v + 1] - ZOOAT[v]; vcopy(2, (void *)(0x8000 + ((u16)r << 4)), ZOO + ((u16)ZOOAT[v] << 4), (u16)n << 4); if (v == FERRY) kingt = r; else tile[v] = r; r += n;
+        n = ZOOAT[v + 1] - ZOOAT[v]; if (r <= 128 && r + n > 128) r = w; vcopy(6, (void *)(0x8000 + ((u16)r << 4)), ZOO + ((u16)ZOOAT[v] << 4), (u16)n << 4); if (v == FERRY) kingt = r; else tile[v] = r; r += n;
     }
-    if (stage == BOSS) { kingt = r; vcopy(2, (void *)(0x8000 + ((u16)r << 4)), KING, KING_N); }
+    if (stage == BOSS) { if (r + 32 > 128) r = w; kingt = r; vcopy(6, (void *)(0x8000 + ((u16)r << 4)), KING, KING_N); }
     SWITCH_ROM(3);
     p = LEVEL[stage]; w = width = *p++;
     for (r = 0; r < 8; r++) { o = r; c = w; while (c) { n = *p++; v = *p++; c -= n; while (n--) { map[o] = v; o += 8; } } }
@@ -275,7 +280,7 @@ static void begin(void) {                                        // put the cat 
     next = list; while (*next != 255 && *next < x) next += 3;
     if (check) for (i = 0; i < 8; i++) if (map[((u16)check << 3) + i] == B_BELL) map[((u16)check << 3) + i] = B_EMPTY;
     x <<= 8; px = x; py = 80 << 4; vx = vy = 0; X = px >> 4; Y = 80;
-    hearts = 3; inv = 0; face = boing = 0; swipe = still = anim = dead = won = sprung = buffer = 0; ground = coyote = 1;
+    hearts = 3; inv = ouch = 0; face = boing = 0; swipe = still = anim = dead = won = sprung = buffer = 0; ground = coyote = 1;
     timer = 300; tsub = 0;
     end = (((u16)width << 4) - 16) << 4;
     khp = stage == BOSS ? 8 : 0; kx = 116; ky = 64 << 4; kt = 90; kinv = kjump = 0; kd = -1;
@@ -327,8 +332,8 @@ static u8 play(void) {                                           // 1 won, 0 los
         if (!fly && ++tsub == 50) { tsub = 0; if (timer) { timer--; hudnew |= 2; if (!timer) { dead = 1; break; } } }
     }
     if (dead) {
-        music(M_NONE); hearts = 0; hud(); sfx(S_HURT); wait(20);
-        if (dead == 1) { vy = -64; while (Y < 140) { frame(); vy += 4; py += vy; Y = py >> 4; on = 0; spr(X, Y, F_HURT << 2, (face ? S_FLIPX : 0) | (vy > 0 ? S_FLIPY : 0)); hide(on); } }
+        music(M_NONE); hearts = 0; hud(); sfx(S_HURT); if (dead == 1) { on = 0; whirl(0); hide(on); quake = 16; } wait(24);
+        if (dead == 1) { vy = -64; while (Y < 140) { frame(); vy += 4; py += vy; Y = py >> 4; on = 0; whirl(tick >> 2); hide(on); } }
         wait(50); fade_out(); return 0;
     }
     music(M_CLEAR);

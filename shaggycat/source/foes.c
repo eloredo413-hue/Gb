@@ -21,6 +21,16 @@ static void bit(u16 wx, u8 y, u8 t, u8 prop) {                   // something sm
     if (x < -7 || x > 159 || on > 39) return;
     o = &shadow_OAM[on++]; o->y = y + 16; o->x = (u8)x + 8; o->tile = t; o->prop = prop;
 }
+static const s8 RX[] = { 9, 9, 8, 6, 4, 2, 0, -2, -5, -6, -8, -9, -9, -9, -8, -6, -5, -2, 0, 2, 4, 6, 8, 9 }, RY[] = { 0, 1, 1, 2, 2, 3, 3, 3, 2, 2, 1, 1, 0, -1, -1, -2, -2, -3, -3, -3, -2, -2, -1, -1 };
+static void ring(u16 x, u8 y, u8 t) {                            // three stars go round a dizzy head, evenly
+    u8 i, k = (t >> 1) % 24;
+    for (i = 0; i < 3; i++) { bit(x + 4 + RX[k], y + RY[k], STAR); k += 8; if (k > 23) k -= 24; }
+}
+void stars(void) BANKED {                                        // the cat is hit: they fly out, then he sees them
+    u8 a = 44 - ouch;
+    if (ground && ouch < 38) ring(X, (u8)Y - 7, tick);
+    else if (a < 16 && Y > 12) { a++; bit(X + 4 - a, (u8)Y - (a >> 1), STAR); bit(X + 4 + a, (u8)Y - (a >> 1), STAR); bit(X + 4, (u8)Y - 4 - a, STAR); }
+}
 static u8 solidfor(Ent *e) {                                     // must a walker turn round?
     u16 x = e->d < 0 ? e->x : e->x + 15;
     return (kind(x, e->y + 8) & SOLID) || !(kind(x, (s16)e->y + 16) & (SOLID | THIN));
@@ -29,21 +39,22 @@ static void thrown(Ent *e) {                                     // a dog that w
     e->st = 104; e->tm = 0; e->d = X < e->x ? -1 : 1;
 }
 void entities(void) BANKED {
-    u8 i, t, f, dy, hit; s16 dx; Ent *e = ent;
-    while (*next != 255 && ((u16)*next << 4) < cam + 176) { if (((u16)*next << 4) + 16 > cam) { if (next[2] < 20) spawn(next[2], (u16)*next << 4, next[1] << 4); else addmover(); } next += 3; }
+    u8 i, t, f, dy, hit, look; s16 dx; Ent *e = ent;
+    static const s8 SW[] = { 1, 2, 2, 1, 0, -1, -2, -2, -1, 0 };
+    while (*next != 255 && ((u16)*next << 4) < cam + 176) { if (((u16)*next << 4) + 16 > cam) { if (next[2] < 20) spawn(next[2], ((u16)*next << 4) + (next[2] == E_JUMP ? 8 : 0), next[1] << 4); else addmover();      /* the puffer fish in the middle of its gap */ } next += 3; }
     for (i = 0; i < NE; i++, e++) {
         t = e->t;
         if (!t) continue;
         dx = e->x - X;
         if (dx < -120 || dx > 200) { e->t = 0; continue; }
-        e->tm++; f = e->tm & 8 ? 4 : 0;
+        e->tm++; f = e->tm & 8 ? 4 : 0; look = e->d > 0 && t < E_MILK ? S_FLIPX : 0;
         switch (t) {
             case E_MOUSE: case E_ROBO: if (e->tm & 1) { if (solidfor(e)) e->d = -e->d; e->x += e->d; } break;
             case E_CRAB: if (e->tm & 64) { if (solidfor(e)) e->d = -e->d; e->x += e->d; } else f = 0; break;
             case E_JUMP:                                               // leaps out of the water
                 if (e->tm & 64) { e->y = 160; continue; }
                 dy = e->tm & 63; if (dy == 1) sfx(S_SPLASH);
-                e->y = 126 - (u8)(((u16)dy * (64 - dy)) >> 4); f = dy > 32 ? 4 : 0; break;
+                e->y = 126 - (u8)(((u16)dy * (64 - dy)) >> 4); f = dy > 32 ? 4 : 0; if (e->y > 78) look |= S_PRIORITY; break;      // out of the water, not in front of it
             case E_FROG:                                               // waits, then hops at the cat. st: 0 waiting, else its speed + 100
                 if (!e->st) { f = 0; e->d = dx > 0 ? -1 : 1; if (e->tm > 56 && dx < 80 && dx > -80) { e->st = 48; e->tm = 0; sfx(S_BUMP); } }
                 else {
@@ -55,7 +66,7 @@ void entities(void) BANKED {
                 }
                 break;
             case E_BAT:                                                // hangs until the cat comes near, then swoops
-                if (!e->st) { f = 8; if (dx < 64 && dx > -64) { e->st = 1; e->tm = 0; e->d = dx > 0 ? -1 : 1; } }
+                if (!e->st) { f = 8; look = S_FLIPY; if (dx < 64 && dx > -64) { e->st = 1; e->tm = 0; e->d = dx > 0 ? -1 : 1; } }
                 else {
                     e->x += e->d; f = e->tm & 4;
                     if (e->tm < 60) { if ((s16)e->y < Y - 2) e->y += 1 + (e->tm & 1); }
@@ -70,14 +81,15 @@ void entities(void) BANKED {
                 for (dy = e->y - 16; dy < 128 && dy; dy -= dy > 15 ? 16 : dy) bit(e->x + 7, dy, THREAD);
                 break;
             case E_DOG:
-                if (e->st > 99) {
+                if (e->st > 99) {                                      // head over heels
+                    dy = e->tm >> 2; if (e->d < 0) dy = -dy; f = dy & 1 ? 12 : 8; look = dy & 2 ? S_FLIPX | S_FLIPY : 0;
                     if (e->st < 220) e->st += 3;
                     dy = e->y; e->y += (s8)(e->st - 150) >> 4;
                     if (e->x > 2 && !(kind(e->d > 0 ? e->x : e->x + 15, e->y + 8) & SOLID)) e->x -= e->d;
                     if (e->st > 150 && ((kind(e->x + 4, (s16)e->y + 16) | kind(e->x + 11, (s16)e->y + 16)) & (SOLID | THIN)) && ((u8)(dy + 15) >> 4) < ((u8)(e->y + 16) >> 4)) { e->y &= 0xf0; e->st = 2; e->tm = 0; sfx(S_BUMP); }
                     else if (e->y > 124) { e->t = 0; continue; }
-                } else if (e->st == 2) {                               // two stars go round
-                    dy = (e->tm >> 1) & 15; bit(e->x + dy - 3, e->y - 9, STAR); bit(e->x + 13 - dy, e->y - 7, STAR);
+                } else if (e->st == 2) {                               // flat on the floor; before he gets up he shakes himself
+                    look = 0; if (e->tm > 88) f = e->tm & 2 ? 20 : 16; else { f = e->tm & 16 ? 20 : 16; ring(e->x, e->y - 2, e->tm); }
                     if (e->tm > 110) { e->st = 3; e->tm = 0; e->d = dx > 0 ? -1 : 1; }
                 } else if (e->st == 3) { if (e->tm > 100 || solidfor(e)) e->st = 0; else if (e->tm > 10) e->x += e->d << 1; }
                 else if (!e->st) { f = 0; e->d = dx > 0 ? -1 : 1; if (dx < 72 && dx > -72 && (u8)(e->y - (u8)Y + 24) < 48) { e->st = 1; e->tm = 0; } }
@@ -91,11 +103,16 @@ void entities(void) BANKED {
                 else if (!e->st) { if (kind(e->d < 0 ? e->x : e->x + 15, e->y + 8) & SOLID) e->d = -e->d; e->x += e->d; }
                 break;
             case E_PUFF: if (e->tm > 14) { e->t = 0; continue; } break;
+            case E_RING:                                               // the bell swings out, with its sound around it, and is gone
+                if (e->tm < 20) e->y--; f = e->tm < 64 ? (e->tm >> 1) % 10 : 4; if (e->tm == 20 || e->tm == 40) sfx(S_BELL);
+                hit = SW[f] < 0 ? -SW[f] : SW[f]; look = SW[f] < 0 ? S_FLIPX : 0; f = hit << 2; dy = e->tm % 20;
+                if (e->tm < 60 && dy < 12) { bit(e->x + 15 + (dy >> 2), e->y - 1, T_WAVE, 0); bit(e->x - 7 - (dy >> 2), e->y - 1, T_WAVE, S_FLIPX); }
+                if (e->tm > 72) { e->t = E_PUFF; e->tm = 0; continue; } break;
             case E_POP: f = 0; e->y--; if (e->tm > 16) { e->t = 0; continue; } break;
             case E_CHEESE: f = 0; e->x += e->d; e->x += e->d; if (e->st < 40) e->st += 2; if (e->tm < 14) e->y -= 2; else e->y += 2; if (e->y > 82) { e->t = E_PUFF; e->tm = 0; continue; } break;
         }
-        spr(e->x, e->y, tile[t] + f, f == 8 || (t == E_DOG && (e->st == 2 || e->st > 99)) ? S_FLIPY : e->d > 0 && t < E_MILK ? S_FLIPX : 0);
-        if (t == E_PUFF || t == E_POP) continue;
+        spr(e->x, e->y, tile[t] + f, look);
+        if (t == E_PUFF || t >= E_POP) continue;
         // the cat's paw
         dx = e->x - X; dy = e->y - (u8)Y + 16;
         if (t < E_MILK || t == E_CHEESE) {

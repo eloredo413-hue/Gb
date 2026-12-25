@@ -11,28 +11,26 @@
 #define F_SIT 8
 #define F_SIT2 9
 #define F_SLEEP 10
-#define F_HURT 11
-#define F_SKID 12
-#define T_EYES 52
-extern const uint8_t EYEX[13];
-#define EYEX_N 13
+#define F_SKID 11
+#define T_EYES 48
+extern const uint8_t EYEX[12];
+#define EYEX_N 12
 #define EYEX_B 2
-#define T_FISH 78
-#define T_FISH2 82
-#define T_BELL 86
-#define T_SPRING0 90
-#define T_SPRING1 92
-#define T_SPRING2 94
-#define T_BASKET 96
-#define T_MOVER 104
-#define T_Z 112
-#define T_SPARK 114
-#define T_LEAF 116
-#define T_DROP 118
-#define T_BIGC 120
-#define T_BIGO 122
-#define T_BIGL 124
-#define T_BIGR 126
+#define T_FISH 72
+#define T_FISH2 76
+#define T_SPRING0 80
+#define T_SPRING1 82
+#define T_SPRING2 84
+#define T_BASKET 86
+#define T_MOVER 94
+#define T_Z 102
+#define T_SPARK 104
+#define T_LEAF 106
+#define T_DROP 108
+#define T_BIGC 110
+#define T_BIGO 112
+#define T_BIGL 114
+#define T_BIGR 116
 #define T_MOUSE1 0
 #define T_MOUSE2 4
 #define T_CROW1 8
@@ -54,13 +52,37 @@ extern const uint8_t EYEX[13];
 #define T_CHEESE 72
 #define T_FISHY 76
 #define T_CROWN 80
-#define T_KING 84
-extern const uint8_t KINGT[576];
-#define KINGT_N 576
-#define KINGT_B 2
+#define T_HURT 128
+#define T_SPIN 132
+#define T_DAZE 136
+#define T_DOGFLY 140
+#define T_DOGTURN 144
+#define T_DOGKO1 148
+#define T_DOGKO2 152
+#define T_BELL0 156
+#define T_BELL1 160
+#define T_BELL2 164
+#define T_WAVE 168
+#define K_STAND 0
+#define K_STEP 1
+#define K_JUMP 2
+#define K_THROW 3
+#define K_HURT 4
+extern const uint8_t SPR2[672];
+#define SPR2_N 672
+#define SPR2_B 18
+extern const uint8_t KINGT[1056];
+#define KINGT_N 1056
+#define KINGT_B 18
+extern const uint8_t KF[365];
+#define KF_N 365
+#define KF_B 11
+extern const uint16_t KFAT[5];
+#define KFAT_N 5
+#define KFAT_B 11
 extern const uint16_t KINGPAL[4];
 #define KINGPAL_N 4
-#define KINGPAL_B 2
+#define KINGPAL_B 18
 #define T_FROG1 84
 #define T_FROG2 88
 #define T_BAT1 92
@@ -71,8 +93,8 @@ extern const uint16_t KINGPAL[4];
 #define T_SNOWMAN 108
 #define T_COLL 116
 #define T_THREAD 118
-extern const uint8_t SPR0[2048];
-#define SPR0_N 2048
+extern const uint8_t SPR0[1888];
+#define SPR0_N 1888
 #define SPR0_B 2
 extern const uint8_t SPR1[1920];
 #define SPR1_N 1920
@@ -169,8 +191,8 @@ extern const uint8_t FAR3[4096];
 #define FAR3_N 4096
 #define FAR3_B 7
 #define WAVETILE 43
-extern const uint8_t TILES3[752];
-#define TILES3_N 752
+extern const uint8_t TILES3[720];
+#define TILES3_N 720
 #define TILES3_B 7
 extern const uint8_t META3[160];
 #define META3_N 160
@@ -190,8 +212,8 @@ extern const uint8_t NEAR4[8192];
 extern const uint8_t FAR4[4096];
 #define FAR4_N 4096
 #define FAR4_B 8
-extern const uint8_t TILES4[672];
-#define TILES4_N 672
+extern const uint8_t TILES4[624];
+#define TILES4_N 624
 #define TILES4_B 8
 extern const uint8_t META4[160];
 #define META4_N 160
@@ -226,14 +248,14 @@ extern const uint8_t ROWS5[48];
 extern const uint16_t PAL5[28];
 #define PAL5_N 28
 #define PAL5_B 12
-extern const uint8_t NEAR6[8192];
-#define NEAR6_N 8192
+extern const uint8_t NEAR6[1];
+#define NEAR6_N 1
 #define NEAR6_B 16
-extern const uint8_t FAR6[4096];
-#define FAR6_N 4096
+extern const uint8_t FAR6[1];
+#define FAR6_N 1
 #define FAR6_B 16
-extern const uint8_t TILES6[704];
-#define TILES6_N 704
+extern const uint8_t TILES6[656];
+#define TILES6_N 656
 #define TILES6_B 16
 extern const uint8_t META6[160];
 #define META6_N 160
@@ -247,6 +269,15 @@ extern const uint8_t ROWS6[48];
 extern const uint16_t PAL6[28];
 #define PAL6_N 28
 #define PAL6_B 16
+extern const uint8_t HALLT[1776];
+#define HALLT_N 1776
+#define HALLT_B 18
+extern const uint8_t HALLM[240];
+#define HALLM_N 240
+#define HALLM_B 18
+extern const uint8_t HALLA[240];
+#define HALLA_N 240
+#define HALLA_B 18
 extern const uint8_t FARL[4096];
 #define FARL_N 4096
 #define FARL_B 13
@@ -265,50 +296,50 @@ extern const uint8_t FARHAS[8];
 extern const uint8_t WAVES[64];
 #define WAVES_N 64
 #define WAVES_B 2
-extern const uint8_t LV0[297];
-#define LV0_N 297
+extern const uint8_t LV0[293];
+#define LV0_N 293
 #define LV0_B 3
 extern const uint8_t EN0[28];
 #define EN0_N 28
 #define EN0_B 3
-extern const uint8_t LV1[407];
-#define LV1_N 407
+extern const uint8_t LV1[403];
+#define LV1_N 403
 #define LV1_B 3
 extern const uint8_t EN1[25];
 #define EN1_N 25
 #define EN1_B 3
-extern const uint8_t LV2[411];
-#define LV2_N 411
+extern const uint8_t LV2[403];
+#define LV2_N 403
 #define LV2_B 3
 extern const uint8_t EN2[37];
 #define EN2_N 37
 #define EN2_B 3
-extern const uint8_t LV3[457];
-#define LV3_N 457
+extern const uint8_t LV3[459];
+#define LV3_N 459
 #define LV3_B 3
 extern const uint8_t EN3[40];
 #define EN3_N 40
 #define EN3_B 3
-extern const uint8_t LV4[427];
-#define LV4_N 427
+extern const uint8_t LV4[437];
+#define LV4_N 437
 #define LV4_B 3
 extern const uint8_t EN4[22];
 #define EN4_N 22
 #define EN4_B 3
-extern const uint8_t LV5[523];
-#define LV5_N 523
+extern const uint8_t LV5[533];
+#define LV5_N 533
 #define LV5_B 3
 extern const uint8_t EN5[31];
 #define EN5_N 31
 #define EN5_B 3
-extern const uint8_t LV6[421];
-#define LV6_N 421
+extern const uint8_t LV6[429];
+#define LV6_N 429
 #define LV6_B 3
 extern const uint8_t EN6[43];
 #define EN6_N 43
 #define EN6_B 3
-extern const uint8_t LV7[507];
-#define LV7_N 507
+extern const uint8_t LV7[513];
+#define LV7_N 513
 #define LV7_B 3
 extern const uint8_t EN7[58];
 #define EN7_N 58
@@ -331,8 +362,8 @@ extern const uint8_t LV10[427];
 extern const uint8_t EN10[40];
 #define EN10_N 40
 #define EN10_B 3
-extern const uint8_t LV11[493];
-#define LV11_N 493
+extern const uint8_t LV11[495];
+#define LV11_N 495
 #define LV11_B 3
 extern const uint8_t EN11[40];
 #define EN11_N 40
@@ -356,6 +387,9 @@ extern const uint8_t ROAD[796];
 extern const uint16_t STOP[13];
 #define STOP_N 13
 #define STOP_B 1
+extern const uint8_t WAYS[52];
+#define WAYS_N 52
+#define WAYS_B 1
 #define NSONG 12
 extern const uint8_t SONG0_0[55];
 #define SONG0_0_N 55

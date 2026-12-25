@@ -4,8 +4,8 @@ import numpy as np
 from PIL import Image,ImageEnhance,ImageFilter,ImageDraw
 H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H); R=os.path.dirname(H)+'/gen/'; os.makedirs(R,exist_ok=True)
 import art,levels,music,logo as LG,blocks as BK
-BK_=(0,1,2,4,3,5)                             # house, garden, roof, harbor, cellar, snow: which drawings
-hdr=['#pragma once\n']; banks={k:[f'#pragma bank {k}\n#include <gbdk/platform.h>\n'] for k in(1,2,3)}
+BK_=(0,1,2,4,3,5,6)                           # house, garden, roof, harbor, cellar, snow, the king's hall: which drawings
+hdr=['#pragma once\n']; banks={k:[f'#pragma bank {k}\n#include <gbdk/platform.h>\n'] for k in(1,2,3,6)}
 def emit(b,n,v,t='uint8_t'):
     v=[int(x) for x in v]; hdr.append(f'extern const {t} {n}[{len(v)}];\n#define {n}_N {len(v)}\n'); banks[b].append(f'const {t} {n}[{len(v)}]={{'+','.join(map(str,v))+'};\n')
 def enc(t):                                   # 8 x 8 of 0-3 to 16 bytes
@@ -26,21 +26,22 @@ def enc816(a):
     for x in range(0,a.shape[1],8):
         for y in range(0,a.shape[0],8): o+=enc(a[y:y+8,x:x+8])
     return o
-cat=[outline(spr(s)) for s in art.CAT.values()]; COMMON=['cheese','milk','life','puff1','puff2','fishy','bits']; foes=[outline(spr(art.FOES[n])) for n in COMMON]; foes[-1][:,8:]=spr(art.FOES['bits'])[:,8:]
-emit(2,'CATS',sum((enc816(a) for a in cat),[])); emit(2,'FOES',sum((enc816(a) for a in foes),[]))
+cat=[outline(spr(s)) for s in art.CAT.values()]; cat[-1:-1]=[np.rot90(cat[-2],-1)]                # hit, a quarter turn further, dazed
+COMMON=['cheese','milk','life','puff1','puff2','fishy','bits','wave','bell0','bell1','bell2']; foes=[art.bell(int(n[4])) if n[:4]=='bell' else spr(art.FOES[n]) if n in('bits','wave') else outline(spr(art.FOES[n])) for n in COMMON]
+emit(6,'CATS',sum((enc816(a) for a in cat),[])); emit(6,'FOES',sum((enc816(a) for a in foes),[]))
 # the animals of a stage are loaded with it: numbers as in E_, and 10 is the ferry
 mv=np.zeros((16,32),int); mv[0,1:31]=3; mv[1:7,0]=mv[1:7,31]=3; mv[1:7,1:31]=2; mv[1,1:31]=1; mv[2,1:31]=1; mv[7,1:31]=3
 for x in(4,14,24): mv[3:5,x:x+3]=1; mv[5,x:x+3]=3
 mv[8:11,13:19]=3; mv[8:10,14:18]=2
-ANI=[outline(spr(art.FOES[n])) for n in art.FOES if n not in COMMON]; ZOO=[[]]+[[outline(spr(art.FOES[q])) for q in n.split()] for n in('mouse1 mouse2','crow1 crow2','robo1 robo2','spid1 spid2','dog1 dog2','crab1 crab2','jump1 jump2','frog1 frog2','bat1 bat2 bath')]+[[mv]]
-zt=[sum((enc816(a) for a in z),[]) for z in ZOO]; emit(2,'ZOO',sum(zt,[])); at=np.r_[0,np.cumsum([len(z)//16 for z in zt])]; emit(2,'ZOOAT',at)
-for i,n in enumerate(art.CAT): hdr.append(f'#define F_{n.upper()} {i}\n')
+ANI=[outline(spr(art.FOES[n])) for n in art.FOES if n not in COMMON]; ZOO=[[]]+[[outline(spr(art.FOES[q])) for q in n.split()] for n in('mouse1 mouse2','crow1 crow2','robo1 robo2','spid1 spid2','dog1 dog2 dogfly dogturn dogko1 dogko2','crab1 crab2','jump1 jump2','frog1 frog2','bat1 bat2 bath')]+[[mv]]
+zt=[sum((enc816(a) for a in z),[]) for z in ZOO]; emit(6,'ZOO',sum(zt,[])); at=np.r_[0,np.cumsum([len(z)//16 for z in zt])]; emit(6,'ZOOAT',at)
+for i,n in enumerate([*list(art.CAT)[:-1],'spin','daze']): hdr.append(f'#define F_{n.upper()} {i}\n')
 for i,n in enumerate(COMMON): hdr.append(f'#define T_{n.upper()} {len(cat)*4+i*4}\n')
 def king(s):
     a=spr(s); assert a.shape==(32,32),a.shape; return a
 k1=king(art.KING1); k2=np.vstack([np.zeros((2,32),int),k1[:22],k1[24:]])
 def enck(a): return sum((enc(a[r*16+y:r*16+y+8,x:x+8]) for r in(0,1) for x in range(0,32,8) for y in(0,8)),[])
-emit(2,'KING',enck(k1)+enck(k2))
+emit(6,'KING',enck(k1)+enck(k2))
 hdr.append(f'#define T_FREE {len(cat)*4+len(COMMON)*4}\n')
 # ---------------------------------------------------------------- font: heavy letters, black on white
 def glyph(c):
@@ -73,13 +74,16 @@ VAR={};NV=len(FUNC)
 for n in('top','inner','plank','spikes'):
     for l,r in((1,0),(0,1),(1,1)): VAR[FUNC.index(n),l,r]=NV; FUNC.append(n); NV+=1
 FUNC+=['sea','deep']; KIND.update(sea=0,deep=0); SEA=NV; NV+=2
-for thm in range(6):
+HALL=NV; FUNC+=['ledge']*4; KIND.update(ledge=2); NV+=4       # the ledges in the king's hall, with his curtains behind them
+for thm in range(7):
     th=BK_[thm]; e,D=BK.back(th); a,b=BK.ground(th); bk=BK.basket(); q=BK.pawbox()
     B=[e,a,b,BK.block(th),BK.plank(th),BK.crate(),q,q,BK.used(),BK.FISH,BK.spikes(),BK.spring(),BK.CRUMB,BK.bell(),bk[:,:16],bk[:,16:],q,BK.spring(3),BK.spring(6)]
     B+=[None]*(NV-len(B))
     for (n,l,r),k in VAR.items():
         f=FUNC[n]; B[k]=BK.cap(a if f=='top' else b,l,r) if f in('top','inner') else BK.plank(th,l,r) if f=='plank' else BK.spikes(l,r)
-    B[SEA],B[SEA+1]=BK.sea() if thm==3 else (e,e)
+    B[SEA],B[SEA+1]=BK.sea() if thm==3 else (e,e); B[HALL:HALL+4]=[e]*4
+    if thm==6:
+        for k,(x,l,r) in enumerate(((1,0,0),(2,0,1),(7,1,0),(8,0,0))): q=BK.plank(6,l,r); q=np.where(q>0,q,D['hall'][64:80,x*16:x*16+16]); q[1,1:15]=0; B[HALL+k]=q
     dec={}
     for n,im in D.items():
         ids=[]
@@ -98,7 +102,7 @@ for thm in range(6):
                 k=enc(m[y:y+8,x:x+8])
                 if k not in tl: tl.append(k)
                 mp.append(tl.index(k)+NF)
-    assert len(tl)+NF<=256 and len(B)<=48,(thm,len(tl),len(B)); print('theme',thm,len(B),'blocks',len(tl),'tiles')
+    assert len(tl)+NF<=256 and len(B)<=96,(thm,len(tl),len(B)); print('theme',thm,len(B),'blocks',len(tl),'tiles')
     emit(2,f'TILES{thm}',sum(tl,[])); emit(2,f'META{thm}',mp); themes.append((B,dec,len(tl)+NF))
 emit(2,'KINDS',[KIND[n] for n in FUNC])
 # ---------------------------------------------------------------- levels
@@ -121,6 +125,9 @@ for i,(th,names) in enumerate(levels.STAGES):
         for k in range(len(ids)):
             for j in range(len(ids[0])):
                 if y+j<6 or g[y+j,x+k]==0: g[y+j,x+k]=ids[k][j]
+    def drain(x):                                   # over a pit a pipe goes on down
+        for k in range(2):
+            if g[6+k,x]==0: g[6+k,x]=dec['pipe'][0][0]
     def floor(x): 
         return all(g[6,x+k]==1 for k in range(2)) if x+2<w else False
     if names!='boss':
@@ -130,10 +137,11 @@ for i,(th,names) in enumerate(levels.STAGES):
             y={'window':2,'lamp':4,'frame':rr.choice((2,3)),'cloud':rr.choice((0,1)),'fence':5,'flower':5,'moon':0,'star':rr.choice((0,1,2)),'town':4,'pipe':0,'crack':rr.choice((1,3)),'boat':4,'light':2,'pine':3,'snowman':4,'flake':rr.choice((0,1,2)),'vent':rr.choice((2,3))}[n]
             if n=='moon' and moon: x+=1; continue
             moon|=n=='moon'
-            if (n not in('lamp','fence','flower','boat','light','pine','snowman') or floor(x)) and fits(x,y,ids) : put(x,y,ids); x+=len(ids)
+            if (n not in('lamp','fence','flower','boat','light','pine','snowman') or floor(x)) and fits(x,y,ids) : put(x,y,ids); n=='pipe' and drain(x); x+=len(ids)
             x+=rr.choice((1,2,3))
     else:
-        for x,y,n in((2,1,'vent'),(6,2,'crack'),(4,0,'pipe')): put(x,y,dec[n])
+        for x in range(1,9):
+            for y in range(6): g[y,x]=HALL+(0,0,1,0,0,0,0,2,3)[x] if y==4 and x in(1,2,7,8) else dec['hall'][x][y]
     # close the open ends
     solid=lambda v:KIND[FUNC[v]]&1 if v<NV else 0
     o=g.copy()
@@ -148,7 +156,11 @@ for i,(th,names) in enumerate(levels.STAGES):
         n=1
         while k+n<len(f) and f[k+n]==f[k] and (k+n)%w: n+=1
         o+=[n,f[k]]; k+=n
-    en.sort(); assert w<=250; ty={min(e[2],20) for e in en}; n=len(cat)*4+len(COMMON)*4+sum(len(zt[10 if t==20 else t])//16 for t in ty)+(32 if names=='boss' else 0); assert n<=(128 if themes[th][2]>128 else 255),(i,n,themes[th][2]); print('stage',i,'sprite tiles',n,'scenery',themes[th][2])
+    en.sort(); assert w<=250; ty={min(e[2],20) for e in en}; n=len(cat)*4+len(COMMON)*4
+    for k in [len(zt[10 if t==20 else t])//16 for t in dict.fromkeys(min(e[2],20) for e in en)]+[32]*(names=='boss'):      # as in load()
+        if n<=128<n+k: n=max(128,themes[th][2]+3&252)
+        n+=k
+    assert n<=256,(i,n,themes[th][2]); print('stage',i,'sprite tiles',n,'scenery',themes[th][2])
     emit(3,f'LV{i}',[w]+o); emit(3,f'EN{i}',sum((list(e) for e in en),[])+[255]); LV.append((th,g,r,en))
 hdr.append(f'#define NSTAGE {len(LV)}\n')
 # ---------------------------------------------------------------- music

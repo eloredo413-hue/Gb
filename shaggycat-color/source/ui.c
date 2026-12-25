@@ -30,7 +30,7 @@ static void drift(void) { if (tick & 1) { scx++; scy--; } }          // the paw 
 static void pages(void) { frame(); drift(); }
 static void walker(u8 x) {                                       // the cat strolls along the top of the frame
     u8 f = x & 128 ? (tick & 32 ? F_SIT : F_SIT2) : (tick & 8 ? F_WALK1 : F_WALK2); x &= 127;
-    on = 0; cam = 0; spr1(x + (f == F_SIT || f == F_SIT2 ? 4 : 8), 26, T_EYES + (f << 1), 1); spr(x, 26, f << 2, 0); hide(on);
+    on = 0; cam = 0; spr1(x + (f == F_SIT || f == F_SIT2 ? 4 : 8), 25, T_EYES + (f << 1), 1); spr(x, 25, f << 2, 0); hide(on);
 }
 static void type(u8 y, const char *s) {                          // letter by letter, with a purr
     u8 x = 1;
@@ -116,8 +116,8 @@ u8 worldmap(void) BANKED {                                       // walk to a st
             f = tick & 8 ? F_WALK1 : F_WALK2;
         } else {
             f = tick & 32 ? F_SIT : F_SIT2; e = at;
-            if ((down & (J_RIGHT | J_UP)) && at < OPEN) at++;
-            else if ((down & (J_LEFT | J_DOWN)) && at) at--;
+            q = at << 2; q = WAYS[down & J_RIGHT ? q : down & J_LEFT ? q + 1 : down & J_UP ? q + 2 : q + 3];      // the way the road goes
+            if (down & (J_RIGHT | J_LEFT | J_UP | J_DOWN)) { if (q == 1 && at < OPEN) at++; else if (q == 2) at--; }
             if (at != e) { to = STOP[at]; sfx(S_BUMP); label(); }
             else if (down & (J_A | J_START)) { sfx(S_POWER); stage = at; wait(30); fade_out(); return 1; }
             else if (down & J_B) { fade_out(); return 0; }
