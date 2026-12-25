@@ -30,7 +30,9 @@ void main() {
     vt = t + U.xy; vl = l + U.zw; vc = c; ao = 1.; vn = vec3(0., 1., 0.);
 #endif
     va = a; vec4 h = vec4(a, 1.); vs = vec3(dot(S[0], h), dot(S[1], h), dot(S[2], h));
-#ifdef THROW
+#ifdef PRE
+    gl_Position = P * h;
+#elif defined(THROW)
     gl_Position = vec4(vs.xy, vs.z * 2. - 1., 1.);
 #else
     gl_Position = P * h; vs = vec3(vs.xy * .5 + .5, vs.z);
@@ -44,7 +46,7 @@ flat in float cls; in vec3 bp, bn; in float fl; flat in float lay; uniform vec4 
 #else
 in vec4 vc; in vec2 vl;
 #endif
-uniform sampler2D s0, s1, s2, s4; uniform sampler2DShadow sh; uniform sampler3D s5; uniform sampler2DArray s6;
+uniform sampler2D s0, s1, s2, s4, s7, s8, s9; uniform sampler2DShadow sh; uniform vec4 near; uniform mat4 P; uniform sampler3D s5; uniform sampler2DArray s6;
 uniform vec4 T, sky, fog, mat_; uniform vec3 sun, sunc, fil, filc, gnd, fogc; uniform vec4 lp[8]; uniform vec3 lc[8]; uniform int nl; uniform float dark, gloss, time, dusk;
 #ifdef THROW
 void main() {
@@ -57,6 +59,17 @@ void main() {
 #endif
     o_ = vec4(1.); }
 #else
+// how open a place is as the picture itself knows it: corners, feet on the ground, things standing close
+float nook() { return near.x > 0. ? texture(s7, gl_FragCoord.xy * near.xy).r : 1.; }
+#ifdef MIRROR
+float ld(vec2 u) { return near.z / (near.w - textureLod(s8, u, 0.).r); }      // how far away it is there
+// what a polished floor shows: the way of the light is followed through the last picture
+vec4 mirror(vec3 R, float r) {
+    float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t = .06 + .10 * j, dt = .16; vec3 p; for (int i = 0; i < 18; i++) {
+        p = va + R * t; vec4 h = P * vec4(p, 1.); if (h.w < .1) break; vec2 u = h.xy / h.w * .5 + .5; if (abs(u.x - .5) > .5 || abs(u.y - .5) > .5) break; float d = h.w - ld(u);
+        if (d > 0. && d < dt * 1.6 + .25) { float a = t - dt, b = t; for (int k = 0; k < 4; k++) { float m = (a + b) * .5; h = P * vec4(va + R * m, 1.); vec2 w = h.xy / h.w * .5 + .5; if (h.w > ld(w)) { b = m; u = w; } else a = m; } vec2 e = smoothstep(vec2(.5), vec2(.36), abs(u - .5)); vec2 q = near.xy * (2. + b * r * 40.); vec3 c = (textureLod(s9, u, 0.).rgb * 2. + textureLod(s9, u + q, 0.).rgb + textureLod(s9, u - q, 0.).rgb + textureLod(s9, u + vec2(q.x, -q.y), 0.).rgb + textureLod(s9, u + vec2(-q.x, q.y), 0.).rgb) / 6.; return vec4(c, e.x * e.y * smoothstep(14., 5., t)); }
+        t += dt; dt *= 1.24; } return vec4(0.); }
+#endif
 float shade(vec3 N) {
 #ifdef SHADOW
     vec2 k = abs(vs.xy - .5); float e = clamp((.5 - max(k.x, k.y)) * 16., 0., 1.); if (e <= 0.) return 1.; float z = vs.z - .0011 - .0022 * (1. - max(dot(N, sun), 0.)); float r = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), s = 0.; mat2 m = mat2(cos(r), sin(r), -sin(r), cos(r)) * 1.7 / 2048.;
@@ -108,6 +121,11 @@ void main() {
 #endif
 #elif defined(WATER)
     // the skin of water: small waves run over it, it mirrors the sky at a flat angle and shows its own depth from above; vl: how deep it is there (blocks), and whether that is known
+    if (vl.y < -20.) {      // acid: thick, slow, glowing from below; bubbles rise in it and burst
+        vec2 q = vt * .55; float a0 = texture(s6, vec3(q * .6 + time * vec2(.010, .006), 1.)).z, a1 = texture(s6, vec3(q * 1.3 - time * vec2(.008, .013) + a0 * .25, 1.)).z, a2 = texture(s6, vec3(q * 3.1 + time * vec2(.017, -.011) + a1 * .2, 1.)).z; float h = a0 * .5 + a1 * .35 + a2 * .15, vein = 1. - smoothstep(.0, .10, abs(h - .5)); vec2 e = vec2(dFdx(h), dFdy(h));
+        vec2 g = vt * 2.6, id = floor(g); float ring = 0., dome = 0.; for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) { vec2 k = id + vec2(float(i), float(j)); float r1 = fract(sin(dot(k, vec2(127.1, 311.7))) * 43758.5453), r2 = fract(r1 * 57.31), r3 = fract(r1 * 91.7); float ph = fract(time * (.12 + r2 * .16) + r3), life = step(r1, .55), R = ph < .8 ? .30 * r2 * ph / .8 + .05 : .30 * r2 + (ph - .8) * 1.1; float d = length(g - k - vec2(.25 + .5 * r2, .25 + .5 * r3)); ring += life * smoothstep(.045, .0, abs(d - R)) * (ph < .8 ? .8 : (1. - ph) * 4.); dome += life * step(ph, .8) * smoothstep(R, R * .4, d); }
+        vec3 N = normalize(vec3((a1 - .5) * .5 + (a2 - .5) * .3, 1., (a0 - .5) * .5 + (a2 - .5) * .3)); float f = .04 + .96 * pow(1. - max(dot(N, V), 0.), 5.); vec3 deep = vec3(.010, .10, .012), hot = vec3(.30, 1.05, .07); vec3 o = mix(deep, hot * .34, smoothstep(.36, .66, h)) + hot * vein * .42 + hot * dome * .30 + vec3(.55, 1.2, .25) * ring * .55; o += env(reflect(-V, N), .12) * f * .9; vec3 d, s; lit(sun, sunc * shade(N), N, V, .16, .4, d, s, vec3(.04)); o += s * .5;
+        for (int i = 0; i < nl; i++) { vec3 D = lp[i].xyz - va; float r2 = dot(D, D); vec3 x, y; lit(normalize(D), lc[i] * sq(max(0., 1. - r2 * lp[i].w)), N, V, .18, .3, x, y, vec3(.04)); o += y; } o_ = vec4(fogged(o), clamp(.74 + vein * .15 + f * .3 + ring * .2, 0., .97)); return; }
     float dep = vl.x, shore = step(.5, vl.y); vec2 q = vt * mix(3., 1.1, shore); vec3 w1 = texture(s6, vec3(q + time * vec2(.031, .017), 1.)).xyz, w2 = texture(s6, vec3(q * 1.9 - time * vec2(.023, .041), 1.)).xyz, w3 = texture(s6, vec3(q * .31 + time * vec2(-.011, .013), 1.)).xyz; vec2 e = (w1.xy + w2.xy - 1.) * .75 + (w3.xy - .5) * .8 * shore; vec3 G = normalize(cross(dFdx(va), dFdy(va))); if (dot(G, V) < 0.) G = -G; vec3 N = normalize(G + vec3(e.x, 0., e.y)); float f = .03 + .97 * pow(1. - max(dot(N, V), 0.), 5.);
     c = vc * T; vec3 b = lin(c.rgb), d, s; float a = shade(G); lit(sun, sunc * a, N, V, .10, .4, d, s, vec3(.03)); a = mix(.72, 1., a); d = max(d, sunc * max(sun.y, .4) * .55); s = max(s - .35, 0.) * .8;      // the sun glitters on the crests; it does not lie on the whole water like milk
     vec3 mir = env(reflect(-V, N), .1) * f * 1.4 + s * .8, o;
@@ -121,7 +139,7 @@ void main() {
     float rough, metal = 0., spec = 1., thru = 0., sheen = 0., open = ao; vec3 N, al;
 #ifdef MODEL
     al = lin(c.rgb * T.rgb); int k = int(cls + .5); float lampy = 0., fq = fl; if (k == 14) { if (fl > .75) lampy = mix(1.25, 3.2, dusk); else if (dusk > .5) { al = vec3(1., .60, .24) * (.50 + .75 * dot(al, vec3(.33))); lampy = 2.4; } else { k = 8; fq = 1.; } }      // lamps shine by themselves, windows when it is dark
-    vec4 m1 = M1[k], m2 = M2[k]; N = normalize(vn); vec3 Ng = N; rough = m1.x; metal = m1.y; spec = m1.z; thru = m2.z; sheen = m2.w; if (k == 8) { float w = smoothstep(.55, .95, fq); rough = mix(.8, rough, w); spec *= w; al *= mix(.55, 1., w); }
+    vec4 m1 = M1[k], m2 = M2[k]; N = normalize(vn); vec3 Ng = N; rough = m1.x; metal = m1.y; spec = m1.z; thru = m2.z; sheen = m2.w; if (k == 8) { float w = smoothstep(.55, .95, fq); rough = mix(.8, rough, w); spec *= w; al *= mix(.55, 1.45, w); }
 #ifdef TWO
     if (k == 7) { vec2 px = fwidth(u) * vec2(textureSize(s0, 0)); float far = smoothstep(2., 7., max(px.x, px.y)), g = dot(al, vec3(.3, .6, .1)); al = max(mix(al, (vec3(g) + (al - g) * 1.4) * 1.32, far), 0.); }      // small leaves blend into grey: from afar a crown keeps its own colour
     if (!gl_FrontFacing && k != 7) N = -N;      // leaves are lit as if the whole crown were round
@@ -150,17 +168,26 @@ void main() {
 #endif
     float nv = max(dot(N, V), 0.); vec3 f0 = mix(vec3(.04 * spec), al, metal), body = al * (1. - metal), R = reflect(-V, N), d, s; vec3 o;
 #ifdef LIGHT
-    vec3 am = sky.rgb * lin(pg.rgb) * 4. * max(.2, 1. + .7 * (N.y - Ng.y) + .35 * dot(N - Ng, V)); open = min(1., lin(pg.rgb).g * 4.);
+    vec3 am = sky.rgb * lin(pg.rgb) * 4. * max(.2, 1. + .7 * (N.y - Ng.y) + .35 * dot(N - Ng, V)); open = min(1., lin(pg.rgb).g * 4.); { float nk = nook(); am *= nk; open *= nk; q *= mix(1., nk, .35); }
 #else
+    { float nk = nook();
+#ifdef FUR
+    nk = mix(1., nk, .4);
+#endif
+    open *= nk; q *= mix(1., nk, .35); }
     vec3 am = mix(gnd, sky.rgb, N.y * .5 + .5) * open;
 #endif
     lit(sun, sunc, N, V, rough, .12 + thru * .4, d, s, f0); float mo = mix(open, 1., .5); d *= q * mo; s *= q;
 #ifdef FUR
-    { vec3 A = normalize(N * .8 + vec3(0., -.5, 0.) + (texture(s5, cell * .5).r - .5) * vec3(.5)); float tl = dot(A, sun), tv = dot(A, V), sl = sqrt(max(0., 1. - tl * tl)), sv = sqrt(max(0., 1. - tv * tv)), x = max(0., sl * sv - tl * tv); vec3 sc = mix(vec3(dot(sunc, vec3(.33))), sunc, .35); float li = clamp(dot(Ng, sun) * .8 + .35, 0., 1.) * q; d = sc * li * (.45 + .55 * sl) * mo; s = sc * vec3(.92, .97, 1.06) * li * (pow(x, 26.) * .055 + pow(x, 7.) * .10 * (al + .035)) * (.4 + .9 * r2) * lay; float back = pow(1. - max(dot(Ng, V), 0.), 3.); s += (sky.rgb * .55 + sunc * .10 * q) * back * lay * (al * 1.2 + .045); }
+    { vec3 A = normalize(N * .8 + vec3(0., -.5, 0.) + (texture(s5, cell * .5).r - .5) * vec3(.5)); float tl = dot(A, sun), tv = dot(A, V), sl = sqrt(max(0., 1. - tl * tl)), sv = sqrt(max(0., 1. - tv * tv)), x = max(0., sl * sv - tl * tv); vec3 sc = mix(vec3(dot(sunc, vec3(.33))), sunc, .35); float li = clamp(dot(Ng, sun) * .8 + .35, 0., 1.) * q; d = sc * li * (.45 + .55 * sl) * mo * mix(vec3(1.), vec3(1.06, 1., .94), li); s = sc * vec3(.92, .97, 1.06) * li * (pow(x, 26.) * .055 + pow(x, 7.) * .10 * (al + .035)) * (.4 + .9 * r2) * lay; float back = pow(1. - max(dot(Ng, V), 0.), 3.); s += (sky.rgb * .75 + sunc * .16 * q) * back * lay * (al * 1.2 + .075); s += sky.rgb * lay * lay * (.4 + .9 * r2) * .022 * (Ng.y * .5 + .6); }
 #endif
     o = body * (am + d) + s + body * filc * max(0., dot(fil, N)) * open;
 #ifndef FUR
-    vec2 ab; { vec4 z = rough * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); float a = min(z.x * z.x, exp2(-9.28 * nv)) * z.x + z.y; ab = vec2(-1.04, 1.04) * a + z.zw; } o += env(R, rough) * (f0 * ab.x + ab.y * spec) * open * (.35 + .65 * q) * (metal > .9 ? 1.5 : metal > .5 ? 2.1 : 1.);
+    vec2 ab; { vec4 z = rough * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); float a = min(z.x * z.x, exp2(-9.28 * nv)) * z.x + z.y; ab = vec2(-1.04, 1.04) * a + z.zw; } vec3 ev = env(R, rough) * (.35 + .65 * q);
+#ifdef MIRROR
+    { float up = smoothstep(.6, .9, Ng.y); if (up > 0.) { vec3 R2 = reflect(-V, normalize(mix(Ng, N, .25))); R2.y = max(R2.y, .02); vec4 m = mirror(normalize(R2), rough); ev = mix(ev, m.rgb, m.a * up); } }
+#endif
+    o += ev * (f0 * ab.x + ab.y * spec) * open * (metal > .9 ? 1.5 : metal > .5 ? 2.1 : 1.);
     if (thru > 0.) o += body * sunc * max(0., dot(-sun, V)) * .0 + body * sunc * thru * .35 * clamp(.5 - dot(N, sun) * .5, 0., 1.) * q; if (sheen > 0.) o += (al + .04) * sheen * pow(1. - nv, 3.) * (sky.rgb + sunc * .3 * q);
 #endif
     o += sky.rgb * sky.w * sq(sq(1. - nv)) * open * (al + .06);
@@ -199,10 +226,24 @@ void main() {
     for (int i = 0; i < 14; i++) { float x = (float(i) + j) / 14., e = 1. - x * .6; vec2 p = mix(u, T.xy, x * .92); k += smoothstep(.22, .85, dot(texture(s0, clamp(p, .002, .998)).rgb, vec3(.3, .55, .15))) * e; w += e; }
     float fade = smoothstep(G.z, G.z * .12, r), s = fade * mix(1., k / w, G.y) * (.16 + .84 * b) + exp(-r * 4.2) * .45; o = vec4(C * s * G.x * (.45 + .55 * smoothstep(.0, .24, u.y)), 1.);
 }
+//@ nook
+in vec2 u; layout(location = 0) out vec4 o; uniform sampler2D s0; uniform vec4 T, G;      // T: a dot, how wide and high the view is one block away; G: near and far as numbers, how far it looks (blocks)
+float ld(vec2 u) { return G.x / (G.y - texture(s0, u).r); } vec3 at(vec2 u) { float z = ld(u); return vec3((u * 2. - 1.) * T.zw * z, z); }
+void main() {
+    vec3 p = at(u); if (p.z > 90.) { o = vec4(1.); return; } vec2 dx = vec2(T.x, 0.), dy = vec2(0., T.y); vec3 a = at(u + dx) - p, b = p - at(u - dx), c = at(u + dy) - p, d = p - at(u - dy); vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d)); if (n.z > 0.) n = -n;
+    float r = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), s = 0., R = G.z, q = min(R / (p.z * T.w) * .5, .22);
+    for (int i = 0; i < 12; i++) { float k = (float(i) + .5) / 12., g = r + float(i) * 2.39996; vec2 e = vec2(cos(g) * T.y / T.x * .0 + cos(g) * T.w / T.z, sin(g)) * q * k; vec3 v = at(u + e) - p; float l = dot(v, v); s += max(dot(v, n) - .012 * p.z * .15 - .01, 0.) / (l + .012) * smoothstep(R * R, R * R * .2, l) * R; }
+    float x = clamp(1. - s * G.w / 12., 0., 1.); o = vec4(x * x * (1.4 - .4 * x), 0., 0., 1.);
+}
+//@ soft
+in vec2 u; layout(location = 0) out vec4 o; uniform sampler2D s0, s1; uniform vec4 T, G; float ld(vec2 u) { return G.x / (G.y - texture(s1, u).r); }
+void main() { float z = ld(u), s = 0., w = 0.; for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec2 v = u + (vec2(float(x), float(y)) + .5) * T.xy; float k = max(0., 1. - abs(ld(v) - z) * 6. / (1. + z * .1)) + .001; s += texture(s0, v).r * k; w += k; } o = vec4(s / w, 0., 0., 1.); }
 //@ film
-in vec2 u; layout(location = 0) out vec4 o; uniform sampler2D s0, s1, s2; uniform vec4 T, G;
+in vec2 u; layout(location = 0) out vec4 o; uniform sampler2D s0, s1, s2, s8, s9; uniform vec4 T, G, near, dof;
+float ld(vec2 u) { return near.z / (near.w - texture(s8, u).r); } float coc(float z) { return clamp(max((z - dof.y) * dof.z, (dof.x - z) * dof.w), 0., 1.); }
 vec3 tone(vec3 c) { const float a = .86; float p = max(c.r, max(c.g, c.b)); if (p < a) return c; float d = 1. - a, n = 1. - d * d / (p + d - a); c *= n / p; float g = 1. - 1. / (.12 * (p - n) + 1.); return mix(c, vec3(n), g); }
-void main() { vec3 c = texture(s0, u).rgb; vec2 d = T.xy; vec3 b = texture(s0, u + vec2(d.x, 0.)).rgb + texture(s0, u - vec2(d.x, 0.)).rgb + texture(s0, u + vec2(0., d.y)).rgb + texture(s0, u - vec2(0., d.y)).rgb; c = max(c + clamp((c - b * .25) * .22, -.06, .06), 0.); c += texture(s1, u).rgb * T.z; { vec3 ry = texture(s2, u).rgb; c = c * (1. - min(.3, ry.g * .3)) + ry; } vec2 q = u - .5; c *= 1. - dot(q, q) * T.w; float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, G.x), 0.); c = tone(c * G.y);
+void main() { vec3 c = texture(s0, u).rgb; vec2 d = T.xy; vec3 b = texture(s0, u + vec2(d.x, 0.)).rgb + texture(s0, u - vec2(d.x, 0.)).rgb + texture(s0, u + vec2(0., d.y)).rgb + texture(s0, u - vec2(0., d.y)).rgb; c = max(c + clamp((c - b * .25) * .22, -.06, .06), 0.);
+    if (dof.y > 0.) { float z = ld(u), k = coc(z); for (int i = 0; i < 4; i++) { vec2 e = vec2(i < 2 ? 1. : -1., (i & 1) == 0 ? 1. : -1.) * d * 5.; float zz = ld(u + e); if (zz > z) k = min(k, coc(zz)); } if (k > .02) { vec3 a = vec3(0.); float w = 0.; for (int i = 0; i < 20; i++) { float g = float(i) * 2.39996, l = sqrt((float(i) + .5) / 20.); vec2 v = u + vec2(cos(g) * d.x, sin(g) * d.y) * l * k * 13.; float q = coc(ld(v)) > k * .45 ? 1. : .02; vec3 x = texture(s9, v).rgb; q *= 1. + 2. * smoothstep(.9, 3., max(x.r, x.g)); a += x * q; w += q; } c = mix(c, a / w, smoothstep(.02, .22, k)); } } c += texture(s1, u).rgb * T.z; { vec3 ry = texture(s2, u).rgb; c = c * (1. - min(.3, ry.g * .3)) + ry; } vec2 q = u - .5; c *= 1. - dot(q, q) * T.w; float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, G.x), 0.); c = tone(c * G.y);
     c = mix(c * 12.92, 1.055 * pow(max(c, 1e-6), vec3(1. / 2.4)) - .055, step(.0031308, c)); c = mix(c, c * c * (3. - 2. * c), G.z); c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.; o = vec4(c, 1.); }
 //@ flatfs
 in vec2 vt; in vec4 vc; layout(location = 0) out vec4 o; uniform sampler2D s0, s1; void main() {

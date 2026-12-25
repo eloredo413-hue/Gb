@@ -110,7 +110,8 @@ void e_lod(int k);
 extern float e_key, e_fill, e_hairs; void e_boost(float f);
 #ifdef MODERN
 void e_lit(float f); extern float e_lift, e_dusk;      // e_lit: lit windows in flat pictures shine by so much more; e_lift: how much of the night is taken off things marked F_BRIGHT; e_dusk: 1: lamps and windows are lit
-extern float e_sat, e_exp, e_con, e_bloom, e_vig; void e_rays(float x, float y, float power, u32 c, float need, float reach, float seed), e_sunrays(float x, float y, float z, float power, u32 c, float need, float reach, float seed); void e_point(V3 p, u32 rgb, float power, float reach);      // a lamp that lights whatever is near it
+extern float e_sat, e_exp, e_con, e_bloom, e_vig; extern float e_dof[4], e_nook, e_nookr; extern int e_fx;      /* e_dof: sharp from .. to (blocks from the eye), how fast it gets soft beyond and before */
+ void e_rays(float x, float y, float power, u32 c, float need, float reach, float seed), e_sunrays(float x, float y, float z, float power, u32 c, float need, float reach, float seed); void e_point(V3 p, u32 rgb, float power, float reach);      // a lamp that lights whatever is near it
 #else
 extern float e_dusk;
 static inline void e_point(V3 p, u32 c, float a, float r) { (void)p; (void)c; (void)a; (void)r; }

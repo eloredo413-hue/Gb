@@ -21,24 +21,24 @@ def chain(P,L,R,k=.02):
     for a,b,ra,rb in zip(L[:-1],L[1:],R[:-1],R[1:]): d=cone(P,a,b,ra,rb); o=d if o is None else smin(o,d,k)
     return o
 # ------------------------------------------------------------------ the shape. x >= 0: his left half; the other one is its mirror image
-C=A(0,1.055,.40); E=C+A(.140,.008,.182); RE_=.130; GZ=nrm(A(.30,.03,1.))                  # head, eyeball, where the eye points
-NO=C+A(0,-.072,.372)                                                                       # nose
+C=A(0,1.055,.40); E=C+A(.143,-.004,.176); RE_=.124; GZ=nrm(A(.24,.02,1.))                  # head, eyeball, where the eye points
+NO=C+A(0,-.082,.362)                                                                       # nose
 EU=nrm(np.cross(A(0,1,0),GZ)); EV=np.cross(GZ,EU)
 def eyeloc(P): q=P-E; return q@EU,q@EV,q@GZ
 def almond(P,grow=0.):
     """<0 within the opening of the lids: a clean round line, the outer end a little higher"""
-    x,y,z=eyeloc(P); a=.13; X=x*cos(a)+y*sin(a); Y=-x*sin(a)+y*cos(a); w=.107+grow; h=np.where(Y>0,.079,.088)+grow; k0=np.hypot(X/w,Y/h); k1=np.hypot(X/(w*w),Y/(h*h)); return k0*(k0-1)/np.maximum(k1,1e-6)*.9
-EAR0,EAR1=C+A(.182,.205,-.045),C+A(.292,.590,-.070); EUP=nrm(EAR1-EAR0); EFW=nrm(A(.36,-.05,1.)-EUP*(A(.36,-.05,1.)@EUP)); ESD=np.cross(EUP,EFW); ELEN=float(np.linalg.norm(EAR1-EAR0))
+    x,y,z=eyeloc(P); a=.05; X=x*cos(a)+y*sin(a); Y=-x*sin(a)+y*cos(a); w=.100+grow; h=np.where(Y>0,.071,.082)+grow; k0=np.hypot(X/w,Y/h); k1=np.hypot(X/(w*w),Y/(h*h)); return k0*(k0-1)/np.maximum(k1,1e-6)*.9
+EAR0,EAR1=C+A(.196,.190,-.045),C+A(.312,.535,-.075); EUP=nrm(EAR1-EAR0); EFW=nrm(A(.36,-.05,1.)-EUP*(A(.36,-.05,1.)@EUP)); ESD=np.cross(EUP,EFW); ELEN=float(np.linalg.norm(EAR1-EAR0))
 def earloc(P): q=P-EAR0; return q@ESD,q@EUP/ELEN,q@EFW                                         # across, up (0..1), forward
 def ear(P):
-    s,t,f=earloc(P); tt=np.clip(t,-.35,1.); w=.138*np.clip(1-tt,0,1)**.62*(1+.10*sin(np.clip(tt,0,1)*pi))+.004; w=np.where(t<0,.138+.10*t,w); s0=.030*sin(np.clip(tt,0,1)*2.4); x=(s-s0)/np.maximum(w,.02); bowl=-.062*(1-np.clip(tt,0,1)*.6)*np.clip(1-x*x,-.6,1)+.030                       # hollow in front
+    s,t,f=earloc(P); tt=np.clip(t,-.35,1.); w=.146*np.clip(1-tt,0,1)**.62*(1+.10*sin(np.clip(tt,0,1)*pi))+.004; w=np.where(t<0,.146+.10*t,w); s0=.030*sin(np.clip(tt,0,1)*2.4); x=(s-s0)/np.maximum(w,.02); bowl=-.062*(1-np.clip(tt,0,1)*.6)*np.clip(1-x*x,-.6,1)+.030                       # hollow in front
     th=.017*(1-.45*np.clip(tt,0,1)); d=smax(np.abs(f-bowl)-th,(np.abs(s-s0)-w)*.85,.018); return np.where(t>1,np.maximum(d,np.linalg.norm(P-EAR1,axis=-1)-.004),d)*.80
 def head(P):
-    d=ell(P,C+A(0,.055,-.030),(.314,.290,.294)); d=smin(d,ell(P,C+A(.138,-.066,.035),(.180,.150,.180)),.17); d=smin(d,ell(P,C+A(.115,.150,.120),(.150,.090,.130)),.10)
+    d=ell(P,C+A(0,.045,-.030),(.338,.290,.298)); d=smin(d,ell(P,C+A(.156,-.082,.035),(.180,.144,.180)),.17); d=smin(d,ell(P,C+A(.115,.150,.120),(.150,.090,.130)),.10)
     d=smin(d,cone(P,C+A(0,.030,.225),C+A(0,-.070,.318),.074,.050),.09); jaw=ell(P,C+A(0,-.196,.215),(.092,.050,.100)); d=smin(d,jaw,.06)                                      # bridge of the nose; the lower jaw stays small and lies behind the puffs
     d=smin(d,ell(P,E-GZ*.004,(RE_+.022,)*3),.060); d=smin(d,puff(P),.030); d=smax(d,-ell(P,C+A(0,-.150,.372),(.010,.075,.040)),.016)                                                                            # the groove below the nose
     return d
-def puff(P): return ell(P,C+A(.052,-.140,.302),(.076,.060,.070),yaw=18)
+def puff(P): return ell(P,C+A(.057,-.146,.292),(.086,.066,.076),yaw=18)
 def neck(P): return chain(P,[(0,.640,.150),(0,.800,.265),(0,.930,.340)],[.222,.208,.190])
 def torso(P):
     d=ell(P,(0,.580,.125),(.252,.250,.272)); d=smin(d,ell(P,(0,.570,-.110),(.256,.232,.310)),.16); d=smin(d,ell(P,(0,.580,-.320),(.246,.238,.235)),.16); d=smin(d,neck(P),.13); d=smin(d,ell(P,(0,.660,.300),(.196,.215,.138)),.12); return d
@@ -89,18 +89,19 @@ def wisps(P,Cm,f=60.,s=0,st=.10):
 def white(P,N,Cm):
     """>0 where he is white"""
     x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; X,Y,Z=x-C[0],y-C[1],z-C[2]; e=(wisps(P,Cm,34,3)-.5)*.030+(wisps(P,Cm,90,5)-.5)*.016; w,g=which(P); hd_=(w['head']>.35)&(z>.45); L=[]
-    bl=.004+.030*sm(.165,.02,Y)+.034*sm(.02,-.075,Y); L.append(np.where(hd_&(Y>-.110)&(Y<.175),(bl-x)*1.0+e*.35,-1))                                             # blaze: thin above, wider at the nose
+    bl=.003+.022*sm(.165,.02,Y)+.034*sm(.02,-.085,Y); L.append(np.where(hd_&(Y>-.110)&(Y<.175),(bl-x)*1.0+e*.35,-1))                                             # blaze: thin above, wider at the nose
     L.append(np.where(hd_,.006-puff(P)+e*.25-3.*np.maximum(0,-.196-Y),-1))                                                                        # the two puffs, nothing below them
     top=.905-.35*np.maximum(0,.33-z)-.55*x; low=.525+.75*np.maximum(0,x-.02)+.28*np.maximum(0,.30-z); nk=(z>.115+.30*np.maximum(0,.70-y))&(w['fl']<.75)&(w['head']<.80); L.append(np.where(nk,np.minimum(np.minimum(top-y,y-low),(z-.135)*.9)+e*1.2,-1))      # scarf
     L.append(np.where(z>0,.150-y,.140+.10*sm(-.36,-.30,z)-y)+e*.9)                                                        # paws
+    L.append(np.where((w['torso']>.45)&(z<.30)&(z>-.42),np.minimum(np.minimum(.470-y,.215-x),np.minimum((z+.40)*.6,(.30-z)*.9))+e*1.3,-1))      # his belly
     t,_=tailparam(P); L.append(np.where(w['tail']>.5,(t-.86)*1.1+e*1.6,-1)); return np.max(np.stack(L,-1),-1)
 def length(P,N):
     """0..1"""
-    w,g=which(P); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; X,Y,Z=x,y-C[1],z-C[2]; cheek=sm(.15,.27,X)*sm(.10,-.06,Y)*sm(-.30,-.20,Y); hf=.15+.15*sm(.20,-.10,Z)+.42*cheek; mz=np.minimum(sm(.0,.10,np.linalg.norm(P-NO,axis=-1)-.035),1); hf=hf*(.30+.70*sm(.02,.18,np.linalg.norm(P-(C+A(0,-.10,.33)),axis=-1)-.05)); ey=almond(P); ex,ey_,ez=eyeloc(P); hf=np.where(ez>0,hf*np.clip((ey-.010)/.030,0,1),hf)*mz; under=sm(-.17,-.24,Y); hf=hf*(1-under)+.40*under
+    w,g=which(P); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; X,Y,Z=x,y-C[1],z-C[2]; cheek=sm(.17,.30,X)*sm(.10,-.06,Y)*sm(-.32,-.22,Y); hf=.17+.17*sm(.20,-.10,Z)+.66*cheek; mz=np.minimum(sm(.0,.10,np.linalg.norm(P-NO,axis=-1)-.035),1); hf=hf*(.30+.70*sm(.02,.18,np.linalg.norm(P-(C+A(0,-.10,.33)),axis=-1)-.05)); ey=almond(P); ex,ey_,ez=eyeloc(P); hf=np.where(ez>0,hf*np.clip((ey-.010)/.030,0,1),hf)*mz; under=sm(-.17,-.24,Y); hf=hf*(1-under)+.40*under
     s,t,f=earloc(P); inn=(N@EFW>.15); tuft=sm(.55,.05,t)*sm(.115,.03,np.abs(s+.045)); ef=np.where(inn,.07+.75*tuft,.17)*np.clip((1.02-t)*6,.25,1); bib=sm(.16,.27,z)*sm(.40,.50,y); tf=np.maximum(.33+.10*sm(.55,.42,y),bib*1.); lf=np.clip(.18+.24*sm(.02,-.05,z-np.where(z>0,.235,-.36))*sm(.10,.2,y)+.16*sm(.38,.52,y),0,1); tp,_=tailparam(P); tt=(.38+.40*sm(.05,.5,tp))*np.clip((1.0-tp)*9+.35,0,1); o=hf*w['head']+ef*w['ear']+tf*w['torso']+lf*(w['fl']+w['hl'])+tt*w['tail']; pad=sm(.016,.006,y); return np.clip(np.where(y<.11,np.minimum(o,.07),o)*(1-pad),0,1)
 def coat(P,N):
-    Cm=comb(P,N); w,g=which(P); a=wisps(P,Cm,46,1); b=wisps(P,Cm,120,2,.07); q=kn(P,7,4); blk=rgb('121115')+(rgb('2b2a30')-rgb('121115'))*np.clip((a-.42)*2.2,0,1)[...,None]*.8; blk=blk*(1-.45*np.clip((.45-b)*3,0,1))[...,None]+rgb('3a3942')*np.clip((b-.66)*3,0,1)[...,None]*.5; blk=blk+(rgb('1a1716')-rgb('121115'))*(np.clip((q-.55)*3,0,1)*.5)[...,None]
-    wh=rgb('f3efe9')*(1-.13*np.clip((.45-b)*3,0,1))[...,None]*(1-.06*np.clip((q-.5)*3,0,1))[...,None]; m=sm(-.004,.004,white(P,N,Cm))[...,None]; c=blk*(1-m)+wh*m
+    Cm=comb(P,N); w,g=which(P); a=wisps(P,Cm,46,1); b=wisps(P,Cm,120,2,.07); q=kn(P,7,4); blk=rgb('141318')+(rgb('35343d')-rgb('141318'))*np.clip((a-.42)*2.2,0,1)[...,None]*.8; blk=blk*(1-.45*np.clip((.45-b)*3,0,1))[...,None]+rgb('3a3942')*np.clip((b-.66)*3,0,1)[...,None]*.5; blk=blk+(rgb('1a1716')-rgb('121115'))*(np.clip((q-.55)*3,0,1)*.5)[...,None]
+    wh=rgb('fbf8f3')*(1-.13*np.clip((.45-b)*3,0,1))[...,None]*(1-.06*np.clip((q-.5)*3,0,1))[...,None]; m=sm(-.004,.004,white(P,N,Cm))[...,None]; c=blk*(1-m)+wh*m
     s,t,f=earloc(P); inn=sm(.05,.35,N@EFW)*sm(.03,.12,t)*sm(.0,.022,(.138*np.clip(1-t,0,1)**.62-np.abs(s-.030*sin(np.clip(t,0,1)*2.4))))*w['ear']; pk=rgb('c99a92')*(1-.35*sm(.3,-.05,t))[...,None]; c=c*(1-inn[...,None])+pk*inn[...,None]; tuft=inn*sm(.50,.0,t)*sm(.12,.03,np.abs(s+.045)); c=c*(1-.85*tuft[...,None])+rgb('c9c4c2')*.85*tuft[...,None]
     ez=eyeloc(P)[2]; rim=np.where(ez>0,sm(.050,.012,almond(P)),0)[...,None]; c=c*(1-rim)+rgb('08070a')*rim
     X,Y,Z=np.abs(P[...,0]),P[...,1]-C[1],P[...,2]-C[2]; ft=(Z>.22)&(w['head']>.4); lips=sm(.012,.003,np.abs(puff(P)-.0)+3*np.maximum(0,Y+.150))*(Y<-.150); gr=np.where(ft&(Y<-.095)&(Y>-.205),sm(.0085,.003,X),0); c=c*(1-.92*gr[...,None])+rgb('0c090b')*.92*gr[...,None]
@@ -112,11 +113,11 @@ def coat(P,N):
     return np.clip(c,0,1)
 def iris(P,state='open'):
     """the eyeball: a dark ring, green that turns golden round a tall round pupil, fine fibres, two lights"""
-    x,y,z=eyeloc(P); x=x-.004; r=np.hypot(x,y); a=np.arctan2(y,x); R=.105; k=r/R; c=np.empty(P.shape); c[:]=rgb('d9d2c4'); fib=kn(np.stack([cos(a)*9,sin(a)*9,k*1.2],-1),2.2,3); fb2=kn(np.stack([cos(a)*22,sin(a)*22,k*2.5],-1),2.,5); g=rgb('5f9a1e')+(rgb('c4d63c')-rgb('5f9a1e'))*np.clip(1.25-k*1.1+(fib-.5)*.7,0,1)[...,None]; g=g+(rgb('e8c23a')-g)*(np.clip(1.15-k*1.55,0,1)*.75)[...,None]; g=g*(.72+.5*fb2)[...,None]; g=g*(1-.50*sm(.02,.08,y))[...,None]; g=g*(1+.35*sm(.0,-.07,y)*sm(1.,.6,k))[...,None]
+    x,y,z=eyeloc(P); x=x-.004; r=np.hypot(x,y); a=np.arctan2(y,x); R=.105; k=r/R; c=np.empty(P.shape); c[:]=rgb('d9d2c4'); fib=kn(np.stack([cos(a)*9,sin(a)*9,k*1.2],-1),2.2,3); fb2=kn(np.stack([cos(a)*22,sin(a)*22,k*2.5],-1),2.,5); g=rgb('58a820')+(rgb('ccE83c')-rgb('58a820'))*np.clip(1.25-k*1.1+(fib-.5)*.7,0,1)[...,None]; g=g+(rgb('e8c23a')-g)*(np.clip(1.15-k*1.55,0,1)*.75)[...,None]; g=g*(.72+.5*fb2)[...,None]; g=g*(1-.50*sm(.02,.08,y))[...,None]; g=g*(1+.35*sm(.0,-.07,y)*sm(1.,.6,k))[...,None]
     m=sm(1.03,.97,k)[...,None]; c=c*(1-m)+g*m; ring=np.exp(-((k-.98)/.085)**2)[...,None]; c=c*(1-.88*ring)+rgb('10180a')*.88*ring
     if state=='dizzy' or state=='dizzy2': th=a/(2*pi)+(.5 if state[-1]=='2' else 0); s=np.abs(((k*2.4-th)%1)-.5)*2; q=sm(.40,.60,s)[...,None]; c=rgb('eef2dc')*(1-q)+rgb('2c3a14')*q; return np.clip(c,0,1)
-    p=np.hypot(x/.052,y/.066); q=sm(1.06,.96,p)[...,None]; c=c*(1-q)+rgb('050406')*q; h=sm(1.35,1.0,p)[...,None]*(1-q); c=c*(1-.45*h)
-    for dx,dy,rx,ry,s in((-.030,.036,.021,.020,1.),(.030,-.038,.010,.010,.75)): q=sm(1.15,.80,np.hypot((x-dx)/rx,(y-dy)/ry))[...,None]*s; c=c*(1-q)+q
+    p=np.hypot(x/.068,y/.076); q=sm(1.06,.96,p)[...,None]; c=c*(1-q)+rgb('050406')*q; h=sm(1.35,1.0,p)[...,None]*(1-q); c=c*(1-.45*h)
+    for dx,dy,rx,ry,s in((-.030,.034,.027,.025,1.),(.032,-.036,.013,.012,.85)): q=sm(1.15,.80,np.hypot((x-dx)/rx,(y-dy)/ry))[...,None]*s; c=c*(1-q)+q
     return np.clip(c,0,1)
 # ------------------------------------------------------------------ bones
 def bones(P,names,side):

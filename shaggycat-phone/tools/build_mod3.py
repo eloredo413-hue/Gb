@@ -7,17 +7,21 @@ A3=H+'/../art3/'; R3=H+'/../modern/3d/'; G3=H+'/../modern/gen_3d/'; TMP=phone.CK
 lin=lambda c:np.where(c<=.04045,c/12.92,((np.maximum(c,0)+.055)/1.055)**2.4)
 # what is taken from the modern flat game: its ground, its edges
 SAME={'top1':'top1','top4':'top4','top5':'top5','snow':'top5'}
-ROUGH=dict(ice=.12,check=.18,tile=.20,wtile=.16,gold=.30,metal=.42,floor=.42,goo=.10,door=.55,win=.75,cabinet=.50,panel=.55,toy=.35,clothb=.95,clothg=.95,clothr=.95,curtain=.92,rug=.97,snow=.62,top5=.55,lip5=.5,wood=.72,stripe=.65,water=.1,roofr=.72,roofb=.72,roofg=.72,stain=.5,books=.6,sandb=.85)
+ROUGH=dict(ice=.12,check=.18,tile=.20,wtile=.16,gold=.30,metal=.42,floor=.42,goo=.10,door=.55,win=.75,cabinet=.50,panel=.55,toy=.35,clothb=.95,clothg=.95,clothr=.95,curtain=.92,rug=.97,snow=.62,top5=.55,lip5=.5,wood=.72,rock=.86,rocksnow=.78,stripe=.65,water=.1,roofr=.72,roofb=.72,roofg=.72,stain=.5,books=.6,sandb=.85)
 # how bright each one is on the average (light, not paint)
-LUM=dict(grass=.150,top1=.150,moss=.085,top4=.085,hedge=.105,ivy=.120,bark=.115,path=.34,sand=.55,snow=.80,top5=.80,ice=.62,stone=.42,castle=.40,cobble=.36,blocks=.20,cave=.135,sandb=.46,bricks=.175,top2=.27,roofr=.165,roofb=.130,roofg=.140,floor=.27,wood=.24,stripe=.36,cabinet=.21,panel=.58,books=.12,clothb=.085,clothg=.10,clothr=.11,curtain=.095,rug=.23,paper=.50,tile=.40,wtile=.66,check=.33,metal=.27,gold=.42,toy=.24,banner=.10,goo=.26,plaster=.58,wallv=.33,win=.50,winv=.36,wins=.30,door=.36,stain=.27,trellis=.15,fill1=.17,fill3=.30,fill4=.11,fill5=.42,plank1=.22,plank2=.22,plank3=.24)
+LUM=dict(grass=.150,top1=.150,moss=.085,top4=.085,hedge=.105,ivy=.120,bark=.115,path=.34,rock=.27,sand=.55,snow=.80,top5=.80,ice=.62,stone=.42,castle=.40,cobble=.36,blocks=.20,cave=.135,sandb=.46,bricks=.175,top2=.27,roofr=.165,roofb=.130,roofg=.140,floor=.27,wood=.24,stripe=.36,cabinet=.21,panel=.74,books=.12,clothb=.085,clothg=.10,clothr=.11,curtain=.095,rug=.23,paper=.56,tile=.40,wtile=.66,check=.33,metal=.27,gold=.42,toy=.24,banner=.10,goo=.26,plaster=.66,wallv=.33,win=.50,winv=.36,wins=.30,door=.36,stain=.27,trellis=.15,fill1=.17,fill3=.30,fill4=.11,fill5=.42,plank1=.22,plank2=.22,plank3=.24)
 def pic(n): return np.asarray(Image.open(n).convert('RGBA'),float)
+CLEAN=dict(gold=((1.05,1.02,.62),.5),paper=((1.13,.99,.60),.6),panel=((1.05,1.0,.93),.85),plaster=((1.05,1.0,.92),.6))
 def art_(m):
     """picture (0..255) and slopes of a surface, or None"""
     f=A3+m+'.webp'
     if os.path.exists(f): c=pic(f)[...,:3]; s=pic(A3+m+'_n.webp')[...,:2]
     elif m in SAME or m[:4]=='fill' or m[:5]=='plank' or m[:3]=='top': n=SAME.get(m,m); q=BM.A2+n+'.webp'; c=pic(q); s=pic(BM.A2+n+'n.webp')[...,:2]; c=c[...,:3]
     else: return None
-    q=lin(c/255); u=(q@np.array([.2126,.7152,.0722])).mean(); g=LUM[m]/u if m in LUM else 1.; q=q*g; p=q.max(-1,keepdims=True); q*=np.where(p>.8,(.8+.2*(1-np.exp(-(p-.8)/.2)))/np.maximum(p,1e-6),1); print(m,round(g,2)) if g>3 or g<.4 else 0; c=np.clip(srgb(q),0,1)*255; return c,(s-127.5)/127.5*2.2
+    q=lin(c/255)
+    if m in CLEAN:                                                            # new paint on old walls: fewer stains, warmer
+        t,k=CLEAN[m]; l=(q@np.array([.2126,.7152,.0722])); b=gf(np.where(l>np.median(l)*.45,l,np.median(l)),(q.shape[0]/14,q.shape[0]/14 if m!='paper' else .1),mode='wrap'); q=q*((np.median(b)/np.maximum(b,1e-3))**k)[...,None]; sat=(q.max(-1)-q.min(-1))/np.maximum(q.max(-1),1e-4); w=np.clip(1-(sat-.62)*5,0,1)[...,None]; q=q*(1+(np.array(t)-1)*w)
+    u=(q@np.array([.2126,.7152,.0722])).mean(); g=LUM[m]/u if m in LUM else 1.; q=q*g; p=q.max(-1,keepdims=True); q*=np.where(p>.8,(.8+.2*(1-np.exp(-(p-.8)/.2)))/np.maximum(p,1e-6),1); print(m,round(g,2)) if g>3 or g<.4 else 0; c=np.clip(srgb(q),0,1)*255; return c,(s-127.5)/127.5*2.2
 srgb=BM.srgb
 def edge_(t,base,flat=0):
     """an edge that hangs over what lies behind it, with its shade on it"""
@@ -167,7 +171,7 @@ if __name__=='__main__':
             if f.endswith('.png'): Image.open(p).convert('RGB').save(o,quality=93,method=4)
             else: s=np.nan_to_num(np.load(p).astype(float)); s=np.uint8(np.clip(s/2.2*127.5+128,0,255)); Image.fromarray(np.dstack([s,np.full(s.shape[:2],128,np.uint8)])).save(o,quality=94,method=4)
         w=w[2:]
-    M0=pickle.load(open(TMP+'mats_cat','rb')); M=surfaces(M0); names_=sorted(pickle.load(open(TMP+'a_cat','rb')).values()); used=sorted({m for a in names_ for m in a[7]}|{'water','wood','goo'}); used+=[m+'n' for m in used if m[:3]=='win']
+    M0=pickle.load(open(TMP+'mats_cat','rb')); M0['rock']=M0['rocksnow']=np.zeros((512,512,3)); M=surfaces(M0); names_=sorted(pickle.load(open(TMP+'a_cat','rb')).values()); used=sorted({m for a in names_ for m in a[7]}|{'water','wood','goo','moss','rock','rocksnow'}); used+=[m+'n' for m in used if m[:3]=='win']
     if 'mats' in w:
         with Pool(PR) as p: d=p.map(matm,[(m,*M[m]) for m in used if m in M],1)
         c=pic(A3+'tufts.webp'); a=c[...,3]>250; u=(lin(c[...,:3][a]/255)@np.array([.2126,.7152,.0722])).mean(); c=np.concatenate([np.clip(srgb(lin(c[...,:3]/255)*.17/u),0,1)*255,c[...,3:]],-1); phone.tex(f'{R3}tufts.tx',BM.bleed(c),128,16); MO.marked(f'{R3}tufts.tx',.7,.5)
