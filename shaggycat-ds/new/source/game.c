@@ -12,6 +12,9 @@ unsigned rnd(void) { g.seed = g.seed * 1103515245u + 12345u; return g.seed >> 16
 static unsigned char *cellp(int x, int y) { return &map[(x >> 4) * ROWS + (y >> 4)]; }
 static int in(int x, int y) { return y >= 0 && y < ROWS * 16 && x >= 0 && x >> 4 < width; }
 int kind(int x, int y) { return in(x, y) ? KINDS[*cellp(x, y)] : 0; }
+static int stone(int d, int k) { int x = d > 0 ? g.X + 15 + k : g.X - k; return (kind(x, g.Y + 1) | kind(x, g.Y + 13)) & SOLID; }
+/* his nose reaches further than his feet: how far he is drawn away from a wall in front of him (one behind him has a say too) */
+int aside(void) { int d = g.face ? -1 : 1, k = 0, b = 0; if (g.wall || g.won || g.warpt || g.dead) return 0; while (k < 9 && !stone(d, k)) k++; while (b < 9 && !stone(-d, b)) b++; if (k == 9) return d * (b < 7 ? 7 - b : 0); return -d * (b < 9 ? (b > k ? (b - k) / 2 : 0) : 9 - k); }
 int goldbit(int c) { return c == goldx[0] ? 1 : c == goldx[1] ? 2 : 4; }
 static void put(int c, int r, int v) { map[c * ROWS + r] = v; if (chn < 64) chx[chn] = c, chy[chn++] = r; }
 void spark(int t, int x, int y, int ax, int ay, int life) { for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, ax, ay, t, life, life }; return; } }
@@ -115,7 +118,7 @@ static void cat(void) {
     if (g.combot) { if (!--g.combot) g.combo = 0; }
     if (g.buffer && g.coyote) {
         int fast = abs(g.vx) >= 26;
-        if (g.combo == 2 && g.combot && fast) { leap(-JMP - 14); g.flip = 34; g.combo = 0; sfx(S_FLIP); sfx(S_MEOW); }
+        if (g.combo == 2 && g.combot && fast) { leap(-JMP - 14); g.flip = 34; g.combo = 0; sfx(S_FLIP); static unsigned char mew; if (!(mew++ & 3)) sfx(S_MEOW); }
         else if (g.combo == 1 && g.combot && fast) { leap(-JMP - 6); g.combo = 2; sfx(S_JUMP); }
         else { leap(-JMP - (g.mega ? 6 : 0)); g.combo = 1; sfx(S_JUMP); }
         g.combot = 0;

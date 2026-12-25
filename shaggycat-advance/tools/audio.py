@@ -134,8 +134,8 @@ def fx():
     t=q(.2); E['swipe']=lp(r.normal(size=len(t)),3)*np.sin(np.pi*t/.2)**2*(.4+.6*np.sin(2*np.pi*7*t)**2)
     t=q(.24); E['hit']=(np.tanh(3*sw(420*np.exp(-t*14)+70))+r.normal(size=len(t))*np.exp(-t*40)*.8)*np.exp(-t*14)*fd(t)
     sys.path.insert(0,os.path.join(H,'..','..','shaggycat-3ds','tools')); import meow as MW                      # the voice of the 3DS cat, at half its rate
-    from scipy import signal; voice=lambda v,k=1.0: signal.resample(np.asarray(v,float),int(len(v)*sr/MW.SR/k)); o=MW.hurt(); E['hurt']=voice(o); E['hurt2']=voice(o,1.09); E['hurt3']=voice(MW.meow(.46,((0,700),(.12,900),(.35,960),(.7,760),(1,540)),((0,.3),(.14,.8),(.42,1),(.8,.6),(1,.2)),((0,1),(.3,.6),(1,.25)),((0,0),(.03,.7),(.12,1),(.5,.85),(.8,.42),(1,0)),11,.18,.08))
-    E['die']=voice(MW.meow(.95,((0,620),(.10,760),(.28,800),(.55,640),(.8,470),(1,340)),seed=5,rough=.16))
+    from scipy import signal; voice=lambda v,k=1.0: signal.resample(np.asarray(v,float),int(len(v)*sr/MW.SR/k)); o=MW.hurt(); E['hurt']=voice(o); E['hurt2']=voice(o,1.09); E['hurt3']=voice(MW.hurt(.92))
+    E['die']=voice(MW.dying())
     t=q(.12); E['bump']=sw(180*np.exp(-t*12)+60)*np.exp(-t*26)*fd(t)
     E['power']=ring([67,71,74,79,83,86],.05,.5,7); E['life']=ring([76,79,88,84,86,91],.09,.6,6)
     t=q(.42); E['spring']=sw(200+520*t/.42+90*np.sin(2*np.pi*22*t)*np.exp(-t*5))*np.exp(-t*5)*fd(t)

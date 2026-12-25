@@ -41,7 +41,7 @@ typedef struct {
 extern Game g; extern Bit bit[NB]; extern unsigned char map[MAPW * ROWS]; extern const Stage STAGES[NSTAGE]; extern const unsigned short KINDS[NKIND];
 extern int stage, theme, width, lives, fishes, gold, score; extern uint32_t keys, down;
 extern int chx[64], chy[64], chn;                                        // blocks that changed: the pictures must follow
-void load_stage(int n); void begin(void); void step(void); int kind(int x, int y); int goldbit(int c); unsigned rnd(void); void drop_item(void);
+void load_stage(int n); void begin(void); void step(void); int kind(int x, int y); int aside(void); int goldbit(int c); unsigned rnd(void); void drop_item(void);
 void spark(int t, int x, int y, int vx, int vy, int life);
 enum { M_TITLE, M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW, M_BOSS, M_CLEAR, M_OVER, M_END, M_MAP, M_MEGA, M_BONUS, M_NONE = 255 };
 enum { S_JUMP, S_FISH, S_SWIPE, S_HIT, S_HURT, S_BUMP, S_POWER, S_LIFE, S_SPRING, S_BELL, S_CLANK, S_BOOM, S_GOLD, S_SPLASH, S_TYPE, S_POUNCE, S_ROAR, S_CRACK, S_COUNT, S_WALL, S_FLIP, S_THROW, S_WARP, S_ITEM, S_MEOW, S_GROW, S_DOWN };

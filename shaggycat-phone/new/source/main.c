@@ -276,6 +276,7 @@ static void drawcat(int t) {
     else if (g.vx) an = 1, sp = 40 + ABS(g.vx) * 13;
     else if (g.still > 420) an = 14, bl = 20; else if (g.still > 200) an = 13, bl = 14;
     a_play(a, an, bl); a_tick(a, sp);
+    static int by; by += (aside() * 256 - by) / 4; x += (by + (by < 0 ? -128 : 128)) / 256;
     int want = g.spin ? -420 : g.pounce ? 900 : !g.ground ? CLAMP(ABS(g.vy) * 6, 0, 420) : 0; static int wg; if (g.ground && !wg) squashy = an == 12 || sy_ ? -1500 : -700; sy_ = g.pounce; wg = g.ground; squashy += (want - squashy) / 4; sy += squashy; sx -= squashy / 2;
     if (g.mega) { int m = g.mega, k = m < 40 ? m * 26 : MIN(1040, (540 - m) * 26); s = 3300 + k * 6; if (m < 70 && (m & 4)) s = s * 7 / 8; }
     if (g.inv && g.inv < 92 && (g.inv & 7) < 3) return;

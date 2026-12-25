@@ -179,7 +179,7 @@ static void jump(int k) {
     static const short VY[] = { 0, 1294, 1590, 2125, 1930, 960, 1930, 1880, 2600, 1420 }; int up = MIN_(ABS_(g.spd), RUN) / 4; g.vy = VY[k] + (k == J_1 || k == J_2 || k == J_3 ? up : 0); g.kind = k; g.jumpb = 0;
     if (k == J_LONG) g.spd = MIN_(1480, g.spd * 3 / 2); if (k == J_BACK) g.spd = -330; if (k == J_SIDE) g.spd = 300; g.vx = mq(sn(g.face), g.spd); g.vz = mq(cs(g.face), g.spd);
     if (g.rideo >= 0) for (Bx *b = bx; b < bx + nbx; b++) if (b->o == g.rideo) g.vx += b->dx, g.vz += b->dz, g.vy += MAX_(0, b->dy);
-    g.ground = 0; g.rideo = -1; act(A_AIR); g.wallt = 0; g.crouch = 0; sfx(k == J_3 || k == J_BACK || k == J_SIDE || k == J_ROLL ? S_FLIP : k == J_KICK ? S_WALL : S_JUMP); if (k == J_3) sfx(S_MEOW); spark(P_DUST, g.x, g.y + U(.1), g.z, 3, 0);
+    g.ground = 0; g.rideo = -1; act(A_AIR); g.wallt = 0; g.crouch = 0; sfx(k == J_3 || k == J_BACK || k == J_SIDE || k == J_ROLL ? S_FLIP : k == J_KICK ? S_WALL : S_JUMP); static unsigned char mew; if (k == J_3 && !(mew++ & 3)) sfx(S_MEOW); spark(P_DUST, g.x, g.y + U(.1), g.z, 3, 0);
 }
 static void smash(int r);
 static void land(void) {

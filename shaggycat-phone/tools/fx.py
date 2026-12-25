@@ -45,7 +45,7 @@ def make():
     E['warp']=add((O['warp'],.6,0),(play(arp(46,W('C7 A6 F6 D6 B5 G5 E5 C5 A4 F4 D4'),.035,.5),1.0),.7,0)); E['grow']=add((O['grow'],.45,0),(play([(47,k*.05,.2,'C3',.45+.03*k) for k in range(17)]+arp(48,W('C4 E4 G4 C5'),.0,.35)+arp(48,W('D4 F#4 A4 D5'),0,.35,.9,.3)+arp(61,W('E4 G#4 B4 E5'),0,.6,1.,.6),1.5),.9,0))
     E['down']=add((O['down'],.6,0),(play([(56,0,.16,'E5',.8),(56,.14,.16,'D#5',.75),(56,.28,.16,'D5',.7),(56,.42,.5,'C#5',.7)],1.1),.5,0)); E['roar']=add((O['roar'],.95,0),(play([(58,.02,.8,'C2',.8),(47,0,1,'C2',.9)],1.2),.4,0)); E['meow']=O['meow']; E['hurt']=O['hurt']
     return E
-LOUD=dict(type=.32,count=.42,swipe=.5,wall=.45,flip=.55,fish=.5,jump=.5,splash=.7,item=.62,bump=.62,throw=.55,clank=.62,spring=.62,pounce=.6)
+LOUD=dict(meow=.55,hurt=.55,type=.32,count=.42,swipe=.5,wall=.45,flip=.55,fish=.5,jump=.5,splash=.7,item=.62,bump=.62,throw=.55,clank=.62,spring=.62,pounce=.6)
 DRY=('type','count','wall','meow','hurt','bump')
 def write(d):
     os.makedirs(d,exist_ok=True)
