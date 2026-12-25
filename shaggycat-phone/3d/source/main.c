@@ -422,7 +422,7 @@ static void signcard(void) {      // what a sign, a box or a door says: a card t
 static void dbgpad(void) {                                                 // debug mode: buttons for the thumb, and where he is
     if (!dbg_on) return; float x = ui_l + 3, w = ui_w < 300 ? 66 : 82, z = ui_w < 300 ? 5.6f : 6.6f; static const char *const T[2][3] = { { "FLY", "NEXT PLACE", "PLACE BEFORE" }, { "STOP FLYING", "NEXT THING", "PUT IT DOWN" } };
     for (int i = 0; i < 3; i++) if (hud_button(x, 38 + i * 18, w, 15, T[dbg_fly][i], z, 0, dbg_fly && !i ? 0xc86030 : 0x3c68c8)) dbg_do(!i ? 1 : dbg_fly ? i + 1 : i + 3);
-    if (dbg_fly) { char a[24], b[24]; dbg_text(a, b); hud_text(ui_w / 2, 40, a, 11, 0xffd848, MID); hud_text(ui_w / 2, 55, b, 9, 0xffffff, MID); if (dbg_new) { if (!--dbg_new) {} hud_text(ui_w / 2, 72, "JUMP: UP   BLUE: DOWN   PAW: NEXT THING", ui_w < 300 ? 6 : 8, 0xffffff, MID); } }
+    if (dbg_fly) { char a[24], b[24]; dbg_text(a, b); hud_text(ui_w / 2, 40, a, 11, 0xffd848, MID); hud_text(ui_w / 2, 55, b, 9, 0xffffff, MID); if (dbg_new) { dbg_new--; hud_text(ui_w / 2, 72, "JUMP: UP   BLUE: DOWN", ui_w < 300 ? 6 : 8, 0xffffff, MID); hud_text(ui_w / 2, 84, "PAW: NEXT THING", ui_w < 300 ? 6 : 8, 0xffffff, MID); } }
 }
 static int counters(int pads) {      // 1: the pause button was touched, 2: the map
     char b[40]; float l = ui_l, r = ui_r, m = ui_w / 2, nar = ui_w < 300, z = nar ? 8 : 10; hud_icon(0, l + 10, 12, nar ? 16 : 19, 0); sprintf(b, "X%02d", g.fish); float x = hud_text(l + 20, 12 - z / 2, b, z, 0xffffff, LEFT) + (nar ? 9 : 13); hud_icon(5, x, 12, nar ? 15 : 18, 0); sprintf(b, "X%d", lives); hud_text(x + 10, 12 - z / 2, b, z, 0xffffff, LEFT);

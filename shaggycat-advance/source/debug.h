@@ -1,6 +1,7 @@
 // Debug mode, for the Advance game and for New Shaggy Cat on the DS, the 3DS and the phones. The secret code on the title screen switches it on.
 // UP + A: fly through everything, and stop flying. While flying: A takes the next thing, B puts it down.
 // DOWN + B: the next stage, at once. UP + B: the one before.
+// inv: nothing hurts him; with 7 left every version draws him (they leave him out now and then while it runs down).
 // The rules that include this say what GS (the state), RIGHTMOST, LOWEST, BELLROW, FOEL (length of an enemy's entry) and FOEC (its column) are.
 int dbg_on, dbg_fly, dbg_skip, dbg_new; static int thing, flown, camhi;
 static const struct { unsigned char b, e; const char *n; } THING[] = { { B_FISH, 0, "FISH" }, { 0, E_MILK, "MILK" },
@@ -27,7 +28,7 @@ static void debug(void) {                                             // once a 
     if (keys & K_RIGHT) { GS(face) = 0; x += s; } else if (keys & K_LEFT) { GS(face) = 1; x -= s; }
     if (keys & K_DOWN) y += s; else if (keys & K_UP) y -= s;
     GS(px) = x = x < LEFTMOST ? LEFTMOST : x > RIGHTMOST ? RIGHTMOST : x; GS(py) = y = y < 0 ? 0 : y > LOWEST ? LOWEST : y; GS(X) = x >> 4; GS(Y) = y >> 4;
-    GS(vx) = GS(vy) = GS(ground) = GS(ride) = GS(swipe) = GS(pounce) = GS(boing) = GS(still) = GS(wasair) = GS(skid) = GS(sprung) = 0; GS(inv) = 1; GS(hearts) = 3; GS(look) = 0; FREE;
+    GS(vx) = GS(vy) = GS(ground) = GS(ride) = GS(swipe) = GS(pounce) = GS(boing) = GS(still) = GS(wasair) = GS(skid) = GS(sprung) = 0; GS(inv) = 7; GS(hearts) = 3; GS(look) = 0; FREE;
     int c = (GS(X) + 8) >> 4, r = (GS(Y) + 8) >> 4;
     if (down & K_A) { do thing = (thing + 1) % NTHING; while (!lives_here(THING[thing].e)); sfx(S_COUNT); }
     else if (down & K_B) {
