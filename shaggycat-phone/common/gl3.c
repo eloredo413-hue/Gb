@@ -132,6 +132,7 @@ static void corners(int k, GLuint b) {
 static GLuint combed_; static void combed(GLuint b) { if (b == combed_) return; combed_ = b; if (b) { glBindBuffer(GL_ARRAY_BUFFER, b); glVertexAttribPointer(4, 4, GL_BYTE, 1, 4, 0); glEnableVertexAttribArray(4); corners(-1, 0); } else { glDisableVertexAttribArray(4); glVertexAttrib4f(4, 0, -.42f, -.62f, .85f); } }      // which way the hairs lie at each corner
 static void before(void);
 static void quads(int on) { if (on) { glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); glBindBuffer(GL_ARRAY_BUFFER, qbuf); corners(-1, 0); for (int i = 1; i < 4; i++) glDisableVertexAttribArray(i); glVertexAttribPointer(0, 3, GL_FLOAT, 0, 12, 0); use(-1); tex_(-1, 0); } else { for (int i = 1; i < 4; i++) glEnableVertexAttribArray(i); corners(-1, 0); } }
+static int sea_;      // the clear water of the computer version has to know how deep it is, on every graphics level
 static void before(void) {      // the depth of the picture before it is painted, and from it how much light every corner gets
     float PM[16]; proj_(PM); float n = znear, f = zfar; znum_[0] = f * n / (f - n); znum_[1] = f / (f - n);
     glBindFramebuffer(GL_FRAMEBUFFER, dep_.fb); glViewport(0, 0, dep_.w, dep_.h); glDepthMask(1); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glClear(GL_DEPTH_BUFFER_BIT); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); const F4 *bon = 0; GLuint ib = -1; Prog *op = 0; use(-1); tex_(-1, 0);
@@ -153,7 +154,7 @@ static void shadows(void) {
 #include "pc3.c"
 #endif
 static void scene(void) {
-    float P[16], D[16]; proj_(P); memcpy(D, P, sizeof D); for (int i = 0; i < 4; i++) D[i * 4 + 2] -= P[i * 4 + 3] * .0005f; int cull = -1, blend = -1, depth = -1; GLuint ib = -1; const F4 *bon = 0; Prog *op = 0; int lam = -1; const Cmd *last = 0; int opass = -1; corners(-1, 0); combed_ = -1; combed(0); tex_(-1, 0); use(-1); tex_(3, shtx); tex_(5, hairs); tex_(6, detail); if (e_fx) { tex_(7, nk_[1].tx); tex_(8, dep_.tx); tex_(9, prv_.tx); }
+    float P[16], D[16]; proj_(P); memcpy(D, P, sizeof D); for (int i = 0; i < 4; i++) D[i * 4 + 2] -= P[i * 4 + 3] * .0005f; int cull = -1, blend = -1, depth = -1; GLuint ib = -1; const F4 *bon = 0; Prog *op = 0; int lam = -1; const Cmd *last = 0; int opass = -1; corners(-1, 0); combed_ = -1; combed(0); tex_(-1, 0); use(-1); tex_(3, shtx); tex_(5, hairs); tex_(6, detail); if (e_fx || sea_) { tex_(7, nk_[1].tx); tex_(8, dep_.tx); tex_(9, prv_.tx); }
 #ifdef DELUXE
     vault(P); int saw = 0;
 #define AGAIN (op = 0, opass = cull = blend = depth = lam = -1, ib = -1, bon = 0, last = 0)
@@ -178,7 +179,7 @@ static void scene(void) {
 #ifdef DELUXE
                 glUniform4fv(p->A, 9, A_[0]);
 #endif
-                glUniform4f(p->near, e_fx & 1 ? 1.f / hd_.w : 0, 1.f / hd_.h, znum_[0], znum_[1]); if (!flat) { glUniform1i(p->nl, npl); if (npl) { float a[8][4], b[8][3]; for (int j = 0; j < npl; j++) a[j][0] = pl_[j].x, a[j][1] = pl_[j].y, a[j][2] = pl_[j].z, a[j][3] = pl_[j].k, b[j][0] = pl_[j].r, b[j][1] = pl_[j].g, b[j][2] = pl_[j].b; glUniform4fv(p->lp, npl, a[0]); glUniform3fv(p->lc, npl, b[0]); } } }
+                glUniform4f(p->near, e_fx & 1 || (sea_ && water) ? 1.f / hd_.w : 0, 1.f / hd_.h, znum_[0], znum_[1]); if (!flat) { glUniform1i(p->nl, npl); if (npl) { float a[8][4], b[8][3]; for (int j = 0; j < npl; j++) a[j][0] = pl_[j].x, a[j][1] = pl_[j].y, a[j][2] = pl_[j].z, a[j][3] = pl_[j].k, b[j][0] = pl_[j].r, b[j][1] = pl_[j].g, b[j][2] = pl_[j].b; glUniform4fv(p->lp, npl, a[0]); glUniform3fv(p->lc, npl, b[0]); } } }
             if (t) tex_(0, t->t); if (t && t->a) tex_(1, t->a); if (c->tex2 >= 0) tex_(2, tex[c->tex2].t); if (key & V_NRM) tex_(4, t->nrm);
             int cu = c->fl & F_TWO ? 0 : c->fl & F_MIRROR ? 2 : 1; if (cu != cull) { cull = cu; if (cu) glEnable(GL_CULL_FACE), glCullFace(cu == 1 ? GL_BACK : GL_FRONT); else glDisable(GL_CULL_FACE); }
             int bl = lay || (cut && SOFTCUT) ? 3 : pass == 1 ? 0 : c->fl & F_ADD ? 2 : 1; if (bl != blend) { blend = bl; if (bl == 3 && msaa > 1) glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE); else glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE); if (bl == 1 || bl == 2) glEnable(GL_BLEND), glBlendFunc(GL_SRC_ALPHA, bl == 2 ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA); else glDisable(GL_BLEND); }
@@ -221,7 +222,11 @@ static void submit(void) {
 #ifdef DELUXE
     heavens3();
 #endif
-    if (sh_.on) shadows(); if (e_fx) before(); glBindFramebuffer(GL_FRAMEBUFFER, hd_.ms ? hd_.ms : hd_.fb); glViewport(0, 0, hd_.w, hd_.h); glDepthMask(1); u32 q = clearc;
+    sea_ = 0;
+#ifdef DELUXE
+    for (int i = 0; i < ncmd && !sea_; i++) sea_ = cmd[i].type != 2 && cmd[i].fl & F_WAVE && cmd[i].fl & F_CATCH;
+#endif
+    if (sh_.on) shadows(); if (e_fx || sea_) before(); glBindFramebuffer(GL_FRAMEBUFFER, hd_.ms ? hd_.ms : hd_.fb); glViewport(0, 0, hd_.w, hd_.h); glDepthMask(1); u32 q = clearc;
 #ifdef HOLES
     q = 0xff00ff;
 #endif

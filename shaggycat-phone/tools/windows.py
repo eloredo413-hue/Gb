@@ -40,4 +40,32 @@ with open(O+'/game.pak','wb') as w:
     w.write(T)
     for f,a,z in body: w.write(b'\0'*(a-w.tell())); w.write(open(f'{A}/{f}','rb').read())
 shutil.copy(os.environ['ANGLE']+'/runtimes/win-x64/native/av_libglesv2.dll',O); shutil.copy(os.environ['ANGLE']+'/LICENSE',O+'/ANGLE license.txt')
+KEYS={'new':"""  Arrows or A D        walk            Shift          run, and throw the yarn
+  Space                jump            S or Down      pounce in the air, crouch
+  Tab                  spare item      Esc            pause""",'3d':"""  W A S D              run             Mouse          look around (or Q and E)
+  Space                jump            Left click, X  paw; while running: a dive
+  Shift, right click   crouch, bang    R              look ahead of the cat
+  Tab                  map             Esc            pause"""}[g]
+open(O+'/READ ME.txt','w',newline='\r\n',encoding='utf-8').write(f"""{NAME} for Windows 10 and 11 (64 bit)
+
+START
+  1. Unpack the whole folder first (right click the zip, "Extract all").
+  2. Open "{NAME}.exe". The files next to it have to stay with it.
+  Windows may say that it does not know this program: "More info", then "Run anyway".
+  The first start takes a little longer.
+
+KEYS
+{KEYS}
+  F1 all keys          F2 graphics     F11 full screen
+  In menus: Space or Enter is yes, Backspace is back. Gamepads work too.
+
+LEVEL SELECT CODE (on the title screen)
+  Up, Down, Left, Right, Space, X, Tab
+
+IF IT IS SLOW
+  F2 goes through the graphics levels: BEST, HIGH, MEDIUM, FAST.
+  The game also turns them down by itself when a computer cannot keep up.
+
+Saved games and a log are in the folder %APPDATA%\\{NAME}
+""")
 print(NAME,{f:os.path.getsize(f'{O}/{f}')>>10 for f in sorted(os.listdir(O))})

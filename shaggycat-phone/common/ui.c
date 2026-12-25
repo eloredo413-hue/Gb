@@ -47,13 +47,13 @@ void hud_note(const char *s) { snprintf(note, sizeof note, "%s", s); notet = p_v
 static void note_(void) { int k = notet - p_vbl(); if (!*note || k < 0 || k > 200) { *note = 0; return; } float w = hud_width(note, 9) + 24; hud_plate(ui_w / 2 - w / 2, 150, w, 18, 9, 0x101838, MIN(k * 12, 190)); if (k > 12) hud_text(ui_w / 2, 154.2f, note, 9, 0xffffff, MID); }
 extern const char *const DESK[][3]; extern const int NDESK;
 static void desk_help(void) {      // two columns: what he does, and the key for it
-    float w = 268, x = ui_w / 2 - w / 2, st = 13.2f, h = NDESK * st + 34, y = 96 - h / 2; hud_plate(0, 0, ui_w, 192, 1, 0x101838, 120); hud_plate(x - 2, y - 2, w + 4, h + 4, 10, 0xe08828, 255); hud_plate(x, y, w, h, 8.5f, 0xfff6dc, 255); hud_ink(ui_w / 2, y + 8, desk_pad ? "GAMEPAD" : "KEYS AND MOUSE", 12, 0xb85010, MID);
-    for (int i = 0; i < NDESK; i++) { float Y = y + 27 + i * st, z = 8, z2 = 8, q = hud_width(DESK[i][1 + desk_pad], z); if (q > w - 134) z2 *= (w - 134) / q; hud_ink(x + 12, Y, DESK[i][0], z, 0xb85010, LEFT); hud_ink(x + 124, Y + (z - z2) / 2, DESK[i][1 + desk_pad], z2, 0x283880, LEFT); }
+    float a = MIN(1.f, (ui_w - 10) / 268), w = 268 * a, x = ui_w / 2 - w / 2, st = 13.2f, h = NDESK * st + 34, y = 96 - h / 2; hud_plate(0, 0, ui_w, 192, 1, 0x101838, 120); hud_plate(x - 2, y - 2, w + 4, h + 4, 10, 0xe08828, 255); hud_plate(x, y, w, h, 8.5f, 0xfff6dc, 255); hud_ink(ui_w / 2, y + 8, desk_pad ? "GAMEPAD" : "KEYS AND MOUSE", 12, 0xb85010, MID);
+    for (int i = 0; i < NDESK; i++) { float Y = y + 27 + i * st, z = 8 * a, z2 = z, q = hud_width(DESK[i][1 + desk_pad], z); if (q > w - 134 * a) z2 *= (w - 134 * a) / q; hud_ink(x + 12 * a, Y, DESK[i][0], z, 0xb85010, LEFT); hud_ink(x + 124 * a, Y + (z - z2) / 2, DESK[i][1 + desk_pad], z2, 0x283880, LEFT); }
 }
 int shut_(void) { int c = desk_card; desk_card = 0; return c; }
 int desk_menu(float y, int leave) {
     int c = desk_card;
-    char b[40]; snprintf(b, sizeof b, "GRAPHICS: %s", e_gname()); float x = ui_l + 2, z = 6.4f; int r = 0; if (hud_button(x, y, 34, 14, "KEYS", z, desk_card, 0x586890)) desk_card ^= 1, r = 1; x += 37; if (hud_button(x, y, 86, 14, b, z, 0, 0x586890)) e_graphics((e_glevel + 3) % 4, 1), r = 1; x += 89; if (hud_button(x, y, 60, 14, "FULL SCREEN", z, 0, 0x586890)) p_window(), r = 1; x += 63; if (leave && !desk_web && hud_button(x, y, 34, 14, "QUIT", z, 0, 0x586890)) p_leave(), r = 1; if (c && tapped) desk_card = 0; if (desk_card) desk_help(); return r || c;
+    char b[40]; snprintf(b, sizeof b, "GRAPHICS: %s", e_gname()); float k = leave ? MIN(1.f, (ui_w - 68) / 226) : 1, x = ui_l + 2, z = 6.4f * k; int r = 0; if (hud_button(x, y, 34 * k, 14, "KEYS", z, desk_card, 0x586890)) desk_card ^= 1, r = 1; x += 37 * k; if (hud_button(x, y, 86 * k, 14, b, z, 0, 0x586890)) e_graphics((e_glevel + 3) % 4, 1), r = 1; x += 89 * k; if (hud_button(x, y, 60 * k, 14, "FULL SCREEN", z, 0, 0x586890)) p_window(), r = 1; x += 63 * k; if (leave && !desk_web && hud_button(x, y, 34 * k, 14, "QUIT", z, 0, 0x586890)) p_leave(), r = 1; if (c && tapped) desk_card = 0; if (desk_card) desk_help(); return r || c;
 }
 #endif
 // ------------------------------------------------------------------ drawing

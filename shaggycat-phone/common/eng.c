@@ -6,6 +6,7 @@
 #include <math.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <time.h>
 #ifdef ANDROID
 #include <android/log.h>
 #define SAY(...) __android_log_print(4, "shaggy", __VA_ARGS__)
@@ -34,13 +35,21 @@ void m_yaw(Mtx *o, V3 p, int yaw, int s) { int c = mulq(cosq(yaw), s), n = mulq(
 void m_scale(Mtx *o, int sx, int sy, int sz) { for (int i = 0; i < 3; i++) { o->m[i] = mulq(o->m[i], sx); o->m[3 + i] = mulq(o->m[3 + i], sy); o->m[6 + i] = mulq(o->m[6 + i], sz); } }
 void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mulq(v.x, m[0]) + mulq(v.y, m[3]) + mulq(v.z, m[6]); o->y = m[10] + mulq(v.x, m[1]) + mulq(v.y, m[4]) + mulq(v.z, m[7]); o->z = m[11] + mulq(v.x, m[2]) + mulq(v.y, m[5]) + mulq(v.z, m[8]); }
 // ------------------------------------------------------------------ files and textures
-void (*e_busy)(void); static int inbusy; static void breathe(void) { if (e_busy && !inbusy) { inbusy = 1;
+void (*e_busy)(void); static int inbusy; static void breathe(void) { if (e_busy && !inbusy) {
+#if defined DELUXE && (defined _WIN32 || defined __EMSCRIPTEN__)
+    static double cost, end; struct timespec q; clock_gettime(CLOCK_MONOTONIC, &q); double t0 = q.tv_sec * 1e3 + q.tv_nsec * 1e-6; if (cost > 25 && t0 - end < cost * 1.5) return;      // on a slow computer the show takes less than half of the time, or loading would never end
+#endif
+    inbusy = 1;
 #ifdef __EMSCRIPTEN__
     void busy_(void); busy_();      // by its name: the compiler has to see which functions may wait
 #else
     e_busy();
 #endif
-    inbusy = 0; } }
+    inbusy = 0;
+#if defined DELUXE && (defined _WIN32 || defined __EMSCRIPTEN__)
+    clock_gettime(CLOCK_MONOTONIC, &q); end = q.tv_sec * 1e3 + q.tv_nsec * 1e-6; cost = end - t0;
+#endif
+} }
 #ifndef BESIDE
 #ifdef ANDROID
 #define BESIDE 1

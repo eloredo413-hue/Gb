@@ -853,7 +853,7 @@ static void icon(void) {      // the picture for the app, taken by tools/icon.py
 void busy_(void) { loading(); }
 #endif
 #ifdef DELUXE
-const char *const DESK[][3] = { { "WALK", "ARROWS, OR A D", "LEFT STICK" }, { "RUN", "HOLD SHIFT", "HOLD X" }, { "JUMP", "SPACE", "A" }, { "THROW YARN", "SHIFT, OR X", "X" }, { "POUNCE, CARTONS", "DOWN, OR S", "DOWN" }, { "SPARE ITEM", "TAB", "LB" }, { "PAUSE", "ESC", "START" }, { "FULL SCREEN", "F11", "F11" }, { "GRAPHICS", "F2", "F2" } }; const int NDESK = sizeof DESK / sizeof *DESK;
+const char *const DESK[][3] = { { "WALK", "ARROWS, OR A D", "LEFT STICK" }, { "RUN", "HOLD SHIFT", "HOLD X" }, { "JUMP", "SPACE", "A" }, { "THROW YARN", "SHIFT, OR X", "X" }, { "POUNCE, ENTER", "DOWN, OR S", "DOWN" }, { "SPARE ITEM", "TAB", "LB" }, { "PAUSE", "ESC", "START" }, { "FULL SCREEN", "F11", "F11" }, { "GRAPHICS", "F2", "F2" } }; const int NDESK = sizeof DESK / sizeof *DESK;
 #endif
 int game_main(void) {
     e_init(); view_w = CLAMP((int)ui_w, 256, 440); ui_init();

@@ -21,7 +21,9 @@ int game_main(void); int dbg_hook; const char *const desk_web = 0;
 static HWND win; static HDC hdc_; static HMODULE gles; static wchar_t dir_[600], here[600]; static char dir8[1200]; static int focus = 1, full = 1, W_ = 1280, H_ = 720, sizing, leaving, minimized; static WINDOWPLACEMENT place_ = { sizeof place_ }; static CRITICAL_SECTION io;
 static void say(const char *f, ...) { static FILE *l; if (!l) { wchar_t p[700]; swprintf(p, 700, L"%ls\\log.txt", dir_); l = _wfopen(p, L"w"); if (!l) return; } va_list a; va_start(a, f); vfprintf(l, f, a); va_end(a); fflush(l); }
 void p_say(const char *s) { say("%s", s); }
-static void sorry(const wchar_t *s) { ShowCursor(1); ClipCursor(0); MessageBoxW(win, s, TEXT(GAMENAME), MB_ICONWARNING); ExitProcess(1); }
+// everything is on the disk by now. ExitProcess would stop the sound in the middle of whatever it does, and can then wait for it for ever
+static void gone(int k) { if (win) ShowWindow(win, SW_HIDE); fflush(0); TerminateProcess(GetCurrentProcess(), k); }
+static void sorry(const wchar_t *s) { ShowCursor(1); ClipCursor(0); MessageBoxW(win, s, TEXT(GAMENAME), MB_ICONWARNING); gone(1); }
 // ---------------------------------------------------------------- everything the game shows and plays lies in one file, game.pak: "SHAGPAK1", how many, then name (48), where, how long
 typedef struct { char n[48]; unsigned at, z; } Ent; static HANDLE pak = INVALID_HANDLE_VALUE; static Ent *ent; static int nent;
 static int byname(const void *a, const void *b) { return strcmp(((const Ent *)a)->n, ((const Ent *)b)->n); }
@@ -110,7 +112,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM l) {
 }
 static void pump(void) {
     MSG m; double t = now(); int lost = 0; for (;;) { while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) leaving = 1; TranslateMessage(&m); DispatchMessageW(&m); } if (leaving) break; if (!minimized && focus) break; lost = 1; if (!minimized && !focus) { MsgWaitForMultipleObjects(0, 0, 0, 100, QS_ALLINPUT); if (getenv("SHAGGY_AWAKE")) break; continue; } WaitMessage(); }      // while something else is in front the game waits
-    if (lost || now() - t > .25) off += (now() - t) * 60; if (leaving) { capture(0); say("the end\n"); extern void snd_volume(int); if (xset && xpad >= 0) { WORD z[2] = { 0, 0 }; xset(xpad, z); } ExitProcess(0); }
+    if (lost || now() - t > .25) off += (now() - t) * 60; if (leaving) { capture(0); say("the end\n"); extern void snd_volume(int); if (xset && xpad >= 0) { WORD z[2] = { 0, 0 }; xset(xpad, z); } gone(0); }
     if (wantwin) { wantwin = 0; whole_(!full); remember(); } pads(); capture(focus && desk_holds()); if (moshown > 0 && !--moshown && !mocap) SetCursor(0);
 }
 int p_need(void) { return 1; }
