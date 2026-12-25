@@ -814,16 +814,18 @@ def igloo(at):
     m.surf(lambda u,v:(lambda a,t:np.stack([np.sin(a)*.46,np.cos(a)*.68,2.0-.48*t],-1))(*np.broadcast_arrays((np.asarray(u,float)-.5)*pi,np.asarray(v,float))),14,1,lambda P,N,A,B:mix('6c98d8','1c3058',B),(16,12),sym=False,fine=1,wrap=False,flip=True); m.surf(lambda u,v:(lambda a,t:np.stack([np.sin(a)*.46*(1-t),np.cos(a)*.68*(1-t),1.52+0*t],-1))(*np.broadcast_arrays((np.asarray(u,float)-.5)*pi,np.asarray(v,float))),14,1,lambda P,N,A,B:mix('142444','ffb850',.55*smooth(.5,.0,P[...,1])),(12,10),sym=False,wrap=False,flip=True); s=None
     for x,z,q in((.95,1.62,.30),(-.98,1.58,.34),(-1.42,.55,.26),(1.45,-.2,.24)): s=m.surf(lumpy((x,.04,z),(q*1.4,q*.75,q),q*9,.05),9,6,SNOWP,(20,12),sym=False,share=s,fine=1)
     m.surf(lumpy((0,1.52,0),(.34,.10,.32),2,.06),10,5,SNOWP,(16,8),sym=False,fine=1); m.shade=.9; return m
-def lamppost(at):
+def lamppost(at,snow=True):
     m=Model(at); ir=plain('5c6898','262c50'); turned(m,0,0,[(.24,0),(.25,.08),(.19,.14),(.17,.34),(.10,.42),(.13,.48),(.07,.56),(.055,2.30),(.09,2.35),(.055,2.42),(.06,2.66),(.12,2.72),(.17,2.76),(.17,2.80)],ir,10,(20,56)); 
     g=lambda P,N,A,B:mix('ffb440','fffce0',np.exp(-(((B-.45)/.32)**2)-((((A*6)%1)-.5)/.40)**2)); m.surf(lathe([(.14,2.80),(.25,3.20)]),6,1,g,(48,24),sym=False,hard=True); p=None
     for i in range(6): a=i*pi/3; p=m.surf(limb([(np.sin(a)*.150,2.79,np.cos(a)*.150),(np.sin(a)*.262,3.21,np.cos(a)*.262)],[.018,.018]),5,1,ir,(4,12),share=p,fine=1)
-    m.surf(lathe([(.25,3.19),(.33,3.20),(.33,3.24),(.18,3.36),(.06,3.42),(.001,3.42)]),12,5,ir,(16,12),sym=False,fine=1); m.surf(lathe([(.345,3.235),(.35,3.27),(.24,3.38),(.10,3.46),(.001,3.475)]),12,4,SNOWP,(20,12),sym=False,fine=1); m.surf(ball((0,3.49,0),(.035,.045,.035)),6,5,plain('f8cc60','986818'),(4,4),fine=1); m.surf(limb([(-.26,2.36,0),(.26,2.36,0)],[.022,.022],ref=(0,1,0)),5,1,ir,(4,12),fine=1)
-    b=None
+    m.surf(lathe([(.25,3.19),(.33,3.20),(.33,3.24),(.18,3.36),(.06,3.42),(.001,3.42)]),12,5,ir,(16,12),sym=False,fine=1); m.surf(lathe([(.345,3.235),(.35,3.27),(.24,3.38),(.10,3.46),(.001,3.475)]),12,4,SNOWP,(20,12),sym=False,fine=1) if snow else None; m.surf(ball((0,3.49,0),(.035,.045,.035)),6,5,plain('f8cc60','986818'),(4,4),fine=1); m.surf(limb([(-.26,2.36,0),(.26,2.36,0)],[.022,.022],ref=(0,1,0)),5,1,ir,(4,12),fine=1)
+    b=None; m.shade=.9
     for s in(-1,1): b=m.surf(ball((s*.27,2.36,0),(.035,.035,.035)),6,5,plain('f8cc60','986818'),(4,4),share=b,fine=1)
+    if not snow: return m
     M=V(0,2.36,.075); w=m.surf((lambda u,v:(lambda a,b_:np.stack([(.17+.05*np.cos(b_))*np.sin(a),(.17+.05*np.cos(b_))*np.cos(a),.05*np.sin(b_)],-1))(*np.broadcast_arrays(2*pi*np.asarray(v,float),2*pi*np.asarray(u,float)))+M),6,16,lambda P,N,A,B:over(mix('1c6838','68c868',noise(P,22,2)),hash2(np.floor(B*26),np.floor(A*4),6)>.90,rgb('f05048')),(14,48),sym=False,fine=1)
     for s in(-1,1): m.surf(ball(M+V(s*.065,-.18,.05),(.07,.042,.03)),7,5,plain('f05450','98283c'),(6,6),fine=1)
     m.surf(ball(M+V(0,-.18,.065),(.03,.03,.03)),6,4,plain('f05450','98283c'),(4,4),fine=1); m.shade=.9; return m
+def lantern3(at): return lamppost(at,False)                       # the same lamp where it never snows
 # ------------------------------------------------------------------ furniture of the big house, made for size 4: tops and sides where the course has them
 def loop(c,x,z,r,e=7.,n=28):
     """a cord that lies round a cushion"""

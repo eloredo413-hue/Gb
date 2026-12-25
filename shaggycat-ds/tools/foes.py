@@ -24,7 +24,7 @@ def legs4(J,h,x,zf,zb,par='body',k=.55):
     for n,z in(('f',zf),('h',zb)):
         for s,q in(('L',1),('R',-1)): J[n+s]=(par,(x*q,h,z))
 S=lambda t,p=0:sin(2*pi*(t+p)); C=lambda t,p=0:cos(2*pi*(t+p))
-KON=48
+KON=48; BIG=0      # BIG: the giants get moves of their own
 def knock(n):
     """beaten: the limbs are flung out and flap (0-15, in the air), stand stiff and twitch (on the back), and drop one after another"""
     def f(t):
@@ -60,7 +60,9 @@ def crow(at):
     m.surf(limb([(.10,.55,.06),(.34,.60,.04),(.62,.60,-.02),(.92,.56,-.14)],[(.045,.18),(.04,.24),(.035,.21),(.01,.04)],ref=(0,0,1)),6,6,wing,(32,32),bones=['wL','wL','wL','vL','vL','vL','vL'],twin=True,sym=False)
     m.surf(limb([(0,.46,-.34),(0,.46,-.52),(0,.45,-.72)],[(.08,.05),(.13,.035),(.15,.01)],ref=(0,1,0)),6,2,B_,(16,16),bones='tail')
     m.surf(limb([(.09,.30,.0),(.10,.17,.04),(.10,.16,.16)],[.03,.03,.02],ref=(1,0,0)),4,2,plain('ffa020'),(8,8),bones='body',twin=True)
-    m.anim('fly',12,lambda t:{'':((0,0,0),(0,-.07*S(t,.1),0)),'wL':(0,0,42*S(t)+8),'wR':(0,0,-42*S(t)-8),'vL':(0,0,34*S(t,-.2)),'vR':(0,0,-34*S(t,-.2)),'head':(4*S(t),0,0),'jaw':(10*max(0,S(t)),0,0),'tail':(8*S(t,.3),0,0)}); return m
+    m.anim('fly',12,lambda t:{'':((0,0,0),(0,-.07*S(t,.1),0)),'wL':(0,0,42*S(t)+8),'wR':(0,0,-42*S(t)-8),'vL':(0,0,34*S(t,-.2)),'vR':(0,0,-34*S(t,-.2)),'head':(4*S(t),0,0),'jaw':(10*max(0,S(t)),0,0),'tail':(8*S(t,.3),0,0)})
+    if BIG: m.anim('strut',20,lambda t:{'':((8+7*S(2*t),6*S(t),7*S(t)),(0,.10*abs(S(t)),0)),'wL':(0,-22+14*S(2*t),30+44*S(2*t)),'wR':(0,22-14*S(2*t),-30-44*S(2*t)),'vL':(0,0,20+36*S(2*t,-.2)),'vR':(0,0,-20-36*S(2*t,-.2)),'head':(-14+30*max(0,S(2*t,.1)),10*S(t),-8*S(t)),'jaw':(6+34*max(0,S(2*t,.05)),0,0),'tail':(-22+14*S(2*t),16*S(t),0)})      # wings spread, pecks and caws
+    return m
 def robo(at):
     J=dict(body=(None,(0,.1,0)),ant=('body',(-.18,.55,-.12)),wL=('body',(.36,.12,0)),wR=('body',(-.36,.12,0)),br=('body',(0,.10,.40))); m=Model(at,J); R=plain('e83040','a01838'); G=plain('8c98c0','586490')
     def shell(P,N,A,B):
@@ -85,7 +87,9 @@ def spider(at):
     for i in range(4):
         z=.20-.13*i; q=lambda P,N,A,B:over(U(P,N,A,B),(B*5%1)<.32,rgb('ffb838')); sh=m.surf(limb([(.14,.42,z),(.32,.62,z*1.5),(.50,.66,z*2),(.66,.36,z*2.7),(.74,.02,z*3)],[.035,.04,.042,.034,.01]),4,4,q,(8,32),bones=[f'a{i}L']*2+[f'b{i}L']*3,twin=True,share=sh)
     m.anim('hang',16,lambda t:{**{f'a{i}{s}':(0,8*S(t,i*.2)*q,16*S(t,i*.17)*q) for i in range(4) for s,q in(('L',1),('R',-1))},**{f'b{i}{s}':(0,0,-14*S(t,i*.17+.1)*q) for i in range(4) for s,q in(('L',1),('R',-1))},'ab':(5*S(t),0,0)})
-    m.anim('walk',12,lambda t:{'':((0,0,0),(0,.02*S(2*t),0)),**{f'a{i}{s}':(0,22*S(t,(i%2)*.5+(0 if s=='L' else .5))*q,14*max(0,C(t,(i%2)*.5+(0 if s=='L' else .5)))*q) for i in range(4) for s,q in(('L',1),('R',-1))}}); return m
+    m.anim('walk',12,lambda t:{'':((0,0,0),(0,.02*S(2*t),0)),**{f'a{i}{s}':(0,22*S(t,(i%2)*.5+(0 if s=='L' else .5))*q,14*max(0,C(t,(i%2)*.5+(0 if s=='L' else .5)))*q) for i in range(4) for s,q in(('L',1),('R',-1))}})
+    if BIG: m.anim('rear',20,lambda t:{'':((-20+4*S(t),0,4*S(t)),(0,.10+.02*S(2*t),0)),**{f'a{i}{s}':((0,12*S(2*t,.5*(s=='L'))*q,(40+22*S(2*t,.5*(s=='L')))*q) if i==0 else (0,20*S(t,(i%2)*.5+(0 if s=='L' else .5))*q,(-6+12*max(0,C(t,(i%2)*.5+(0 if s=='L' else .5))))*q)) for i in range(4) for s,q in(('L',1),('R',-1))},**{f'b0{s}':(0,0,(20+30*S(2*t,.5*(s=='L')+.1))*q) for s,q in(('L',1),('R',-1))},'ab':(14*S(2*t),0,8*S(t))})      # reared up, the front legs beat the air
+    return m
 KO=0
 def dog(at):
     J=dict(body=(None,(0,.52,0)),head=('body',(0,.78,.36)),jaw=('head',(0,.76,.60)),earL=('head',(.16,1.12,.38)),earR=('head',(-.16,1.12,.38)),t1=('body',(0,.66,-.40)),t2=('t1',(0,.90,-.50)))
@@ -124,7 +128,9 @@ def crab(at):
     m.surf(ball((.60,.76,.26),(.14,.19,.10)),8,5,when(R,lambda P,N,A,B:(P[...,1]>.74)&(np.abs(P[...,0]-.60+.02)<.028+.12*np.maximum(0,P[...,1]-.80)),'501030'),(24,24),bones='kL',twin=True,sym=False)
     sh=None
     for i in range(3): z=.10-.14*i; sh=m.surf(limb([(.30,.24,z),(.46,.26,z),(.54,.02,z-.02)],[.045,.045,.01]),4,2,plain('d03830','901838'),(8,12),bones=f'l{i}L',twin=True,share=sh)
-    m.anim('walk',12,lambda t:{'':((0,0,5*S(t)),(0,.02*abs(S(t)),0)),**{f'l{i}{s}':(0,20*S(t,i*.33+(0 if q>0 else .5)),12*max(0,C(t,i*.33+(0 if q>0 else .5)))*q) for i in range(3) for s,q in(('L',1),('R',-1))},'cL':(0,0,8*S(t)),'cR':(0,0,8*S(t)),'kL':(0,0,10*S(2*t)),'kR':(0,0,-10*S(2*t))}); return m
+    m.anim('walk',12,lambda t:{'':((0,0,5*S(t)),(0,.02*abs(S(t)),0)),**{f'l{i}{s}':(0,20*S(t,i*.33+(0 if q>0 else .5)),12*max(0,C(t,i*.33+(0 if q>0 else .5)))*q) for i in range(3) for s,q in(('L',1),('R',-1))},'cL':(0,0,8*S(t)),'cR':(0,0,8*S(t)),'kL':(0,0,10*S(2*t)),'kR':(0,0,-10*S(2*t))})
+    if BIG: m.anim('menace',20,lambda t:{'':((-6+3*S(2*t),0,7*S(t)),(.05*S(t),.03*abs(S(2*t)),0)),**{f'l{i}{s}':(0,28*S(2*t,i*.33+(0 if q>0 else .5)),18*max(0,C(2*t,i*.33+(0 if q>0 else .5)))*q) for i in range(3) for s,q in(('L',1),('R',-1))},'cL':(-14*max(0,S(t)),0,24+20*S(t)),'cR':(-14*max(0,-S(t)),0,-24+20*S(t)),'kL':(0,16*S(4*t),-20+34*max(0,S(4*t))),'kR':(0,-16*S(4*t),20-34*max(0,S(4*t)))})      # up on his toes, claws raised by turns and snapping
+    return m
 def puffer(at):
     J=dict(body=(None,(0,.45,0)),fL=('body',(.36,.42,0)),fR=('body',(-.36,.42,0)),tail=('body',(0,.46,-.36))); m=Model(at,J); Y=coat('ffb828','ffe070','e07018')
     m.surf(ball((0,.45,0),(.38,.36,.38)),12,8,when(when(Y,lambda P,N,A,B:P[...,1]<.40-.1*P[...,2],'fff0d0'),lambda P,N,A,B:(P[...,1]>.6)&(noise(P,7,3)>.62),'e87818'),(48,48),bones='body')
@@ -144,7 +150,9 @@ def frog(at):
     m.surf(ball((.16,.62,.22),(.115,.125,.11)),8,6,when(eyeball((0,0),size=.5),lambda P,N,A,B:(P[...,2]<.24)|(P[...,1]>.70),'40b838'),(24,20),bones='head',twin=True,sym=False)
     m.surf(limb([(.20,.28,.20),(.25,.14,.26),(.25,.03,.30)],[.06,.05,.05]),5,2,G,(8,12),bones='aL',twin=True); m.surf(ball((.25,.03,.36),(.09,.03,.10)),6,3,plain('e8f080','a0c040'),(8,8),bones='aL',twin=True)
     m.surf(limb([(.22,.26,-.24),(.34,.30,-.10),(.40,.22,.08)],[(.10,.12),(.10,.11),.06],ref=(0,1,0)),6,3,G,(16,16),bones=['uL','uL','uL','dL'],twin=True); m.surf(limb([(.40,.20,.08),(.40,.10,-.10),(.40,.05,-.20)],[.055,.05,.045],ref=(1,0,0)),5,2,G,(8,12),bones='dL',twin=True); m.surf(ball((.40,.035,-.08),(.10,.035,.18)),6,3,plain('e8f080','a0c040'),(8,8),bones='dL',twin=True)
-    m.anim('sit',20,lambda t:{'body':((0,0,0),(0,.012*S(t),0)),'head':(3*S(t),0,0)}); m.anim('leap',4,lambda t:{'':((-26,0,0),(0,.05,0)),'aL':(-60,0,20),'aR':(-60,0,-20),'uL':(96,0,-10),'uR':(96,0,10),'dL':(110,0,0),'dR':(110,0,0),'head':(14,0,0)}); return m
+    m.anim('sit',20,lambda t:{'body':((0,0,0),(0,.012*S(t),0)),'head':(3*S(t),0,0)}); m.anim('leap',4,lambda t:{'':((-26,0,0),(0,.05,0)),'aL':(-60,0,20),'aR':(-60,0,-20),'uL':(96,0,-10),'uR':(96,0,10),'dL':(110,0,0),'dR':(110,0,0),'head':(14,0,0)})
+    if BIG: m.anim('croak',24,lambda t:{'':((-5*S(t),0,3*S(t)),(0,0,0)),'body':((0,0,0),(0,-.035+.045*S(2*t),0)),'head':(-12+12*S(2*t,.1),9*S(t),5*S(t)),'aL':(10*S(2*t),0,8+8*S(2*t)),'aR':(10*S(2*t),0,-8-8*S(2*t)),'uL':(-5*S(2*t),6*S(t),0),'uR':(-5*S(2*t),6*S(t),0)})      # puffs himself up, looks round
+    return m
 def bat(at):
     J=dict(body=(None,(0,.42,0)),earL=('body',(.13,.66,0)),earR=('body',(-.13,.66,0)),wL=('body',(.18,.46,0)),wR=('body',(-.18,.46,0)),vL=('wL',(.52,.56,-.02)),vR=('wR',(-.52,.56,-.02))); m=Model(at,J); U=coat('683090','9858c0','381858')
     m.surf(ball((0,.44,0),(.25,.25,.22)),10,7,when(U,lambda P,N,A,B:(P[...,1]<.36)&(P[...,2]>.06)&(np.abs(P[...,0])<.13),'c898d8'),(32,32),bones='body')

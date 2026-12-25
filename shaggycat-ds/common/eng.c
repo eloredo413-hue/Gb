@@ -145,7 +145,7 @@ void e_begin(void) {
     MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = 0; MATRIX_LOAD4x4 = b; MATRIX_LOAD4x4 = 0;
     MATRIX_CONTROL = GL_MODELVIEW; load43(camrot.m); MATRIX_STORE = 0;
 }
-int e_lim = 3600, e_usep, e_usev;                                         // how much may be asked for: follows what the DS could really keep (2048 faces, 6144 corners)
+int e_lim = 2000, e_usep, e_usev;                                         // how much may be asked for: follows what the DS could really keep (2048 faces, 6144 corners)
 void e_end(void) { gx_wait(); while (GFX_STATUS & BIT(27)); int p = GFX_POLYGON_RAM_USAGE, v = GFX_VERTEX_RAM_USAGE; if (p > 1960 || v > 5850) e_lim = MAX(1000, MIN(e_lim, e_polys) * 13 / 16); else if (p > 1820 || v > 5400) e_lim = MAX(1200, MIN(e_lim, e_polys) * 15 / 16); else if (p < 1600 && v < 4700 && e_lim < e_polys + 300) e_lim += 8; e_usep = p; e_usev = v; GFX_FLUSH = GL_WBUFFERING | GL_TRANS_MANUALSORT; }
 void e_poly(int alpha, int id, int fl) {
     gx_wait(); GFX_POLY_FORMAT = (fl & F_FLAT ? 0 : POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1) | (fl & F_TWO ? POLY_CULL_NONE : fl & F_MIRROR ? POLY_CULL_FRONT : POLY_CULL_BACK) | (fl & F_FOG && fogon ? POLY_FOG : 0) | POLY_ALPHA(alpha) | POLY_ID(id) | (alpha < 31 ? 0 : 1 << 11);

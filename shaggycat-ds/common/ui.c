@@ -12,7 +12,8 @@ static void glyphs(void) {
 }
 // no DMA in interrupts: the main program may be in the middle of setting one up
 ITCM_CODE static void objects(const u32 *s, vu32 *d) { for (int i = 0; i < 256; i += 4) { d[i] = s[i]; d[i + 1] = s[i + 1]; d[i + 2] = s[i + 2]; d[i + 3] = s[i + 3]; } }
-static void vb(void) { REG_MASTER_BRIGHT = REG_MASTER_BRIGHT_SUB = fadev ? (fadev > 0 ? 1 << 14 | fadev : 2 << 14 | -fadev) : 0; if (hudf) { objects((const u32 *)oamMain.oamMemory, (vu32 *)OAM); objects((const u32 *)oamSub.oamMemory, (vu32 *)OAM_SUB); hudf = 0; } BG_PALETTE[0] = skyc[0]; }
+static u16 duskp[256]; static volatile int duskn;      // colours of the land: they change while nothing is drawn. While that memory is open to the program, the picture has none, and lines turn black
+static void vb(void) { REG_MASTER_BRIGHT = REG_MASTER_BRIGHT_SUB = fadev ? (fadev > 0 ? 1 << 14 | fadev : 2 << 14 | -fadev) : 0; if (hudf) { objects((const u32 *)oamMain.oamMemory, (vu32 *)OAM); objects((const u32 *)oamSub.oamMemory, (vu32 *)OAM_SUB); hudf = 0; } BG_PALETTE[0] = skyc[0]; if (duskn) { duskn = 0; vramSetBankF(VRAM_F_LCD); for (int i = 0; i < 256; i++) ((vu16 *)VRAM_F)[4096 + i] = duskp[i]; vramSetBankF(VRAM_F_BG_EXT_PALETTE_SLOT23); } }
 // the sky changes its colour line by line. By interrupt: a second DMA next to the one that feeds the 3D chip can hang a real DS
 ITCM_CODE static void hb(void) { int l = REG_VCOUNT; if (l < 191) *(vu16 *)BG_PALETTE = skyc[l + 1]; }
 extern void (*e_hook)(void);
@@ -70,7 +71,7 @@ void bg_load(const void *ft, const void *fm, const u16 *pal, const void *nt, con
     REG_BG3CNT = BG_TILE_BASE(1) | BG_MAP_BASE(0) | BG_COLOR_256 | BG_32x32 | BG_PRIORITY(3); REG_BG2CNT = BG_TILE_BASE(nb) | BG_MAP_BASE(1) | BG_COLOR_256 | BG_32x32 | BG_PRIORITY(2); videoBgEnable(2); videoBgEnable(3);
 }
 void bg_layers(const Layer *f, const Layer *n, int night) {
-    int nb = 1; REG_DISPCNT |= DISPLAY_BG_EXT_PALETTE; REG_BLDCNT = BLEND_ALPHA | BLEND_SRC_BG0 | BLEND_DST_BG1 | BLEND_DST_BG2 | BLEND_DST_BG3 | BLEND_DST_SPRITE | BLEND_DST_BACKDROP;      // soft edges melt into the painted layers
+    int nb = 1; duskn = 0; REG_DISPCNT |= DISPLAY_BG_EXT_PALETTE; REG_BLDCNT = BLEND_ALPHA | BLEND_SRC_BG0 | BLEND_DST_BG1 | BLEND_DST_BG2 | BLEND_DST_BG3 | BLEND_DST_SPRITE | BLEND_DST_BACKDROP;      // soft edges melt into the painted layers
     for (int k = 0; k < 2; k++) {
         const Layer *l = k ? n : f; int b = k ? 2 : 3; if (!l || !l->t) { videoBgDisable(b); continue; }
         int len = lzv(l->t, BG_TILE_RAM(nb)); lzv(l->m, BG_MAP_RAM(k * 2)); DC_FlushRange(l->p, 1024); vramSetBankF(VRAM_F_LCD); dmaCopyHalfWords(3, l->p + (night ? 256 : 0), (u16 *)VRAM_F + (b - 2) * 4096, 512); vramSetBankF(VRAM_F_BG_EXT_PALETTE_SLOT23);
@@ -79,7 +80,7 @@ void bg_layers(const Layer *f, const Layer *n, int night) {
     REG_BG0CNT = BG_PRIORITY(0);
 }
 // the painted land between day (0) and night (32)
-void bg_dusk(const Layer *l, int k) { static u16 p[256]; for (int i = 0; i < 256; i++) { int a = l->p[i], b = l->p[256 + i], o = 0; for (int s = 0; s < 15; s += 5) { int x = a >> s & 31, y = b >> s & 31; o |= (x + ((y - x) * k >> 5)) << s; } p[i] = o; } DC_FlushRange(p, 512); vramSetBankF(VRAM_F_LCD); dmaCopyHalfWords(3, p, (u16 *)VRAM_F + 4096, 512); vramSetBankF(VRAM_F_BG_EXT_PALETTE_SLOT23); }
+void bg_dusk(const Layer *l, int k) { u16 *p = duskp; duskn = 0; for (int i = 0; i < 256; i++) { int a = l->p[i], b = l->p[256 + i], o = 0; for (int s = 0; s < 15; s += 5) { int x = a >> s & 31, y = b >> s & 31; o |= (x + ((y - x) * k >> 5)) << s; } p[i] = o; } duskn = 1; }
 void bg_over(const void *t, const void *m, const u16 *p, const u16 *sky) { if (!t) { videoBgDisable(1); bg_sky(sky); return; } lzv(t, BG_TILE_RAM(0) + 6144); lzv(m, BG_MAP_RAM(4)); for (int i = 1; i < 16; i++) BG_PALETTE[i] = p[i]; bg_sky(sky); REG_BG1CNT = BG_TILE_BASE(0) | BG_MAP_BASE(4) | BG_COLOR_16 | BG_64x32 | BG_PRIORITY(2); videoBgEnable(1); }
 void bg_pan(int fx, int fy, int nx, int ny, int sx, int sy) { REG_BG3HOFS = fx & 511; REG_BG3VOFS = fy; REG_BG2HOFS = nx & 511; REG_BG2VOFS = ny; REG_BG1HOFS = sx & 511; REG_BG1VOFS = sy; }
 static int orbx, orby, orbon;

@@ -115,8 +115,8 @@ kit.Model=Low; kit.Atlas=A0; hd.Base=Low
 import scene3,cast3,props,shaggy,foes,scenery3d as S3
 for m_ in(scene3,cast3,props,shaggy,foes,S3): m_.Model=Low if hasattr(m_,'Model') else None      # hd has loaded some of them already
 CAST='cat mouse crow robo spider dog crab puffer frog bat king'.split()
-LIKED='mouse crow robo crab puffer'.split()                                   # these stay as they always were on the DS, only with soft shade
-def fn(n): return getattr(props,n) if n in 'lantern milk tuna basket crate boxq used spring bell cheese spikes'.split() and hasattr(props,n) else next(getattr(m,n) for m in((foes,) if n in LIKED else (cast3,) if n in CAST else (scene3,S3,props)) if hasattr(m,n))
+foes.BIG=1; LIKED='mouse robo puffer'.split()                                   # these stay as they always were on the DS, only with soft shade
+def fn(n): return getattr(props,n) if n in 'lantern milk tuna basket crate boxq used spring bell cheese spikes gold'.split() and hasattr(props,n) else next(getattr(m,n) for m in((foes,) if n in LIKED else (cast3,) if n in CAST else (scene3,S3,props)) if hasattr(m,n))
 def tagged(f,cap=0):
     def g(*a,**k):
         r=f(*a,**k)
@@ -239,8 +239,8 @@ def tank(at):
 OWN=dict(tank=tank,barrel=barrel,rack=rack,igloo=igloo,chimney=chimney)
 PROXY=dict(**OWN,cottage=house('cottage'),shack=house('shack'),cabin=house('cabin',2.13,1.63),tower=tower,shelf=shelf)
 #        sheet, (model, most faces) ..., size of the picture
-SHEETS=[('cat',[('cat',int(os.environ.get('CATN',820)))],256,256),('king',[('king',1000)],256,256),('items',[(n,m) for n,m in dict(milk=60,tuna=64,basket=84,crate=6,boxq=26,used=26,spring=110,bell=90,cheese=5,spikes=24).items()],128,128),
-  ('s0',[('sofa',150),('shelf',90),('table',70),('tv',150),('cattree',100),('clock',80),('aquarium',90)],256,256),('s1',[('fence',40),('cottage',190),('log3',40)],256,128),('s2',[('acunit',40)],64,64),('s3',[('boat',160),('barrel',80)],256,128),('s4',[('rack',280),('barrel',70)],256,128),('s5',[('igloo',150)],128,128),
+SHEETS=[('cat',[('cat',int(os.environ.get('CATN',820)))],256,256),('king',[('king',1000)],256,256),('items',[(n,m) for n,m in dict(milk=60,tuna=64,basket=84,crate=6,boxq=26,used=26,spring=110,bell=90,cheese=5,spikes=24,gold=100).items()],128,128),
+  ('s0',[('sofa',150),('shelf',90),('table',70),('tv',150),('cattree',100),('clock',80),('aquarium',90)],256,256),('s1',[('fence',40),('log3',40)],128,128),('s2',[('acunit',40)],64,64),('s3',[('boat',160),('barrel',80)],256,128),('s4',[('rack',280),('barrel',70)],256,128),('s5',[('igloo',150)],128,128),
   ('sign',[('sign3',14)],64,64),('doors',[('doorout',26),('doorin',26),('carton3',22),('cartonc',12)],256,128)]+[('f_'+n,[(n,m)],0,0) for n,m in dict(mouse=400,crow=400,robo=400,spider=430,dog=580,crab=400,puffer=400,frog=540,bat=350).items()]
 def few(a,n=(6,3,3,3)):
     """sixteen colours for a cat: so many for his dark fur, the white, what is pink and what is green"""
@@ -272,8 +272,8 @@ def sheet(g):
         if m.names: m.tidy()
         m.slim(most); out.append((n,m.pack(),m.count))
     return k,out,kit.texture(a),a.img,round(Low.ts,2),a.y
-FLATS=[('tree',128,128),('bush',64,32),('sunflower',32,64),('shroom',64,64),('tulips',64,64),('plant',64,64),('lamp',64,128),('antenna',64,64),('umbrella',64,64),('bollard',32,32),('lantern',32,64),('bottles',64,64),('pine',64,128),('snowman',64,64),('lamppost',32,128),('birdhouse3',64,128),('rock',64,32),('palm',128,128)]
-WIDE=dict(tree=4.7,bush=2.9,pine=2.6,rock=3.0,palm=4.4,tulips=2.0,sunflower=1.5)      # drawn in Blender by art/flats.py: how many blocks wide the picture is
+FLATS=[('tree',128,128),('bush',64,32),('sunflower',32,64),('shroom',64,64),('tulips',64,64),('plant',64,64),('lamp',64,128),('antenna',64,64),('umbrella',64,64),('bollard',32,32),('lantern',32,64),('bottles',64,64),('pine',64,128),('snowman',64,64),('lamppost',32,128),('lantern3',32,128),('birdhouse3',64,128),('rock',64,32),('palm',128,128)]
+WIDE=dict(tree=4.7,bush=2.9,pine=2.6,rock=3.0,palm=4.4,tulips=2.0,sunflower=1.5,shroom=1.7)      # drawn in Blender by art/flats.py: how many blocks wide the picture is
 FAR=[(n,32,32) for n in 'mouse crow robo spider dog crab puffer frog bat'.split()]
 def flat(g):
     """a fine model seen from the front and a little from above, every dot from sixteen rays, 15 colours and a clear one -> name, texture, (half width, height, foot) in blocks, picture"""
@@ -291,7 +291,7 @@ def flat(g):
     return coloured(n,w,h,rgb_,on,(2*hw,hh,foot))
 def coloured(n,w,h,rgb_,on,size):
     from scipy.cluster.vq import kmeans2
-    m=rgb_.mean(-1,keepdims=True); rgb_=np.clip(m+(rgb_-m)*1.12,0,1); px=rgb_[on]; K,l=kmeans2(px,15,30,minit='++',seed=3); K=np.round(np.clip(K,0,1)*31).astype(int); d=((rgb_[...,None,:]-K/31)**2).sum(-1); I=np.where(on,d.argmin(-1)+1,0).astype(np.uint8); d4=I.reshape(-1); d4=(d4[::2]|d4[1::2]<<4).astype(np.uint8).tobytes(); pal=[0]+[int(p[0]|p[1]<<5|p[2]<<10) for p in K]
+    m=rgb_.mean(-1,keepdims=True); rgb_=np.clip(m+(rgb_-m)*1.12,0,1); px=rgb_[on]; K,l=kmeans2(px,15,30,minit='++',seed=3); K=np.round(np.clip(K,0,1)*31).astype(int); d=((rgb_[...,None,:]-K/31)**2).sum(-1); I=np.where(on,d.argmin(-1)+1,0).astype(np.uint8); d4=I.reshape(-1); d4=(d4[::2]|d4[1::2]<<4).astype(np.uint8).tobytes(); pal=[0]+[int(p[0]|p[1]<<5|p[2]<<10)|(0x8000 if n in('lamppost','lantern3') and p[0]>21 and p[1]>14 and p[0]>p[2]+3 else 0) for p in K]      # the glass of a lamp stays bright at night
     import struct as st_; t=st_.pack('<HHHHI',w,h,3|8,16,len(d4))+st_.pack('<16H',*pal)+d4; out=np.zeros((h,w,4)); out[on]=np.c_[K[I[on]-1]/31,np.ones(on.sum())]; return n,t,size,out
 if __name__=='__main__':
     from multiprocessing import Pool

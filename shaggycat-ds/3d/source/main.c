@@ -10,8 +10,8 @@ volatile int dbg[8] __attribute__((used)), dbg_state __attribute__((used)), dbg_
 typedef struct { u32 magic; u8 bits[8], best[8], crown, seen, pad[2]; u32 sum; } Save; static Save sv;
 #define MODEL(m) ((const Model *)(m))
 #define THEME (W->theme)
-static int tcat, tfoe[10], titem, tking, tscene, tfx, tsign, tdoor, tflat[FLATN], tfish[8], tbfish[8], tgold[12], tsun, water1, water2, mat_[24], mat1[24], mat2[24], mat3[24], paused, twater, twood, mark0, frameno;
-static Actor cat_, bell_, spr_, king_, foe_[NO]; static int squashy, blinkt, catyaw, catpitch;
+static int tcat, tfoe[10], titem, tking, tscene, tfx, tsign, tdoor, tflat[FLATN], tfish[8], tbfish[8], tglow, tflame, tsun, water1, water2, mat_[24], mat1[24], mat2[24], mat3[24], paused, twater, twood, mark0, frameno;
+static Actor cat_, bell_, spr_, king_, foe_[NO], gold_; static Actor *const goldp = &gold_; static int squashy, blinkt, catyaw, catpitch;
 static const Piece *PC; static const List *LS; static const Prop *PR; static const u32 *DL; static const Cyl *CYL;
 static u32 sum(void) { const u8 *p = (u8 *)&sv; u32 h = 2166136261u; for (unsigned i = 0; i < sizeof sv - 4; i++) h = (h ^ p[i]) * 16777619u; return h; }
 static void store(void) { sv.sum = sum(); sv_save(&sv, sizeof sv); }
@@ -31,7 +31,7 @@ static const u8 TUNE[9] = { M_HUB, M_GARDEN, M_HOUSE, M_HARBOR, M_ROOF, M_SNOW, 
 static int nameof(const char *a) { (void)a; return 0; }
 static u32 *cdata, *catdata; static int chave = -1;
 static u32 *unpacked(const void *lz, u32 *to) { int n = lzsize(lz); if (!to) to = malloc(n + 32); dbg[0] = (int)lz; dbg[1] = (int)to; dbg[2] = n; if (to) { unlz(lz, to); DC_FlushRange(to, n + 32); } return to; }      // courses and big models are kept packed, so that the program stays small enough for every flash card
-#define ALWAYS(i) ((i) == I_cat || ((i) >= I_milk && (i) <= I_spikes))
+#define ALWAYS(i) ((i) == I_cat || ((i) >= I_milk && (i) <= I_gold))
 static void want(int i) { if (i >= 0 && !MD[i]) MD[i] = unpacked(MZ[i], 0); }
 // the time of day goes on wherever the cat is outside: 100 seconds of day, an evening, a minute of night, a morning
 static int shaft_, crs_, tod, duskk = -1, inside_; static u32 fogc_; static int mix5(u32 a, u32 b, int k) { int o = 0; for (int s = 0; s < 24; s += 8) { int x = a >> s & 255, y = b >> s & 255; o |= (x + ((y - x) * k >> 5)) << s; } return o; }
@@ -51,7 +51,7 @@ static int cheat, g_n; static void enter_(int n) {
     for (int i = 0; i < W->nprop; i++) if (PR[i].m < 100) want(SCN[THEME][PR[i].m]); for (int i = 0; i < nob; i++) { int t = ob[i].t, k = t == O_BIG ? 1 + ob[i].a : t >= O_MOUSE && t <= O_BAT ? t - O_MOUSE + 1 : 0; if (k) want(FOEI[k]); if (t == O_KING) want(I_king); if (t == O_SIGN) want(I_sign3); if (t == O_PORTAL) want(I_carton3), want(I_cartonc); if (t == O_DOOR || (t == O_GATE && ob[i].a)) want(I_doorout), want(I_doorin); } a_reset(&king_, 1); king_.m = MODEL(M_king);
     e_texreset(mark0); tscene = -1; for (int i = 0; i < W->nprop; i++) if (tscene < 0 && PR[i].m < 100 && SCF[THEME][PR[i].m] < 0) tscene = e_tex(T_scene[THEME], 0); for (int i = 0; i < COURSE[n].nmat; i++) { int m = COURSE[n].mat[i], w = MSIZE[m] & 255, h = MSIZE[m] >> 8; mat_[i] = e_tex(X_[m], 3); mat1[i] = e_small(Y_[m], w > 8, h > 8); mat2[i] = e_small(Z_[m], (w > 8) + (w > 16), (h > 8) + (h > 16)); if (mat1[i] < 0) mat1[i] = mat_[i]; if (mat2[i] < 0) mat2[i] = mat1[i]; mat3[i] = V_[m] ? e_small(V_[m], 3, 3) : -1; } twood = twater = -1; for (int i = 0; i < COURSE[n].nmat; i++) if (X_[COURSE[n].mat[i]] == X_wood) twood = mat_[i]; if (twood < 0) twood = e_tex(X_wood, 3); if (W->water > -400 * ONE) twater = e_tex(n == 7 ? X_goo : X_water, 3); tking = -1; if (W->water > -400 * ONE) water1 = e_small(n == 7 ? Y_goo : Y_water, 1, 1), water2 = e_small(n == 7 ? Z_goo : Z_water, 2, 2); tsign = e_tex(T_sign, 0); tdoor = !n || n == 8 || n == 5 ? e_tex(T_doors, 0) : -1;
     for (int k = 0; k < 10; k++) tfoe[k] = -1; for (int i = 0; i < nob; i++) { int k = ob[i].t == O_BIG ? 1 + ob[i].a : ob[i].t >= O_MOUSE && ob[i].t <= O_BAT ? ob[i].t - O_MOUSE + 1 : 0; if (k && tfoe[k] < 0) tfoe[k] = e_tex(T_foe[k], 0); }      // only what lives here
-    for (int k = 0; k < FLATN; k++) tflat[k] = -1; for (int k = 1; k < 10; k++) if (tfoe[k] >= 0) tflat[FLATFOE + k] = e_tex(FLATT[FLATFOE + k], 0); for (int k = 0; k < 8; k++) tfish[k] = e_tex(T_fishs[k], 0), tbfish[k] = g.nblue ? e_tex(T_blues[k], 0) : -1; for (int k = 0; k < 12; k++) tgold[k] = e_tex(T_golds[k], 0); if (THEME != 0 && THEME != 4) tsun = e_tex(THEME == 2 ? T_sunl : T_sun, 16), e_tex(T_moon, 16), e_tex(T_starp, 16); for (int i = 0; i < W->nprop; i++) { int f = SCF[THEME][PR[i].m]; if (f >= 0 && tflat[f] < 0) tflat[f] = e_tex(FLATT[f], 0); }
+    for (int k = 0; k < FLATN; k++) tflat[k] = -1; for (int k = 1; k < 10; k++) if (tfoe[k] >= 0) tflat[FLATFOE + k] = e_tex(FLATT[FLATFOE + k], 0); for (int k = 0; k < 8; k++) tfish[k] = e_tex(T_fishs[k], 0), tbfish[k] = g.nblue ? e_tex(T_blues[k], 0) : -1; tglow = e_tex(T_glow, 0); tflame = THEME == 0 || THEME == 4 ? e_tex(T_flame, 0) : -1; if (THEME != 0 && THEME != 4) tsun = e_tex(THEME == 2 ? T_sunl : T_sun, 16), e_tex(T_starp, 16); for (int i = 0; i < W->nprop; i++) { int f = SCF[THEME][PR[i].m]; if (f >= 0 && tflat[f] < 0) tflat[f] = e_tex(FLATT[f], 0); }
     if (n == 7) tking = e_tex(T_king, 0);
     shaft_ = 0; behind();
     a_reset(foe_, NO); a_reset(&cat_, 1); cat_.m = MODEL(catdata); catyaw = g.face; squashy = 0;
@@ -154,11 +154,11 @@ static void drawfoe(int i, int run, int far) {
     if (far > U(20) && ob[i].t >= O_MOUSE && ob[i].t <= O_BAT) { static const short SC[10] = { 0, 3700, 3500, 4100, 3800, 4200, 3800, 4000, 4300, 3300 }; Obj *o = ob + i; int k = o->t - O_MOUSE + 1; flat_(FLATFOE + k, o->x, o->y, o->z, SC[k], angdiff(cam.yaw, o->yaw) < 0 ? -ONE : ONE, 20, 31, 0); return; }      // so small that a picture does
     Obj *o = ob + i; int t = o->t, gone = t == O_USED + 100, big = 0; if (gone) t = o->was; if (t == O_BIG) big = 1, t = O_MOUSE + o->a; if (t < O_MOUSE || t > O_BAT) return; int k = t - O_MOUSE + 1, an = 0, sp = 256; Actor *a = &foe_[i];
     static const short SC[10] = { 0, 3700, 3500, 4100, 3800, 4200, 3800, 4000, 4300, 3300 }; int s = SC[k] * (big ? 11 : 4) / 4;
-    if (t == O_FROG) an = o->st ? 1 : 0; if (t == O_DOG) an = o->st ? 1 : 3; if (t == O_BAT) an = 0, sp = o->st ? 420 : 300; if (t == O_CROW) sp = 300; if (big) an = t == O_FROG && o->vy ? 1 : 0, sp = 200; if (gone) sp = 0;
+    if (t == O_FROG) an = o->st ? 1 : 0; if (t == O_DOG) an = o->st ? 1 : 3; if (t == O_BAT) an = 0, sp = o->st ? 420 : 300; if (t == O_CROW) sp = 300; if (big) { an = t == O_FROG ? o->vy ? 1 : 2 : t == O_CROW ? 1 : t == O_CRAB ? 1 : t == O_SPIDER ? o->tm > 34 && o->st < 8 ? 2 : 1 : 0; sp = t == O_CROW && o->vy ? 420 : o->vy ? 300 : 220; } if (gone) sp = 0;
     if (a->m != MODEL(MD[FOEI[k]])) { a->m = MODEL(MD[FOEI[k]]); a->anim = an; a->pos = 0; a->blend = 0; } a_play(a, an, 4); if (run) a_tick(a, sp);
-    int y = o->y; if (t == O_SPIDER && !big) { e_poly(31, 24, F_FLAT | F_TWO); e_bind(-1); Mtx q; m_yaw(&q, v3(o->x, y + U(.6), o->z), g.cy, ONE); e_world(&q); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int h = ceil_at(o->x, o->hy, o->z) - y - U(.6); if (h > U(16)) h = U(16); e_vtx(-60, 0, 0); e_vtx(60, 0, 0); e_vtx(60, h, 0); e_vtx(-60, h, 0); }
+    int y = o->y; if (t == O_SPIDER && !big) { e_poly(31, 24, F_FLAT | F_TWO); e_bind(-1); Mtx q; m_yaw(&q, v3(o->x, y + U(.55), o->z), g.cy, 4 * ONE); e_world(&q); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int h = (ceil_at(o->x, o->hy, o->z) - y - U(.55)) / 4; h = CLAMP(h, 100, U(7)); e_vtx(-14, 0, 0); e_vtx(14, 0, 0); e_vtx(14, h, 0); e_vtx(-14, h, 0); }      // the thread he hangs on goes up to the ceiling
     if (!gone && t != O_PUFFER) { big_ = 1; shadow(o->x, y, o->z, big ? 7000 : 2000, 20); big_ = 0; }
-    Mtx w; m_yaw(&w, v3(o->x, y, o->z), o->yaw, s); if (gone) m_scale(&w, ONE, o->st ? -ONE : 900, ONE); if (big && o->st == 8) { int j = o->tm & 2 ? 260 : -260, q = ONE + MAX(o->tm, 0) * 18; m_scale(&w, q + j, q - j, q + j); } if (big && o->st == 9) { int m = o->tm, h = m < 6 ? ONE - m * 480 : m < 26 ? 1216 + (sinq(m * 5200) >> 6) : m < 34 ? 1216 + (m - 26) * 520 : ONE + (sinq((m - 34) * 5461) * MAX(0, 46 - m) >> 6), f = ONE + (ONE - h) * 2 / 5; m_scale(&w, f, h, f); if (m > 26) sp = 500; }      // flat as a pancake; then he shakes himself up again, over his full height and back
+    Mtx w; m_yaw(&w, v3(o->x, y, o->z), o->yaw, s); if (big && o->st < 8) { static int land, was; if (run) { if (o->vy < -300) was = 1; else if (!o->vy && was) was = 0, land = 14; if (land) land--; } int q = o->vy > 200 ? ONE + MIN(o->vy, 1500) / 4 : o->vy < -200 ? ONE + 160 : land ? ONE - (sinq(land * 2340) >> 2) * land / 14 : o->tm > HOP(o) - 9 && o->tm <= HOP(o) + 2 ? ONE - MIN(o->tm - HOP(o) + 9, 9) * 100 : ONE + (sinq(frameno * 260) >> 6), f = ONE + (ONE - q) / 2; m_scale(&w, f, q, f); }      /* crouches before a leap, stretches in it, gives way when he lands, breathes */ if (gone) m_scale(&w, ONE, o->st ? -ONE : 900, ONE); if (big && o->st == 8) { int j = o->tm & 2 ? 260 : -260, q = ONE + MAX(o->tm, 0) * 18; m_scale(&w, q + j, q - j, q + j); } if (big && o->st == 9) { int m = o->tm, h = m < 6 ? ONE - m * 480 : m < 26 ? 1216 + (sinq(m * 5200) >> 6) : m < 34 ? 1216 + (m - 26) * 520 : ONE + (sinq((m - 34) * 5461) * MAX(0, 46 - m) >> 6), f = ONE + (ONE - h) * 2 / 5; m_scale(&w, f, h, f); if (m > 26) sp = 500; }      // flat as a pancake; then he shakes himself up again, over his full height and back
     e_actor(a, tfoe[k], &w, 20, 31, gone && o->st ? F_MIRROR : 0); if (big && a->m->nlists > 1 && (o->st == 8 || (o->st == 9 && o->tm < 26))) e_part(a->m, 1);
 }
 // the door of the house: a frame in the wall, bright white light in it that nothing shades, and a glow round it and on the floor
@@ -166,21 +166,22 @@ static void sheet(int x0, int x1, int y0, int y1, int z0, int z1, u32 in, u32 ou
     e_poly(al, 40, F_FLAT | F_TWO); GFX_BEGIN = GL_TRIANGLES; int X[5] = { x0, x1, x1, x0, x0 }, Y[5] = { y0, y0, y1, y1, y0 }, Z[5] = { z0, z0, z1, z1, z0 };
     for (int i = 0; i < 4; i++) { GFX_COLOR = COL5(in); e_vtx((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); GFX_COLOR = COL5(out); e_vtx(X[i], Y[i], Z[i]); e_vtx(X[i + 1], Y[i + 1], Z[i + 1]); } e_polys += 4;
 }
-// the fire in the hearth: two logs, and flames that lick up in front of each other
-static void fire(V3 p) {
-    e_poly(31, 5, F_FLAT); slab(p.x, p.y, p.z - U(.10), U(.80), U(.22), U(.13), twood, 0, 0xa06848); slab(p.x, p.y, p.z + U(.30), U(.62), U(.18), U(.11), twood, 0, 0xc08058);
-    for (int i = 0; i < 7; i++) { static const s8 X[7] = { -9, 9, -4, 5, 0, -6, 6 }, H[7] = { 17, 18, 25, 27, 32, 15, 14 }; int t = frameno / 2 * 3 + i * 5, f = t / 8 + i, z = p.z - U(.06) + i * 90, h = H[i] * 180 + (sinq(t * 700) >> 3) + (sinq(t * 1130) >> 4); V3 q = v3(p.x + X[i] * 260 + (sinq(t * 500 + i * 6000) >> 5), p.y + U(.12) + h / 2, z); if (e_seen(q, U(1)) < U(1)) continue;
-        static const u32 K[7] = { 0xf05820, 0xf05820, 0xff8420, 0xff8420, 0xffb028, 0xffd850, 0xffd850 }; int c = 13 + f % 3; e_bind(tfx); e_quad(q, h * 3 / 4, h, c % 4 * 16, c / 4 * 16, c % 4 * 16 + 16, c / 4 * 16 + 16, 0, K[i], 31, 20); }
-    sprite(6, v3(p.x, p.y + U(.7), p.z + U(.5)), U(3.4) + (sinq(frameno * 900) >> 1), 0xff9030, 9, 45, 0);
+// one shine round a light: a soft picture without any rim. warm fires never burn quite evenly
+static void shine(V3 p, int w, int al, u32 col, int id) { int f = sinq(frameno * 620 + p.x) / 70 + sinq(frameno * 1290 + p.z) / 120; w = mulq(w, ONE + f); if (!e_seen(p, w)) return; V3 e = v3((cam.eye.x - p.x) >> 6, (cam.eye.y - p.y) >> 6, (cam.eye.z - p.z) >> 6); e_bind(tglow); e_quad(v3(p.x + e.x, p.y + e.y, p.z + e.z), w, w, 0, 0, 32, 32, 0, col, al, id); }
+static void flame(V3 p, int w, int h, int k, u32 col) { int i = (frameno / 3 + k) & 7; e_bind(tflame); e_quad(v3(p.x, p.y + h * 47 / 100, p.z), k & 8 ? -w : w, h, 0, i * 32, 32, i * 32 + 32, 0, col, 31, 46 + (k & 3)); }
+// the fire in the hearth: two logs, and flames that lick up in front of each other. side: the hearth opens to -x
+static void fire(V3 p, int side) {
+    int s = side ? U(1.25) : ONE; e_poly(31, 5, F_FLAT); if (side) slab(p.x + U(.1), p.y, p.z, U(.95), U(.26), U(.16), twood, 16384 / 2, 0xa06848), slab(p.x - U(.35), p.y, p.z, U(.75), U(.22), U(.14), twood, 16384 / 2, 0xc08058); else slab(p.x, p.y, p.z - U(.10), U(.80), U(.22), U(.13), twood, 0, 0xa06848), slab(p.x, p.y, p.z + U(.30), U(.62), U(.18), U(.11), twood, 0, 0xc08058);
+    for (int i = 0; i < 4; i++) { static const s8 X[4] = { -10, 10, 0, 3 }, H[4] = { 30, 28, 42, 24 }; int a = mulq(X[i] * 240, s), z = i * 220 - 300, h = mulq(H[i] * 190, s); V3 q = side ? v3(p.x - z, p.y + U(.10), p.z + a) : v3(p.x + a, p.y + U(.10), p.z + z); if (e_seen(q, U(1)) < U(1)) continue; flame(q, h * 3 / 4, h, i * 3 + (i & 1) * 8, i == 3 ? 0xffffff : 0xffe8d8); }
+    shine(v3(p.x, p.y + mulq(U(.75), s), p.z), mulq(U(4.6), s), 26, 0xffffff, 45);
 }
 static void doorway(V3 p, int out) {
     int z = p.z + (out ? -U(.15) : U(.30)), front = (cam.eye.z - z) * (out ? 1 : -1); if (front < U(.1)) return;      // the lens is inside the wall
     int yw = out ? 0 : 16384, b = sinq(frameno * 180) >> 11; thing(out ? M_doorout : M_doorin, tdoor, p.x, p.y, z, yw, ONE, 20, 31, 0);
     Mtx w; m_yaw(&w, v3(p.x, p.y, z), yw, ONE); e_bind(-1); e_world(&w); sheet(-U(1.02), U(1.02), U(.04), U(3.02), U(.10), U(.10), 0xffffff, 0xfff8dc, 31);
     if (inside_ || nightk() > 8) for (int i = 0; i < 3; i++) sheet(-U(1) - i * U(.16), U(1) + i * U(.16), U(.07), U(.07), U(.46), U(1.3) + i * U(.45), 0xffffff, 0xfff4c8, 6 + b), front > U(2.6) ? sheet(-U(1.0) + i * U(.22), U(1.0) - i * U(.22), U(.10), U(3.0) - i * U(.4), U(.20) + i * U(.10), U(.20) + i * U(.10), 0xffffff, 0xffffff, 8 + b) : (void)0;
-    if (out && !g_n) sprite(7, v3(p.x, p.y + U(3.8) + (sinq(frameno * 400) >> 3), p.z + 600), 2600, 0xffd848, 31, 43, 0);
 }
-static void golden(V3 p, int yaw, int w, int al, u32 col) { e_bind(tgold[(((yaw - cam.yaw) & 32767) * 12 >> 15) % 12]); e_quad(p, w, w, 0, 0, 32, 32, 0, col, al, 11); }
+static void golden(V3 p, int yaw, int w, int al, u32 col) { (void)col; Mtx m; m_yaw(&m, v3(p.x, p.y - w * 2 / 10, p.z), yaw, w * 6 / 10); e_actor(goldp, titem, &m, 20, al, 0); }      // solid gold
 static void drawthings(int run) {
     int spin = frameno * 260;
     for (int i = 0; i < nob; i++) {
@@ -189,16 +190,16 @@ static void drawthings(int run) {
         switch (t) {
             case O_FISH: case O_POP: e_bind(tfish[(frameno / 5 + i) & 7]); e_quad(v3(p.x, p.y + (sinq(frameno * 300 + i * 4000) >> 5), p.z), U(1.36), U(.68), 0, 0, 32, 16, 0, 0xffffff, 31, id); break;
             case O_BLUE: e_bind(tbfish[frameno / 5 & 7]); e_quad(p, U(1.9), U(.95), 0, 0, 32, 16, 0, 0xffffff, 31, id); if (run && !(rnd() & 15)) spark(P_STAR, p.x, p.y, p.z, 1, 1); break;
-            case O_GOLD: if (!o->on) break; golden(v3(p.x, p.y + (sinq(frameno * 220) >> 4), p.z), spin, U(2.2), o->was ? 17 : 31, o->was ? 0x90b8ff : 0xffffff); if (run && !(rnd() & 7)) spark(P_STAR, p.x, p.y, p.z, 1, 0); if (!o->was) sprite(6, p, 9000 + (sinq(frameno * 500) >> 1), 0xfff0a0, 12, 44, 0); break;
+            case O_GOLD: if (!o->on) break; golden(v3(p.x, p.y + (sinq(frameno * 220) >> 4), p.z), spin, U(2.2), o->was ? 17 : 31, o->was ? 0x90b8ff : 0xffffff); if (run && !(rnd() & 7)) spark(P_STAR, p.x, p.y, p.z, 1, 0); if (!o->was) shine(p, U(3.4), 22, 0xffffff, 44); break;
             case O_BOX: thing(M_boxq, titem, p.x, p.y, p.z, 0, 4500, id, 31, 0); break; case O_USED: { int u = o->tm ? sinq((8 - o->tm) * 2048) : 0; m_yaw(&w, v3(p.x, p.y + u / 2, p.z), 0, 4500 + u / 7); if (u) m_scale(&w, ONE - u / 12, ONE + u / 9, ONE - u / 12); e_model(MODEL(o->tm > 4 ? M_boxq : M_used), titem, &w, id, 31, F_FOG); break; }
             case O_CRATE: thing(M_crate, titem, p.x, p.y, p.z, 0, 4500, id, 31, 0); break;
             case O_SPRING: m_yaw(&w, p, 0, 5200); m_scale(&w, ONE, 7000, ONE); a_play(&spr_, o->tm > 0, 0); if (o->tm > 12) spr_.pos = 0; if (run) a_tick(&spr_, 200); e_actor(&spr_, titem, &w, id, 31, 0); break;
             case O_LIFT: { e_poly(31, 5, F_FLAT | F_FOG); slab(p.x, p.y - U(.4), p.z, U(1.5), U(.4), U(1.5), twood, 0, 0xffffff); shadow(p.x, p.y - U(1), p.z, 5600, 20); break; }
             case O_CRUMB: { if (o->tm > 26 && o->y < o->hy - U(20)) break; int j = o->st ? (frameno & 2 ? 120 : -120) : 0; e_poly(31, 5, F_FLAT | F_FOG); slab(p.x + j, p.y - U(.4), p.z, U(1), U(.4), U(1), twood, 0, 0xf0a870); break; }
-            case O_BELL: m_yaw(&w, p, 0, 6200); a_play(&bell_, 0, 0); if (o->tm || (frameno & 63) < 2) { if (run) a_tick(&bell_, 256); } e_actor(&bell_, titem, &w, id, 31, 0); break;
+            case O_BELL: { int T = o->tm, j = T ? sinq(T * 5400) * T / 40 >> 5 : 0; m_euler(&w, v3(p.x + (T > 24 ? (T & 1 ? 90 : -90) : 0), p.y, p.z), 0, 0, j * 4, 6200); a_play(&bell_, 0, 0); if (T || (frameno & 63) < 2) { if (run) a_tick(&bell_, T ? 700 : 256); } e_actor(&bell_, titem, &w, id, 31, 0); if (T) for (int k = 0; k < 3; k++) { int q = (40 - T + k * 7) % 21; if (40 - T + k * 7 < 14 || T < 6) continue; sprite(6, v3(p.x, p.y + U(1.05), p.z), U(1.1) + q * 620, 0xffe870, MAX(2, 30 - q * 3 / 2), 45 + k, 0); } break; }      // it swings hard, and its sound runs out in rings
             case O_SIGN: thing(M_sign3, tsign, p.x, p.y, p.z, 0, ONE, id, 31, 0); break;
             case O_PORTAL: { int ok = golds_ >= need[o->a]; thing(ok ? M_carton3 : M_cartonc, tdoor, p.x, p.y, p.z, 0, 8192, 7, 31, 0); if (ok && run && !(rnd() & 3)) spark(P_STAR, p.x, p.y + U(1), p.z, 1, rnd() & 1); break; }
-            case O_DOOR: doorway(p, o->a); break; case O_GATE: if (o->a) doorway(p, !o->yaw); else fire(p); break;
+            case O_DOOR: doorway(p, o->a); break; case O_GATE: if (o->a) doorway(p, !o->yaw); else fire(p, 0); break;
             case O_BED: thing(M_basket, titem, p.x, p.y, p.z, 0, 7800, id, 31, 0); break;
             case O_TROPHY: { int n = 0, all = COURSE[o->a].ngold; for (int j = 0; j < 6; j++) n += goldbits[o->a] >> j & 1; e_poly(31, 5, F_FLAT); slab(p.x, p.y, p.z, 900, 700, 900, twood, 0, 0xffffff); if (n) golden(v3(p.x, p.y + U(.62), p.z), spin + i * 2600, n == all ? U(1.3) : U(.95), 31, 0xffffff); break; }
             case O_MILK: { int hop_ = o->on == 2 ? ABS(sinq(o->tm * 1800)) >> 3 : 0; if (o->on == 1) hop_ = U(.42) * (ONE - cosq(o->tm * 1700)) / ONE / 2 + ABS(sinq(o->tm * 1700)) * 3 / 10; m_euler(&w, v3(p.x, p.y + hop_, p.z), o->on == 1 ? o->tm * 1700 : 0, o->on ? o->yaw : spin / 2, o->on == 2 ? sinq(o->tm * 1800) >> 1 : 0, 6000); e_model(MODEL(M_milk), titem, &w, id, 31, F_FOG); if (o->on) big_ = 1, shadow(p.x, p.y, p.z, 1700, id), big_ = 0; break; } case O_TUNA: thing(M_tuna, titem, p.x, p.y, p.z, spin / 2, 7600, id, 31, 0); break;
@@ -209,11 +210,11 @@ static void drawthings(int run) {
     }
 }
 static int look(int near_) { cam.yaw = g.cy; int dx = g.ex - g.tx, dz = g.ez - g.tz; cam.pitch = at2(g.ey - g.ty, hyp(dx, dz)); if (cam.pitch > 8192) cam.pitch -= 32768; cam.eye = v3(g.ex, g.ey, g.ez); if (g.shake) cam.eye.y += (g.tick & 1 ? g.shake : -g.shake) * 40; cam.tanv = FX(.5f); cam.shiftx = cam.shifty = 0; cam.near = near_; cam.far = 72 * ONE; return cam.pitch; }
-// one sun; it sinks in the evening, and the moon comes up on the other side, with a few stars
+// one sun; it sinks in the evening, and the stars come out
 static void heavens(void) {
-    int t = tod % 5700, k = nightk(), sun = t < 3480 ? 3300 - t * 3 / 4 * (THEME == 2 ? 3 : 4) / 4 : t > 5220 ? (t - 5220) * 6 - 200 : -9999, moon = t > 3200 && t < 5500 ? MIN((t - 3200) * 5, (5500 - t) * 8) - 200 : -9999; if (sun > 3300) sun = 3300; if (moon > 3400) moon = 3400;
-    for (int j = 0; j < 2; j++) { int e = j ? moon : sun, y = j ? 26000 : 13500; if (e < -400) continue; V3 p = v3(cam.eye.x + mulq(sinq(y), 56 * ONE), cam.eye.y + mulq(sinq(e), 56 * ONE), cam.eye.z + mulq(cosq(y), 56 * ONE)); if (!e_seen(p, 6 * ONE)) continue; e_bind(tsun + j); e_quad(p, 9 * ONE, 9 * ONE, 0, 0, 64, 64, 0, 0xffffff, 31, 60); }
-    if (k > 14) for (int j = 0; j < 26; j++) { int y = j * 7919 & 32767, e = 1500 + (j * 5077 & 4095), c = cosq(e); V3 p = v3(cam.eye.x + mulq(mulq(sinq(y), c), 58 * ONE), cam.eye.y + mulq(sinq(e), 58 * ONE), cam.eye.z + mulq(mulq(cosq(y), c), 58 * ONE)); if (!e_seen(p, ONE)) continue; e_bind(tsun + 2); int s = 2600 + (j % 3) * 1100 + (sinq(frameno * 200 + j * 3000) >> 3); e_quad(p, s, s, 0, 0, 8, 8, 0, 0xffffff, 31, 61); }
+    int t = tod % 5700, k = nightk(), sun = t < 3480 ? 3300 - t * 3 / 4 * (THEME == 2 ? 3 : 4) / 4 : t > 5220 ? (t - 5220) * 6 - 200 : -9999; if (sun > 3300) sun = 3300;
+    for (int j = 0; j < 1; j++) { int e = sun, y = 13500; if (e < -400) continue; V3 p = v3(cam.eye.x + mulq(sinq(y), 56 * ONE), cam.eye.y + mulq(sinq(e), 56 * ONE), cam.eye.z + mulq(cosq(y), 56 * ONE)); if (!e_seen(p, 6 * ONE)) continue; e_bind(tsun + j); e_quad(p, 9 * ONE, 9 * ONE, 0, 0, 64, 64, 0, 0xffffff, 31, 60); }
+    if (k > 14) for (int j = 0; j < 26; j++) { int y = j * 7919 & 32767, e = 1500 + (j * 5077 & 4095), c = cosq(e); V3 p = v3(cam.eye.x + mulq(mulq(sinq(y), c), 58 * ONE), cam.eye.y + mulq(sinq(e), 58 * ONE), cam.eye.z + mulq(mulq(cosq(y), c), 58 * ONE)); if (!e_seen(p, ONE)) continue; e_bind(tsun + 1); int s = 2600 + (j % 3) * 1100 + (sinq(frameno * 200 + j * 3000) >> 3); e_quad(p, s, s, 0, 0, 8, 8, 0, 0xffffff, 31, 61); }
 }
 #define SEAM (4 * ONE + 7)                                              // pieces overlap by a hair: rounding leaves cracks between them otherwise
 static void drawworld(int run) {
@@ -231,13 +232,14 @@ static void drawworld(int run) {
     for (int i = 0; i < W->nprop; i++) {
         const Prop *q = PR + i; if (ELSEWHERE(q->z)) continue; int z = e_seen(v3(q->x, q->y + q->s, q->z), q->s * 2 + ONE); if (!z) continue;
         if (q->m == 100) { if (z < U(34)) for (int j = 0; j < 4; j++) { int l = (frameno + j * 32 + i * 13) & 127; sprite(1, v3(q->x + (sinq(l * 160 + j * 5000) >> 4) + l * 14, q->y + l * 90, q->z), mulq(2600 + l * 34, q->s), 0xf0e8f4, MIN(17, (127 - l) / 4), 43 + (j & 1), l * 40); } continue; }      // smoke from a chimney
-        if (q->m == 101) { if (z > U(30)) { sprite(13 + frameno / 4 % 3, v3(q->x, q->y + U(.34), q->z), U(.8), 0xffa030, 31, 20, 0); continue; } for (int j = 0; j < 2; j++) sprite(1, v3(q->x, q->y + U(.36), q->z), U(1.5) + j * U(.9) + (sinq(frameno * 900 + i * 7000) >> 3), 0xffa040, 5 - j * 2, 45 + j, 0);
-            for (int j = 0; j < 3; j++) { static const u32 K[3] = { 0xf86020, 0xffa028, 0xffe060 }; int h = U(.95) - j * U(.2) + (sinq(frameno * 1100 + i * 6000 + j * 9000) >> 3), c = 13 + (frameno / 3 + j + i) % 3; V3 p = v3(q->x + (sinq(frameno * 700 + j * 8000 + i * 3000) >> 6), q->y + h / 2 - U(.12), q->z), e = v3((cam.eye.x - p.x) >> 8, 0, (cam.eye.z - p.z) >> 8); p.x += e.x * j; p.z += e.z * j; e_bind(tfx); e_inset = 8; e_quad(p, h * 5 / 8, h, c % 4 * 16, c / 4 * 16, c % 4 * 16 + 16, c / 4 * 16 + 16, 0, K[j], 31, 20); e_inset = 0; } continue; }      // the fire of a torch
+        if (q->m == 102) { if (z < U(40)) fire(v3(q->x, q->y, q->z), 1); continue; }      // the hearth in the big house
+        if (q->m == 101) { V3 p = v3(q->x, q->y - U(.10), q->z); int h = U(1.15) + (sinq(frameno * 800 + i * 6000) >> 5); flame(p, h * 3 / 4, h, i * 3, 0xffffff); if (z < U(16)) flame(v3(p.x + ((cam.eye.x - p.x) >> 6), p.y, p.z + ((cam.eye.z - p.z) >> 6)), h / 2, h * 6 / 10, i * 3 + 13, 0xffffff); shine(v3(q->x, q->y + U(.30), q->z), U(3.8), 27, 0xffffff, 45); continue; }      // the fire of a torch
         int f = SCF[THEME][q->m];
-        if (z < g.dist - U(.7)) { int dx = q->x - cam.eye.x, dz = q->z - cam.eye.z; if (hyp(dx, dz) < (q->big ? U(2.6) : U(2.2)) && q->y < cam.eye.y) continue; }      // the lens stands in it
+        if (z < g.dist - U(.7)) { int dx = q->x - cam.eye.x, dz = q->z - cam.eye.z; if (hyp(dx, dz) < (q->big ? U(3.3) : U(2.2)) && q->y < cam.eye.y) continue; }      // the lens stands in it
         if (f < 0) { Mtx w; m_yaw(&w, v3(q->x, q->y, q->z), q->yaw, q->s); e_model(MODEL(MD[SCN[THEME][q->m]]), tscene, &w, 20, 31, F_FOG); continue; }
         flat_(f, q->x, q->y, q->z, q->s, ONE, 20, 31, F_FOG);
-        if (THEME == 5 && q->m == 5 && nightk() > 6 && z < U(40)) for (int j = 0; j < 2; j++) sprite(1, v3(q->x, q->y + mulq(FLATS[f][1] * 8 * 41 / 50, q->s), q->z), mulq(U(1.2) + j * U(1.1), q->s), 0xffd070, (18 - j * 10) * nightk() / 32, 45 + j, 0);      // the lamp shines at night
+        if ((f == FLATLAMP || f == FLATLAMP + 1) && nightk() > 4 && z < U(48)) { int k = nightk(); V3 l = v3(q->x, q->y + mulq(FLATS[f][1] * 8 * 41 / 50, q->s), q->z); shine(l, mulq(U(3.6), q->s), 24 * k / 32, 0xffffff, 45); shine(l, mulq(U(1.1), q->s), 30 * k / 32, 0xffffff, 46);
+            if (z < U(26)) { Mtx m; int r = U(2.1); m_yaw(&m, v3(q->x, q->y + U(.05), q->z), 0, ONE); e_poly(17 * k / 32, 47, F_FLAT | F_FOG); e_bind(tglow); e_world(&m); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; corner(0, 32, -r, 0, r); corner(32, 32, r, 0, r); corner(32, 0, r, 0, -r); corner(0, 0, -r, 0, -r); e_polys++; } }      // the lamp shines at night, and there is light on the ground below it
     }
     for (int k = 0; k < nv; k++) { const Piece *p = PC + vis[k]; const List *l = LS + p->first + p->n - 1; if (l->mat != 255) continue; int z = e_seen(v3(p->x, p->y, p->z), p->r); if (z > U(30)) continue; Mtx m; V3 e = cam.eye; int L = ONE - lift(p->x, p->y, p->z); for (int i = 0; i < 2; i++) { int K = i ? ONE - L : ONE + L; m_yaw(&m, v3(e.x + mulq(p->x - e.x, K), e.y + mulq(p->y - e.y, K), e.z + mulq(p->z - e.z, K)), 0, 4 * K); gx_wait(); GFX_POLY_FORMAT = POLY_SHADOW | POLY_CULL_NONE | (i && THEME ? POLY_FOG : 0) | POLY_ALPHA(9) | POLY_ID(i ? 20 : 0); e_bind(-1); e_world(&m); e_list(DL + l->at, l->len); e_polys += l->n; } }
     // water, a sheet that goes with the cat
@@ -330,7 +332,7 @@ static void ending(void) {
 }
 int main(void) {
     e_init(); cdata = malloc(BIGGEST + 32); for (unsigned i = 0; i < sizeof MD / sizeof *MD; i++) if (ALWAYS(i)) want(i); catdata = M_cat; ui_init(ICOP, ICOT, NICO, FONTSTR, FONTB); fade(-16); tcat = e_tex(T_cat, 0); tfx = e_tex(T_fx, 16); titem = e_tex(T_items, 0); mark0 = e_texmark();
-    cat_.m = MODEL(catdata); bell_.m = MODEL(M_bell); spr_.m = MODEL(M_spring);
+    cat_.m = MODEL(catdata); bell_.m = MODEL(M_bell); gold_.m = MODEL(M_gold); spr_.m = MODEL(M_spring);
     save_init("/shaggy3d.sav"); if (!sv_load(&sv, sizeof sv) || sv.magic != 0x33444353 || sv.sum != sum()) { memset(&sv, 0, sizeof sv); sv.magic = 0x33444353; } memcpy(goldbits, sv.bits, 8); snd_init();
     for (;;) { dbg_state = 1; int n = title(); lives = 5; for (;;) { dbg_state = 2 + n; int r = play(n); if (r == -1) { words("GAME OVER", "SHAGGY NEEDS A NAP", 200, M_OVER); break; } if (r == -2) { store(); break; } if (r == -3) { ending(); break; } n = r; } }
 }
