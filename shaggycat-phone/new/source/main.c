@@ -121,7 +121,9 @@ static void build(int k) {
                         float zz = .36f - i * .285f, low = i > 0 && i < 4 ? .62f : 1, o = HN(i, 7) * 3, h0 = (.26f + .17f * HN(X, i)) * low, h1 = (.26f + .17f * HN(X + 1, i)) * low, d0 = (HN(X, i + 40) - .5f) * .34f, d1 = (HN(X + 1, i + 40) - .5f) * .34f, a0 = s0 + o, a1 = s1 + o; if (!i) d0 = d1 = 0;
                         Q4(L_LIP, V(X, Y - .03f, zz + d0, a0, .76f, 232), V(X + 1, Y - .03f, zz + d1, a1, .76f, 232), V(X + 1, Y + h1, zz + d1, a1, 1, 256), V(X, Y + h0, zz + d0, a0, 1, 256)); } } else
 #endif
-                    if (theme == 1) { int kb = 190; Q4(L_LIP, V(X, Y - .06f, BK, s0, .72f, kb), V(X + 1, Y - .06f, BK, s1, .72f, kb), V(X + 1, Y + hu, BK, s1, 1, kb), V(X, Y + hu, BK, s0, 1, kb)); }
+                    if (theme == 1) for (int i = 0; i < 9; i++) {      // blades all the way back, so that nowhere a flat picture of grass lies beside real grass
+                        static const float O[8] = { .13f, .61f, .37f, .84f, .22f, .72f, .48f, .05f }; float zz = FR - .16f - i * .36f, h = i < 2 ? .055f : i < 3 ? .11f : i < 8 ? .20f + (i * 5 % 3) * .035f : .42f, a0 = s0 + O[i & 7], a1 = a0 + .25f; int k0 = 236 - i * 6, k1 = 256 - i * 5;
+                        Q4(L_LIP, V(X, Y - .02f, zz, a0, .76f, k0), V(X + 1, Y - .02f, zz, a1, .76f, k0), V(X + 1, Y + h, zz, a1, .97f, k1), V(X, Y + h, zz, a0, .97f, k1)); }
                 }
             } else if (b == B_PLANK && x >= lo_ && x < hi_) {            // boards, half a block thick
                 float zf = .42f, zb = -1.38f, th = .5f; int L = C_(x - 1, y) != B_PLANK && !S_(x - 1, y), R = C_(x + 1, y) != B_PLANK && !S_(x + 1, y);
@@ -188,7 +190,7 @@ static void vq(float x, float y, float z, u32 c) { e_vtxf(x, y, z, 0, 0, c); }
 // The world behind: a painted sky with sun or moon and clouds, and three rows of country that go by at their own speeds, because they stand in the world as far away as that
 static void row_(int l, float x0, float y0, float z, float per) {
     float d = cam.eye.z / 4096.f + z, w = cam.tanv / 4096.f * e_wide / 4096 * d, half = w + .5f, ex = cam.eye.x / 4096.f + w * cam.shiftx / 4096.f;
-    int a = LAY[l][theme][night][0]; float h = per / 2, y1 = y0 - h * a / 256.f, hh = h * (256 - a) / 256.f; e_bind(tlay[l]); for (int i = (int)floorf((ex - half - x0) / per); x0 + i * per < ex + half; i++) { e_poly(31, 0, F_BACK); e_quad(v3(F(x0 + (i + .5f) * per), F(y1 - hh / 2), -F(z)), F(per), F(hh), 0, a, 512, 256, 0, 0xffffff, 31, 0); }
+    int a = LAY[l][theme][night][0]; float h = per / 2, y1 = y0 - h * a / 256.f, hh = h * (256 - a) / 256.f; e_bind(tlay[l]); for (int i = (int)floorf((ex - half - x0) / per); x0 + i * per < ex + half; i++) { e_poly(31, 0, F_BACK); e_quad(v3(F(x0 + (i + .5f) * per), F(y1 - hh / 2), -F(z)), F(per), F(hh), 0, a, 512, 256, 0, theme == 5 && !night && l < 2 ? l ? 0xd4e4fa : 0xb4cef2 : 0xffffff, 31, 0); }      /* snow before snow: the further, the bluer */
 }
 static void sky_(const Mtx *m) {      // from the top of the picture down
     const Band *b = SKY[theme][night]; e_bind(-1); e_world(m); GFX_BEGIN = GL_QUADS; float up = 3.5f * 100 / FAR_ + 1, dn = 12 * 100.f / FAR_; for (int i = 0; i < 4 && b[i].t < 1; i++) { float y0 = up - b[i].t * dn * .729f, y1 = up - b[i + 1].t * dn * .729f; u32 c = rgba_(b[i].c, 255), d = rgba_(b[i + 1].c, 255); vq(-80, y1, 0, d); vq(80, y1, 0, d); vq(80, y0, 0, c); vq(-80, y0, 0, c); if (b[i + 1].t >= 1) { vq(-80, up - dn - 6, 0, d); vq(80, up - dn - 6, 0, d); vq(80, y1, 0, d); vq(-80, y1, 0, d); } }
@@ -204,9 +206,58 @@ static void bodies(void) {      // the sun is brighter than white: the picture b
 #define tsky_ tcloud
 #endif
 #define WET (((theme & 1) || theme == 4) && stage != BOSS) /* water in the pits */
-static void behind(void) {
+static const struct { u8 m, day; float x, y, w; u32 c; } LAMPS[] = { { X_lamp, 0, 0, 2.95f, 4.6f, 0xffb860 }, { X_tv, 0, 0, 1.75f, 3.2f, 0x60a0ff }, { X_aquarium, 0, 0, 1.6f, 3.0f, 0x40b0ff }, { X_cottage, 0, -1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cottage, 0, 1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cottage2, 0, -1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cottage2, 0, 1.35f, 1.45f, 2.2f, 0xffb040 }, { X_shack, 0, -1.35f, 1.45f, 2.2f, 0xffb040 }, { X_shack, 0, 1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cabin, 0, -1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cabin, 0, 1.35f, 1.45f, 2.2f, 0xffb040 }, { X_light, 0, 0, 6.0f, 5.2f, 0xffe080 }, { X_lamppost, 0, 0, 3.0f, 4.4f, 0xffc060 }, { X_skylight, 0, 0, .8f, 3.4f, 0xffc060 }, { X_shroom, 0, 0, .7f, 1.6f, 0xff80c0 } };
+// The world behind has depth of its own: a floor or a sea that runs away from the way, houses, trees, islands and furniture standing on it one behind the other, and life in it: smoke, sails, wind, birds, a balloon, fire. Only what lies far beyond is painted
+typedef struct { short m; float x, z, s, dy; } Far_;
+#define PERIOD 64
+static const Far_ FA0[] = { { X_shelf, 4, -15.6f, 1.35f, 0 }, { X_sofa, 11, -15, 1.35f, 0 }, { X_lamp, 16, -15.4f, 1.35f, 0 }, { X_clock, 21.5f, -15.8f, 1.35f, 0 }, { X_plant, 26, -14.6f, 1.6f, 0 }, { X_aquarium, 32, -15.4f, 1.45f, 0 }, { X_cattree, 39, -15, 1.3f, 0 }, { X_table, 45.5f, -14.4f, 1.35f, 0 }, { X_tv, 52, -15.4f, 1.45f, 0 }, { X_lamp, 57, -15.4f, 1.35f, 0 }, { X_plant, 61, -14, 1.5f, 0 } },
+FA1[] = { { X_cottage, 7, -24, 1.9f, 0 }, { X_cottage, 41, -20, 1.75f, 0 }, { X_tree, 17, -14.5f, 1.6f, 0 }, { X_tree, 30, -27, 2.1f, 0 }, { X_tree, 51, -13, 1.45f, 0 }, { X_tree, 59, -28, 2.2f, 0 }, { X_bush, 1, -10, 1.2f, 0 }, { X_bush, 22, -11, 1.35f, 0 }, { X_bush, 46.5f, -15, 1.5f, 0 }, { X_bush, 34.5f, -21, 1.8f, 0 }, { X_fence, 13, -20, 1.7f, 0 }, { X_fence, 18.2f, -20, 1.7f, 0 }, { X_fence, 48.5f, -18, 1.6f, 0 }, { X_sunflower, 26, -9, 1.5f, 0 }, { X_sunflower, 27.8f, -10, 1.7f, 0 }, { X_tulips, 36.5f, -9.5f, 1.25f, 0 }, { X_tulips, 56, -9, 1.2f, 0 }, { X_shroom, 62.5f, -14, 1.9f, 0 } },
+FA2[] = { { X_cottage2, 5, -10, 1.5f, -7.4f }, { X_tower, 15, -17, 1.25f, -9 }, { X_cottage2, 25, -15, 1.8f, -8.2f }, { X_cottage2, 38, -9, 1.45f, -7.8f }, { X_tower, 47, -22, 1.5f, -10 }, { X_cottage2, 55, -14, 1.75f, -7.6f } },
+FA3[] = { { X_islet, 12, -21, 1.35f, .9f }, { X_light, 11, -21.4f, 1.05f, .85f }, { X_palm, 14.6f, -20.2f, 1.0f, .75f }, { X_islet, 43, -25, 1.8f, 1.2f }, { X_shack, 42, -25.4f, 1.35f, 1.15f }, { X_palm, 47, -24, 1.35f, 1.0f }, { X_umbrella, 38.6f, -23.6f, 1.3f, .85f }, { X_islet, 61, -14, .7f, .5f }, { X_palm, 61, -14, .85f, .45f } },
+FA4[] = { { X_barrel, 4, -14.6f, 1.5f, 0 }, { X_barrel, 6.6f, -15, 1.5f, 0 }, { X_rack, 13, -15.4f, 1.4f, 0 }, { X_cheeses, 20.5f, -15.4f, 1.25f, 0 }, { X_jar, 27, -14.4f, 1.3f, 0 }, { X_chest, 33, -14.4f, 1.3f, 0 }, { X_bottles, 39.5f, -15, 1.6f, 0 }, { X_barrel, 45.5f, -14.6f, 1.5f, 0 }, { X_rack, 52, -15.4f, 1.4f, 0 }, { X_jar, 58.6f, -14.6f, 1.25f, 0 } },
+FA5[] = { { X_cabin, 9, -22, 1.8f, 0 }, { X_cabin, 43, -26, 2.1f, 0 }, { X_pine, 2, -14, 1.6f, 0 }, { X_pine, 16.5f, -16, 1.75f, 0 }, { X_pine, 19.5f, -27, 2.2f, 0 }, { X_pine, 28, -12, 1.45f, 0 }, { X_pine, 34, -25, 2.1f, 0 }, { X_pine, 51.5f, -15, 1.7f, 0 }, { X_pine, 56.5f, -28, 2.3f, 0 }, { X_pine, 61, -20, 1.85f, 0 }, { X_snowman, 23.5f, -11, 1.25f, 0 }, { X_igloo, 34, -14, 1.5f, 0 }, { X_lamppost, 13, -13, 1.35f, 0 }, { X_lamppost, 47.5f, -18, 1.55f, 0 }, { X_rocks, 55.5f, -10, 1.6f, 0 } };
+#define FAR_LIST(a) { a, sizeof a / sizeof *a }
+static const struct { const Far_ *l; int n; } FARS[6] = { FAR_LIST(FA0), FAR_LIST(FA1), FAR_LIST(FA2), FAR_LIST(FA3), FAR_LIST(FA4), FAR_LIST(FA5) };
+static float by_ = 1.15f, bk_ = .168f, bz_ = -2.9f, bgx_; static float bgy(float z) { return by_ + (z + 3) * bk_; }      // its floor sinks away from us, so that the way stays clear above it
+static float half_(float z) { return (cam.eye.z / 4096.f - z) * cam.tanv / 4096.f * e_wide / 4096.f * 1.02f; }
+static void puffs(float x, float y, float z, int i, u32 col) { for (int j = 0; j < 6; j++) { int l = (frameno + j * 40 + i * 23) % 240; sprite(1, v3(F(x + l * .006f + .10f * sinf(l * .05f + j)), F(y + l * .014f), F(z)), F(.45f + l * .007f), col, MIN(l / 3, MIN(17, (240 - l) / 9)), l * 90); } }
+static void birds(float ex, float z, int n, u32 c, float y) {      // a flock that crosses the sky now and then
+    e_bind(-1); for (int i = 0; i < n; i++) { float per = 150, x = fmodf(frameno * .035f + (i % 3) * 2.6f + i * 1.7f - ex * .8f + 6000, per) - 60, Y = y + (i % 3) * 1.1f + .5f * sinf(frameno * .03f + i), f = sinf(frameno * .20f + i * 1.7f) * .55f; Mtx m; m_yaw(&m, v3(F(ex + x), F(Y), F(z)), 0, ONE); e_world(&m); e_poly(31, 0, F_FLAT | F_TWO); GFX_BEGIN = GL_QUADS; u32 k = rgba_(c, 255); vq(0, -.12f, 0, k); vq(.62f, f * .6f, 0, k); vq(1.15f, f, 0, k); vq(.5f, f * .6f + .22f, 0, k); vq(0, -.12f, 0, k); vq(-.5f, f * .6f + .22f, 0, k); vq(-1.15f, f, 0, k); vq(-.62f, f * .6f, 0, k); }
+}
+static float wave_(float x, float z) { return .10f * sinf(x * .55f + frameno * .028f + z * .7f) + .07f * sinf(x * .23f - frameno * .021f + z * 1.3f); }
+static const u32 SEAC[2][3] = { { 0x48b8f8, 0x2a8cec, 0x8cd8ff }, { 0x24489c, 0x1c3480, 0x5070c0 } };
+static void seaout(float ex) {      // a sea of real waves: a grid that heaves, light that wanders over it twice, and glitter on its crests
+    static const float Z[] = { -3, -5, -7.5f, -10.5f, -14, -18.5f, -24, -31, -39 }; Mtx m; float o = floorf(ex / 8) * 8; m_yaw(&m, v3(F(o), 0, 0), 0, ONE); e_world(&m); 
+    for (int l = 0; l < 2; l++) { e_bind(twater_); e_poly(31, 0, l ? F_FLAT | F_TWO | F_ADD : F_FLAT | F_TWO | F_BRIGHT); GFX_BEGIN = GL_QUADS; for (int j = 0; j < 8; j++) { float z0 = Z[j], z1 = Z[j + 1], w = half_(z1) + 3, st = j < 4 ? 2.f : 4.f; u32 c0 = mix8(SEAC[night][0], SEAC[night][1], j * 4), c1 = mix8(SEAC[night][0], SEAC[night][1], j * 4 + 4); if (j > 4) c0 = mix8(c0, SEAC[night][2], (j - 4) * 5), c1 = mix8(c1, SEAC[night][2], (j - 3) * 5);
+        u32 k0 = l ? rgba_(SEAC[night][2], 74 - j * 7) : rgba_(c0, 255), k1 = l ? rgba_(SEAC[night][2], 67 - j * 7) : rgba_(c1, 255); float u = frameno * (l ? -.0011f : .0008f), v = frameno * (l ? .0007f : .0005f), q = l ? .115f : .083f;
+        for (float x = floorf((ex - w - o) / st) * st; x < ex + w - o; x += st) { float X = x + o, y0 = l ? .02f : 0; e_vtxf(x, bgy(z0) + wave_(X, z0) + y0, z0, x * q + u, -z0 * q * 1.4f + v, k0); e_vtxf(x + st, bgy(z0) + wave_(X + st, z0) + y0, z0, (x + st) * q + u, -z0 * q * 1.4f + v, k0); e_vtxf(x + st, bgy(z1) + wave_(X + st, z1) + y0, z1, (x + st) * q + u, -z1 * q * 1.4f + v, k1); e_vtxf(x, bgy(z1) + wave_(X, z1) + y0, z1, x * q + u, -z1 * q * 1.4f + v, k1); } } }
+    for (int i = 0; i < 18; i++) { int l = (frameno + i * 31) % 90, c = (frameno + i * 31) / 90; float z = -5 - (float)((i * 7 + c * 5) % 24), x = ex + ((i * 37 + c * 53) % 100 - 50) * .01f * 2 * half_(z); int al = sinq(l * 182) * 26 >> 12; if (al > 1) glow(8, v3(F(x), F(bgy(z) + wave_(x, z) + .08f), F(z)), F(.8f), 0xffffff, al, 0); }
+}
+static void faritem(int M, float x, float y, float z, float s, int yw, int roll, int wind) { if (!mdl[M]) return; Mtx w; m_euler(&w, v3(F(x), F(y), F(z)), 0, yw, roll, F(s)); w.m[3] += mulq(F(s), wind); if (e_seen(v3(F(x), F(y + 2 * s), F(z)), F(4.5f * s))) { float ed = e_detail; e_detail *= .42f; e_model(mdl[M], mtx[M], &w, 0, 31, F_FOG); e_detail = ed; } }
+static void yonder(void) {
+    float ex = cam.eye.x / 4096.f; int t = theme, in = t == 0 || t == 4; const Band *b = SKY[t][night]; int last = 0; while (!in && last < 4 && b[last].t < 1) last++; u32 air = in ? t == 0 ? night ? 0x40386c : 0xe0b080 : night ? 0x1c2048 : 0x3a3048 : b[last].c;
+    e_fog(air, F(cam.eye.z / 4096.f + 4), F(cam.eye.z / 4096.f + 46), in ? 62 : night ? 74 : 60); lights(0); e_shine(700, 4096);
+    if (t == 3) seaout(ex); else if (t != 2) {      // the floor
+        static const float Z[] = { 0, -8, -15, -24, -36 }; float o = floorf(ex / 4) * 4; Mtx m; m_yaw(&m, v3(F(o), 0, 0), 0, ONE); e_world(&m); e_bind(tgr[L_TOP]); e_poly(31, 0, F_FLAT | F_TWO | F_FOG); GFX_BEGIN = GL_QUADS; u32 c = rgba_(in ? 0xd0d0d0 : night ? theme == 1 ? 0x889098 : 0xb0b0b8 : 0xf0f0f0, 255);
+        for (int j = 0; j < (in ? 2 : 4); j++) { float z0 = j ? Z[j] : bz_, z1 = in && j ? -17.2f : Z[j + 1], w = half_(z1) + 4; for (float x = floorf((ex - w - o) / 8) * 8; x < ex + w - o; x += 8) { e_vtxf(x, bgy(z0), z0, x / 4, -z0 / 4, c); e_vtxf(x + 8, bgy(z0), z0, x / 4 + 2, -z0 / 4, c); e_vtxf(x + 8, bgy(z1), z1, x / 4 + 2, -z1 / 4, c); e_vtxf(x, bgy(z1), z1, x / 4, -z1 / 4, c); } }
+    }
+    for (int i = 0; i < FARS[t].n; i++) { const Far_ *q = FARS[t].l + i; float w = half_(q->z) + 4.2f * q->s; for (int k = (int)ceilf((ex - w - q->x + bgx_) / PERIOD); q->x - bgx_ + k * PERIOD < ex + w; k++) {
+        float x = q->x - bgx_ + k * PERIOD, y = bgy(q->z) + q->dy; int M = q->m, wd = M == X_tree || M == X_sunflower || M == X_palm || M == X_pine || M == X_bush || M == X_tulips ? sinq(frameno * 120 + i * 5000 + k * 900) / (M == X_pine ? 80 : 44) : 0; faritem(M, x, y, q->z, q->s, 0, 0, wd);
+        if (M == X_cottage || M == X_cabin || M == X_cottage2) puffs(x + .95f * q->s, y + 5.1f * q->s, q->z - .3f, i, night ? 0x7080b0 : 0xffffff);
+        if ((night || theme == 4)) for (unsigned j = 0; j < sizeof LAMPS / sizeof *LAMPS; j++) if (LAMPS[j].m == M) glow(8, v3(F(x + LAMPS[j].x * q->s), F(y + LAMPS[j].y * q->s), F(q->z + 1.6f)), F(LAMPS[j].w * q->s * 1.3f), LAMPS[j].c, 14, 0); } }
+    if (t == 3) {      // sails, and a whale that comes up now and then
+        for (int i = 0; i < 3; i++) { static const float BZ[3] = { -11, -29, -17 }, BS[3] = { .85f, 1.5f, 1.0f }; float per = 90, x = fmodf(i * 34 + (i & 1 ? -1 : 1) * frameno * .009f - ex + 9000, per) - per / 2 + ex; faritem(X_boat, x, bgy(BZ[i]) + wave_(x, BZ[i]) - .25f, BZ[i], BS[i], i & 1 ? 16384 : 0, sinq(frameno * 190 + i * 9000) / 11, 0); }
+        int q = frameno % 1100; if (q < 150 && mdl[X_whale]) { float f = q / 150.f, x = ex + 9 - ((frameno / 1100) % 3) * 8 - f * 5, z = -15; Mtx m; m_euler(&m, v3(F(x), F(bgy(z) - 2.3f + 3.4f * sinf(f * 3.1416f)), F(z)), (int)((f - .5f) * 9000), -5200, 0, F(1.5f)); a_tick(&whale_, 110); e_actor(&whale_, mtx[X_whale], &m, 0, 31, F_FOG); if (q > 14 && q < 40) for (int j = 0; j < 6; j++) sprite(3, v3(F(x + (j - 2.5f) * .5f), F(bgy(z) + (q - 14) * .07f - (q - 14) * (q - 14) * .0022f + (j & 1) * .3f), F(z + 1)), F(.5f), 0xd8f4ff, 28, 0); }
+    }
+    if (!night && !in) { if (t == 1 || t == 2) { float per = 140, x = fmodf(frameno * .012f + 30 - ex * .55f + 7000, per) - 60; faritem(X_balloon, ex + x, t == 2 ? 7.5f + .5f * sinf(frameno * .01f) : 6.5f + .5f * sinf(frameno * .01f), -33, 1.7f, frameno * 14, sinq(frameno * 60) / 60, 0); } birds(ex, -44, 6, t == 3 ? 0xffffff : t == 2 ? 0x5c3068 : 0x3c5080, 13); }
+    if (t == 1 && !night) for (int i = 0; i < 9; i++) { int l = (frameno * 2 + i * 97) % 700; float z = -5 - i % 4 * 4, w = half_(z) * 2; sprite(2, v3(F(ex - w / 2 + fmodf(i * w * .37f + l * .012f, w)), F(bgy(z) + 9 - l * .014f + .4f * sinf(l * .03f + i)), F(z)), F(.32f), i & 1 ? 0xff9cc0 : 0x90e050, 26, l * 160 + i * 5000); }      // petals and leaves on the wind
+    lights(0);
+}static void behind(void) {
     int in = !(SKY[theme][night][0].c); e_poly(31, 0, F_BACK | F_FLAT | F_TWO); Mtx m; m_yaw(&m, v3(cam.eye.x, cam.eye.y, cam.eye.z - 100 * ONE), 0, ONE);
-    if (stage == BOSS) { e_poly(31, 0, F_BACK); e_bind(thall); float d = 34; int s = SIZE(512, d); V3 p = screen_(HX, 128 - 44, d); e_quad(p, s, s / 2, 0, 0, 512, 256, 0, 0xffffff, 31, 0); return; }
+    if (stage == BOSS) { e_poly(31, 0, F_BACK); e_bind(thall); float d = 34; int s = SIZE(512, d); V3 p = screen_(HX, 128 - 44, d); e_quad(p, s, s / 2, 0, 0, 512, 256, 0, 0xffffff, 31, 0);
+        static const short FL[8][3] = { { 180, 436, 210 }, { 487, 436, 210 }, { 1562, 436, 210 }, { 1868, 436, 210 }, { 608, 56, 330 }, { 1440, 56, 330 }, { 838, 606, 170 }, { 1210, 606, 170 } };      /* every flame in the picture flickers */
+        for (int i = 0; i < 8; i++) { float k = s / 2048.f, f = .86f + .10f * sinf(frameno * .11f + i * 2.1f) + .07f * sinf(frameno * .19f + i); V3 q = v3(p.x + (int)((FL[i][0] - 1024) * k), p.y + (int)((512 - FL[i][1]) * k), p.z + 400); int w = FL[i][2] * k * f; e_poly(31, 0, F_ADD | F_BACK); glow(8, q, w, 0xff9c40, 14, 0); glow(8, q, w * 2 / 5, 0xffd890, 13, 0); e_poly(31, 0, F_BACK); }
+        return; }
 #ifdef MODERN
     if (!in) {      // one great picture with true clouds, very far away; it drifts
         float d = 104, per = 118; V3 e = cam.eye; float ex = (e.x / 4096.f) * .93f + frameno * .0022f; e_poly(31, 0, F_BACK); e_bind(tsky_); static const float HZ[6] = { 0, -8, -10, -6, 0, -8 }; float y0 = e.y / 4096.f * .80f + HZ[theme]; for (int i = -1; i < 2; i++) { float x = e.x / 4096.f - fmodf(ex, per) + i * per; e_quad(v3(F(x), F(y0 + per / 4), e.z - F(d)), F(per), F(per / 2), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
@@ -230,7 +281,9 @@ static void behind(void) {
     if (night) e_lit(1.5f); row_(0, -30, 32.5f - o[0], 66, 128); row_(1, -22, 25.4f - o[1], 40, 90); row_(2, -10, 20.5f - o[2], 22, 64); e_lit(0);
     if (night && theme == 5) { float k = cam.eye.z / 4096.f + 22, w = cam.tanv / 4096.f * e_wide / 4096 * k + 8, X = cam.eye.x / 4096.f; for (int i = (int)floorf((X - w + 10) / 64) - 1; i * 64 - 10 < X + w; i++) { V3 p = v3(F(i * 64 - 10 + 64 * .4588f), F(20.5f - 32 * .503f), -F(22)); int f = sinq(frameno * 90 + i * 4000) >> 4; bglow(p, F(13) + f, 0xffa850, 9); bglow(p, F(5.4f) + f, 0xffc070, 17); bglow(p, F(2.2f), 0xfff0c8, 24); } }      // the street lamp there
 #else
-    row_(0, -30, 32.5f - o[0], 66, 128); row_(1, -22, 25.4f - o[1], 40, 90); row_(2, -10, 20.5f - o[2], 22, 64);
+    if (in) { row_(0, -30 * .443f, 8.5f + (32.5f - 8.5f) * .443f + 2.4f, 17, 128 * .443f); }      // the wall of the room stands right behind the furniture
+    else { row_(0, -30, 32.5f, 66, 128); if (theme != 3) row_(1, -22, 25.4f - (theme == 2 ? 2 : 0), 40, 90); }
+    yonder();
 #endif
     if (!WET) { static const u32 PIT[6] = { 0x1c120c, 0, 0x2c2420, 0, 0x100e10, 0 }; u32 k = night ? times(PIT[theme], 0x9098b0) : PIT[theme]; float x0 = cam.eye.x / 4096.f - 40, x1 = x0 + 80, z = BK - .4f; Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); e_world(&m); e_bind(-1); e_poly(30, 0, F_BACK | F_FLAT | F_TWO); GFX_BEGIN = GL_QUADS;      // where there is no ground it gets darker and darker towards the bottom, all along, softly
         static const float H_[6] = { -4, .8f, 1.7f, 2.6f, 3.6f, 5.0f }; static const u8 A_[6] = { 250, 238, 196, 128, 52, 0 }; for (int i = 0; i < 5; i++) { u32 a = rgba_(k, A_[i]), b = rgba_(k, A_[i + 1]); vq(x0, H_[i], z, a); vq(x1, H_[i], z, a); vq(x1, H_[i + 1], z, b); vq(x0, H_[i + 1], z, b); } }
@@ -239,7 +292,7 @@ static void behind(void) {
 static void shadow(int X, int y, int w) {
     if (tilted) return; int c = X >> 4, r = (y + 8) >> 4; while (r < ROWS && !(KINDS[C_(c, r)] & (SOLID | THIN))) r++; if (r >= ROWS || r * 16 - y > 130) return; int d = r * 16 - y, a = 170 - CLAMP(d, 0, 90) * 3 / 2; float R = w / 16.f * (1 - CLAMP(d, 0, 90) / 200.f), x0 = X / 16.f - R, x1 = X / 16.f + R, q0 = 0, q1 = 1; if (a < 8) return;
     int cl = (int)floorf(x0), cr = (int)floorf(x1); while (cl < c && !((KINDS[C_(cl, r)] & (SOLID | THIN)) && !(KINDS[C_(cl, r - 1)] & SOLID))) cl++; while (cr > c && !((KINDS[C_(cr, r)] & (SOLID | THIN)) && !(KINDS[C_(cr, r - 1)] & SOLID))) cr--; if (x0 < cl) q0 = (cl - x0) / (2 * R), x0 = cl; if (x1 > cr + 1) q1 = 1 - (x1 - cr - 1) / (2 * R), x1 = cr + 1;
-    e_poly(31, 0, F_FLAT | F_TWO | F_DECAL); e_bind(tfx); Mtx m; m_yaw(&m, v3(c * ONE, WY(r * 16) + 60, 0), 0, ONE); e_world(&m); GFX_BEGIN = GL_QUADS; u32 k = (u32)a << 24 | 0x301008; float t0 = .74f, t1 = .51f, s0 = .26f + q0 * .23f, s1 = .26f + q1 * .23f, D = MIN(R * .62f, .46f); x0 -= c; x1 -= c; e_vtxf(x0, 0, D, s0, t1, k); e_vtxf(x1, 0, D, s1, t1, k); e_vtxf(x1, 0, -D, s1, t0, k); e_vtxf(x0, 0, -D, s0, t0, k);
+    e_poly(31, 0, F_FLAT | F_TWO | F_DECAL); e_bind(tfx); Mtx m; m_yaw(&m, v3(c * ONE, WY(r * 16) + (theme == 1 && stage != BOSS && C_(c, r) == B_GROUND ? 260 : 60), 0), 0, ONE); e_world(&m); GFX_BEGIN = GL_QUADS; u32 k = (u32)a << 24 | 0x301008; float t0 = .74f, t1 = .51f, s0 = .26f + q0 * .23f, s1 = .26f + q1 * .23f, D = MIN(R * .62f, .46f); x0 -= c; x1 -= c; e_vtxf(x0, 0, D, s0, t1, k); e_vtxf(x1, 0, D, s1, t1, k); e_vtxf(x1, 0, -D, s1, t0, k); e_vtxf(x0, 0, -D, s0, t0, k);
 }
 static int catyaw(void) { int want = g.face ? -6900 : 6900; if (g.won > 48 && stage != BOSS) want = 0; if (stage == BOSS && g.won > 1) want = 0; if (g.warpt) want = 0; yaw += (want - yaw) / 4; return yaw; }
 static void stars(int x, int y, int r, int n, int z, int sp) { for (int j = 0; j < n; j++) { int o = frameno * sp + j * 32768 / n; dotsprite(0, x + (cosq(o) * r >> 12), y + (sinq(o) * r >> 14), z + sinq(o) * r / 18, 1500, j & 1 ? 0xffd030 : 0xfff090, 31, frameno * 500 + j * 4000); } }
@@ -279,16 +332,16 @@ static void drawcat(int t) {
     static int by; by += (aside() * 256 - by) / 4; x += (by + (by < 0 ? -128 : 128)) / 256;
     int want = g.spin ? -420 : g.pounce ? 900 : !g.ground ? CLAMP(ABS(g.vy) * 6, 0, 420) : 0; static int wg; if (g.ground && !wg) squashy = an == 12 || sy_ ? -1500 : -700; sy_ = g.pounce; wg = g.ground; squashy += (want - squashy) / 4; sy += squashy; sx -= squashy / 2;
     if (g.mega) { int m = g.mega, k = m < 40 ? m * 26 : MIN(1040, (540 - m) * 26); s = 3300 + k * 6; if (m < 70 && (m & 4)) s = s * 7 / 8; }
-    if (g.inv && g.inv < 92 && (g.inv & 7) < 3) return;
+    if (g.inv && g.inv < 92 && !g.won && (g.inv & 7) < 3) return;
     int Z_ = 0; if (g.won && stage != BOSS) {      /* down the post as far as its cushion, his paws round it, then off it: a hop round its front on to the ground beside it */
         if (g.won <= 24) y = MIN(y, 217), x -= 6, Z_ = -F(.45f); else if (g.won < 44) { int k = g.won - 24, h = sinq(k * 819); y -= 7 * (20 - k) / 20 + (h * 17 >> 12); x -= MAX(0, 6 - k); Z_ = h * 9 / 10 + (k < 5 ? -F(.45f) * (5 - k) / 5 : 0); } }
     if (g.boing > 14) { int k = g.boing; y += k > 18 ? (22 - k) * 2 : 8; sy -= 900; sx += 500; }      // down with the pad
     if (g.warpt && g.warpt < 34) { int k = g.warpt; y -= k < 18 ? sinq(k * 910) * 12 >> 12 : 0; if (k > 10) { int q = MIN(k - 10, 16); y += q / 4; s = s * (32 - q) / 32; } }
     if (g.warpt > 27) return; if (!g.warpt && !g.wall) shadow(x, y, g.mega ? 26 : 10);
-    static float up_; { float q = (g.ground && !g.wall) || g.won > 40 ? MAX(0, -a_low(a) - .03f) * s / ONE : 0; up_ = q > up_ ? q : up_ + (q - up_) * .25f; }      /* no paw in the ground, in any pose */
+    static float up_; { float q = (g.ground && !g.wall && !g.warpt) || g.won > 40 ? MAX(0, -a_low(a) - .03f) * s / ONE : 0; up_ += (q - up_) * .5f; }      /* no paw in the ground, in any pose */
     Mtx m; if (roll) model(&m, x, y, 0, catyaw(), roll, s, 11); else where(&m, x, y, Z_, catyaw(), s);
     if (!roll) m.m[10] += FX(up_);
-    if (g.wall && an == 11) m.m[9] += g.wall * mulq(s, 2000);              // right up against the wall
+    { static int wz; wz += ((g.wall ? F(.80f) : 0) - wz) / 3; if (ABS(wz) > 60) m.m[11] += wz; }      /* on a wall he hangs at its front edge, where one sees all of him */
     if (sy != ONE) m_scale(&m, sx, sy, sx);
     if (g.pounce && !g.spin) for (int i = 0; i < 6; i++) { int h = 14 + ((i * 7 + frameno / 2) % 5) * 7; e_bind(tfx); e_poly(31, 0, F_ADD | F_FLAT); e_quad(v3(WX(g.X + 8 - 11 + i * 9 / 2), WY(g.Y - 4 - h / 2), i & 1 ? 1500 : -1500), 800, h << 8, 0, 32, 16, 48, 0, 0xfff0c0, 18, 0); }      // the wind of the drop
     lights(g.stop > 3 ? 2 : g.power ? 1 : 0); moonlit(1); e_actor(a, tcat, &m, 20, 31, F_BRIGHT | F_CAST); moonlit(0); if ((blinkt += e_rate) > 190) blinkt = 0; int eye = eyes ? eyes : an == 9 || an == 8 ? 5 : an == 14 ? 3 : an == 15 ? 4 : blinkt < 4 ? 2 : blinkt < 7 ? 3 : 1; e_part(a->m, eye); e_part(a->m, 6);
@@ -301,30 +354,27 @@ static void drawfoe(int i, int run) {
     Ent *e = &g.ent[i]; int t = e->t, an = 0, sp = 128, yw = e->d > 0 ? 6900 : -6900, x = e->x + 8, y = e->y + 16; Mtx w; if (t == E_NONE) return;
     if (t == E_LIFE) { int s = F(1.15f) + sinq(frameno * 500) / 14; e_poly(31, 0, F_FLAT); e_bind(tface); e_quad(v3(WX(x), WY(y - 8), 0), s, s, 0, 0, 64, 64, sinq(frameno * 260) / 8, 0xffffff, 31, 0); if (e->st) shadow(x, y, 8); return; }
     if (t == E_MILK || t == E_TUNA || t == E_YARN || t == E_BALL) { static const u8 K[] = { X_milk, 0, X_yarn, X_tuna, X_yarn }; int k = K[t - E_MILK], ro = t == E_YARN || t == E_BALL ? (x + y) * (e->d < 0 ? 260 : -260) : 0, s = t == E_MILK ? 6400 : t == E_TUNA ? 6000 : t == E_BALL ? 3000 : 3900; shadow(x, y, 8); model(&w, x, y, 0, t == E_MILK || t == E_TUNA ? frameno * 220 : 0, ro, s, t == E_BALL ? 5 : 7); e_model(mdl[k], mtx[k], &w, 0, 31, F_BRIGHT | F_CAST); return; }
-    if (t == E_POP) { model(&w, x, y, 0, frameno * 1500, 0, 4700, 0); put_(X_fish, &w, F_BRIGHT); return; }
+    if (t == E_POP) { model(&w, x, y, 0, frameno * 1500, 0, 4700, 0); put_(X_fish, &w, F_BRIGHT | F_CAST); return; }
     if (t == E_CHEESE || (t == E_GONE && e->was == E_CHEESE)) { shadow(x, y, 9); model(&w, x, y + 1, 0, 2600, frameno * (e->d < 0 ? 900 : -900), 8800, 9); e_model(mdl[X_cheese], mtx[X_cheese], &w, 0, 31, F_BRIGHT | F_CAST); return; }
     if (t == E_PUFF) { for (int j = 0; j < 4; j++) { int q = j * 8192 + 3000, d = 3 + e->tm / 3; dotsprite(1, x + (cosq(q) * d >> 12), y - 8 + (sinq(q) * d >> 12), F(.5f), 2200 + e->tm * 130, 0xffffff, 31 - e->tm * 3 / 2, q); } return; }
     int gone = t == E_GONE; if (gone) t = e->was; if (t < 1 || t > 9 || !foem(t)) return; Actor *a = &foe_[i]; const Model *mo = foem(t); int s = FSC[t], tex = mtx[X_mouse + t - 1], KO = mo->nanim - 1;
-    if (a->m != mo || (e->age < 2 && !gone)) a->m = mo, a->anim = a->blend = 0, a->pos = i * 1931 % 2560, fyaw[i] = yw;      /* no two of them in step */
-    if (gone) {      // beaten: flattened for a moment, then over and over through the air with all paws flung out, his eyes crossed, stars behind him
-        int k = e->tm, sx = ONE, sy = ONE; if (k < 9) { int q = sinq(k * 1820) * 2 / 5; sx += q; sy -= q; } a->anim = KO; a->blend = 0; a->pos = MIN(k, 47) << 8; model(&w, x, y, F(.4f) + MIN(k, 40) * 60, fyaw[i], -e->d * (k < 4 ? 0 : (k - 4) * 780), s, 8); m_scale(&w, sx, sy, sx); e_actor(a, tex, &w, 20, 31, F_BRIGHT | F_CAST); e_part(mo, 1);
-        for (int j = 0; j < 4; j++) { int q = k * 3 - j * 9; if (q < 0) continue; dotsprite(0, x - e->d * (4 + j * 5), y - 10 - j * 5 + (j & 1) * 9, 0, 1700 - j * 280, j & 1 ? 0xffd030 : 0xfff090, 31, frameno * 700 + j * 5000); } return; }
-    static u8 leapt[NE];
-    switch (t) { case E_DOG: an = e->st == 4 || e->st == 2 ? KO : e->st == 3 ? (e->tm > 12) : e->st ? (e->tm > 18 ? 1 : 2) : 2; sp = e->st == 3 ? 330 : 160; break; case E_FROG: an = e->st; if (an) sp = 176; break; case E_BAT: an = e->st ? 0 : 1; sp = an ? 90 : 170; break; case E_CRAB: if (!(e->tm & 64)) sp = 0; break; case E_BIRD: sp = 150; break; }
-    a_play(a, an, 6); if (run) a_tick(a, sp); if (t != E_BIRD || 1) fyaw[i] += (yw - fyaw[i]) / 5; int roll = 0, sx = ONE, sy = ONE, lk = 0;
-    if (t == E_FROG) {      // he gathers himself before the leap, stretches in the air and gives when he lands
-        if (e->st) leapt[i] = 1, sy += CLAMP(ABS(e->vy) * 14, 0, 700); else { if (leapt[i] && e->tm < 22) sy += (int)(-1500 * expf(-e->tm * .16f) * cosf(e->tm * .55f)); else leapt[i] = 0; int k = e->tm - 44; if (k > 0 && k < 24) sy -= k < 12 ? k * 75 : (24 - k) * 75; } sx -= (sy - ONE) / 2; }
-    else if (t == E_CRAB && (e->tm & 63) < 12) { int k = e->tm & 63; sy -= sinq(k * 1365) / 7; sx += sinq(k * 1365) / 12; }
-    else if (t == E_BIRD || t == E_BAT) roll = CLAMP((fyaw[i] - yw) / 4, -2400, 2400);
+    if (a->m != mo || (e->age < 2 && !gone)) a->m = mo, a->anim = a->blend = 0, a->pos = i * 1931 % 2560, fyaw[i] = yw;
+    if (gone) {      // beaten: the blow flattens him and turns him towards us; then he sails off in one slow somersault with all paws out and his eyes crossed, stars behind him, and drops out of the picture
+        int k = e->tm, sx = ONE, sy = ONE, z = F(.3f) + MAX(0, k - 6) * 120; if (k < 14) { int q = sinq(MIN(k, 14) * 1170) * (k < 7 ? 5 : 3) / 10; if (k < 7) sx += q, sy -= q; else sx -= q / 2, sy += q / 2; } fyaw[i] += (e->d * 1700 - fyaw[i]) / 5;
+        a->anim = KO; a->blend = 0; a->pos = MIN(k * 3 / 4, 47) << 8; model(&w, x, y, z, fyaw[i], -e->d * (k < 8 ? 0 : (k - 8) * 520), s + MIN(k, 60) * 8, 9); m_scale(&w, sx, sy, sx); lights(k < 4 ? 2 : 0); e_actor(a, tex, &w, 20, 31, F_BRIGHT | F_CAST); e_part(mo, 1); lights(0);
+        if (k < 18) for (int j = 0; j < 7; j++) { int q = j * 4681 + 1500, d = 5 + k * 5 / 4; dotsprite(j & 1 ? 0 : 1, x + (cosq(q) * d >> 12), y - 8 + (sinq(q) * d >> 12), z + F(.3f), 1500 + k * (j & 1 ? -30 : 70), j & 1 ? 0xffe050 : 0xffffff, 31 - k * 3 / 2, k * 700 + q); }
+        for (int j = 0; j < 4; j++) { int q = k * 3 - j * 9 - 20; if (q < 0) continue; dotsprite(0, x - e->d * (5 + j * 5), y - 10 - j * 5 + (j & 1) * 9, 0, 1700 - j * 280, j & 1 ? 0xffd030 : 0xfff090, 31, frameno * 700 + j * 5000); } return; }
+    switch (t) { case E_DOG: an = e->st == 4 ? KO : e->st == 2 ? 4 : e->st == 3 ? (e->tm > 12 ? 1 : 5) : e->st ? (e->tm > 18 ? 1 : 2) : 2; sp = e->st == 3 ? 330 : 160; break; case E_FROG: an = e->st; break; case E_BAT: an = e->st ? 0 : 1; sp = 180; break; case E_CRAB: if (!(e->tm & 64)) sp = 0; break; case E_BIRD: sp = 150; break; }
+    a_play(a, an, 6); if (run) a_tick(a, sp); if (t == E_DOG && e->st == 2) a->pos = MIN(e->tm, 110) << 8, yw = yw * 3 / 5; if (t != E_BIRD || 1) fyaw[i] += (yw - fyaw[i]) / 5; int roll = 0, sx = ONE, sy = ONE, lk = 0;
     if (t == E_SPID) {      // his thread runs up to whatever is above him, or out of the picture
         int top = g.camy - 24; for (int r = (y - 24) >> 4; r >= 0; r--) if (KINDS[map[(x >> 4) * ROWS + r]] & HARD) { top = MAX(top, r * 16 + 15); break; }
         e_poly(31, 0, F_FLAT | F_TWO); e_bind(-1); m_yaw(&w, v3(WX(x), WY(y - 11), 0), 0, ONE); e_world(&w); GFX_COLOR = 0x7fff; GFX_BEGIN = GL_QUADS; int h = MAX(y - 11 - top, 0) << 8; e_vtx(-60, 0, 0); e_vtx(60, 0, 0); e_vtx(60, h, 0); e_vtx(-60, h, 0); }
     if (t == E_DOG) {      // hit: he turns over in the air, lies on his back and kicks, then gets up red with anger
-        if (e->st == 4) roll = e->d * e->tm * 1500; else if (e->st == 2) { int k = e->tm; roll = 16384 + (k > 84 ? sinq(k * 5200) / 3 : sinq(k * 1100) / 5); y += 2; if (k < 6) sy -= (6 - k) * 160, sx += (6 - k) * 120; stars(x - e->d * 5, y - 26, 11, 4, 0, 700); }
+        if (e->st == 4) roll = e->d * MIN(32768, e->tm * 1500); else if (e->st == 2) { int k = e->tm; if (k < 8) sy -= sinq(k * 2048) / 3, sx += sinq(k * 2048) / 5; int up = CLAMP(k - 28, 0, 16); if (k > 4 && k < 100) stars(x + (yw > 0 ? 6 : -6), y - 13 - up * 13 / 16, 10, 4, F(.2f), 620); }
         else if (e->st == 3) { lk = frameno & 4 ? 3 : 0; if (e->tm < 12) sy += sinq(e->tm * 1365) / 5; for (int j = 0; j < 2; j++) { int k = (frameno + j * 12) % 24; dotsprite(1, x + (j ? 7 : -7) + (j ? k : -k) / 3, y - 26 - k / 2, 1400, 900 + k * 80, 0xffffff, 26 - k, 0); } }
     }
     if (t != E_PUFFER && t != E_SPID) shadow(x, y, t == E_CRAB ? 11 : t == E_BIRD || t == E_BAT ? 9 : 8);
-    if (lk) lights(lk); model(&w, x, y, 0, fyaw[i], roll, s, 9); if (sy != ONE || sx != ONE) m_scale(&w, sx, sy, sx); e_actor(a, tex, &w, 20, 31, F_BRIGHT | F_CAST); if (t == E_DOG && (e->st == 4 || e->st == 2)) e_part(mo, 1); if (lk) lights(0);
+    lights(lk); model(&w, x, y, 0, fyaw[i], roll, s, 9); if (sy != ONE || sx != ONE) m_scale(&w, sx, sy, sx); e_actor(a, tex, &w, 20, 31, F_BRIGHT | F_CAST); if (t == E_DOG && (e->st == 4 || e->st == 2)) e_part(mo, 1); lights(0);
 }
 // black, but for a round hole of R dots about a place of the stage
 static void hole(int x, int y, int R) {
@@ -355,7 +405,6 @@ static void water(int c0, int c1) {
     e_poly(31, 0, F_FLAT);
 }
 // lamps, windows, screens and torches: places on the models that shine. day: whether one sees it in daylight as well
-static const struct { u8 m, day; float x, y, w; u32 c; } LAMPS[] = { { X_lamp, 0, 0, 2.95f, 4.6f, 0xffb860 }, { X_tv, 0, 0, 1.75f, 3.2f, 0x60a0ff }, { X_aquarium, 0, 0, 1.6f, 3.0f, 0x40b0ff }, { X_cottage, 0, -1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cottage, 0, 1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cottage2, 0, -1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cottage2, 0, 1.35f, 1.45f, 2.2f, 0xffb040 }, { X_shack, 0, -1.35f, 1.45f, 2.2f, 0xffb040 }, { X_shack, 0, 1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cabin, 0, -1.35f, 1.45f, 2.2f, 0xffb040 }, { X_cabin, 0, 1.35f, 1.45f, 2.2f, 0xffb040 }, { X_light, 0, 0, 6.0f, 5.2f, 0xffe080 }, { X_lamppost, 0, 0, 3.0f, 4.4f, 0xffc060 }, { X_skylight, 0, 0, .8f, 3.4f, 0xffc060 }, { X_shroom, 0, 0, .7f, 1.6f, 0xff80c0 } };
 static void torch(V3 p, int i, int s) {      // a flame of four tongues with a white heart, a ball of warm light round it, and sparks that fly up. s: Q12
     int fl = (sinq(frameno * 450 + i * 7000) >> 4) + (sinq(frameno * 785 + i * 3000) >> 5); glow(8, v3(p.x, p.y, p.z + 200), mulq(F(5.6f) + fl * 3, s), 0xff7a20, 14, 0); glow(8, v3(p.x, p.y, p.z + 300), mulq(F(2.7f) + fl * 2, s), 0xffb040, 26, 0);
     for (int j = 0; j < 4; j++) { static const u32 K[4] = { 0xff6a18, 0xffa01c, 0xffd840, 0xfffce0 }; static const s16 H[4] = { 5000, 4000, 2950, 1900 }; int h = mulq(H[j] + (sinq(frameno * 550 + i * 6000 + j * 9000) >> 3) * (4 - j) / 4, s), c = 13 + (frameno / 6 + j + i) % 3; V3 q = v3(p.x + (sinq(frameno * 350 + j * 8000 + i * 3000) >> 6), p.y - mulq(F(.42f), s) + h / 2, p.z + 60 + j * 60); e_bind(tfx); e_poly(31, 0, F_FLAT); e_quad(q, h * 5 / 8, h, c % 4 * 16, c / 4 * 16, c % 4 * 16 + 16, c / 4 * 16 + 16, 0, K[j], 31, 0); }
@@ -368,8 +417,12 @@ static void drawprops(void) {
         const int k = prop[i].m, M = PROPS[theme][k].m, s = PROPS[theme][k].s; if (ABS(prop[i].x - cx) > HX + 16 + PROPS[theme][k].w / 2 || !mdl[M] || (prop[i].x >> 4 >= lo_) != 1 || prop[i].x >> 4 >= hi_) continue;
         V3 p = v3(WX(prop[i].x) + PROPS[theme][k].x, WY(prop[i].y), PROPS[theme][k].z); Mtx w; m_yaw(&w, p, 0, s); m_scale(&w, ONE, ONE, PROPS[theme][k].flat); int wind = M == X_tree || M == X_sunflower || M == X_palm || M == X_pine || M == X_bush || M == X_tulips ? sinq(frameno * 130 + i * 5000) / (M == X_pine ? 90 : 46) : 0; w.m[3] += mulq(s, wind);
         e_model(mdl[M], mtx[M], &w, 0, 31, F_CAST);
-        if (M == X_torchpost) torch(v3(p.x, p.y + mulq(F(2.62f), s), p.z + F(.35f)), i, F(.62f)); else if (dark) for (unsigned j = 0; j < sizeof LAMPS / sizeof *LAMPS; j++) if (LAMPS[j].m == M) { V3 q = v3(p.x + mulq(F(LAMPS[j].x), s), p.y + mulq(F(LAMPS[j].y), s), -F(.5f)); int v = mulq(F(LAMPS[j].w), s); glow(8, q, v + (sinq(frameno * 90 + i * 4000) >> 5), LAMPS[j].c, 17, 0); glow(8, q, v * 2 / 5, LAMPS[j].c, 20, 0); }
+        if (M == X_torchpost) torch(v3(p.x, p.y + mulq(F(2.62f), s), p.z + F(.35f)), i, F(.62f)); else if (dark) for (unsigned j = 0; j < sizeof LAMPS / sizeof *LAMPS; j++) if (LAMPS[j].m == M) { V3 q = v3(p.x + mulq(F(LAMPS[j].x), s), p.y + mulq(F(LAMPS[j].y), s), p.z + F(.6f)); int v = mulq(F(LAMPS[j].w), s); glow(8, q, v + (sinq(frameno * 90 + i * 4000) >> 5), LAMPS[j].c, 17, 0); glow(8, q, v * 2 / 5, LAMPS[j].c, 20, 0); }
     }
+}
+static void bell3(int X, int Y, int t) {      /* it swings and trembles when it has been rung, less and less */
+    Mtx m; where(&m, X, Y, -F(.35f), 0, F(.95f)); if (t && t < 110) { int k = 110 - t; m.m[9] += sinq(t * 6200) * k / 110 / 26; m.m[3] += sinq(t * 6200) * k / 110 / 40; bell_.anim = 1; bell_.blend = 0; bell_.pos = MIN(t * 128 / 2, (24 << 8) - 1); lights(t < 5 ? 2 : 0); } else bell_.anim = 0, bell_.pos = 0, bell_.blend = 0;
+    e_actor(&bell_, mtx[X_bell], &m, 7, 31, F_BRIGHT | F_CAST); lights(0); if (t && t < 40) for (int i = 0; i < 2; i++) { int k = t - i * 9; if (k > 0 && k < 30) dotsprite(6, X, Y - 14, F(.5f), 1600 + k * 340, 0xfff0a0, 26 - k * 26 / 30, 0); }
 }
 static void drawthings(int c0, int c1, int run) {
     for (int x = MAX(c0, lo_); x < MIN(c1, hi_); x++) for (int y = 0; y < ROWS; y++) {
@@ -382,7 +435,7 @@ static void drawthings(int c0, int c1, int run) {
             case B_FISH: thing(X_fish, WX(X), WY(Y) + F(.52f) + (sinq(frameno * 300 + x * 4000) >> 6), F(.08f), frameno * 220 + x * 1400, 5200, F_BRIGHT); break;
             case B_GOLD: { int wide = !S_(x - 1, y) && !S_(x + 1, y) && !S_(x, y - 1) && !S_(x - 1, y - 1) && !S_(x + 1, y - 1); V3 p = v3(WX(X), WY(Y) + F(wide ? .84f : .56f) + (sinq(frameno * 220) >> (wide ? 4 : 6)), F(wide ? .3f : .1f)); thing(X_gold, p.x, p.y, p.z, frameno * 220, wide ? 8800 : 5600, F_BRIGHT | F_SHINE);      /* as large as the place allows, and always clear of the floor */ glow(8, p, 13000 + (sinq(frameno * 250) >> 1), 0xffd860, 14, 0); glow(9, v3(p.x, p.y + 300, p.z + 900), 12000 + (sinq(frameno * 165) >> 1), 0xfff4c0, 15, frameno * 30); if (!(frameno & 15) && run) spark(P_STAR, X - 10 + (rnd() & 15), Y - 20 + (rnd() & 15), 0, 0, 16); break; }
             case B_SPRING: { int k = g.boing && g.spx == x && g.spy == y ? g.boing : 0, on = k > 0; coil_.anim = on; coil_.blend = 0; coil_.pos = on ? MIN(22 - k, 21) << 8 : 0; where(&m, X, Y, 0, 0, ONE); e_actor(&coil_, mtx[X_coil], &m, 7, 31, F_BRIGHT | F_CAST); break; }
-            case B_BELL: where(&m, X, Y, -F(.35f), 0, F(.95f)); e_actor(&bell_, mtx[X_bell], &m, 7, 31, F_BRIGHT | F_CAST); break;
+            case B_BELL: bell3(X, Y, 0); break;
             case B_POST: where(&m, X, Y, -F(.45f), 0, ONE); e_model(mdl[X_post], mtx[X_post], &m, 7, 31, F_BRIGHT | F_CAST); { V3 p = v3(WX(X), WY(Y) + F(7.7f), 0); glow(9, v3(p.x, p.y, p.z + 3000), 9000 + (sinq(frameno * 200) >> 1), 0xfff4c0, 14, frameno * 40); } break;
             case B_SPIKES: where(&m, X, Y, 0, 0, ONE); e_model(mdl[X_spikes], mtx[X_spikes], &m, 7, 31, F_BRIGHT | F_CAST); break;
             case B_CIN: case B_COUT: case B_CEND: { int w = g.warpt && ABS(g.X + 8 - X) < 14, k = w && g.warpt > 14 ? sinq((g.warpt - 14) * 2600) / 7 : 0; where(&m, X, Y, 0, 0, F(1.12f)); m_scale(&m, ONE + k, ONE - k, ONE + k); e_model(mdl[X_carton3], mtx[X_carton3], &m, 7, 31, F_BRIGHT | F_CAST); break; }
@@ -425,7 +478,7 @@ static void drawworld(int run) {
 #endif
     flatcam(cx, cy, sh); closer(); e_begin(); e_tint(night ? NIGHT[theme] : 0xffffff); daylight(stage == BOSS ? 6 : theme, night); lights(0); e_gloss(.34f); { float s = zoom_ > .1f ? 9 : view_w / 32.f + 3; e_sun(.40f, -.86f, .26f, v3(zoom_ > .1f ? WX(g.X + 8) : cam.eye.x, zoom_ > .1f ? WY(g.Y) : cam.eye.y - UPEYE, -ONE), s, night || theme == 4 ? .42f : .66f); } behind(); e_poly(31, 0, F_FLAT);
     if (stage == BOSS) { tilted = 1; m_euler(&tiltm, v3(8 * ONE, ONE, 0), 0, 0, -(g.tilt / 2), ONE); }
-    int c0 = (g.cam >> 4) - 2, c1 = (g.cam >> 4) + view_w / 16 + 3; if (stage == BOSS) c0 = -10, c1 = 27; drawground(c0, c1); if (stage != BOSS) drawprops(); a_play(&bell_, 0, 0); if (run) a_tick(&bell_, 128); drawthings(c0, c1, run);
+    int c0 = (g.cam >> 4) - 2, c1 = (g.cam >> 4) + view_w / 16 + 3; if (stage == BOSS) c0 = -10, c1 = 27; drawground(c0, c1); if (stage != BOSS) drawprops(); drawthings(c0, c1, run); if (bellx) { if (stage != BOSS && bellx >= c0 && bellx < c1) bell3(bellx * 16 + 8, 224, MAX(1, bellt)); if (run && bellt < 999) bellt += e_rate; }
     if (stage == BOSS && g.kmode != K_OFF) drawking(run);
     for (int i = 0; i < NE; i++) if (g.ent[i].t) drawfoe(i, run);
     drawcat(dead_); if (stage != BOSS) water(c0, c1); weather();
@@ -502,8 +555,8 @@ static void load0(int n, const char *name, int files) {      // everything of th
 static void load1(void) { lat_ = lfull_; while (e_vbl() - lgo_ < SHOWN) { loading(); } e_busy = 0; for (int i = 0; i < 17; i++) { fade(-i); loading(); } lon_ = 0; fade(-16); hud_begin(); e_begin(); }
 const char *const NM[13] = { "HOUSE 1", "HOUSE 2", "GARDEN 1", "GARDEN 2", "ROOFTOPS 1", "ROOFTOPS 2", "HARBOR 1", "HARBOR 2", "SNOWY HILL 1", "SNOWY HILL 2", "CELLAR 1", "CELLAR 2", "THE RAT KING" };
 static void stuff(int n, const char *name) {      // everything a stage shows
-    load_stage(n); night = n < BOSS && n & 1; scenery(); u8 want[NMDL] = { 0 }; int c = 0; for (int i = 0; i < nprop; i++) want[PROPS[theme][prop[i].m].m] = 1; for (const unsigned char *q = STAGES[n].foes; q[2] != 255; q += 4) if (q[2] && q[2] < 10) want[X_mouse + q[2] - 1] = 1; if (n == BOSS) want[X_king] = 1; for (int i = 0; i < NMDL; i++) c += want[i] && !mdl[i];
-    load0(n, name, c + 15); char b[24]; int q = n == BOSS ? 6 : theme; tgr[L_BRICK] = tx_(NAME("brick%d.tx", q), 3); tgr[L_PLANK] = tx_(NAME("plank%d.tx", q), 1); twater_ = tx_("wave.tx", 3); for (int i = 0; i < NMDL; i++) if (want[i] && !mdl[i]) lat_++, need_(i); king_.m = mdl[X_king]; load1();
+    load_stage(n); night = n < BOSS && n & 1; scenery(); u8 want[NMDL] = { 0 }; int c = 0; for (int i = 0; i < nprop; i++) want[PROPS[theme][prop[i].m].m] = 1; for (const unsigned char *q = STAGES[n].foes; q[2] != 255; q += 4) if (q[2] && q[2] < 10) want[X_mouse + q[2] - 1] = 1; if (n == BOSS) want[X_king] = 1; else { for (int i = 0; i < FARS[theme].n; i++) want[FARS[theme].l[i].m] = 1; if (theme == 3) want[X_boat] = want[X_whale] = 1; if ((theme == 1 || theme == 2) && !night) want[X_balloon] = 1; } for (int i = 0; i < NMDL; i++) c += want[i] && !mdl[i];
+    load0(n, name, c + 15); char b[24]; int q = n == BOSS ? 6 : theme; tgr[L_BRICK] = tx_(NAME("brick%d.tx", q), 3); tgr[L_PLANK] = tx_(NAME("plank%d.tx", q), 1); twater_ = tx_("wave.tx", 3); for (int i = 0; i < NMDL; i++) if (want[i] && !mdl[i]) lat_++, need_(i); king_.m = mdl[X_king]; if (mdl[X_whale]) whale_.m = mdl[X_whale]; load1();
 }
 // ------------------------------------------------------------------ counters
 static void goldrow(int bits, float x, float y, float z, float step_) { for (int i = 0; i < 3; i++) hud_icon(bits >> i & 1 ? 1 : 10, x + i * step_, y, z, 0); }
@@ -555,7 +608,11 @@ static int node = 0, cheat;                                               // the
 static V3 onmap(float x, float y, float h) { return v3(F(x / 16), F(h), F(y / 16 * LONG)); }      // x, y: dots of the picture
 static V3 roadat(int i) { return v3(ROAD[i * 2], 0, ROAD[i * 2 + 1]); }      // dots * 16
 static void stands(int k, V3 p, int yw, int s, int roll, int sway) {
-    if (!mdl[k] || !e_seen(p, mulq(mdl[k]->radius, s))) return; Mtx w; m_euler(&w, p, 0, yw, roll, s); w.m[3] += mulq(s, sway); e_model(mdl[k], mtx[k], &w, 0, 31, F_CAST);
+    if (!mdl[k] || !e_seen(p, mulq(mdl[k]->radius, s))) return; Mtx w; m_euler(&w, p, 0, yw, roll, s); w.m[3] += mulq(s, sway); float ed = e_detail;
+#ifndef MODERN
+    e_detail *= .5f;
+#endif
+    e_model(mdl[k], mtx[k], &w, 0, 31, F_CAST); e_detail = ed;
     if (k == X_castle) { static const short P[4][3] = { { -2700, 6250, 100 }, { 2700, 6250, 100 }, { -1050, 9050, -1900 }, { 1050, 9050, -1900 } }; for (int i = 0; i < 4; i++) { V3 o; m_place(&w, v3(P[i][0] * 4096 / 1000, P[i][1] * 4096 / 1000 - 1100, P[i][2] * 4096 / 1000), &o); Mtx f; int a = frameno * 700 + i * 7000; m_euler(&f, o, 0, 1500 + sinq(a) / 2, sinq(a + 5000) / 9, s); e_model(mdl[X_flag], mtx[X_flag], &f, 0, 31, F_TWO); } }
 }
 static void sheet(float x0, float z0, float x1, float z1, float y, int t, float k, float u, float v, u32 c, int fl) { Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); e_world(&m); e_bind(t); e_poly(31, 0, F_FLAT | F_TWO | fl); GFX_BEGIN = GL_QUADS; float N = 4; for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { float a = x0 + (x1 - x0) * i / N, b = x0 + (x1 - x0) * (i + 1) / N, p = z0 + (z1 - z0) * j / N, q = z0 + (z1 - z0) * (j + 1) / N; e_vtxf(a, y, q, a * k + u, -q * k + v, c); e_vtxf(b, y, q, b * k + u, -q * k + v, c); e_vtxf(b, y, p, b * k + u, -p * k + v, c); e_vtxf(a, y, p, a * k + u, -p * k + v, c); } }

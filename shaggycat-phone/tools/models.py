@@ -24,7 +24,7 @@ def model(a):
     phone.write(f'{R}/{n}.mdl',b); phone.tex(f'{R}/{n}.tx',z if a else z[...,:3],*s); return n,levels,len(b),[float(x) for x in(*P.min(0),*P.max(0))],p.shape[:2]
 def names():
     ML=[]
-    for n in N.THINGS+N.NCAST+[n for w in N.WORLDS for n in w]+[N.named(n) for n in N.MAPS]: n not in ML and ML.append(n)
+    for n in N.THINGS+N.NCAST+['islet','balloon','cottage2','tower']+[n for w in N.WORLDS for n in w]+[N.named(n) for n in N.MAPS]: n not in ML and ML.append(n)
     return ML
 def make(ML,R,procs=4,small=0):
     global SMALL; SMALL=small

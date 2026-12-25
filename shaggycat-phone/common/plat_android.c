@@ -12,18 +12,23 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
-#ifndef MAXLINES
-#define MAXLINES 1080
-#endif
 #ifndef GLV
 #define GLV 2
+#endif
+#ifndef MAXLINES
+#if GLV > 2
+#define MAXLINES 1080
+#else
+#define MAXLINES 540      // one size for good: a picture that changes its size while one plays looks as if everything swelled
+#endif
 #endif
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SAY(...) __android_log_print(ANDROID_LOG_INFO, "shaggy", __VA_ARGS__)
 int game_main(void); int dbg_hook;
+int p_need(void) { return 1; }
 #if GLV > 2
-int p_need(void) { return 1; } void *p_gl(const char *n) { return (void *)eglGetProcAddress(n); }
+ void *p_gl(const char *n) { return (void *)eglGetProcAddress(n); }
 #endif
 static JavaVM *vm; static jobject act; static jclass cls; static AAssetManager *am; static char dir[300] = "."; static pthread_t th; static int on_; static pthread_mutex_t lk = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static ANativeWindow *win, *cur; static int gone, paused = 1, ww, hh; static float insl, insr, ax_[4]; static unsigned keys_, once_;
@@ -56,6 +61,15 @@ int p_ready(int *w, int *h) {
     }
     pthread_mutex_unlock(&lk); *w = ww; *h = hh; return fresh;
 }
+#if GLV < 3
+static int half_, fails;      // half_: every picture is shown twice as long. Thirty even ones look better than now sixty, now thirty
+static void pacefile(int put) { char b[340]; snprintf(b, sizeof b, "%s/pace", dir); FILE *f = fopen(b, put ? "wb" : "rb"); if (!f) return; if (put) fputc('0' + fails, f); else { int c = fgetc(f) - '0'; if (c > 0 && c < 4) fails = c; } fclose(f); }
+static void keepup(void) {
+    static double last, slow, all; double t = now(), d = t - last; last = t; if (e_busy) { slow = all = 0; if (fails < 3) half_ = 0; return; } if (fails > 2) half_ = 1; if (d > .4 || half_) { slow = all = 0; return; }
+    all += d; if (d > 1 / 45.) slow += d; if (all > 1.2) { if (slow > all * .25) { half_ = 1; fails++; pacefile(1); SAY("thirty a second"); } slow = all = 0; }
+}
+#else
+static const int half_ = 0;
 static void keepup(void) {
 #ifdef FIXSIZE
     return;
@@ -63,9 +77,10 @@ static void keepup(void) {
          // two and a half seconds with clearly less than 60 pictures a second: a smaller picture from now on
     static double last, slow; static int n; double t = now(), d = t - last; last = t; if (e_busy || d > 1.5) { slow = n = 0; return; } if (d > 1 / 47.) slow += d, n++; else slow -= d * 2; if (slow < 0) slow = n = 0; if (slow > 2.5 && n > 25 && size_ < 3) { size_++; slow = -4; n = 0; sizefile(1); SAY("picture size %d", SIZES[size_]); picsize(); }
 }
+#endif
 void p_swap(void) {
     if (sf == EGL_NO_SURFACE) return; if (!eglSwapBuffers(dp, sf)) { int e = eglGetError(); pthread_mutex_lock(&lk); gone = 1; if (e == EGL_CONTEXT_LOST) { unsurface(); eglDestroyContext(dp, cx); cx = EGL_NO_CONTEXT; } pthread_mutex_unlock(&lk); return; }
-    keepup(); double n = at60(); v_++; if (v_ - n > .6) { struct timespec z = { 0, (long)fmin(30e6, (v_ - n - .45) / 60 * 1e9) }; nanosleep(&z, 0); if (v_ - at60() > 8) off -= v_ - at60(); }      // screens that show 90 or 120 pictures a second wait
+    keepup(); double n = at60(); v_ += half_ ? 2 : 1; if (v_ - n > .6) { struct timespec z = { 0, (long)fmin(30e6, (v_ - n - .45) / 60 * 1e9) }; nanosleep(&z, 0); if (v_ - at60() > 8) off -= v_ - at60(); }      // screens that show 90 or 120 pictures a second wait
 }
 int p_finger(int i, int *id, float *x, float *y) { int r = 0; pthread_mutex_lock(&lk); if (f_[i].on) { r = 1; *id = f_[i].id; *x = f_[i].x; *y = f_[i].y; f_[i].seen = 1; if (f_[i].up) f_[i].on = 0; } pthread_mutex_unlock(&lk); return r; }
 unsigned p_keys(void) { pthread_mutex_lock(&lk); unsigned k = keys_ | once_; once_ = 0; pthread_mutex_unlock(&lk); return k; }
@@ -75,7 +90,12 @@ static JNIEnv *env_(void) { JNIEnv *e = 0; if ((*vm)->GetEnv(vm, (void **)&e, JN
 static void call(const char *n, const char *sig, int v) { JNIEnv *e = env_(); jmethodID m = (*e)->GetMethodID(e, cls, n, sig); if (m) (*e)->CallVoidMethod(e, act, m, v); if ((*e)->ExceptionCheck(e)) (*e)->ExceptionClear(e); }
 void p_buzz(int ms) { call("buzz", "(I)V", ms); } void p_leave(void) { call("leave", "(I)V", 0); }
 static void picsize(void) { call("size", "(I)V", MAXLINES * 1000 + SIZES[size_]); }      // a picture of at most MAXLINES lines, and of fewer where the phone cannot keep up; the screen itself makes it larger, which costs nothing
-static void *run(void *a) { (void)a; env_(); sizefile(0);
+static void *run(void *a) { (void)a; env_(); 
+#if GLV < 3
+    pacefile(0);
+#else
+    sizefile(0);
+#endif
 #ifdef FIXSIZE
     size_ = FIXSIZE;
 #endif

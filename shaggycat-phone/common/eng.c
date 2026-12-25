@@ -4,6 +4,7 @@
 #include <GLES2/gl2ext.h>
 #include <stdio.h>
 #include <math.h>
+#include <pthread.h>
 #ifdef ANDROID
 #include <android/log.h>
 #define SAY(...) __android_log_print(4, "shaggy", __VA_ARGS__)
@@ -28,7 +29,14 @@ void m_scale(Mtx *o, int sx, int sy, int sz) { for (int i = 0; i < 3; i++) { o->
 void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mulq(v.x, m[0]) + mulq(v.y, m[3]) + mulq(v.z, m[6]); o->y = m[10] + mulq(v.x, m[1]) + mulq(v.y, m[4]) + mulq(v.z, m[7]); o->z = m[11] + mulq(v.x, m[2]) + mulq(v.y, m[5]) + mulq(v.z, m[8]); }
 // ------------------------------------------------------------------ files and textures
 void (*e_busy)(void); static int inbusy; static void breathe(void) { if (e_busy && !inbusy) { inbusy = 1; e_busy(); inbusy = 0; } }
-void *e_file(const char *n, int *size) { void *b = p_asset(n, size); if (!b) SAY("missing %s\n", n); breathe(); return b; }
+static struct { const char *n; int *z; void *b; volatile int done; } rd; static void *reads(void *a) { (void)a; rd.b = p_asset(rd.n, rd.z); __sync_synchronize(); rd.done = 1; return 0; }
+void *e_file(const char *n, int *size) { void *b; pthread_t t; rd.n = n; rd.z = size; rd.done = 0;
+#ifdef ANDROID
+#define BESIDE 1
+#else
+#define BESIDE 0
+#endif
+    if (BESIDE && e_busy && !inbusy && !pthread_create(&t, 0, reads, 0)) { while (!rd.done) breathe(); pthread_join(t, 0); b = rd.b; } else b = p_asset(n, size);      /* the little show goes on while a file is read */ if (!b) SAY("missing %s\n", n); breathe(); return b; }
 // file: width and height in DS dots, real width and height, format, levels, sees through; 16 bytes. Rows from below. Formats: 0 RGBA, 1 RGB565, 2 ETC1, 3 ETC1 and the clearness as a second ETC1 picture, 4 RGBA4444, 5 brightness and clearness
 typedef struct { GLuint t, a; float w, h; int alpha, rep; char name[24]; GLuint nrm; float rough, thru; } Tx; static Tx tex[256]; static int ntex, bound = -1, marks[8], nmark; static void flushed(void);
 #ifdef MODERN
@@ -111,9 +119,14 @@ void e_fog(u32 rgb, int start, int end, int max) { fogon = end > 0; if (!fogon |
 #else
 #define SHDOTS 512
 #endif
+#ifdef MODERN
+#define THROWS 1
+#else
+#define THROWS 0      // a phone of 2012 has better things to do: soft spots under whoever moves are enough
+#endif
 static struct { int on; float m[3][4], dark; } sh_;      // the shadows: from a place (seen from the eye) to the picture of what throws them
 void e_sun(float x, float y, float z, V3 mid, float half, float dark) {
-    sh_.on = dark > 0; sh_.dark = dark; if (!sh_.on) return; float l = sqrtf(x * x + y * y + z * z), d[3] = { x / l, y / l, z / l }, u[3] = { 0, 1, 0 }; if (fabsf(d[1]) > .95f) u[1] = 0, u[2] = -1; float r[3] = { d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0] }; l = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]); for (int i = 0; i < 3; i++) r[i] /= l; float v[3] = { r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0] };
+    sh_.on = THROWS && dark > 0; sh_.dark = dark; if (!sh_.on) return; float l = sqrtf(x * x + y * y + z * z), d[3] = { x / l, y / l, z / l }, u[3] = { 0, 1, 0 }; if (fabsf(d[1]) > .95f) u[1] = 0, u[2] = -1; float r[3] = { d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0] }; l = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]); for (int i = 0; i < 3; i++) r[i] /= l; float v[3] = { r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0] };
     float px = 2 * half / SHDOTS, M[3] = { qf(mid.x), qf(mid.y), qf(mid.z) }, a = 0, b = 0, c = 0; for (int i = 0; i < 3; i++) a += M[i] * r[i], b += M[i] * v[i], c += M[i] * d[i]; a = floorf(a / px) * px; b = floorf(b / px) * px;      // in whole dots, so that the edges do not crawl while the picture moves
     float e[3] = { qf(eye.x), qf(eye.y), qf(eye.z) }, ea = 0, eb = 0, ec = 0; for (int i = 0; i < 3; i++) ea += e[i] * r[i], eb += e[i] * v[i], ec += e[i] * d[i]; for (int i = 0; i < 3; i++) sh_.m[0][i] = r[i] / half, sh_.m[1][i] = v[i] / half, sh_.m[2][i] = d[i] / (4 * half); sh_.m[0][3] = (ea - a) / half; sh_.m[1][3] = (eb - b) / half; sh_.m[2][3] = (ec - c) / (4 * half) + .5f;
 }
@@ -136,11 +149,21 @@ static void rows(F4 *o, const Mtx *w, const s16 *p) {      // the bone's move, t
     if (!p) { for (int i = 0; i < 3; i++) o[i] = fv(W[i], W[3 + i], W[6 + i], T[i]); return; }
     float B[12]; for (int i = 0; i < 12; i++) B[i] = qf(p[i]); for (int i = 0; i < 3; i++) o[i] = fv(W[i] * B[0] + W[3 + i] * B[1] + W[6 + i] * B[2], W[i] * B[3] + W[3 + i] * B[4] + W[6 + i] * B[5], W[i] * B[6] + W[3 + i] * B[7] + W[6 + i] * B[8], W[i] * B[9] + W[3 + i] * B[10] + W[6 + i] * B[11] + T[i]);
 }
-static Cmd lastc; static int coarse, e_far_ = 13; float e_detail = 1; void e_lod(int blocks) { e_far_ = blocks; }
+static Cmd lastc; static int coarse, e_far_ = 13; 
+#ifdef MODERN
+#define FULL 1.f
+#else
+#define FULL .62f      /* the S3 shows 1280 x 720: finer corners than that cannot be seen */
+#endif
+float e_detail = FULL; void e_lod(int blocks) { e_far_ = blocks; }
 static void part(const Model *m, int k) { Cmd *c = add(2); *c = lastc; k += coarse * m->nlists; c->first = m->tab[k * 2]; c->n = m->tab[k * 2 + 1]; if (k % m->nlists) c->fl &= ~F_CAST; npol += c->n / 3; e_polys = npol; }
 static void model(const Model *m, int t, const s16 (*pose)[12], const Mtx *w, int al, int fl) {
     Gm *g = m ? find(m) : 0; int n = pose ? MIN(m->nb, NBONE) : 1; if (!g || nbf + n * 3 > NBF || ncmd >= NCMD - 4) { lastc.n = 0; lastc.type = 9; return; } F4 *b = bf + nbf; nbf += n * 3; for (int i = 0; i < n; i++) rows(b + i * 3, w, pose ? pose[i] : 0);
-    { V3 p = { w->m[9] - eye.x, w->m[10] - eye.y, w->m[11] - eye.z }; float X = qf(p.x), Y = qf(p.y), Z = qf(p.z), s = MAX(ABS(qf(w->m[0])), ABS(qf(w->m[4]))), f = s * qf(m->radius) * e_detail * 2.4f / tany_ * .42f, d = X * X + Y * Y + Z * Z; f *= f; coarse = e_far_ > 90 ? 0 : d < f * 60 ? 0 : d < f * 500 ? 1 : d < f * 3000 ? 2 : 3; }      // by its size on the screen
+    { V3 p = { w->m[9] - eye.x, w->m[10] - eye.y, w->m[11] - eye.z }; float X = qf(p.x), Y = qf(p.y), Z = qf(p.z), s = MAX(ABS(qf(w->m[0])), ABS(qf(w->m[4]))), f = s * qf(m->radius) * e_detail * 2.4f / tany_ * .42f, d = X * X + Y * Y + Z * Z; f *= f; coarse = e_far_ > 90 ? 0 : d < f * 60 ? 0 : d < f * 500 ? 1 : d < f * 3000 ? 2 : 3;
+#ifndef MODERN
+        if (!coarse && !pose && m->nv > 3000) coarse = 1;      /* a whole tree of leaves is more than the S3 can take */
+#endif
+    }      // by its size on the screen
     pol.al = al; pol.fl = fl | g->two; bound = t; Cmd *c = add(2); c->h = g - gm; if (g->fur > 0) { float X = qf(w->m[9] - eye.x), Y = qf(w->m[10] - eye.y), Z = qf(w->m[11] - eye.z), S = sqrtf(qf(w->m[3]) * qf(w->m[3]) + qf(w->m[4]) * qf(w->m[4]) + qf(w->m[5]) * qf(w->m[5])), px = g->fur * S / (sqrtf(X * X + Y * Y + Z * Z) * tany_) * 540; c->hairs = CLAMP((int)(px * 1.9f * e_hairs), 4, 32); } c->b = b; c->nb = n; c->lamp = lamp(); lastc = *c; ncmd--; part(m, 0);
 }
 void e_part(const Model *m, int n) { if (lastc.type == 2 && ncmd < NCMD - 1 && n < m->nlists) part(m, n); }
@@ -180,7 +203,7 @@ void a_bone(const Actor *a, const Mtx *w, int b, V3 at, V3 *o) { getpose(a, pose
 float a_low(const Actor *a) {      // worked out once for every move, at sixteen places of it
     enum { NA = 32, NS = 16 }; static const Model *of; static float low[NA][NS + 1]; static u8 have[NA]; const Model *m = a->m; if (!m || a->anim >= NA) return 0; if (of != m) of = m, memset(have, 0, sizeof have);
     const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, k = a->anim; if (!have[k]) { have[k] = 1; const s16 *F = (const s16 *)((const u32 *)m + t[0]); int len = m->nb * 12, st = MAX(1, m->nv / 5000);
-        for (int i = 0; i <= NS; i++) { const s16 *p = F + MIN(i * n / NS, n - 1) * len; const u8 *v = (const u8 *)m + m->vofs; float y = 9; for (int j = 0; j < m->nv; j += st, v += 28 * st) { const float *q = (const float *)v; const u8 *b = v + 24; float w = b[2] / 255.f, h = 0; for (int c = 0; c < 2; c++) { float e = c ? w : 1 - w; if (e > .01f) { const s16 *z = p + b[c] * 12; h += e * (q[0] * z[1] + q[1] * z[4] + q[2] * z[7] + z[10]) / 4096.f; } } y = MIN(y, h); } low[k][i] = y; } }
+        for (int i = 0; i <= NS; i++) { const s16 *p = F + MIN(i * n / NS, n - 1) * len; const u8 *v = (const u8 *)m + m->vofs; float y = 9; for (int j = 0; j < m->nv; j += st, v += 28 * st) { const float *q = (const float *)v; const u8 *b = v + 24; float w = b[2] / 255.f, h = 0; for (int c = 0; c < 2; c++) { float e = c ? w : 1 - w; if (e > .01f) { const s16 *z = p + b[c] * 4; h += e * (q[0] * z[1] + q[1] * z[4] + q[2] * z[7] + z[10]) / 4096.f; } } y = MIN(y, h); } low[k][i] = y; } }
     float f = (float)(a->pos >> 8) * NS / MAX(1, n); int i = CLAMP((int)f, 0, NS - 1); f = CLAMP(f - i, 0, 1); return low[k][i] + (low[k][i + 1] - low[k][i]) * f;
 }
 void e_actor(Actor *a, int t, const Mtx *w, int id, int al, int fl) { (void)id; if (!a->m) return; getpose(a, pose[0]); swing(a, w); swung(a, w, pose); model(a->m, t, (const s16 (*)[12])pose, w, al, fl); }
@@ -225,9 +248,11 @@ typedef struct { GLuint p; int key; GLint P, S, B, T, U, O, C, s0, s1, s2, sh, s
 static const char VS[] =
 "#ifdef MODEL\nattribute vec3 p; attribute vec2 t; attribute vec4 n, b; uniform vec4 B[81];\n#else\nattribute vec3 p; attribute vec2 t, l; attribute vec4 c; uniform vec3 O, C; uniform vec4 U;\n#endif\n"
 "uniform mat4 P; uniform vec4 S[3]; varying vec2 vt, vl; varying vec4 vc; varying vec3 vn, ve; varying vec4 vs; varying float vf;\n"
+"#ifdef MODEL\nuniform mediump vec3 sun, sunc, fil, filc, gnd; uniform mediump vec4 sky, T; uniform mediump float gloss;\n#endif\n"
 "void main() {\n#ifdef BLUR\n vt = p.xy * .5 + .5; gl_Position = vec4(p.xy, 0., 1.);\n#else\n"
 "#ifdef MODEL\n int i = int(b.x + .5), j = int(b.y + .5); vec2 w = b.zw / 255.; vec4 q = vec4(p, 1.); vec3 a = vec3(dot(B[i], q), dot(B[i + 1], q), dot(B[i + 2], q)) * w.x + vec3(dot(B[j], q), dot(B[j + 1], q), dot(B[j + 2], q)) * w.y;\n"
-" vn = normalize(vec3(dot(B[i].xyz, n.xyz), dot(B[i + 1].xyz, n.xyz), dot(B[i + 2].xyz, n.xyz)) * w.x + vec3(dot(B[j].xyz, n.xyz), dot(B[j + 1].xyz, n.xyz), dot(B[j + 2].xyz, n.xyz)) * w.y); ve = -normalize(a); vt = t; vc = vec4(max(n.w, 0.));\n"
+" vn = normalize(vec3(dot(B[i].xyz, n.xyz), dot(B[i + 1].xyz, n.xyz), dot(B[i + 2].xyz, n.xyz)) * w.x + vec3(dot(B[j].xyz, n.xyz), dot(B[j + 1].xyz, n.xyz), dot(B[j + 2].xyz, n.xyz)) * w.y); vt = t;\n"
+" vec3 N = vn, e = -normalize(a); float ao = max(n.w, 0.); vec3 k = mix(gnd, sky.rgb, N.y * .5 + .5) * ao; k += max(0., dot(sun, N) * .75 + .25) * (.5 + .5 * ao) * sunc + max(0., dot(fil, N)) * filc; float r = 1. - max(0., dot(e, N)); r *= r; float r2 = r; r *= r; k += r * sky.w * ao * sky.rgb; float f = fract(gloss); vc = vec4(k * T.rgb, gloss > 0. ? f * r * .35 + r2 * (gloss - f) * .1 * (N.y * .4 + .6) : 0.); ve = normalize(sun + e);\n"
 "#else\n vec3 a = p * C + O; vt = t + U.xy; vl = l + U.zw; vc = c;\n#endif\n"
 " vec4 h = vec4(a, 1.); gl_Position = P * h; vf = length(a);\n vs = vec4(dot(S[0], h), dot(S[1], h), dot(S[2], h), 0.);\n#ifdef THROW\n gl_Position = vec4(vs.xy, vs.z * 2. - 1., 1.);\n#else\n vs.xy = vs.xy * .5 + .5;\n#endif\n#endif\n}\n";
 static const char FS[] =
@@ -238,8 +263,7 @@ static const char FS[] =
 "#ifdef WAVE\n vec2 u = vt + vec2(sin(vt.y * 9. + time.x), cos(vt.x * 7. + time.x * 1.3)) * .012;\n#else\n vec2 u = vt;\n#endif\n"
 "#ifdef TEX\n vec4 c = texture2D(s0, u);\n#ifdef ALPHA\n c.a = texture2D(s1, u).g;\n#endif\n#else\n vec4 c = vec4(1.);\n#endif\n"
 "#ifdef CUT\n if (c.a < .42) discard;\n#endif\n"
-"#ifdef MODEL\n vec3 n = normalize(vn), e = normalize(ve); float ao = vc.x, q = shade(); vec3 l = mix(gnd, sky.rgb, n.y * .5 + .5) * ao; float d = max(0., dot(sun, n) * .75 + .25) * (.5 + .5 * ao) * q; l += d * sunc + max(0., dot(fil, n)) * filc; float r = 1. - max(0., dot(e, n)); r *= r; float r2 = r; r *= r; l += r * sky.w * ao * sky.rgb;\n"
-" vec3 o = c.rgb * T.rgb * l; if (gloss > 0.) { vec3 m = normalize(sun + e); float g = max(0., dot(m, n)); g *= g; g *= g; g *= g; g *= g; g *= g; float f = fract(gloss); o += f * q * (g * .9 + r * .35) * sunc + r2 * (gloss - f) * .1 * (n.y * .4 + .6) * sunc; }\n vec4 o4 = vec4(o, c.a * T.a);\n"
+"#ifdef MODEL\n float g = max(0., dot(ve, normalize(vn))); g *= g; g *= g; g *= g; g *= g; g *= g; vec4 o4 = vec4(c.rgb * vc.rgb + (g * .9 * fract(gloss) + vc.a) * sunc, c.a * T.a);\n"
 "#else\n vec4 o4 = c * vc * T;\n#ifdef LIGHT\n vec3 k = texture2D(s2, vl).rgb * 2.; o4.rgb *= k; vec3 h = max(o4.rgb - .68, 0.); o4.rgb = min(o4.rgb, .68) + h / (1. + h * 2.1);\n#endif\n#ifdef SHADOW\n float q = shade();\n#ifdef LIGHT\n q = mix(1., q, clamp((k.g - .50) * 2.4, 0., 1.));\n#endif\n o4.rgb *= mix(vec3(.42, .40, .62), vec3(1.), q);\n#endif\n#endif\n"
 "#ifdef FOG\n o4.rgb = mix(o4.rgb, fogc, clamp((vf - fog.x) * fog.y, 0., 1.) * fog.z);\n#endif\n "
 #ifdef PINK      // for tests: whatever shows its back
@@ -272,14 +296,15 @@ static void shadows(void) {      // what throws shadows, seen by the sun: how mu
 }
 static void scene(void) {
     float P[16], D[16]; proj_(P); memcpy(D, P, sizeof D); for (int i = 0; i < 4; i++) D[i * 4 + 2] -= P[i * 4 + 3] * .0005f; int cull = -1, blend = -1, depth = -1; GLuint ib = -1; const F4 *bon = 0; Prog *op = 0; int lam = -1; const Cmd *last = 0; int opass = -1; corners(-1, 0); tex_(-1, 0); use(-1); if (sh_.on) tex_(3, shtx[2]);
-    for (int pass = 0; pass < 4; pass++) for (int i = 0; i < ncmd; i++) {
+    static const u8 TURN[4] = { 1, 0, 2, 3 };      // the country behind comes after what stands in front of it: nothing is painted twice
+    for (int w = 0; w < 4; w++) { const int pass = TURN[w]; glDepthRangef(pass ? 0 : 1, 1); for (int i = 0; i < ncmd; i++) {
         Cmd *c = cmd + i; if (c->pass != pass || c->n < 3 || c->type > 2) continue; int k = c->type == 2; const Tx *t = c->tex >= 0 ? tex + c->tex : 0;
         int cut = pass == 1 && t && t->alpha, key = (k ? V_MODEL : 0) | (t ? V_TEX : 0) | (t && t->a ? V_ALPHA : 0) | (cut ? V_CUT : 0) | (c->tex2 >= 0 ? V_LIGHT : 0) | (c->fl & F_CATCH && sh_.on ? V_SHADOW : 0) | (c->fog ? V_FOG : 0) | (c->fl & F_WAVE ? V_WAVE : 0);
         Prog *p = use(key); int all = p != op || pass != opass; if (all) { op = p; opass = pass; bon = 0; lam = -1; last = 0; glUniformMatrix4fv(p->P, 1, 0, pass == 2 ? D : P); if (key & V_SHADOW) glUniform4fv(p->S, 3, sh_.m[0]), glUniform1f(p->dark, sh_.dark); if (key & V_WAVE) glUniform2f(p->time, clock_, 0); }
         if (t) tex_(0, t->t); if (t && t->a) tex_(1, t->a); if (c->tex2 >= 0) tex_(2, tex[c->tex2].t);
         int cu = c->fl & F_TWO ? 0 : c->fl & F_MIRROR ? 2 : 1; if (cu != cull) { cull = cu; if (cu) glEnable(GL_CULL_FACE), glCullFace(cu == 1 ? GL_BACK : GL_FRONT); else glDisable(GL_CULL_FACE); }
         int bl = pass == 1 ? 0 : c->fl & F_ADD ? 2 : 1; if (bl != blend) { blend = bl; if (bl) glEnable(GL_BLEND), glBlendFunc(GL_SRC_ALPHA, bl == 2 ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA); else glDisable(GL_BLEND); }
-        int de = pass == 0 ? 0 : pass > 1 || c->fl & F_NOZ ? 1 : 2; if (de != depth) { depth = de; if (de) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(de == 2); }
+        int de = pass != 1 || c->fl & F_NOZ ? 1 : 2; if (de != depth) { depth = de; if (de) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(de == 2); }
         int tn = !(c->fl & F_BRIGHT) && (k || (c->type == 1 && pass)); if (!last || last->alpha != c->alpha || last->type != c->type || (last->fl ^ c->fl) & (F_BRIGHT | F_ADD | F_SHINE)) { float dk = tn ? 1 : k && c->fl & F_BRIGHT && !(c->fl & (F_ADD | F_SHINE)) ? .55f : 0; glUniform4f(p->T, 1 - dk + dk * tint_[0], 1 - dk + dk * tint_[1], 1 - dk + dk * tint_[2], c->alpha / 255.f); }      /* what is marked bright takes on half of the night */
         if (c->fog && (!last || last->fog != c->fog)) { typeof(fogs[0]) *f = fogs + c->fog - 1; glUniform3f(p->fog, f->a0, f->a1, f->m); glUniform3f(p->fogc, f->r, f->g, f->b); }
         if (k) {
@@ -290,7 +315,7 @@ static void scene(void) {
             if (c->type) { Mesh *g = ms + c->h; if (!g->v) { last = c; continue; } corners(0, g->vb); if (ib != g->ib) glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib = g->ib); glDrawElements(GL_TRIANGLES, c->n, GL_UNSIGNED_SHORT, (void *)(size_t)c->first); } else { corners(0, sbuf); glDrawArrays(GL_TRIANGLES, c->first, c->n); }
         }
         last = c;
-    }
+    } }
 }
 static void over(void) {
     glDisable(GL_CULL_FACE); glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); float P[16] = { 2 / ui_w, 0, 0, 0, 0, -2 / 192.f, 0, 0, 0, 0, 0, 0, -1, 1, 0, 1 }; Prog *op = 0; corners(-1, 0); tex_(-1, 0); use(-1);
@@ -308,8 +333,9 @@ static void surface(void) {
 }
 static void flushed(void) { ncmd = 0; }
 #ifndef MODERN
+int p_need(void);      // whether anybody will look at this picture (tests skip the others)
 static void submit(void) {
-    e_2d(); u_flush(); clock_ = p_vbl() % 100000 * .03f; glBindBuffer(GL_ARRAY_BUFFER, sbuf); glBufferData(GL_ARRAY_BUFFER, MAX(ndv, 1) * sizeof(Wv), dv, GL_STREAM_DRAW); glBindBuffer(GL_ARRAY_BUFFER, fbuf); glBufferData(GL_ARRAY_BUFFER, MAX(nfv, 1) * sizeof(Wv), fvb, GL_STREAM_DRAW); corners(-1, 0); if (sh_.on) shadows();
+    if (!p_need()) { e_2d(); u_flush(); return; } e_2d(); u_flush(); clock_ = p_vbl() % 100000 * .03f; glBindBuffer(GL_ARRAY_BUFFER, sbuf); glBufferData(GL_ARRAY_BUFFER, MAX(ndv, 1) * sizeof(Wv), dv, GL_STREAM_DRAW); glBindBuffer(GL_ARRAY_BUFFER, fbuf); glBufferData(GL_ARRAY_BUFFER, MAX(nfv, 1) * sizeof(Wv), fvb, GL_STREAM_DRAW); corners(-1, 0); if (sh_.on) shadows();
     glViewport(0, 0, scrw, scrh); glDepthMask(1); u32 q = clearc;
 #ifdef HOLES
     q = 0xff00ff;      // for tests: whatever nothing was drawn on
@@ -317,7 +343,7 @@ static void submit(void) {
     glClearColor((q >> 16 & 255) / 255.f, (q >> 8 & 255) / 255.f, (q & 255) / 255.f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); scene(); over(); GLenum e = glGetError(); static int said; if (e && said++ < 5) SAY("gl: %x\n", e);
 }
 #endif
-void e_vsync(int n) { submit(); static int last; p_swap(); (void)n; int v = p_vbl(); if (v - last > 2 && v - last < 9) e_detail = MAX(.22f, e_detail * .985f); else if (v - last < 2) e_detail = MIN(1.f, e_detail * 1.001f);
+void e_vsync(int n) { submit(); static int last; p_swap(); (void)n; int v = p_vbl(); if (v - last > 2 && v - last < 9) e_detail = MAX(.22f, e_detail * .985f); else if (v - last < 2) e_detail = MIN(FULL, e_detail * 1.001f);
 #ifdef MODERN
     if (v - last < 9) pace3(v - last > 1);
 #endif
