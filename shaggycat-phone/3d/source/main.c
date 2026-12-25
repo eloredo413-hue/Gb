@@ -171,7 +171,8 @@ static void shadow(int x, int y, int z, int w, int id) {
 static void dot(int x, int y, int z, int w) { int f = y; if (y < -(1 << 25)) return; e_poly(31, 0, F_FLAT | F_TWO | F_DECAL); e_bind(tfx); Mtx m; m_yaw(&m, v3(x, f, z), 0, ONE); e_world(&m); shr = w * 5 / 4; shc = 110u << 24 | 0x281008; int q[4][3] = { { -shr, 60, shr }, { shr, 60, shr }, { shr, 60, -shr }, { -shr, 60, -shr } }; shpoly(q, 4); e_poly(31, 0, F_FLAT); }      // far off: a plain one
 static int big_, blit = -1, cast_ = F_CAST;
 static void thing(int k, int x, int y, int z, int yw, int s, int id, int al, int fl) {
-    const Model *m = mdl[k]; if (!m) return; Mtx w; m_yaw(&w, v3(x, y, z), yw, s); lights(blit >= 0 ? blit : bright(x, y, z)); static Actor a; if (m->nb > 1) { if (a.m != m) a.m = m, a.anim = a.pos = a.blend = 0; if (id < 10) a.pos = frameno * 64 % MAX(1, (((const u32 *)m)[8 + m->nlists * 8 + 1] & 0xffff) << 8); e_actor(&a, mtx[k], &w, id, al, fl | F_FOG | cast_); return; } e_model(m, mtx[k], &w, id, al, fl | F_FOG | cast_);
+    const Model *m = mdl[k]; if (!m) return; Mtx w; m_yaw(&w, v3(x, y, z), yw, s); { int b = blit >= 0 ? blit : bright(x, y, z); if (k == X_fish) b = MAX(b, 236); lights(b); }      /* a fish is always worth seeing */
+    static Actor a; if (m->nb > 1) { if (a.m != m) a.m = m, a.anim = a.pos = a.blend = 0; if (id < 10) a.pos = frameno * 64 % MAX(1, (((const u32 *)m)[8 + m->nlists * 8 + 1] & 0xffff) << 8); e_actor(&a, mtx[k], &w, id, al, fl | F_FOG | cast_); return; } e_model(m, mtx[k], &w, id, al, fl | F_FOG | cast_);
 }
 static int pose_ = -1, poseeye;
 static void drawcat(int run) {
@@ -204,7 +205,7 @@ static void drawcat(int run) {
         static float flow; const s8 *L = LOW[a->anim]; int fr = a->pos >> 8, nf = L[0], t = -L[1 + MIN(fr * 16 / (nf * 4), 15)] * 32; if (t > flow) flow = t; else ease(&flow, t, 3, run); int low = flow, up = mq(low, mq(s, sy)), f = floor_at(g.x, y + U(.5), g.z, 0), h = f; for (int i = 0; i < 4; i++) { int q = floor_at(g.x + sinq(i * 8192 + 4096) / 4, y + U(.5), g.z + cosq(i * 8192 + 4096) / 4, 0); if (q > h && q < f + U(.4)) h = q; }
         for (Bx *q = bx; q < bx + nbx; q++) if (g.x > q->x0 && g.x < q->x1 && g.z > q->z0 && g.z < q->z1 && q->y1 <= y + U(.5) && q->y1 > f) f = h = q->y1; if (f > -(1 << 25)) y = MAX(y, f + (h - f) / 2 + up);
     }
-    int bx_ = g.act >= A_WALL && g.act <= A_PULL ? 0 : U(.055), X = g.x - mulq(sinq(g.face), bx_), Z = g.z - mulq(cosq(g.face), bx_);      // his nose never goes into a wall he stands at
+    int bx_ = g.act >= A_WALL && g.act <= A_PULL ? 0 : U(.13), X = g.x - mulq(sinq(g.face), bx_), Z = g.z - mulq(cosq(g.face), bx_);      // his nose never goes into a wall he stands at
     Mtx m; if (catpitch > 100 || catpitch < -100 || lean > 100 || lean < -100) m_euler(&m, v3(X, y + by, Z), catpitch, catyaw, lean, s); else m_yaw(&m, v3(X, y, Z), catyaw, s); m_scale(&m, sx, sy, sx);
     { static float q; q = bcat; ease(&q, bright(g.x, g.y, g.z), 5, run); bcat = q; } lights(bcat); e_gloss(nightk() > 16 || THEME == 4 ? 2.30f : .34f); e_actor(a, tcat, &m, 20, 31, F_FOG | F_CAST | F_CATCH); if (run) blinkt += e_rate; if (blinkt > 190) blinkt = 0; int eye = an == 9 || an == 8 ? 5 : an == 14 ? 3 : an == 15 ? 4 : blinkt < 3 ? 2 : blinkt < 7 ? 3 : 1; int ko = an == 9 && pose_ < 0 ? a->pos >> 9 : 0;      // knocked out: eyes screwed up, then going round, half shut in the swoon, crossed out on the floor
     if (ko) eye = ko < 13 ? 5 : ko < 57 ? 7 + (ko / 3 & 1) : ko < 74 ? 2 : 9; e_part(a->m, pose_ >= 0 ? poseeye : eye); if (ko > 81) e_part(a->m, 10); if (e_seen(v3(g.x, g.y, g.z), U(3)) < U(g.mega ? 24 : 14)) e_part(a->m, 6); e_gloss(.34f);      // the whiskers
@@ -343,11 +344,15 @@ static void drawworld(int run) {
 #ifdef BOXCHECK
     return;
 #endif
-    if (THEME == 5) { shaft_ = g.z < -U(44); inside_ = shaft_; } int nk = nightk(); night_ = nk ? mix8(0xffffff, THEME == 2 ? 0x6860a8 : THEME == 5 ? 0x7484c4 : 0x5c70b0, nk) : 0xffffff; e_tint(night_); u32 fogc_ = shaft_ ? 0x3c78c8 : crs == 7 ? 0x2c1a30 : mix8(FOG[THEME], FOGN[THEME], nk);
+    if (THEME == 5) { shaft_ = g.z < -U(44); inside_ = shaft_; } int nk = nightk(); night_ = nk ? mix8(0xffffff, THEME == 2 ? 0x6860a8 : THEME == 5 ? 0x7484c4 : 0x5c70b0, nk) : 0xffffff;
+#ifdef MODERN
+    e_lift = .45f;      /* the night falls on the fish as well */
+#endif
+    e_tint(night_); u32 fogc_ = shaft_ ? 0x3c78c8 : crs == 7 ? 0x2c1a30 : mix8(FOG[THEME], FOGN[THEME], nk);
     look(500); if (!fly_ && cam.eye.y > roofy - U(.45)) cam.eye.y = roofy - U(.45); if (shaft_) cam.far = 240 * ONE; int wet = cam.eye.y < W->water - 200; e_begin(); lit_ = -1; e_gloss(.34f); suns(nk); if (wet) e_fog(crs == 7 ? 0x489010 : THEME == 4 ? 0x187050 : mix8(0x2070d0, 0x0c2050, nk), 1 * ONE, 30 * ONE, 104); else if (THEME == 0) e_fog(0, 0, 0, 0); else if (shaft_) e_fog(fogc_, 34 * ONE, 110 * ONE, 100); else e_fog(fogc_, (crs == 7 ? 34 : THEME == 4 ? 20 : 40) * ONE, (THEME == 4 ? 90 : 190) * ONE, THEME == 4 ? 104 : 74);
 #ifdef MODERN
     { static const float DAY[6] = { 1.22f, 1.38f, 1.12f, 1.36f, 1.12f, 1.14f }; float n = nk / 32.f, d = shaft_ ? 1.08f : crs == 7 ? .98f : THEME == 4 ? .90f : inside_ ? 1.06f : DAY[THEME]; e_exp = d + (1 - d) * n; e_sat = (THEME == 2 || (inside_ && THEME == 0) ? .96f : 1.10f) - .04f * n; e_con = THEME == 4 ? .22f : crs == 7 ? .20f : inside_ ? .12f : .10f * n;      // by day the eye sees a bright, sunny place
-      float along = ((cam.eye.x >> 4) * -1761.f + (cam.eye.z >> 4) * 1720.f) / (256.f * 2462) * .05f; static const u32 SUN[6] = { 0, 0xfff0c0, 0xffc484, 0xfff2d0, 0, 0xfff6e4 };
+      float along = ((cam.eye.x >> 4) * -1761.f + (cam.eye.z >> 4) * 1720.f) / (256.f * 2462) * .05f; static const u32 SUN[6] = { 0, 0xfff0c0, 0xffc484, 0xfff2d0, 0, 0xfff6e4 }; static const u32 RAY[6] = { 0, 0xffdc88, 0xffb060, 0xffe0a0, 0, 0xffe8c0 }; (void)SUN; (void)RAY;
       if (wet && crs != 7) e_rays(.5f + sinq(-cam.yaw) / 9000.f, 1.35f, .30f - .18f * n, mix8(0xb0f4ff, 0x6090e0, nk), 0, 2.f, along * 3); else if (!inside_ && THEME != 4 && crs != 7) e_sunrays(1720, 3277, 1761, .46f - .30f * n, mix8(RAY[THEME], 0x98b8ff, nk), .55f - .3f * n, 2.1f, along); }
 #endif
     if (!inside_ && !wet) sky(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); int mist = 0;
@@ -467,7 +472,7 @@ static void out_(int bx, int by, int bz, int r, int only) {      // he comes out
 }
 static void back(void) { if (!from_) return; for (int i = 0; i < nob; i++) if (from_ == 8 ? ob[i].t == O_DOOR : ob[i].t == O_PORTAL && ob[i].a == from_) { out_(ob[i].x, ob[i].y, ob[i].z, from_ == 8 ? U(1.9) : U(2.6), from_ == 8); break; } from_ = 0; }
 static void hook(int c, int *res, int *dead) {      // for tests
-    if (c == 7) { const char *e = getenv("EYE"); if (e) fly_ = 1, sscanf(e, "%f,%f,%f,%f,%f", fc_, fc_ + 1, fc_ + 2, fc_ + 3, fc_ + 4); return; } if (c == 6) { fly_ = 0; return; }
+    if (c == 7) { const char *e = getenv("EYE"); if (e) fly_ = 1, sscanf(e + (*e == '@'), "%f,%f,%f,%f,%f", fc_, fc_ + 1, fc_ + 2, fc_ + 3, fc_ + 4); if (e && *e == '@') { float a = g.face * (6.2831853f / 32768), d = fc_[2]; fc_[3] = a * 57.29578f + fc_[0]; a += fc_[0] / 57.29578f; printf("cat %.2f %.2f %.2f face %.1f\n", g.x / 4096.f, g.y / 4096.f, g.z / 4096.f, g.face / 91.02f); fc_[0] = g.x / 4096.f + sinf(a) * d; fc_[2] = g.z / 4096.f + cosf(a) * d; fc_[1] += g.y / 4096.f; } return; } if (c == 6) { fly_ = 0; return; }
     if (c >= 10000) { int x = U(c / 100 % 100 - 50), z = U(c % 100 - 50), y = (c / 10000 - 1) * U(4); y = floor_at(x, y > 0 ? y : U(60), z, 0); if (y > -(1 << 25)) { place(x, y, z, 16384); g.inv = 200; g.hp = 5; } }
     else if (c > 999) { int i = c - 1000; if (i < 200 && i < nob) { place(ob[i].x, ob[i].y, ob[i].z + U(1.5), 16384); g.ground = 0; g.act = A_AIR; } } else if (c == 94) g.hp = 0, g.act = A_DEAD, g.tm = 0; else if (c == 93) lives = 0; else if (c == 95) g.khp = 0, g.kst = 6, g.ktm = 0; else if (c == 96) memset(goldbits, 63, 7), golds_ = count_();
     else if (c == 91) { for (int i = 0; i < nob; i++) if (ob[i].t == O_KING) place(ob[i].x, ob[i].y, ob[i].z + U(5), 16384); } else if (c == 92) { for (int i = 0; i < nob; i++) if (ob[i].t == O_BIG) { ob[i].hp = 0, ob[i].st = 8, ob[i].tm = -20; place(ob[i].x, ob[i].y, ob[i].z + U(5), 16384); } } else if (c == 97) g.mega = 360; else if (c == 66) tod = 3700; else if (c == 67) tod = 0; else if (c == 68) tod = 3240; else if (c == 69) place(-U(14.6), U(44.2), -U(104), 8192);

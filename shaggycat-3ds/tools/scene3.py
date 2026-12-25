@@ -493,7 +493,7 @@ def fishy(at,a,hi,lo,fin,fin2):
     e=None
     for s in(1,-1): c=(s*.082,.046,.205); m.surf(ball(c,(.040,.046,.046)),9,6,look_eye(c,(s*1.,.02,.42)),(24,20),bones='body',sym=False,fine=1)
     m.anim('swim',10,lambda t:{'tail':(0,26*S(t),0),'body':(0,-6*S(t),0)}); return m
-def fish(at): return fishy(at,'ff8a1c','ffc450','c8400c','f4681c','ffb04c')
+def fish(at): return fishy(at,'ff7212','ffa840','b42c08','f2540e','ff9434')
 def gold(at): return fishy(at,'ffc81c','fff49c','c87c08','f0a010','ffe470')
 def milk(at):
     """a bottle of milk: glass with a thick lip, a label with a blue paw, a red cap of foil"""

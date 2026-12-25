@@ -104,6 +104,18 @@ def plant(i,w,occ):
     for a,b in zip(e[:-1],e[1:]): lo,hi=P[a:b].min(0),P[a:b].max(0); m_=(lo+hi)/2; H_.append(struct.pack('<4i4h',*[int(v*4096) for v in m_],int((np.linalg.norm(P[a:b]-m_,axis=1).max()+.6)*4096),int(pg[a]),0,0,0)+struct.pack('<2I',a,b-a))
     assets_write(f'{R3}t{i}.bin',struct.pack('<2i',len(H_),N)+b''.join(H_)+c.tobytes()); return N
 def assets_write(p,b): phone.write(p,b)
+def weed(i):
+    """tufts that no light reaches stand under a ramp, in a step or in a wall: out with them"""
+    import io; from scipy.ndimage import minimum_filter; dark=20 if i==6 else 66
+    p=f'{R3}t{i}.bin'; b=open(p,'rb').read() if os.path.exists(p) else b''
+    if len(b)<=8: return
+    H,N=struct.unpack('<2i',b[:8]); c=np.frombuffer(b[8+H*32:],[('p','<f4',3),('l','<u2',2),('b','u1',4)]); hd_=[struct.unpack('<4i4h2I',b[8+k*32:40+k*32]) for k in range(H)]; pics={}; out=[]; heads=[]; n=0
+    for h in hd_:
+        g,q=c[h[8]:h[8]+h[9]],h[4]
+        if q not in pics: t=open(f'{R3}l{i}_{q}.tx','rb').read(); pics[q]=np.asarray(Image.open(io.BytesIO(t[20:20+struct.unpack('<I',t[16:20])[0]])).convert('RGB'),float).mean(-1); pics[q]=minimum_filter(pics[q],7)
+        m=pics[q]; u=g['l']/65535.; g=g[m[np.clip((u[:,1]*m.shape[0]).astype(int),0,m.shape[0]-1),np.clip((u[:,0]*m.shape[1]).astype(int),0,m.shape[1]-1)]>=dark]
+        if len(g): heads.append(struct.pack('<4i4h',*h[:8])+struct.pack('<2I',n,len(g))); out.append(g.tobytes()); n+=len(g)
+    phone.write(p,struct.pack('<2i',len(heads),n)+b''.join(heads)+b''.join(out)); print('course',i,'tufts',N,'->',n)
 def chart_m(i,im,a):
     f=phone.tex; phone.tex=lambda p,c,w,h,fmt=None,mip=True,**k:MO.jpeg(p,c,w,h,90,1,.8,0,90); C.chart(i,im,a); phone.tex=f
 def prep(MT):
@@ -172,6 +184,7 @@ if __name__=='__main__':
     if 'skies' in w:
         J=[(t,n) for t in(1,2,3,5) for n in(0,1) if os.path.exists(f'{H}/../art2/far{t}{n}.webp') and os.path.exists(f'{H}/../art2/mid{t}{n}.webp')]
         with Pool(PR) as p: print(p.map(panorama,J,1)); say('skies')
+    if c or 'weed' in w: [weed(i) for i in range(9)]
     if 'data' in w:
         [phone.write(f'{R3}t{i}.bin',b'\0'*8) for i in range(9) if not os.path.exists(f'{R3}t{i}.bin')]
         D=pickle.load(open(TMP+'a_cat','rb')); D.update(pickle.load(open(TMP+'a_cat3m','rb'))); C.R=H+'/../3d/assets/'; C.OUT=G3+'tmp'; os.makedirs(G3+'tmp/gen',exist_ok=True); C.data(list(D.values()),None); os.replace(G3+'tmp/gen/data.h',G3+'data.h'); say('data')

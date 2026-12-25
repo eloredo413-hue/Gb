@@ -108,7 +108,7 @@ def model_(n):
 def natural(p,n):
     """paint as it is outdoors: less sweet"""
     c=p[...,:3]/255.; l=(c@np.array([.3,.59,.11]))[...,None]; k=1. if n in('cat',) else .84
-    if n=='gold': y=np.clip((c[...,:1]-c[...,2:])*9-.15,0,1); c=c*(1-y)+y*np.stack([.55+.45*l[...,0]**.6,.98*l[...,0]**.95*.765,.55*l[...,0]**2.2*.45],-1)        # real gold is warm, not green
+    if n=='gold': y=np.clip((c[...,:1]-c[...,2:])*9-.15,0,1); c=c*(1-y)+y*np.stack([.62+.38*l[...,0]**.6,.99*l[...,0]**.85*.90,.55*l[...,0]**2.2*.40],-1)        # real gold is warm, not green
     if n=='crow': c=c*.45+.55*l*np.array([.50,.60,1.05])            # a crow: nearly black, blue where the light catches it
     VIO=dict(tower=(.34,1.30,.88,.70),skylight=(.75,1.02,1.,.96),lamppost=(.75,.67,.75,.88),pillar=(.75,1.10,1.02,.90),torchpost=(.75,1.10,1.02,.90),bollard=(.75,.82,.86,.90),chimney=(.75,1.05,1.,.93),acunit=(.75,.98,1.,1.),dish=(.75,.98,1.,1.),sled=(.5,1.,1.,1.),spikes=(.75,.96,1.,1.04))
     if n in VIO: t,*k_=VIO[n]; q=np.clip((c[...,2:]-c[...,:1])*9,0,1)*np.clip((c[...,2:]-c[...,1:2])*14,0,1)*np.clip((t-(c.max(-1,keepdims=True)-c.min(-1,keepdims=True))/(c.max(-1,keepdims=True)+1e-3))*12+.4,0,1); c=c*(1-q)+q*l*np.array(k_)      # brick, stone and iron in their own colours, not violet
