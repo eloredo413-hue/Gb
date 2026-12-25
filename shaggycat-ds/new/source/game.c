@@ -81,10 +81,11 @@ static void cat(void) {
     int run = keys & (K_B | K_Y | K_X), act = down & (K_B | K_Y | K_X);
     lim = run ? 34 : 20; g.skid = 0; g.crouch = g.ground && (keys & K_DOWN) && !g.mega;
     if (g.inv < 90 && !g.lock && !g.spin) {
-        int a = slip ? g.tick & 1 : g.ground ? 2 : 2, L = keys & K_LEFT, R = keys & K_RIGHT; if (g.crouch) L = R = 0;
+        int a = slip ? 1 : 2, L = keys & K_LEFT, R = keys & K_RIGHT; if (g.crouch) L = R = 0;
+        if (slip && (R ? g.vx < 0 : L && g.vx > 0)) a = g.tick & 1; if (slip && run) lim += 5;      /* on ice he gets going almost as fast as ever, and faster still, but it takes him long to stop or to turn */
         if (R) { g.face = 0; if (g.vx < -8 && g.ground) g.skid = 1; if (g.vx < lim) g.vx += a; else if (g.vx > lim) g.vx -= a; }
         else if (L) { g.face = 1; if (g.vx > 8 && g.ground) g.skid = 1; if (g.vx > -lim) g.vx -= a; else if (g.vx < -lim) g.vx += a; }
-        else { a = slip ? !(g.tick & 3) : g.crouch ? 1 : 2; if (g.vx >= a) g.vx -= a; else if (g.vx <= -a) g.vx += a; else g.vx = 0; }
+        else { a = slip ? !(g.tick & 7) : g.crouch ? 1 : 2; if (g.vx >= a) g.vx -= a; else if (g.vx <= -a) g.vx += a; else g.vx = 0; }
     }
     if (act && !g.swipe && !g.pounce && !g.wall) {
         g.swipe = 16;

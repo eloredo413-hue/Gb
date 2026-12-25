@@ -258,7 +258,7 @@ static void far_load(int t) {
     for (int i = 0; i < 3; i++) if (i < h[2]) { snprintf(b, sizeof b, "b%d_%d.tx", t, i); f3.light[i] = tx_(b, 0); } else f3.light[i] = -1; free(d);
     for (int i = 0; i < FAR3[t].nm; i++) { const char *n = FM[FAR3[t].m[i]]; f3.mat[i] = tx_(n, 3); f3.lit[i] = -1; if (night && t && t != 4 && !strncmp(n, "m_win", 5)) { snprintf(b, sizeof b, "%.*sn.tx", (int)strlen(n) - 3, n); f3.lit[i] = tx_(b, 3); } } f3.t = t;
 }
-static const struct { u32 c; float a, b; int max; } AIR[7][2] = { { { 0xf0d0a0, 40, 120, 26 }, { 0x584468, 40, 110, 40 } }, { { 0x9cc4f0, 44, 170, 62 }, { 0x182860, 44, 170, 80 } }, { { 0xf0a070, 40, 160, 66 }, { 0x282460, 40, 160, 78 } }, { { 0x98ccf4, 50, 260, 60 }, { 0x142860, 50, 220, 80 } }, { { 0x1c3024, 26, 70, 70 }, { 0x182440, 26, 70, 76 } }, { { 0xa8c8f0, 44, 180, 58 }, { 0x203868, 44, 170, 76 } }, { { 0x402c54, 34, 80, 50 }, { 0x402c54, 34, 80, 50 } } };
+static const struct { u32 c; float a, b; int max; } AIR[8][2] = { { { 0xf0d0a0, 40, 120, 26 }, { 0x584468, 40, 110, 40 } }, { { 0x9cc4f0, 44, 170, 62 }, { 0x182860, 44, 170, 80 } }, { { 0xf0a070, 40, 160, 66 }, { 0x282460, 40, 160, 78 } }, { { 0x98ccf4, 50, 260, 60 }, { 0x142860, 50, 220, 80 } }, { { 0x1c3024, 26, 70, 70 }, { 0x182440, 26, 70, 76 } }, { { 0xa8c8f0, 44, 180, 58 }, { 0x203868, 44, 170, 76 } }, { { 0x402c54, 34, 80, 50 }, { 0x402c54, 34, 80, 50 } }, { { 0x9cc4f0, 200, 300, 0 }, { 0x9cc4f0, 200, 300, 0 } } };
 static void flame3(float x, float y, float z, float s, int i) {      // a torch or a fire: tongues that rise, sway and die down, sparks, and its shine
     for (int j = 0; j < 9; j++) { float l = fmodf(frameno * .021f + j / 9.f + i * .37f, 1), w = s * (.62f - .46f * l) * MIN(1.f, l * 7 + .35f), X = x + s * (.16f * sinf(frameno * .09f + j * 2.4f + i) + .10f * sinf(l * 9 + j)) * l * 1.6f + s * .14f * (j % 3 - 1), Y = y + s * l * 1.55f; e_poly(31, 0, F_ADD | F_FLAT); glow(8, v3(F(X), F(Y), F(z + .02f * j)), F(w * 1.5f), l < .30f ? 0xffd070 : l < .62f ? 0xff8c28 : 0xd83c10, (int)((1 - l) * 25) + 3, 0); }
     for (int j = 0; j < 4; j++) { float l = fmodf(frameno * .011f + j * .27f + i * .61f, 1); glow(8, v3(F(x + s * .5f * sinf(l * 7 + j * 2 + i)), F(y + s * (1 + l * 3.4f)), F(z)), F(s * .13f), 0xffb050, (int)((1 - l) * 30), 0); }
@@ -268,6 +268,7 @@ static void vq(float x, float y, float z, u32 c);
 static void far_draw(float ox, float oy, float oz) {      // all of it stands ox, oy, oz blocks from where it was built
     if (f3.t < 0) return; int t = f3.t, in = t == 0 || t == 4 || t == 6; float ex = cam.eye.x / 4096.f - ox, dz = cam.eye.z / 4096.f - oz; Mtx m; e_fog(AIR[t][night].c, F(AIR[t][night].a), F(AIR[t][night].b), AIR[t][night].max); lights(0);
     int k0 = (int)floorf((ex - (dz + 100) * cam.tanv / 4096.f * e_wide / 4096 * 1.02f) / FPER), k1 = (int)floorf((ex + (dz + 100) * cam.tanv / 4096.f * e_wide / 4096 * 1.02f) / FPER);
+    if (t == 7) k0 = k1 = 0;
     const FMesh *g3 = f3.m; const FLst *L0 = (const FLst *)(g3->p + g3->np);
     for (int k = k0; k <= k1; k++) { float X = ox + k * FPER; m_yaw(&m, v3(F(X), F(oy), F(oz)), 0, ONE); for (int i = 0; i < g3->np; i++) { const FPc *p = g3->p + i; if (!e_seen(v3(p->x + m.m[9], p->y + m.m[10], p->z + m.m[11]), p->r)) continue; const FLst *l = L0 + p->first; for (int j = 0; j < p->n; j++, l++) { int li = f3.lit[l->mat], fl = F_FLAT | F_FOG | F_CATCH | (li >= 0 ? F_BRIGHT : 0); e_poly(31, 1, fl); e_ground(f3.mesh, l->at, l->n, li >= 0 ? li : f3.mat[l->mat], l->page < 3 ? f3.light[l->page] : -1, &m, fl); } } }
     for (int k = k0; k <= k1; k++) for (int i = 0; i < FAR3[t].ni; i++) { const Fit *q = FAR3[t].i + i; float x = q->x + k * FPER, w = (dz - q->z) * cam.tanv / 4096.f * e_wide / 4096 * 1.02f + 5 * q->s; if (x < ex - w || x > ex + w || !mdl[q->m]) continue; int M = q->m, soft = M == X_tree || M == X_treeg || M == X_treeo || M == X_treep || M == X_palm || M == X_bush || M == X_bushp || M == X_bushy || M == X_sunflower || M == X_tulips || M == X_pine, wd = soft ? (sinq(frameno * 120 + i * 5000) + sinq(frameno * 67 + i * 2900) / 2) / (M == X_pine ? 110 : 60) : 0;
@@ -510,7 +511,7 @@ static void drawthings(int c0, int c1, int run) {
             case B_GOLD: { int wide = !S_(x - 1, y) && !S_(x + 1, y) && !S_(x, y - 1) && !S_(x - 1, y - 1) && !S_(x + 1, y - 1); V3 p = v3(WX(X), WY(Y) + F(wide ? .84f : .56f) + (sinq(frameno * 220) >> (wide ? 4 : 6)), F(wide ? .3f : .1f)); thing(X_gold, p.x, p.y, p.z, frameno * 220, wide ? 8800 : 5600, F_BRIGHT | F_SHINE);      /* as large as the place allows, and always clear of the floor */ glow(8, p, 13000 + (sinq(frameno * 250) >> 1), 0xffd860, 14, 0); glow(9, v3(p.x, p.y + 300, p.z + 900), 12000 + (sinq(frameno * 165) >> 1), 0xfff4c0, 15, frameno * 30); if (!(frameno & 15) && run) spark(P_STAR, X - 10 + (rnd() & 15), Y - 20 + (rnd() & 15), 0, 0, 16); break; }
             case B_SPRING: { int k = g.boing && g.spx == x && g.spy == y ? g.boing : 0, on = k > 0; coil_.anim = on; coil_.blend = 0; coil_.pos = on ? MIN(22 - k, 21) << 8 : 0; where(&m, X, Y, 0, 0, ONE); e_actor(&coil_, mtx[X_coil], &m, 7, 31, F_BRIGHT | F_CAST); break; }
             case B_BELL: bell3(X, Y, 0); break;
-            case B_POST: where(&m, X, Y, -F(.45f), 0, ONE); e_model(mdl[X_post], mtx[X_post], &m, 7, 31, F_BRIGHT | F_CAST); { V3 p = v3(WX(X), WY(Y) + F(7.7f), 0); glow(9, v3(p.x, p.y, p.z + 3000), 9000 + (sinq(frameno * 200) >> 1), 0xfff4c0, 14, frameno * 40); } break;
+            case B_POST: where(&m, X, Y, -F(.45f), 0, ONE); e_model(mdl[X_post], mtx[X_post], &m, 7, 31, F_BRIGHT | F_CAST); break;
             case B_SPIKES: where(&m, X, Y, 0, 0, ONE); e_model(mdl[X_spikes], mtx[X_spikes], &m, 7, 31, F_BRIGHT | F_CAST); break;
             case B_CIN: case B_COUT: case B_CEND: { int w = g.warpt && ABS(g.X + 8 - X) < 14, k = w && g.warpt > 14 ? sinq((g.warpt - 14) * 2600) / 7 : 0; where(&m, X, Y, 0, 0, F(1.12f)); m_scale(&m, ONE + k, ONE - k, ONE + k); e_model(mdl[X_carton3], mtx[X_carton3], &m, 7, 31, F_BRIGHT | F_CAST); break; }
         }
@@ -693,6 +694,15 @@ static int node = 0, cheat;                                               // the
 #define LONG 1.49448f                                                    // a dot up the picture is that much further on the ground
 static V3 onmap(float x, float y, float h) { return v3(F(x / 16), F(h), F(y / 16 * LONG)); }      // x, y: dots of the picture
 static V3 roadat(int i) { return v3(ROAD[i * 2], 0, ROAD[i * 2 + 1]); }      // dots * 16
+#ifdef MODERN
+#define ROH(i) (ROADH[i] / 4096.f)
+#define MTH(i) (MAPTH[i] / 4096.f)
+#define SEAH MAPSEA
+#else
+#define ROH(i) 0
+#define MTH(i) (MAPT[i].up ? .72f : 0)
+#define SEAH (-.36f)
+#endif
 static void stands(int k, V3 p, int yw, int s, int roll, int sway) {
     if (!mdl[k] || !e_seen(p, mulq(mdl[k]->radius, s))) return; Mtx w; m_euler(&w, p, 0, yw, roll, s); w.m[3] += mulq(s, sway); float ed = e_detail;
 #ifndef MODERN
@@ -708,20 +718,24 @@ static void mapscene(float ex, float ez) {      // the sea and the island; ex, e
     e_begin(); e_tint(0xffffff); theme = 1; stage = 0; lights(0); daylight(5, 0); e_gloss(.30f); e_sun(.52f, -.80f, -.34f, v3(F(cx / 16), 0, F(cy / 16 * LONG)), view_w / 32.f + 2.5f, .42f);
     float t = frameno * .0011f;
 #ifdef MODERN
-    sheet(-34, -34, 66, 50, -.22f, -1, .10f, 0, 0, 0xff8c5410, F_BACK | F_WAVE | F_CATCH); { Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); e_poly(31, 0, F_TWO | F_CATCH | F_DECAL); e_ground(mapmesh, 0, 6, tmap, -1, &m, F_TWO | F_CATCH | F_DECAL); }      // the deep sea; the shallows and the foam are in the picture of the island, which fades into it
+    e_sun(.42f, -.74f, -.52f, v3(F(cx / 16), 0, F(cy / 16 * LONG)), view_w / 32.f + 3.f, .66f); far_draw(0, 0, 0); e_fog(0, 0, 0, 0);
 #else
     sheet(-34, -34, 66, 50, -.22f, tsea, .125f, t, t * .6f, 0xffffffff, F_BACK); sheet(-34, -34, 66, 50, -.20f, twv, .083f, -t * .8f, t * .5f, 0x50ffffff, F_DECAL | F_BACK);
     { Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); e_poly(31, 0, F_FLAT | F_TWO | F_CATCH); e_ground(mapmesh, 0, 6, tmap, -1, &m, F_FLAT | F_TWO | F_CATCH); }
 #endif
 }
 static int worldmap(void) {
-    night = 0; theme = 1; load0(node ? node : -1, "THE MAP", (int)sizeof ONMAP + 16); stage = 0; tmap = tx_("map.tx", 0); if (!MODERN_) tsea = tx_("sea.tx", 3), twv = tx_("wave.tx", 3); for (unsigned i = 0; i < sizeof ONMAP; i++) lat_++, need_(ONMAP[i]); if (!sv.crown) need_(X_king); lat_++; king_.m = mdl[X_king]; a_reset(&king_, 1); king_.m = mdl[X_king]; a_reset(&cat_, 1); cat_.m = mcat; whale_.m = mdl[X_whale]; a_reset(&whale_, 1); whale_.m = mdl[X_whale]; load1(); music(M_MAP);
+    night = 0; theme = 1; load0(node ? node : -1, "THE MAP", (int)sizeof ONMAP + 16); stage = 0; if (!MODERN_) tmap = tx_("map.tx", 0); 
+#ifdef MODERN
+    far_free(); far_load(7);
+#endif
+    if (!MODERN_) tsea = tx_("sea.tx", 3), twv = tx_("wave.tx", 3); for (unsigned i = 0; i < sizeof ONMAP; i++) lat_++, need_(ONMAP[i]); if (!sv.crown) need_(X_king); lat_++; king_.m = mdl[X_king]; a_reset(&king_, 1); king_.m = mdl[X_king]; a_reset(&cat_, 1); cat_.m = mcat; whale_.m = mdl[X_whale]; a_reset(&whale_, 1); whale_.m = mdl[X_whale]; load1(); music(M_MAP);
     if (mapmesh < 0) { float W = 32, H = 16 * LONG; Wv v[4] = { { 0, 0, H, 0, 0, 0, 0, ~0u }, { W, 0, H, 1, 0, 0, 0, ~0u }, { W, 0, 0, 1, 1, 0, 0, ~0u }, { 0, 0, 0, 0, 1, 0, 0, ~0u } }; static const u16 ix[6] = { 0, 1, 2, 0, 2, 3 }; mapmesh = e_mesh(v, 4, ix, 6); }
     int at = NODEAT[node], go = node, fd = -16, res = -1, aim = -1; float ex = roadat(at).x / 16.f, ez = roadat(at).z / 16.f; yaw = 0; u32 want_ = 0; was_ = e_vbl(); ui_ctrl = 2;
     for (int out = 0;;) {
         e_input(); pace_(); int mv = at != NODEAT[go]; if (dbg_hook == 77) { dbg_hook = 0; sv.open = 12; } if (dbg_hook > 0 && dbg_hook < 14) { node = go = dbg_hook - 1; at = NODEAT[go]; dbg_hook = 0; mv = 0; }
         if (!out && down & (KEY_B | DK_BACK)) { node = go; out = 34; res = -1; sfx(S_COUNT); }      // back to the main menu
-        int hitn = -1; if (tapped && !out && tapx > 92 && tapx < ui_w - 88) { float best = 22; for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); float d = hypotf(n.x / 16.f - clx + ui_w / 2 - tapx, n.z / 16.f - cly + 96 - tapy); if (d < best) best = d, hitn = i; } if (hitn >= 0 && hitn <= OPEN) aim = hitn; else if (hitn >= 0) sfx(S_BUMP); }      // a touched place: he goes there by himself
+        int hitn = -1; if (tapped && !out && tapx > 92 && tapx < ui_w - 88) { float best = 22; for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); float d = hypotf(n.x / 16.f - clx + ui_w / 2 - tapx, n.z / 16.f - ROH(NODEAT[i]) * 11.9f - cly + 96 - tapy); if (d < best) best = d, hitn = i; } if (hitn >= 0 && hitn <= OPEN) aim = hitn; else if (hitn >= 0) sfx(S_BUMP); }      // a touched place: he goes there by himself
         if (!mv && !out) {
             node = go; int f = 0; V3 a = roadat(at), b = roadat(MIN(at + 14, NROAD - 1)), c = roadat(MAX(at - 14, 0)); static const int KX[4] = { 1, -1, 0, 0 }, KZ[4] = { 0, 0, -1, 1 }; static const u32 K[4] = { KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN };
             u32 press = held | want_; want_ = 0; if (press & (KEY_R | KEY_L | KEY_RIGHT | KEY_LEFT | KEY_UP | KEY_DOWN)) aim = -1;
@@ -742,13 +756,15 @@ static int worldmap(void) {
 #endif
         { char b[40]; float tz = ui_w < 300 ? 10 : 15, w = MAX(MAX(hud_width(NM[node], tz) + 28, tz * 10), node < 12 ? 0 : hud_width("HE STOLE EVERY FISH!", 8) + 22), x = ui_w / 2; hud_card(x - w / 2, 5, w, node < 12 ? 44 : 38, 0x3478d8); hud_text(x, 11 + (15 - tz) / 2, NM[node], tz, 0xffffff, MID); if (node < 12) goldrow(sv.gold[node], x - 24, 38, 18, 24); else hud_text(x, 30, "HE STOLE EVERY FISH!", 8, 0xffd848, MID); hud_icon(5, ui_l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); hud_text(ui_l + 20, 7, b, 10, 0xffffff, LEFT); sprintf(b, "%d/36", golds()); hud_text(ui_r - 3, 7, b, 10, 0xffffff, RIGHT_); hud_icon(1, ui_r - 14 - hud_width(b, 10), 12, 18, 0); const char *hint = pad_real ? "A  PLAY   B  MAIN MENU" : "TOUCH A PLACE, OR: A  PLAY   B  MAIN MENU"; float hz = 8, hw = hud_width(hint, hz); if (hw > ui_w - 36) hz *= (ui_w - 36) / hw, hw = ui_w - 36; hud_plate(ui_w / 2 - hw / 2 - 11, 174, hw + 22, 15, 7.5f, 0x101838, 130); hud_text(ui_w / 2, 181.6f - hz / 2, hint, hz, 0xffffff, MID); }
         mapscene(ex, ez);
-        for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); int k = i > OPEN ? 0 : i == OPEN ? 1 : sv.gold[i] == 7 || (i == BOSS && sv.crown) ? 3 : 2, q = k == 1 ? sinq(frameno * 500) / 12 : 0; V3 o = onmap(n.x / 16.f, n.z / 16.f, .02f); blob(o, .72f, .72f, 90); thing(X_node0 + k, o.x, o.y, o.z, 0, 3500 + q, 0); }
-        V3 o = onmap(p.x / 16.f, p.z / 16.f, .16f); blob(v3(o.x, o.y, o.z), .62f, .5f, 100);
+        for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); int k = i > OPEN ? 0 : i == OPEN ? 1 : sv.gold[i] == 7 || (i == BOSS && sv.crown) ? 3 : 2, q = k == 1 ? sinq(frameno * 500) / 12 : 0; V3 o = onmap(n.x / 16.f, n.z / 16.f, ROH(NODEAT[i]) + (MODERN_ ? .0f : .02f)); if (!MODERN_) blob(o, .72f, .72f, 90); thing(X_node0 + k, o.x, o.y, o.z, 0, 3500 + q, 0); }
+        float nd = 99; for (int i = 0; i < 13; i++) { V3 n = roadat(NODEAT[i]); nd = MIN(nd, hypotf((n.x - p.x) / 256.f, (n.z - p.z) / 256.f * LONG)); } V3 o = onmap(p.x / 16.f, p.z / 16.f, ROH(at) + (MODERN_ ? .16f * CLAMP((.80f - nd) * 4, .1f, 1.f) : .16f)); blob(v3(o.x, o.y, o.z), .62f, .5f, 100);
         { a_play(&cat_, out && res >= 0 ? 15 : mv ? 2 : 0, 5); a_tick(&cat_, 128); V3 q = roadat(CLAMP(at + (go > node ? 4 : -4), 0, NROAD - 1)); int want = 0; if (mv) { int dx = q.x - p.x, dz = q.z - p.z; want = ABS(dx) > ABS(dz) * 2 ? (dx > 0 ? 8192 : -8192) : ABS(dz) > ABS(dx) * 2 ? (dz > 0 ? 0 : 16384) : dx > 0 ? (dz > 0 ? 4096 : 12288) : dz > 0 ? -4096 : -12288; } int d = (short)((want - yaw) * 2) / 2; yaw += d / 5; Mtx m; m_yaw(&m, o, yaw, 3300); e_actor(&cat_, tcat, &m, 50, 31, F_CAST); e_part(cat_.m, out && res >= 0 ? 4 : (frameno % 190) < 6 ? 3 : 1); e_part(cat_.m, 6); }
-        if (!sv.crown && mdl[X_king]) { V3 k = roadat(NODEAT[12]), q = onmap(k.x / 16.f + 27, k.z / 16.f + 3, .02f); blob(q, 1.2f, .9f, 110); Mtx m; m_yaw(&m, q, -2600, 2900); a_play(&king_, frameno % 400 < 90 ? 10 : 0, 6); a_tick(&king_, 128); e_actor(&king_, mtx[X_king], &m, 40, 31, F_CAST); }
-        for (int i = 0; i < 3; i++) { static const short B[3][2] = { { 196, 245 }, { 440, 243 }, { 88, 21 } }; int tt = frameno * 180 + i * 9000; V3 q = onmap(B[i][0] + (i == 2 ? sinq(tt / 3) / 409.f : 0), B[i][1], -.42f + sinq(tt) / 4096.f * .05f); if (i < 2) stands(i ? X_boatb : X_boatr, q, i ? 2400 : -2000, 2900, sinq(tt + 3000) / 14, 0); else if (mdl[X_whale]) { Mtx m; q.y += F(.06f); m_euler(&m, q, sinq(tt + 3000) / 20, -2000, 0, 2700); a_tick(&whale_, 110); e_actor(&whale_, mtx[X_whale], &m, 0, 31, F_CAST); } }      // boats and a whale rock on the waves
-        for (int i = 0; i < NMAPT; i++) { int k = MAPT[i].k, wind = k == X_treeg || k == X_treeo || k == X_treep || k == X_pine ? sinq(frameno * 170 + i * 5000) / 34 : 0; stands(k, onmap(MAPT[i].x / 16.f, MAPT[i].y / 16.f, MAPT[i].up ? .72f : 0), MAPT[i].yaw, MAPT[i].s, 0, wind); }
-        for (int i = 0; i < 4; i++) { int per = 760, x = ((i * 190 + frameno / 6) % per) - 120, y = 30 + i * 67 % 200; static Mtx m; m_yaw(&m, onmap(x, y, 0), 0, ONE); e_poly(8, 0, F_FLAT | F_TWO); e_bind(tcloud); e_world(&m); GFX_BEGIN = GL_QUADS; float w = 6.5f, h = 3.2f, t0 = 1 - (i % 3 * 168 + 6) / 512.f, t1 = t0 - 150 / 512.f; u32 c = 0x30281008; e_vtxf(-w, 1.7f, h, 0, t1, c); e_vtxf(w, 1.7f, h, 1, t1, c); e_vtxf(w, 1.7f, -h, 1, t0, c); e_vtxf(-w, 1.7f, -h, 0, t0, c); }      // shadows of clouds wander over the country
+        if (!sv.crown && mdl[X_king]) { V3 k = roadat(NODEAT[12]), q = onmap(k.x / 16.f + 27, k.z / 16.f + 3, ROH(NROAD - 1) + .02f); blob(q, 1.2f, .9f, 110); Mtx m; m_yaw(&m, q, -2600, 2900); a_play(&king_, frameno % 400 < 90 ? 10 : 0, 6); a_tick(&king_, 128); e_actor(&king_, mtx[X_king], &m, 40, 31, F_CAST); }
+        for (int i = 0; i < 3; i++) { static const short B[3][2] = { { 196, 245 }, { 440, 243 }, { 88, 21 } }; int tt = frameno * 180 + i * 9000; V3 q = onmap(B[i][0] + (i == 2 ? sinq(tt / 3) / 409.f : 0), B[i][1], SEAH - .06f + sinq(tt) / 4096.f * .05f); if (i < 2) stands(i ? X_boatb : X_boatr, q, i ? 2400 : -2000, 2900, sinq(tt + 3000) / 14, 0); else if (mdl[X_whale]) { Mtx m; q.y += F(.06f); m_euler(&m, q, sinq(tt + 3000) / 20, -2000, 0, 2700); a_tick(&whale_, 110); e_actor(&whale_, mtx[X_whale], &m, 0, 31, F_CAST); } }      // boats and a whale rock on the waves
+        if (MODERN_) e_detail *= .55f;
+        for (int i = 0; i < NMAPT; i++) { int k = MAPT[i].k, wind = k == X_treeg || k == X_treeo || k == X_treep || k == X_pine ? sinq(frameno * 170 + i * 5000) / 34 : 0; stands(k, onmap(MAPT[i].x / 16.f, MAPT[i].y / 16.f, MTH(i)), MAPT[i].yaw, MAPT[i].s, 0, wind); }
+        if (MODERN_) e_detail /= .55f;
+        for (int i = 0; i < 4; i++) { int per = 760, x = ((i * 190 + frameno / 6) % per) - 120, y = 30 + i * 67 % 200; static Mtx m; m_yaw(&m, onmap(x, y, MODERN_ ? .9f : 0), 0, ONE); e_poly(8, 0, F_FLAT | F_TWO); e_bind(tcloud); e_world(&m); GFX_BEGIN = GL_QUADS; float w = 6.5f, h = 3.2f, t0 = 1 - (i % 3 * 168 + 6) / 512.f, t1 = t0 - 150 / 512.f; u32 c = 0x30281008; e_vtxf(-w, 1.7f, h, 0, t1, c); e_vtxf(w, 1.7f, h, 1, t1, c); e_vtxf(w, 1.7f, -h, 1, t0, c); e_vtxf(-w, 1.7f, -h, 0, t0, c); }      // shadows of clouds wander over the country
         if (out) { out += e_rate; if (out > 34) fd -= e_rate; } else if (fd < 0) fd = MIN(0, fd + e_rate);
         fade(MAX(-16, fd)); if (fd < -17) break; picture();
     }

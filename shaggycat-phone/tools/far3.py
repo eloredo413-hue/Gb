@@ -174,7 +174,7 @@ def cellar():
             (o0,p0),(o1,p1)=q(s,R+.9),q(t,R+.9); w.quad([(x0,y_,Z+1.55),(x1,y1,Z+1.55),(o1,p1,Z+1.55),(o0,p0,Z+1.55)],'castle',solid=False); w.quad([(o0,p0,Z+1.55),(o1,p1,Z+1.55),(o1,p1,Z+1.4),(o0,p0,Z+1.4)],'castle',solid=False)
         for x0,x1 in((a,m-R),(m+R,a+P_)): w.quad([(x0,ya,Z+1.4),(x1,ya,Z+1.4),(x1,H,Z+1.4),(x0,H,Z+1.4)],'blocks',solid=False)
     w.wall((0,Z-5),(PER,Z-5),y0-1,H,'cave',solid=False); w.box(0,ya+R+1.7,Z+1.4,PER,ya+R+2.4,Z+2.,'castle','castle',bot=True); w.quad([(0,H,Z-5),(PER,H,Z-5),(PER,H,3),(0,H,3)],'blocks',cut=16,solid=False); [w.box(x-.7,H-1.1,Z+1.4,x+.7,H,3,'wood','wood',skip='t',bot=True) for x in np.arange(8,PER,16)]
-    for x in(8,40,72): w.box(x-2.4,y0,Z-5,x+2.4,y0+7.4,Z-4.6,'stone','stone'); w.quad([(x-1.8,y0+.1,Z-4.55),(x+1.8,y0+.1,Z-4.55),(x+1.8,y0+6.8,Z-4.55),(x-1.8,y0+6.8,Z-4.55)],'wood',solid=False)
+    for x in(8,40,72): w.box(x-2.4,y0,Z-5,x+2.4,y0+7.4,Z-4.6,'stone','stone'); w.quad([(x-1.8,y0+.1,Z-4.55),(x+1.8,y0+.1,Z-4.55),(x+1.8,y0+6.8,Z-4.55),(x-1.8,y0+6.8,Z-4.55)],'wood')
     for x in(24,56,88):
         for i,(dx,y_) in enumerate(((-3.4,1.6),(0,1.6),(3.4,1.6),(-1.7,4.6),(1.7,4.6))):      # great casks in the vault, their ends to us
             cx,cy,cz=x+dx,y0+y_,Z-2.6; A=np.linspace(0,2*pi,17); p=lambda t,r,z:(cx+sin(t)*r,cy+cos(t)*r,z)
@@ -225,15 +225,102 @@ def shape_(m):
     r=C.shape({'shack':'cabin','cottage':'cabin','treeg':'tree','treeo':'tree','treep':'tree','bushp':'bush','bushy':'bush'}.get(m,m))
     if r[0] is not None: return r
     q=[(a*.45,b*.9,c*.45) for b in(0,1) for a,c in((-1,-1),(1,-1),(1,1),(-1,1))]; f=[(0,1,2),(0,2,3),(4,5,6),(4,6,7)]+[t for i in range(4) for t in((i,(i+1)%4,(i+1)%4+4),(i,(i+1)%4+4,i+4))]; return np.array([[q[i] for i in t] for t in f]),np.full((len(f),3),.4)
-PL=[room,garden,town,harbor,cellar,snow,hall]
+
+# ------------------------------------------------------------------ the world map: an island one can touch. A picture of its ground (only what it is made of: no light in it), real slopes, cliffs and beaches
+LG=1.49448; MX0,MX1,MZ0,MZ1=-2.,34.,-2.,26.; MSEA=-.92
+def island_():
+    from scipy.ndimage import gaussian_filter as gf,map_coordinates as mc,distance_transform_edt as edt
+    import json
+    sys.path.insert(0,Q.H+'/../../shaggycat-advance/tools'); import island as IL
+    _,T,L,d,rd,at,Zn=IL.land(); w=Far('MAP',7,['mapg','rock']); w.sun=(-.42,.74,.52); H_,W_=L.shape; n1,n2=noise(5,6,9),noise(8,8,14)
+    st=lambda v,a,b:(lambda t:t*t*(3-2*t))(np.clip((v-a)/(b-a),0,1)); sd=gf(edt(L)-edt(~L),1.6); zo=[gf((Zn==k).astype(float),7) for k in range(5)]
+    r=np.random.RandomState(6); N=lambda s:(lambda a:a/a.std())(gf(r.normal(size=(H_,W_)),s,mode='wrap')); a1,a2=N(9),N(3.5)
+    land=.10+.42*zo[1]+.30*zo[2]-.10*zo[3]+.34*zo[4]+.10*a1*(zo[0]+zo[1]*.8+zo[4]*.8); bx,by=np.meshgrid(np.arange(W_),np.arange(H_)); far_=[(300,58,60,.5),(60,60,46,.35),(150,120,40,.28),(456,60,60,.35)]
+    for x,y,q,h in far_: land+=h*np.exp(-(((bx-x)/q)**2+((by-y)*1.2/q)**2))
+    for i in at: x,y=rd[i]; q=np.exp(-np.clip(np.hypot(bx-x,(by-y)*LG)/13,0,9)**4); land=land*(1-q)+mc(gf(land,4),[[y],[x]],order=1,mode='nearest')[0]*q
+    sa=np.clip(st(gf((Zn==3).astype(float),9),.25,.6)+st(gf(((bx<60)&(by>150)|(bx>330)&(by<60)).astype(float),12),.3,.8)*.8,0,1); land-=.035*st(d,6.5,4.)
+    e0=st(sd+a2*1.1,-5,4.5); e1=st(sd+a2*.8,-20,24); e=e0*(1-sa)+e1*sa; deep=MSEA-.22-1.5*st(-sd,0,26); Hf=deep+(land-deep)*e
+    def g(x,z):
+        i,j=z/LG*16,x*16
+        if i<-1 or j<-1 or i>H_ or j>W_: return -2.6
+        return float(mc(Hf,[[i],[j]],order=1,mode='nearest')[0])
+    w.g=g; X=np.linspace(MX0,MX1,122); Z=np.linspace(MZ1,MZ0,96); gy=np.array([[g(x,z) for x in X] for z in Z]); k4=0
+    P=lambda i,j:(X[i],gy[j,i],Z[j]); nm=[[nrm3(g,x,z,.16) for x in X] for z in Z]; wo=np.random.RandomState(2)
+    for j in range(95):
+        for i in range(121):
+            if max(gy[j,i],gy[j,i+1],gy[j+1,i],gy[j+1,i+1])<MSEA-.75: continue
+            V=[(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
+            for t in(((0,1,2),(0,2,3)) if (i+j)%2 else ((0,1,3),(1,2,3))):
+                q=[P(*V[k]) for k in t]; ns=[nm[V[k][1]][V[k][0]] for k in t]; steep=np.mean([n[1] for n in ns])<.60; w.quad(q,'rock' if steep else 'mapg',solid=False,ns=ns,cut=9999,uv=[((p[0]-p[2]*.45)*22,-p[1]*24-p[2]*5) if steep else ((p[0]-MX0)/(MX1-MX0)*64,(p[2]-MZ0)/(MZ1-MZ0)*64) for p in q]); k4+=steep
+    # the bridge: boards one by one, on posts, with a rope on either side
+    rh=[g(x/16,y/16*LG) for x,y in rd]; on=[i for i,(x,y) in enumerate(rd) if 345<x<388 and y<110]; a,b=on[0],on[-1]
+    while rh[a]>MSEA+.5 and rh[a]>rh[on[0]]-.12: a+=1
+    while rh[b]>MSEA+.5 and rh[b]>rh[on[-1]]-.12: b-=1
+    a-=5; b+=5; ya,yb=rh[a],rh[b]
+    for i in range(a,b+1): t=(i-a)/(b-a); rh[i]=max(rh[i],ya+(yb-ya)*t+.16*sin(t*pi))+.05
+    n=(b-a)//2+1; PT=[]
+    for k in range(n):
+        i=min(a+2*k,b); x,y=rd[i]; x/=16; z=y/16*LG; w.box(x-.055,rh[i]-.07,z-.62,x+.055,rh[i],z+.62,'wood','wood',bot=True)
+        if k%4==0 or k==n-1: PT.append((x,rh[i],z)); [w.box(x-.05,MSEA-1,z+q-.05,x+.05,rh[i]+.42,z+q+.05,'bark','bark') for q in(-.62,.62)]
+    for (x0,y0,z0),(x1,y1,z1) in zip(PT,PT[1:]):
+        for q in(-.62,.62):
+            for s in range(5): u,v=s/5,(s+1)/5; h=lambda t:y0+(y1-y0)*t+.38-.10*sin(t*pi); xa,xb=x0+(x1-x0)*u,x0+(x1-x0)*v; za,zb=z0+(z1-z0)*u+q,z0+(z1-z0)*v+q; w.quad([(xa,h(u)-.025,za+.02),(xb,h(v)-.025,zb+.02),(xb,h(v)+.025,zb),(xa,h(u)+.025,za)],'sandb',solid=False); w.quad([(xa,h(u)+.025,za+.0),(xb,h(v)+.025,zb),(xb,h(v)-.025,zb-.02),(xa,h(u)-.025,za-.02)],'sandb',solid=False)
+    PL_=sorted([q for q in json.load(open(Q.H+'/../../shaggycat-ds/art/map.json')) if q[0].rstrip('+') not in('rail','rails')],key=lambda q:-q[2]); w.ph=[]; BIG={'house0':(.80,3.2),'house1':(.80,3.2),'house2':(.80,3.2),'house3':(.80,3.2),'house4':(.85,2.8),'peak0':(1.5,3.),'peak1':(1.1,2.6),'peak2':(1.1,2.6),'castle':(2.0,5.),'cottage':(1.5,3.4)}; w.occ_=[]
+    for m,x,y,s,q in PL_:
+        x/=16; z=y/16*LG; h=min(g(x+u,z+v) for u in(-.12,0,.12) for v in(-.1,0,.1)); w.ph.append(h+(.72 if m[-1]=='+' else 0)-.02); k=m.rstrip('+')
+        if k in BIG: R,T_=BIG[k]; w.occ_.append((k,x,w.ph[-1],z,q,s,R,T_))
+        else: w.occ_.append((k,x,w.ph[-1],z,q,s*(.75 if k in('cottage','shack') else 1),*((.16,1.6) if k=='dead' else (.45,1.2) if k[:5]=='shard' else (.42,.85) if k=='crate' else (0,0))))
+    # small stones along the shore and by the way
+    r=np.random.RandomState(9); c=0
+    while c<150:
+        x,z=r.uniform(.4,31.6),r.uniform(1.5,23); h=g(x,z); i,j=int(z/LG*16),int(x*16); q=sd[min(i,255),min(j,511)]
+        if not(-9<q<3) or h<MSEA-.3 or h>MSEA+.7: continue
+        c+=1; R=r.uniform(.07,.30)*(1 if c%5 else 1.5); A=[r.uniform(.75,1.2) for _ in range(9)]; S=[]
+        for u in(0,.55,1.): S.append([(x+cos(t*2*pi/7)*R*A[t%7]*(1,.86,.32)[int(u*2)],h-.06+R*.95*u*A[7],z+sin(t*2*pi/7)*R*A[(t+3)%7]*(1,.86,.32)[int(u*2)]) for t in range(8)])
+        for s0,s1 in zip(S,S[1:]):
+            for t in range(7): q4=[s0[t+1],s0[t],s1[t],s1[t+1]]; w.quad(q4,'rock',solid=False,uv=[(p[0]*20+p[2]*9,-p[1]*24) for p in q4],cut=9999)
+        w.quad([S[2][t] for t in(6,4,2,0)],'rock',solid=False,uv=[(p[0]*20,p[2]*20) for p in[S[2][t] for t in(6,4,2,0)]],cut=9999)
+    w.wet=(MSEA,(-30,-24,62,46),3); w.rh=rh; w.kolf=lambda x,z:[(.10,.17,.03),(.75,.80,.88),(.36,.27,.17),(.62,.46,.24),(.12,.11,.13)][Zn[min(255,max(0,int(z/LG*16))),min(511,max(0,int(x*16)))]] if g(x,z)>MSEA else (.3,.25,.15); w.F_=dict(sd=sd,d=d,zo=zo,sa=sa,Hf=Hf); return w
+def mappic(M,w):
+    """the ground of the map, seen from above: grass, snow, paving, sand and rock run into each other as they would, and a trodden way"""
+    from scipy.ndimage import gaussian_filter as gf,map_coordinates as mc
+    W,H=4096,3072; F=w.F_; x=(np.arange(W)+.5)/W*(MX1-MX0)+MX0; z=(np.arange(H)+.5)/H*(MZ1-MZ0)+MZ0; up=lambda a:mc(a,np.meshgrid(z/LG*16,x*16,indexing='ij'),order=1,mode='nearest').astype(np.float32); st=lambda v,a,b:(lambda t:t*t*(3-2*t))(np.clip((v-a)/(b-a),0,1)); r=np.random.RandomState(3)
+    def fb(s):
+        q=np.asarray(Q.Image.fromarray(np.float32(r.normal(size=(int(H/s)+3,int(W/s)+3)))).resize((W,H),Q.Image.BICUBIC)); return q/q.std()
+    n0,n1,n2,n3=fb(420),fb(130),fb(44),fb(13); nn=n1*.5+n2*.38+n3*.25; c=np.zeros((H,W,3),np.float32); s=np.zeros((H,W,2),np.float32)
+    def tex(m,rep=4.,gain=1.):
+        a,b=M[m]; k=max(1,int(round(rep*W/(MX1-MX0)))); P=np.asarray(Q.Image.fromarray(np.uint8(np.clip(a[...,:3],0,255))).resize((k,k),Q.Image.LANCZOS),np.float32); S_=np.stack([np.asarray(Q.Image.fromarray(np.float32(b[...,i])).resize((k,k),Q.Image.BOX)) for i in(0,1)],-1); t=lambda q:np.tile(q,(H//k+2,W//k+2,1))
+        A,B_=t(P),t(S_); m2=st(n0+.4*n1,-.25,.25)[...,None]; o=k*3//8; return A[:H,:W]*(1-m2)+A[o:o+H,o:o+W]*m2,(B_[:H,:W]*(1-m2)+B_[o:o+H,o:o+W]*m2)*gain
+    def lay(m,col,sl):
+        nonlocal c,s; m=m[...,None]; c=c*(1-m)+col*m; s=s*(1-m)+sl*m
+    sd,d,sa=up(F['sd']),up(F['d']),up(F['sa']); zo=[up(a) for a in F['zo']]; hf=up(F['Hf'])
+    a,b=tex('grass',3.,.9); a2,b2=tex('moss',3.); q=st(n1+.5*n2,.1,1.3)[...,None]*.6; a=a*(1-q)+a2*np.array([1.25,1.2,.9])*q; dry=st(n0-.6*n1,.5,1.6)[...,None]*.40; a=a*(1-dry)+a*np.array([1.7,1.18,.8])*dry; lay(np.ones((H,W)),a*np.array([1.02,1.16,.92]),b)
+    a,b=tex('rock',3.); a=a*np.array([.60,.56,.66]); q=st(n1+.6*n2,.5,1.4)[...,None]*.7; a=a*(1-q)+a2*np.array([.8,.9,.8])*q; lay(st(zo[4]+nn*.10,.42,.58),a,b)
+    a,b=tex('cobble',2.2,1.); lay(st(zo[2]+nn*.07,.46,.54),a*np.array([1.06,1.,.95])*(1+.05*n1[...,None]),b)
+    a,b=tex('sand',2.6,1.3); a=a*(1+.05*n1[...,None]); SAND=(a,b); lay(st(np.maximum(zo[3],st(hf+nn*.05,MSEA+.62,MSEA+.42)*(sa>.12))+nn*.07,.44,.60),a,b)
+    a,b=tex('snow',4.,1.3); lay(st(zo[1]+nn*.09,.42,.54)*st(hf+nn*.08,MSEA+.30,MSEA+.55),a*np.array([.97,.99,1.02]),b)
+    a,b=tex('path',2.4,1.2); a=a*np.array([.86,.80,.74]); a=a*(1-zo[1][...,None]*.0)+np.array([20,24,34])*zo[1][...,None]; a=a*(1-zo[4][...,None]*.35); p=st(d+nn*1.25,6.2,4.6)*(1-st(zo[2],.35,.6)*.55); lay(p,a,b); rim=np.exp(-((d+nn*1.3-6.6)/1.2)**2)*(1-zo[2]); c*=1-.16*rim[...,None]
+    gy_,gx_=np.gradient(gf(F['Hf'],1.2)); sl=np.hypot(gx_*16,gy_*16/LG); q=st(up(sl)+nn*.12,.55,1.0)*(sd>-14); a,b=tex('rock',3.); lay(q*st(hf,MSEA-.05,MSEA+.1),a*np.array([.93,.90,.88]),b)      # bare rock where it gets steep
+    wet=st(hf+n2*.02,MSEA+.16,MSEA+.02)[...,None]; c=c*(1-.36*wet); u=st(hf,MSEA+.02,MSEA-.10); lay(u,SAND[0]*np.array([.60,.68,.62])*(1+.10*n2[...,None]),SAND[1])
+    fl=(r.uniform(size=(H//22,W//22))<.055); Y,X_=np.nonzero(fl)      # little flowers in the grass
+    for y,x_ in zip(Y,X_):
+        cy,cx=int(y*22+r.uniform(5,17)),int(x_*22+r.uniform(5,17))
+        if not(6<cy<H-6 and 6<cx<W-6) or max(zo[k][cy,cx] for k in(1,2,3,4))>.25 or d[cy,cx]<9 or sd[cy,cx]<7 or n0[cy,cx]+.5*n1[cy,cx]<0: continue
+        k=((250,248,240),(255,214,70),(250,150,190),(180,150,250))[r.randint(4)]
+        for t in range(5): yy,xx=np.ogrid[-3:4,-3:4]; oy,ox=int(round(3.6*sin(t*1.257))),int(round(3.6*cos(t*1.257))); q=(yy**2+xx**2<=6)[...,None]; sl=(slice(cy+oy-3,cy+oy+4),slice(cx+ox-3,cx+ox+4)); (c[sl].shape[:2]==(7,7)) and c.__setitem__(sl,np.where(q,np.array(k)*(1-.03*(yy**2+xx**2)[...,None]),c[sl]))
+        c[cy-1:cy+2,cx-1:cx+2]=(240,180,40)
+    return np.clip(c,0,255),s
+PL=[room,garden,town,harbor,cellar,snow,hall,island_]
 # ------------------------------------------------------------------ light, and out with it
 def water_(w,g):
     """the skin of the water: every corner knows how deep it is there and how far the shore is"""
     from scipy.ndimage import distance_transform_edt as edt
-    lv,(x0,z0,x1,z1),kind=w.wet; X=np.linspace(x0,x1,int((x1-x0)/(1. if kind!=2 else 2))+1); Z=np.arange(z1,z0-.01,-1.) if z1-z0<60 else np.r_[np.arange(z1,-60,-1.),rows(-60,z0,2,60)]; V=[];ix=[]
+    lv,(x0,z0,x1,z1),kind=w.wet; global WST; WST=.5 if kind==3 else 1.; X=np.linspace(x0,x1,int((x1-x0)/(1. if kind<2 else 2 if kind==2 else .5))+1); Z=np.arange(z1,z0-.01,-WST) if z1-z0<60 or kind==3 else np.r_[np.arange(z1,-60,-1.),rows(-60,z0,2,60)]; V=[];ix=[]
     d=np.array([[lv-g(x,z) if g and z>-104 else 9. for x in X] for z in Z]) if kind!=2 else np.full((len(Z),len(X)),9.); D3=np.concatenate([d,d,d],1) if kind==0 else d; SH=np.minimum(edt(D3>.03),6.); SH=SH[:,len(X):2*len(X)] if kind==0 else SH
+    if kind==3:
+        from scipy.ndimage import gaussian_filter as gf; d=np.where(d>0,np.maximum(gf(d,1.),.02),d); SH=np.minimum(gf(edt(d>.03),1.3)*.8,6.)
     for j,z in enumerate(Z):
-        for i,x in enumerate(X): k=min(1,max(0,d[j,i]/3.2)); c_=[int(a*(1-k)+b*k) for a,b in zip((84,206,222),(24,112,196))]; V.append((x,0.,z,x/4,-z/4,float(np.clip(d[j,i],-1,9)),1.+float(SH[j,i]),c_[0]|c_[1]<<8|c_[2]<<16|235<<24))
+        for i,x in enumerate(X): k=min(1,max(0,d[j,i]/(3.2 if kind!=3 else 1.5))); c_=[int(a*(1-k)+b*k) for a,b in zip((84,206,222) if kind!=3 else (70,196,206),(24,112,196) if kind!=3 else (14,84,160))]; V.append((x,0.,z,x/4,-z/4,float(np.clip(d[j,i],-1,9)),1.+float(SH[j,i]),c_[0]|c_[1]<<8|c_[2]<<16|235<<24))
     n=len(X)
     for j in range(len(Z)-1):
         for i in range(n-1):
@@ -246,10 +333,15 @@ def make(t):
     gt=[];kol=[]
     for m,P,n in w.F:
         for a,b,c in world3.tri(P): gt.append(P[[a,b,c],:3]); kol.append(mc[w.mats[m]])
-    gt=np.array(gt); kol=np.array(kol); 
+    gt=np.array(gt); kol=np.array(kol)
+    if t==7: q_=gt.mean(1); mp=np.array([w.mats[m]=='mapg' for m,P,n in w.F for _ in world3.tri(P)]); kol=np.array([w.kolf(p[0],p[2]) if f else k for p,k,f in zip(q_,kol,mp)]); Q.ENV[7]=((1,1,1),(1.15,1.12,1.05),(3.3,3.05,2.6),60,16,.045,.32,200)
     if getattr(w,'open_ceiling',0): k=~((gt[:,:,1]>16.05).all(1)|(gt[:,:,1].min(1)>16.)); gt,kol=gt[k],kol[k]
     occ=[gt]; OC=[kol]
     for m,x,y,z,yaw,s in w.items: P,c=shape_(m); occ.append(B.place(P,x,y,z,yaw,s)); OC.append(Q.lin(np.clip(np.asarray(c,float),0,1)))
+    for m,x,y,z,yaw,s,R,T_ in getattr(w,'occ_',[]):
+        if R: q=[(a*R,b*T_*(1 if e else .62),c*R*.8-(1.3 if m=='castle' else .25)) for e in(0,) for b in(0,1) for a,c in((-1,-1),(1,-1),(1,1),(-1,1))]; f=[(0,1,2),(0,2,3),(4,5,6),(4,6,7)]+[u for i in range(4) for u in((i,(i+1)%4,(i+1)%4+4),(i,(i+1)%4+4,i+4))]; P=np.array([[q[i] for i in u] for u in f]); c=np.full((len(f),3),.6)
+        else: P,c=shape_(m)
+        occ.append(B.place(P,x,y,z,yaw,s)); OC.append(Q.lin(np.clip(np.asarray(c,float),0,1)))
     if w.veil: occ.append(np.array(w.veil,float)); OC.append(np.full((len(w.veil),3),.3))
     A=np.concatenate(occ); K=np.minimum(np.concatenate(OC),.75); A_=[A];K_=[K]
     for s in(-1,1):
@@ -259,7 +351,7 @@ def make(t):
     if t==0: Q.ENV[0]=(e0[0],e0[1],(4.6,3.6,2.5),9,24,.03,.62,70)
     if t==4: Q.ENV[4]=((.40,.42,.50),(.55,.52,.60),(0,0,0),6,20,.42,.36,6.)
     if t==6: Q.ENV[4]=(e0[0],e0[1],(0,0,0),9,24,.42,.60,6.)
-    try: I=w.bake_m(A,want=18,pages=3,rays=int(os.environ.get('RAYS','40')),S=2048,lamps=lamps,kol=K)
+    try: I=w.bake_m(A,want=18 if t!=7 else 44,pages=3,rays=int(os.environ.get('RAYS','40')),S=2048,lamps=lamps,kol=K)
     finally: world3.SUN=sun; Q.ENV[w.theme]=e0
     say(len(I),'pages',round(w.density,1)); gb=world3.ground(w,size)
     for k in range(len(I)): c=np.clip(Q.srgb(np.clip(I[k][...,:3]/4,0,1)),0,1)*255+(np.random.RandomState(k).rand(2048,2048,1)-.5); MO.jpeg(f'{OUT}b{t}_{k}.tx',np.concatenate([c,I[k][...,3:]*255],-1),1024,1024,90,1,.8,0,88)
@@ -270,18 +362,25 @@ def make(t):
         world3.SUN=v/np.linalg.norm(v); q=[]
         for m,x,y,z,yaw,s in w.items: P,_=shape_(m); r_=max(.6,np.abs(P[...,[0,2]]).max()*s)+.4; h=P[...,1].max()*s*.6; q+=[(x+sin(a)*r_,y+h,z+cos(a)*r_) for a in np.arange(8)*pi/4]
         b=w.shine(np.array(q),np.tile([[0,1.,0]],(len(q),1)),np.ones(len(q)),A,16,lamps).mean(1).reshape(-1,8); world3.SUN=sun; ref=.8 if t==0 else .6 if t in(4,6) else 1.45; it=[int(256*np.clip(np.sort(v_)[4:].mean()/ref,.5,1.2)) for v_ in b]
+    if t==7:
+        global MAPH; MAPH=(w.rh,w.ph); open(TMP+'maph','wb').write(pickle.dumps(MAPH)); c,s_=mappic(M_,w); Q.Image.fromarray(np.uint8(c)).save(TMP+'map.png'); l=np.sqrt(1+(s_**2).sum(-1,keepdims=True)); MO.jpeg(OUT+'mapg.tx',c,512,384,90,1,.92,.0,88); s_=s_[::2,::2]; l=l[::2,::2]; MO.jpeg(OUT+'mapg.nx',np.concatenate([s_/l*127.5+127.5,np.full(s_.shape[:2]+(1,),128.)],-1),512,384,86,1,.5,0)
     say('done',w.count); return t,w.mats,[(m,x,y,z,yaw,s,l) for (m,x,y,z,yaw,s),l in zip(w.items,it)],getattr(w,'fire',[]),[(q[1],q[2],q[3]) for q in w.props if q[0]>=100],getattr(w,'beam',None),getattr(w,'clockface',None)
 def start():
-    M0=pickle.load(open(TMP+'mats_cat','rb')); M0['rock']=M0['rocksnow']=np.zeros((512,512,3)); M=Q.surfaces(M0); Q.SRC=[None]; MT={m:(np.asarray(Q.Image.fromarray(np.uint8(np.clip(M[m][0][...,:3],0,255))).resize((v.shape[1],v.shape[0]),Q.Image.LANCZOS),float) if m in M else v) for m,v in M0.items()}
-    ps=inspect.getsource(C.prepare).replace('exec(s,B.__dict__)','SRC_[0]=s; exec(s,B.__dict__)'); C.SRC_=Q.SRC; exec(ps,C.__dict__); Q.prep(MT); return M
+    global M_
+    M0=pickle.load(open(TMP+'mats_cat','rb')); M0['rock']=M0['rocksnow']=np.zeros((512,512,3)); M0['mapg']=np.full((512,512,3),120.); M=Q.surfaces(M0); Q.SRC=[None]; MT={m:(np.asarray(Q.Image.fromarray(np.uint8(np.clip(M[m][0][...,:3],0,255))).resize((v.shape[1],v.shape[0]),Q.Image.LANCZOS),float) if m in M else v) for m,v in M0.items()}
+    ps=inspect.getsource(C.prepare).replace('exec(s,B.__dict__)','SRC_[0]=s; exec(s,B.__dict__)'); C.SRC_=Q.SRC; exec(ps,C.__dict__); Q.prep(MT); M_=M; return M
 def table():
-    D=pickle.load(open(TMP+'far3','rb')); used=sorted({m for a in D.values() for m in a[1]}); o=['// made by tools/far3.py','static const char *const FM[]={'+','.join(f'"m_{m}.tx"' for m in used)+'};']; F=lambda v:f'{v:.3f}f'
+    D=pickle.load(open(TMP+'far3','rb')); used=sorted({m for a in D.values() for m in a[1]}); o=['// made by tools/far3.py','static const char *const FM[]={'+','.join(f'"m_{m}.tx"' if m!='mapg' else '"mapg.tx"' for m in used)+'};']; F=lambda v:f'{v:.3f}f'
     o.append('typedef struct { short m; float x, y, z, yaw, s; short l; } Fit; typedef struct { float x, y, z; } Fp;')
     for t,a in D.items():
         o.append(f'static const u8 FM{t}[]={{'+','.join(str(used.index(m)) for m in a[1])+'};'); o.append(f'static const Fit FI{t}[]={{'+','.join(f'{{X_{m},{F(x)},{F(y)},{F(z)},{F(yaw)},{F(s)},{l}}}' for m,x,y,z,yaw,s,l in a[2] or [('fish',0,-99,0,0,1,0)])+'};')
         for n,k in(('FF',3),('FS',4)): o.append(f'static const Fp {n}{t}[]={{'+','.join('{'+','.join(F(v) for v in p)+'}' for p in a[k] or [(0,-99,0)])+'};')
-    o.append('static const struct { const u8 *m; int nm; const Fit *i; int ni; const Fp *f; int nf; const Fp *s; int ns; Fp beam, clock; } FAR3[7]={'+','.join(f'{{FM{t},{len(D[t][1])},FI{t},{len(D[t][2])},FF{t},{len(D[t][3])},FS{t},{len(D[t][4])},{{{",".join(F(v) for v in D[t][5] or (0,-99,0))}}},{{{",".join(F(v) for v in D[t][6] or (0,-99,0))}}}}}' if t in D else '{0}' for t in range(7))+'};'); os.makedirs(GEN,exist_ok=True); open(GEN+'far3.h','w').write('\n'.join(o)+'\n')
+    o.append('static const struct { const u8 *m; int nm; const Fit *i; int ni; const Fp *f; int nf; const Fp *s; int ns; Fp beam, clock; } FAR3[8]={'+','.join(f'{{FM{t},{len(D[t][1])},FI{t},{len(D[t][2])},FF{t},{len(D[t][3])},FS{t},{len(D[t][4])},{{{",".join(F(v) for v in D[t][5] or (0,-99,0))}}},{{{",".join(F(v) for v in D[t][6] or (0,-99,0))}}}}}' if t in D else '{0}' for t in range(8))+'};'); 
+    if os.path.exists(TMP+'maph'):
+        a,b=pickle.loads(open(TMP+'maph','rb').read()); o.append('static const short ROADH[]={'+','.join(str(round(v*4096)) for v in a)+'},MAPTH[]={'+','.join(str(round(v*4096)) for v in b)+f'}}; /* how high the way and the things on the map lie */\n#define MAPSEA {MSEA}f')
+    os.makedirs(GEN,exist_ok=True); open(GEN+'far3.h','w').write('\n'.join(o)+'\n')
     for m in used:
+        if m=='mapg': continue
         for e in('tx','nx'):
             s=f'{Q.R3}m_{m}.{e}'; d=f'{OUT}m_{m}.{e}'
             if os.path.exists(s) and not os.path.exists(d): os.link(s,d)
@@ -290,5 +389,5 @@ def table():
             for e in('tx','nx'): s=f'{Q.R3}m_{m}n.{e}'; d=f'{OUT}m_{m}n.{e}'; os.path.exists(d) or os.link(s,d)
 if __name__=='__main__':
     Q.THR=int(os.environ.get('THR','4')); start(); f=TMP+'far3'
-    for t in [int(a) for a in sys.argv[1:]] or range(7): a=make(t); import fcntl; lk=open(f+'.lk','w'); fcntl.flock(lk,fcntl.LOCK_EX); D=pickle.load(open(f,'rb')) if os.path.exists(f) else {}; D[t]=a; o_=open(f,'wb'); pickle.dump(D,o_); o_.close(); lk.close()
+    for t in [int(a) for a in sys.argv[1:]] or range(8): a=make(t); import fcntl; lk=open(f+'.lk','w'); fcntl.flock(lk,fcntl.LOCK_EX); D=pickle.load(open(f,'rb')) if os.path.exists(f) else {}; D[t]=a; o_=open(f,'wb'); pickle.dump(D,o_); o_.close(); lk.close()
     table()
