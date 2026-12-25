@@ -102,9 +102,13 @@ static int lines(float w, const char *s, float z) { char l[120] = "", b[60]; int
 static int ln_, lfull_, lat_, lon_, lgnd, lwall, lsky, lgo_, ltip, lmodels[40], lsize[40], nlm; static float ltick; static const char *const TIPS[] = { "HOLD THE BLUE BUTTON AND JUMP: A BACKFLIP, HIGHER THAN ANY JUMP.", "THREE JUMPS IN A ROW WHILE YOU RUN: THE THIRD IS THE HIGHEST.", "JUMP AT A WALL AND JUMP AGAIN: A WALL JUMP.", "THE BLUE BUTTON IN THE AIR: HE LANDS WITH A BANG. THAT OPENS A LOT OF THINGS.", "CATS CLIMB! TRY IVY, TREES AND LADDERS.", "BLUE FISH BELONG TOGETHER. CATCH THEM ALL FOR A SURPRISE.", "RING A BELL AND THE CLOCK RUNS. BE QUICK!", "BIG ENEMIES DO NOT LIKE A BANG FROM ABOVE.", "PUSH THE PICTURE WITH YOUR THUMB TO LOOK AROUND. A SHORT TAP: LOOK AHEAD.", "RUN AND USE THE PAW: A DIVE. A JUMP GETS YOU UP AGAIN.", "MILK CAN BE TIPPED OVER. SOMETHING MAY BE IN IT.", "A NAP IN YOUR BASKET HEALS ALL YOUR HEARTS.", "RUN, HOLD THE BLUE BUTTON AND JUMP: A LONG JUMP." };
 #ifdef MODERN
 // the lawns: every tuft is a leaf of picture that stands in the light of the ground below it
-typedef struct { int x, y, z, r; s16 page, a, b, c; u32 first, n; } Bed; typedef struct { float x, y, z; u16 lu, lv; u8 yaw, h, kind, tint; } Tuft; static Bed *beds; static int nbeds, bmesh[8], ttuft = -1; enum { PERM = 16000 };
+static Bed *beds; static int nbeds, bmesh[8], ttuft = -1; enum { PERM = 16000 };
 static void sow(int n) {
-    for (int i = 0; i < 8; i++) if (bmesh[i] > 0) e_meshfree(bmesh[i] - 1), bmesh[i] = 0; free(beds); beds = 0; nbeds = 0; int z = 0; char f[16]; snprintf(f, sizeof f, "t%d.bin", n); u8 *b = e_file(f, &z); if (!b || z < 8) { free(b); return; } nbeds = *(int *)b; int all = ((int *)b)[1]; beds = malloc(nbeds * sizeof(Bed) + 1); memcpy(beds, b + 8, nbeds * sizeof(Bed)); const Tuft *t = (const Tuft *)(b + 8 + nbeds * sizeof(Bed)); Wv *v = malloc(PERM * 4 * sizeof(Wv)); u16 *ix = malloc(PERM * 12);
+    for (int i = 0; i < 8; i++) if (bmesh[i] > 0) e_meshfree(bmesh[i] - 1), bmesh[i] = 0; free(beds); beds = 0; nbeds = 0; int z = 0; char f[16]; snprintf(f, sizeof f, "t%d.bin", n); u8 *b = e_file(f, &z); if (!b || z < 8) { free(b); return; } nbeds = *(int *)b; int all = ((int *)b)[1]; beds = malloc(nbeds * sizeof(Bed) + 1); memcpy(beds, b + 8, nbeds * sizeof(Bed)); const Tuft *t = (const Tuft *)(b + 8 + nbeds * sizeof(Bed));
+#ifdef DELUXE
+    e_sow(beds, nbeds, t, all); free(b); return;
+#endif
+    Wv *v = malloc(PERM * 4 * sizeof(Wv)); u16 *ix = malloc(PERM * 12);
     for (int k = 0; k < 8 && k * PERM < all; k++) { int m = MIN(PERM, all - k * PERM); for (int i = 0; i < m; i++, t++) { float a = t->yaw * (6.2831853f / 256), h = t->h / 255.f, w = .36f + h * .30f, dx = cosf(a) * w, dz = sinf(a) * w, u = t->kind / 8.f, lu = t->lu / 65535.f, lv = t->lv / 65535.f; u32 g = 214 + (t->tint & 31), r = MIN(g - 14 + (t->tint >> 5) * 5, 255), c = r | g << 8 | (g - 40) << 16; Wv *q = v + i * 4; for (int j = 0; j < 4; j++) q[j] = (Wv){ t->x + (j & 1 ? dx : -dx), t->y + (j > 1 ? h : -.02f), t->z + (j & 1 ? dz : -dz), u + (j & 1 ? .1245f : .0005f), j > 1 ? .995f : .005f, lu, lv, c | (u32)(j > 1 ? 255 - (int)(h * 250) : 255) << 24 }; u16 *x = ix + i * 6, o = i * 4; x[0] = o; x[1] = o + 1; x[2] = o + 3; x[3] = o; x[4] = o + 3; x[5] = o + 2; } bmesh[k] = e_mesh(v, m * 4, ix, m * 6) + 1; }
     free(v); free(ix); free(b);
 }
@@ -165,7 +169,12 @@ static int roofy, cheat; static void enter_(int n) {
     while (e_vbl() - lgo_ < SHOWN) loading(); e_busy = 0; for (int i = 0; i < 17; i++) { fade(-i); loading(); } lon_ = 0; fade(-16); hud_begin(); e_begin(); fresh_();
 }
 // the sun's own shadows: of the cat and of all that moves. What stands still has left its shadow in the baked light
-static void suns(int nk) { int t = THEME; float a = g.act == A_WIN ? 5 : g.mega ? 15 : 11; V3 m = v3(g.x - mq(sn(g.cy), U(a * .35f)), g.y, g.z - mq(cs(g.cy), U(a * .35f))); if (t == 0 || t == 4) e_sun(-700, -4000, -900, m, a, t ? .60f : .50f); else e_sun(-1720, -3277, -1761, m, a, .92f - nk * .009f); }
+#ifdef DELUXE
+#define WIDER 2
+#else
+#define WIDER 1
+#endif
+static void suns(int nk) { int t = THEME; float a = (g.act == A_WIN ? 5 : g.mega ? 15 : 11) * WIDER; V3 m = v3(g.x - mq(sn(g.cy), U(a * .35f)), g.y, g.z - mq(cs(g.cy), U(a * .35f))); if (t == 0 || t == 4) e_sun(-700, -4000, -900, m, a, t ? .60f : .50f); else e_sun(-1720, -3277, -1761, m, a, .92f - nk * .009f); }
 
 // how bright it is here, Q8: 256 is full sun (or the usual light of a room)
 static int bright(int x, int y, int z) {
@@ -383,7 +392,14 @@ static void belt_draw(void) {
     for (int i = 0; i < BELT[c].ns; i++) { const Sp *q = BELT[c].s + i; V3 p = v3(FX(q->x), FX(q->y), FX(q->z)); if (e_seen(v3(p.x, p.y + U(2), p.z), U(4))) for (int j = 0; j < 6; j++) { float l = fmodf(frameno * .0045f + j / 6.f + i * .37f, 1); sprite(1, v3(p.x + FX(l * l * 2.6f + .25f * sinf(l * 9 + j)), p.y + FX(l * 4.5f), p.z), FX(.7f + l * 1.9f), nk > 16 ? 0x7880a8 : 0xf4f0f8, (int)(MIN(1.f, l * 6) * (1 - l) * 13), 43 + (j & 1), l * 40); } }
 }
 #endif
-static void sky(void) { Mtx m; m_yaw(&m, cam.eye, 0, ONE); int k = nightk(), fl = F_BACK | F_FLAT | F_TWO; e_poly(31, 0, fl); if (k < 32) sky_(tsky, &m, 0, fl); if (k > 0) e_poly(MIN(31, k), 0, fl), sky_(tskyn, &m, 0, fl); heavens(k);
+#ifdef DELUXE
+#include "air.h"
+#endif
+static void sky(void) {
+#ifdef DELUXE
+    return;
+#endif
+    Mtx m; m_yaw(&m, cam.eye, 0, ONE); int k = nightk(), fl = F_BACK | F_FLAT | F_TWO; e_poly(31, 0, fl); if (k < 32) sky_(tsky, &m, 0, fl); if (k > 0) e_poly(MIN(31, k), 0, fl), sky_(tskyn, &m, 0, fl); heavens(k);
 #ifdef MODERN
     if (belt.c == g_n) return;
 #endif
@@ -412,6 +428,9 @@ static void drawworld(int run) {
       float along = ((cam.eye.x >> 4) * -1761.f + (cam.eye.z >> 4) * 1720.f) / (256.f * 2462) * .05f; static const u32 SUN[6] = { 0, 0xfff0c0, 0xffc484, 0xfff2d0, 0, 0xfff6e4 }; static const u32 RAY[6] = { 0, 0xffdc88, 0xffb060, 0xffe0a0, 0, 0xffe8c0 }; (void)SUN; (void)RAY;
       if (wet && crs != 7) e_rays(.5f + sinq(-cam.yaw) / 9000.f, 1.35f, .30f - .18f * n, mix8(0xb0f4ff, 0x6090e0, nk), 0, 2.f, along * 3); }
 #endif
+#ifdef DELUXE
+    weather(nk, wet, run);
+#endif
     if (!inside_ && !wet) sky(); Mtx m; u32 fk_ = fogc_; (void)fk_;
 #ifdef MODERN
     if (!inside_ && !wet && belt.c == g_n) { belt_draw(); e_fog(fogc_, 40 * ONE, 190 * ONE, 60); e_poly(31, 0, F_FLAT); }
@@ -424,7 +443,9 @@ static void drawworld(int run) {
 #define MISTY 1
 #endif
     for (int pass = 0; pass < 1 + mist; pass++) for (int i = 0; i < gm->np; i++) { const Piece *p = gm->p + i; if (ELSEWHERE(p->z) || !e_seen(v3(p->x, p->y, p->z), p->r)) continue; const Lst *l = lists(gm) + p->first; for (int j = 0; j < p->n; j++, l++) { int fog = COURSE[g_n].mat[l->mat] == MIST; if (fog != pass) { mist = MISTY; continue; } e_poly(fog ? 30 : 31, 1, F_FLAT); e_ground(gmesh, l->at, l->n, nk > 10 && lit__[l->mat] > 0 ? lit__[l->mat] : mat_[l->mat], l->page < 3 ? tlight[l->page] : -1, &m, F_FLAT | (fog ? 0 : F_FOG | F_CATCH) | (nk > 10 && lit__[l->mat] ? F_BRIGHT : 0)); } }
-#ifdef MODERN
+#ifdef DELUXE
+    lawns();
+#elif defined(MODERN)
     if (ttuft >= 0) for (int i = 0; i < nbeds; i++) { const Bed *b = beds + i; float X = (b->x - cam.eye.x) / 4096.f, Y = (b->y - cam.eye.y) / 4096.f, Z = (b->z - cam.eye.z) / 4096.f, R = 30 + b->r / 4096.f; if (X * X + Y * Y + Z * Z > R * R || !e_seen(v3(b->x, b->y, b->z), b->r)) continue; for (u32 a = b->first, e = a + b->n; a < e; ) { u32 k = a / PERM, q = MIN(e, (k + 1) * PERM) - a; e_poly(31, 1, F_FLAT); if (bmesh[k]) e_ground(bmesh[k] - 1, (a - k * PERM) * 6, q * 6, ttuft, tlight[b->page], &m, F_FLAT | F_FOG | F_CATCH | F_TWO); a += q; } }
 #endif
     e_poly(31, 0, F_FLAT); 

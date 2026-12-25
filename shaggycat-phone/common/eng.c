@@ -120,7 +120,10 @@ static int lamp(void) {
     q->sky = fv(k[0] * a[0] * .52f, k[1] * a[1] * .55f, k[2] * a[2] * .62f, L_.rim); q->gnd = fv(k[0] * a[0] * .36f, k[1] * a[1] * .33f, k[2] * a[2] * .34f, 0); return nlamp++;
 }
 void e_fog(u32 rgb, int start, int end, int max) { fogon = end > 0; if (!fogon || nfog >= 8) { fogon = 0; return; } fogs[nfog].r = (rgb >> 16 & 255) / 255.f; fogs[nfog].g = (rgb >> 8 & 255) / 255.f; fogs[nfog].b = (rgb & 255) / 255.f; fogs[nfog].a0 = qf(start); fogs[nfog].a1 = 1 / MAX(.01f, qf(end) - qf(start)); fogs[nfog++].m = max / 127.f; clearc = rgb; }
-#ifdef MODERN
+#ifdef DELUXE
+#define SHDOTS 4096
+static float shhalf = 11;
+#elif defined(MODERN)
 #define SHDOTS 2048
 #else
 #define SHDOTS 512
@@ -132,6 +135,9 @@ void e_fog(u32 rgb, int start, int end, int max) { fogon = end > 0; if (!fogon |
 #endif
 static struct { int on; float m[3][4], dark; } sh_;      // the shadows: from a place (seen from the eye) to the picture of what throws them
 void e_sun(float x, float y, float z, V3 mid, float half, float dark) {
+#ifdef DELUXE
+    shhalf = half;
+#endif
     sh_.on = THROWS && dark > 0; sh_.dark = dark; if (!sh_.on) return; float l = sqrtf(x * x + y * y + z * z), d[3] = { x / l, y / l, z / l }, u[3] = { 0, 1, 0 }; if (fabsf(d[1]) > .95f) u[1] = 0, u[2] = -1; float r[3] = { d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0] }; l = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]); for (int i = 0; i < 3; i++) r[i] /= l; float v[3] = { r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0] };
     float px = 2 * half / SHDOTS, M[3] = { qf(mid.x), qf(mid.y), qf(mid.z) }, a = 0, b = 0, c = 0; for (int i = 0; i < 3; i++) a += M[i] * r[i], b += M[i] * v[i], c += M[i] * d[i]; a = floorf(a / px) * px; b = floorf(b / px) * px;      // in whole dots, so that the edges do not crawl while the picture moves
     float e[3] = { qf(eye.x), qf(eye.y), qf(eye.z) }, ea = 0, eb = 0, ec = 0; for (int i = 0; i < 3; i++) ea += e[i] * r[i], eb += e[i] * v[i], ec += e[i] * d[i]; for (int i = 0; i < 3; i++) sh_.m[0][i] = r[i] / half, sh_.m[1][i] = v[i] / half, sh_.m[2][i] = d[i] / (4 * half); sh_.m[0][3] = (ea - a) / half; sh_.m[1][3] = (eb - b) / half; sh_.m[2][3] = (ec - c) / (4 * half) + .5f;
@@ -156,6 +162,11 @@ static void rows(F4 *o, const Mtx *w, const s16 *p) {      // the bone's move, t
     float B[12]; for (int i = 0; i < 12; i++) B[i] = qf(p[i]); for (int i = 0; i < 3; i++) o[i] = fv(W[i] * B[0] + W[3 + i] * B[1] + W[6 + i] * B[2], W[i] * B[3] + W[3 + i] * B[4] + W[6 + i] * B[5], W[i] * B[6] + W[3 + i] * B[7] + W[6 + i] * B[8], W[i] * B[9] + W[3 + i] * B[10] + W[6 + i] * B[11] + T[i]);
 }
 static Cmd lastc; static int coarse, e_far_ = 13; 
+#ifdef DELUXE
+#define HAIRS 48
+#else
+#define HAIRS 32
+#endif
 #ifdef MODERN
 #define FULL 1.f
 #else
@@ -170,7 +181,7 @@ static void model(const Model *m, int t, const s16 (*pose)[12], const Mtx *w, in
         if (!coarse && !pose && m->nv > 3000) coarse = 1;      /* a whole tree of leaves is more than the S3 can take */
 #endif
     }      // by its size on the screen
-    pol.al = al; pol.fl = fl | g->two; bound = t; Cmd *c = add(2); c->h = g - gm; if (g->fur > 0) { float X = qf(w->m[9] - eye.x), Y = qf(w->m[10] - eye.y), Z = qf(w->m[11] - eye.z), S = sqrtf(qf(w->m[3]) * qf(w->m[3]) + qf(w->m[4]) * qf(w->m[4]) + qf(w->m[5]) * qf(w->m[5])), px = g->fur * S / (sqrtf(X * X + Y * Y + Z * Z) * tany_) * 540; c->hairs = CLAMP((int)(px * 1.9f * e_hairs), 4, 32); } c->b = b; c->nb = n; c->lamp = lamp(); lastc = *c; ncmd--; part(m, 0);
+    pol.al = al; pol.fl = fl | g->two; bound = t; Cmd *c = add(2); c->h = g - gm; if (g->fur > 0) { float X = qf(w->m[9] - eye.x), Y = qf(w->m[10] - eye.y), Z = qf(w->m[11] - eye.z), S = sqrtf(qf(w->m[3]) * qf(w->m[3]) + qf(w->m[4]) * qf(w->m[4]) + qf(w->m[5]) * qf(w->m[5])), px = g->fur * S / (sqrtf(X * X + Y * Y + Z * Z) * tany_) * 540; c->hairs = CLAMP((int)(px * 1.9f * e_hairs), 4, HAIRS); } c->b = b; c->nb = n; c->lamp = lamp(); lastc = *c; ncmd--; part(m, 0);
 }
 void e_part(const Model *m, int n) { if (lastc.type == 2 && ncmd < NCMD - 1 && n < m->nlists) part(m, n); }
 void e_model(const Model *m, int t, const Mtx *w, int id, int al, int fl) { (void)id; model(m, t, 0, w, al, fl); }
