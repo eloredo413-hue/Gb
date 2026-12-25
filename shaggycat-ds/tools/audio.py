@@ -55,6 +55,16 @@ OR=[('title',dict(bpm=116,lead=['brass','strings'],harm=['horn','flute'],comp=('
 MEGA=dict(bpm=168,speed=6,form=2,chords="C A# F C",mel="C5 C5 E5 G5 C6:4 G5:4 A#5:3 A#5:1 F5 D5 A#5:4 F5:4 A5 A5 F5 A5 C6:4 F6:4 E6 D6 C6 G5 C6:4 -:4",lead=['brass','organ'],harm=['organ','brass'],comp=('stab','fuzz',(0,3,6,8,11,14)),bass=('tuba',"0,r,2 2,r,2 4,5,2 6,r,2 8,r,2 10,r,2 12,5,2 14,o,2"),drums=["k.s.k.s.k.s.k.ss|h.hhh.hhh.hhh.hh"],fill="k.s.k.s.ssssssss|C...............",voc=((0,3,6),(8,11,14)))
 BONUS=dict(bpm=156,speed=6,form=3,chords="F C7 F C7",mel="F5 A5 C6 A5 F6:4 C6:4 E6 D6 C6 A#5 G5:4 E5:4 F5 A5 C6 F6 A6:4 F6:4 G6 E6 C6 A#5 F6:4 -:4",lead=['glock','steel','flute'],harm=['vibes','clari','glock'],comp=('stab','pizz',(2,6,10,14)),bass=('upright',"0,r,3 4,5,3 8,r,3 12,5,3"),drums=["k..hs..hk..hs..h|x.x.x.x.x.x.x.xx"],fill="k..hs..hk.s.ssss|x.x.x.x.........",voc=((4,12),(4,12)))
 SLIDE=dict(bpm=172,speed=6,form=2,lead=['banjo','accord'],harm=['guitar','banjo'],comp=('stab','guitar',(2,6,10,14)),bass=('upright',"0,r,3 4,5,3 8,r,3 12,5,3"),drums=["k.w.s.w.k.w.s.ww|x.xxx.xxx.xxx.xx"],fill="k.w.s.w.k.s.ssss|x.x.x...........",counter='flute')
+# one tune of its own for the night of every world: slow and quiet
+LB=["k.......b.......|x...x...x...x...","k.....k.b.......|x...x...x...x.x."]
+def night(bpm,ch,mel,lead,harm,comp,bass="0,r,6 8,5,6",drums=LB,**k): return dict(bpm=bpm,speed=6,form=2,chords=ch,mel=mel,lead=lead,harm=harm,comp=comp,bass=('upright',bass),drums=drums,fill="k.......b...b...|x...x...x.x.x.x.",**k)
+NIGHT=dict(
+ nhouse=night(92,"C Am F G Em Am Dm G7","E5:6 G5:2 E5:4 C5:4 A5:8 G5:4 E5:4 F5:6 A5:2 C6:4 A5:4 G5:12 -:4 B5:6 G5:2 E5:4 G5:4 C6:6 B5:2 A5:4 E5:4 F5:4 A5:4 D5:4 F5:4 B4:4 D5:4 G5:4 -:4",['celesta','flute'],['vibes','clari'],('pad','strings'),spark='glock'),
+ ngarden=night(104,"Am D Am D F G Em Am","A5:3 C6:1 E6:6 D6:2 C6:4 A5:6 F#5:2 A5:8 E5:3 A5:1 C6:6 B5:2 A5:4 F#5:6 D5:2 F#5:8 A5:4 C6:4 F6:4 E6:4 D6:6 B5:2 G5:8 B5:4 G5:4 E5:4 G5:4 A5:12 -:4",['flute','clari'],['clari','flute'],('roll','guitar','0-1-2-3-2-1-2-1-'),drums=["w.......w...w...|x.x...x.x.x...x."]),
+ nroof=night(100,"Em A Em A C B7 Em B7","B5:3 G5:1 E5:4 G5 A5 B5:4 C#6:6 B5 A5:4 E5:4 G5:3 E5:1 B4:4 E5 G5 B5:4 A5:8 C#6:4 A5:4 E6:4 D6 C6 G5:4 E5:4 D#5:4 F#5:4 A5:4 B5:4 G5:6 F#5 E5:8 F#5 A5 B5 D#6 B5:4 -:4",['clari','vibes'],['vibes','clari'],('stab','vibes',(4,12)),bass="0,r,3 4,3,3 8,5,3 12,a,3",drums=["k...b...k...b...|x..xx..xx..xx..x"]),
+ nharbor=night(96,"D Bm G A D Bm Em A","F#5:6 A5:2 D6:8 B5:6 F#5:2 D5:8 G5:4 B5:4 D6:4 B5:4 C#6:6 B5 A5:8 A5:6 F#5 D6:8 D6:4 B5:4 F#5:4 B5:4 G5:4 E5:4 B5:4 G5:4 A5:12 -:4",['vibes','accord'],['flute','vibes'],('roll','guitar','0-1-2-1-3-1-2-1-'),drums=["k.......x.......|x.......x......."],counter='strings'),
+ ncellar=night(88,"Dm A7 Dm A# Gm Dm A7 Dm","D5 F5 A5 D6 A5:4 F5:4 E5 G5 A5 C#6 A5:4 E5:4 F5:3 E5:1 D5:4 A5:4 F5:4 A#5:6 A5 F5:4 D5:4 G5 A#5 D6 G6 D6:4 A#5:4 A5:6 F5 D5:8 C#5:4 E5:4 G5:4 A5:4 D5:12 -:4",['pizz','celesta'],['clari','pizz'],('pad','strings'),drums=["k.......w.......|................","k.......w.....w.|................"]),
+ nsnow=night(90,"G D Em C G D C D7","D6:6 B5 G5:4 B5:4 A5:8 F#5:4 D5:4 B5:6 G5 E5:4 G5:4 C6:8 G5:4 E5:4 B5:4 D6:4 G6:4 D6:4 F#6:6 E6 D6:4 A5:4 E6:4 C6:4 G5:4 C6:4 A5:6 F#5 D5:4 -:4",['celesta','flute'],['vibes','celesta'],('pad','strings'),drums=["j...j...j...j...|................"],spark='glock'))
 FX='jump fish swipe hit hurt bump power life spring bell clank boom gold splash type pounce roar crack count wall flip throw warp item meow grow down'.split()
 sys.path.insert(0,os.path.join(H0,'../../shaggycat-3ds/tools')); import meow as CAT
 def real(a):
@@ -143,6 +153,6 @@ def write(d,L):
 if __name__=='__main__':
     O='title house garden roof harbor cellar snow boss clear over end map'.split(); R=os.path.join(H0,'..')
     for n,o in NEW: make(n,o)
-    G['SONGS']['mega']=MEGA; G['SONGS']['bonus']=BONUS; write(R+'/new/gen/audio/',O+['mega','bonus'])
+    G['SONGS']['mega']=MEGA; G['SONGS']['bonus']=BONUS; G['SONGS'].update(NIGHT); write(R+'/new/gen/audio/',O+['mega','bonus']+list(NIGHT))
     for n,o in OR: make(n,o)
     make('garden',SLIDE,'slide'); make('house',dict(bpm=100,lead=['harp','flute'],harm=['clari','strings'],comp=('pad','strings'),counter='horn',drums=ORCH,fill="t.......t...t.tt|j...j...j.j.j.jj"),'hub'); write(R+'/3d/gen/audio/',O+['mega','slide','hub'])

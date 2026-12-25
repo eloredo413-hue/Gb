@@ -13,9 +13,17 @@ def begin(samples=48,view='Standard'):
     bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); SHAPES.clear(); sc=bpy.context.scene; sc.render.engine='CYCLES'; c=sc.cycles; c.device='CPU'; c.samples=samples; c.use_denoising=True; c.max_bounces=6; c.transparent_max_bounces=16; c.caustics_reflective=c.caustics_refractive=False; c.sample_clamp_indirect=4
     sc.render.film_transparent=True; sc.render.image_settings.file_format='PNG'; sc.render.image_settings.color_mode='RGBA'; sc.view_settings.view_transform=view; sc.render.threads_mode='FIXED'; sc.render.threads=int(os.environ.get('THREADS','2')); sc.render.use_persistent_data=True; return sc
 # ------------------------------------------------------------------ surfaces
+TOON=int(os.environ.get('TOON','1'))
+def vivid(c,k=1.16):
+    q=np.array(rgb(c),float); g=q.mean(); return tuple(np.clip(g+(q-g)*k,0,1)*(1 if g>.85 else 1.03)) if q.max()<.97 else tuple(np.clip(g+(q-g)*k,0,1))
 def mat(name,col='ffffff',rough=.55,spec=.4,metal=0,emit=None,power=1.,alpha=1,trans=0,vertex=False,noise=None,bump=None,coat=0,sss=0,grad=None,sheen=0):
     """noise: (colour, scale, amount, detail) spots of another colour; bump: (scale, strength); grad: (colour below, y0, y1) in the world"""
-    key=(name,); 
+    key=(name,)
+    if TOON:                                                                   # calmer surfaces and fuller colours: a toy world, not a photograph
+        if not isinstance(col,str) or col!='ffffff': col=vivid(col)
+        if emit: emit=vivid(emit,1.06)
+        if noise: c_,sc_,am_,*de_=noise; k_=rgb(col); n_=rgb(vivid(c_)); noise=(tuple(a+(b-a)*.55 for a,b in zip(k_,n_)),sc_*.7,am_*.8,1)
+        if bump: bump=(bump[0]*.7,bump[1]*.3)
     if key in MATS: return MATS[key]
     m=bpy.data.materials.new(name); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; b=N['Principled BSDF']; I=b.inputs; I['Roughness'].default_value=rough; I['Specular IOR Level'].default_value=spec; I['Metallic'].default_value=metal
     if coat: I['Coat Weight'].default_value=coat; I['Coat Roughness'].default_value=.12

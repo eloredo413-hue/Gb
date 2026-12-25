@@ -39,7 +39,7 @@ def cat(at):
     for i in range(4): J[f't{i+1}']=(f't{i}' if i else 'hip',T[i])
     m=Model(at,J)
     def body(P,N,A,B):
-        c=fur(P,N,A,B,48,9,th=.86); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; j=.03*(hash2(np.floor(B*46),0*A.astype(int),4)-.5); return over(c,((z>.02)&(x<.05+.6*np.maximum(0,z-.02)+j)&(N[...,1]<.25)&(y<.66)),white(P,N,A,B))
+        c=fur(P,N,A,B,48,9,th=.86); x,y,z=np.abs(P[...,0]),P[...,1],P[...,2]; j=.03*(hash2(np.floor(B*46),0*A.astype(int),4)-.5); return over(c,((z>.02)&(x<.05+.6*np.maximum(0,z-.02)+j)&(N[...,1]<.25)&(y<.66))|((np.abs(z+.08)<.36)&(N[...,1]<-.22+4*j)&(x<.15+j)),white(P,N,A,B))
     m.surf(limb([(0,.57,-.55),(0,.57,-.50),(0,.555,-.34),(0,.55,-.10),(0,.575,.14),(0,.64,.32),(0,.74,.42)],[.015,.13,(.225,.215),(.205,.195),(.225,.215),(.19,.205),.12],ref=(0,-1,0)),10,9,body,(40,64),bones=['hip','hip','hip','hip','root','root','chest','chest','chest','chest'])
     m.surf(headf,14,10,headpaint,(72,72),bones='head')
     def ear(P,N,A,B): c=fur(P,N,A,B,20,6); return over(c,(cos(A*2*pi)>.62)&(B<.74)&(B>.06),np.where((B>.42)[...,None],PK,PK2))

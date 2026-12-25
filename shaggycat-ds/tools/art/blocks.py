@@ -29,15 +29,15 @@ def fill(t,d):
         for i in range(2):
             for j in range(2):
                 x,y=i*2+1,j*2+1; w=wood('b86c30','8c4a1c',1.6); box((x,y,-.5),(1.98,1.98,.5),wood('9c5624','703814',1.6),.05); box((x,y,-.30),(1.42,1.42,.30),w,.12,seg=4); [box((x+a,y+b,-.28-(.02 if b else 0)),(1.98 if b else .26,.26 if b else 1.98,.36),wood('a86028','7c401a',1.6),.05) for a,b in((-.86,0),(.86,0),(0,-.86),(0,.86))]
-    elif t==2:                                                                 # bricks
-        box((2,2,-.37),(9,9,.4),M('c88c58',.95),0)
-        for j in range(8):
-            for i in range(4): c=r.choice(['e0a060','d89050','e8b070','d08848']); box((i+(j%2)*.5+.25,j*.5+.25,-.3),(.93,.43,.4),mat('bk'+c,c,.85,noise=('b87038',3,.5,3),bump=(8,.2)),.06)
-    elif t==3:                                                                 # the stones of a quay
-        box((2,2,-.33),(9,9,.4),M('8898b8',.95),0)
+    elif t==2:                                                                 # the wall of the house below: smooth plaster, here and there some bricks
+        box((2,2,-.40),(9,9,.4),M('f0c490',.9),0); c=['e08858','d4784c','e89868']
+        for x0,y0 in((0,.5),(2,2.5)):
+            for i,(x,y) in enumerate(((.5,0),(1.5,0),(0,.5),(1,.5),(.5,1.),(1.5,1.))): box((x0+x+.5,y0+y+.25,-.22),(.93,.43,.22),M(c[(i*2+int(x0))%3],.8),.10,seg=4)
+    elif t==3:                                                                 # the stones of a quay, warm and dry
+        box((2,2,-.33),(9,9,.4),M('a87850',.95),0)
         for j in range(4):
             X=0; W=[1.4,1.1,1.5] if j%2 else [1.2,1.6,1.2]
-            for i,w in enumerate(W): box((X+w/2+(j%2)*.6,j+.5,-.3),(w-.08,.92,.5),STONE('a8b8d0',(i*2+j)%3,.76),.13,seg=4); X+=w
+            for i,w in enumerate(W): box((X+w/2+(j%2)*.6,j+.5,-.3),(w-.08,.92,.5),M(['e0b888','d8ac78','ecc898'][(i*2+j)%3],.85),.15,seg=4); X+=w
     elif t==4:
         box((2,2,-.33),(9,9,.4),M('5c4ca0',.95),0)
         for j in range(4):
@@ -62,13 +62,14 @@ def lip(t,d):
         c=cloth('e03848','a81c30'); g=mat('gold','ffc838',.5,.4,noise=('e09818',3,.5)); box((2,.80,-.30),(12,.42,1.2),c,.12); box((2,.60,.31),(12,.10,.06),g,.02); box((2,.88,.305),(12,.05,.05),g,.02)
         for i in range(32): x=(i+.5)/8; tube([(x,.58,.32),(x+r.uniform(-.01,.01),.46,.33),(x,.34,.32)],[.040,.036,.026],g,8)
     elif t==2:
-        m=[mat(f'rt{i}',c,.5,.4,noise=('b02c20',2.,.4),coat=.2) for i,c in enumerate(('f05838','e04830','f86c44'))]; box((2,.72,-.45),(12,.40,.9),M('983024',.8),.05)
-        for i in range(8): x=(i+.5)*.5; tube([(x,.98,-.6),(x,.92,-.1),(x,.70,.32)],.24,m[i%3],20); lathe([(.24,0),(.24,.02)],m[(i+1)%3],(x,.70,.32),20,pitch=65)
-        [lathe([(.07,0),(.05,.05)],metal('ffd870'),(i*.5+.25,.74,.50),12,pitch=70) for i in range(0)]
+        m=[mat(f'rt{i}',c,.35,.45,coat=.35) for i,c in enumerate(('f0601c','e85018','fa7a2c'))]; box((2,.80,-.45),(12,.40,.9),M('983024',.8),.05); led=M('fff0dc',.7)
+        box((2,.36,.10),(12,.26,.95),led,.07); box((2,.18,-.02),(12,.14,.8),M('d8b8a8',.8),.03)
+        for i in range(8):
+            x=(i+.5)*.5; tube([(x,1.10,-.5),(x,1.02,-.05),(x,.62,.40)],.25,m[i%3],22); lathe([(.255,0),(.255,.05),(.17,.07)],m[(i+1)%3],(x,.60,.42),24,pitch=68)
     elif t==3:
         w=[wood(c,'9c6030',1.2) for c in('e0a860','d09850','ecb870')]
-        for i in range(4): box((i+.5,.86,-.2),(.95,.26,1.2),w[i%3],.05); [ball((i+.5+s*.34,.88,.41),(.045,.045,.03),metal('707c98')) for s in(-1,1)]
-        box((2,.60,.12),(12,.22,.3),wood('a86c34','70421c',1.2),.05); tube([(i*.25,.44+.10*math.cos(i*.25*math.pi),.30) for i in range(-8,25)],.055,mat('rope','ecc890',.9,noise=('c08c50',9,.8)),10)
+        for i in range(4): box((i+.5,.86,-.2),(.95,.28,1.2),w[i%3],.07); [ball((i+.5+s*.34,.88,.41),(.05,.05,.03),metal('707c98')) for s in(-1,1)]
+        box((2,.58,.10),(12,.24,.34),wood('a86c34','70421c',1.2),.06); box((2,.42,.02),(12,.10,.3),wood('7c4c24','543014',1.2),.03)
     elif t==4:
         for i,(x,w) in enumerate(((.65,1.3),(1.95,1.3),(3.3,1.4))): box((x,.78,-.2),(w-.05,.42,1.2),STONE('b0a4e8',1+i%2,.78),.10,seg=4)
         g=[mat(f'mo{i}',c,.95,.05,noise=('2c7038',3,.6)) for i,c in enumerate(('58b050','48a048','70c860'))]
@@ -80,7 +81,7 @@ def lip(t,d):
     else:
         c=cloth('d02440','8c1030'); g=metal('ffc030',.25); box((2,.86,-.3),(12,.28,1.3),c,.08); box((2,.66,.0),(12,.16,.75),g,.04); [ball((i*.5+.25,.66,.39),(.06,.06,.03),shiny(['40a0ff','e83050'][i%2]),12) for i in range(8)]
     again(); view(0,-.5,72,32,f'{d}/lip{t}.png'); seam(f'{d}/lip{t}.png',64,32,6,0)
-CB=['d89850','c87048','b86c50','98a4bc','8874d0','a0ccf4','c0b0e8']; CP=[('d08c48','8c5426'),('c88448','7c4a20'),('b87858','744030'),('d8a05c','905c2c'),('a080c0','604888'),('d8c0a0','987858'),('ffc838','c08018')]
+CB=['d89850','c87048','b86c50','d0a878','8874d0','a0ccf4','c0b0e8']; CP=[('d08c48','8c5426'),('c88448','7c4a20'),('b87858','744030'),('d8a05c','905c2c'),('a080c0','604888'),('d8c0a0','987858'),('ffc838','c08018')]
 def small(t,d):
     """one brick block (above: with a pale upper edge) and a plank of three pieces"""
     begin(32); key(); c=CB[t]; m=[mat(f'b{i}',tuple(min(1,v*q) for v in rgb(c)),.8,noise=(tuple(v*.72 for v in rgb(c)),3,.5,3),bump=(8,.2)) for i,q in enumerate((.9,1.,1.1))]; mo=M(tuple(v*.78 for v in rgb(c)),.95)
@@ -103,7 +104,7 @@ def spr(q): TH.ALL['spring']((0,0,0),0,1,h=1-q)
 # ------------------------------------------------------------------ what stands on the ground: name, how, size
 PROPS=[[('sofa',{},.95),('shelf',{},.98),('lamp',{},.95),('table',{},1.),('tv',{},1.),('plant',{},1.25),('cattree',{},1.),('clock',{},.92),('aquarium',{},1.05)],
  [('tree',{},.98),('bush',{},1.05),('sunflower',{},1.05),('fence',{},1.),('cottage',{},1.18),('shroom',{},1.35),('tulips',{},1.),('birdhouse',{},1.),('log',{},1.)],
- [('chimney',{},1.15),('tank',{},1.),('antenna',{},1.),('acunit',{},1.1),('tower',{},1.15),('washing',{},1.05),('cottage',dict(wall='f8d8b8',roof='e88038',door='7048a0'),1.1),('dish',{},1.15),('skylight',{},1.15)],
+ [('chimney',{},1.15),('tank',{},1.),('antenna',{},1.),('acunit',{},1.1),('vent',{},1.2),('washing',{},1.05),('planter',{},1.05),('dish',{},1.15),('topiary',{},1.1)],
  [('light',{},.95),('boat',{},1.0),('barrel',{},1.25),('shack',{},1.18),('umbrella',{},1.1),('bollard',{},1.15),('anchor',{},.85),('nets',{},.95),('palm',{},1.)],
  [('rack',{},1.05),('lantern',{},1.),('pillar',{},.95),('pipes',{},1.05),('bottles',{},1.05),('barrel',{},1.35),('chest',{},1.1),('jar',{},1.),('cheeses',{},.95)],
  [('pine',{},.98),('snowman',{},1.0),('cabin',{},1.18),('igloo',{},1.1),('rock',{},1.2),('lamppost',{},1.),('sled',{},1.1),('gifts',{},1.1),('crystals',{},1.1)]]

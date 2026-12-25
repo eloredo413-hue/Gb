@@ -20,6 +20,8 @@ static void put(int c, int r, int v) { map[c * ROWS + r] = v; if (chn < 64) chx[
 void spark(int t, int x, int y, int ax, int ay, int life) { for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, ax, ay, t, life, life }; return; } }
 static void burst(int t, int x, int y, int of) { for (int i = 0; i < NB; i++) if (!bit[i].life) bit[i].of = 0; for (int i = 0; i < 6; i++) spark(t, x + (i & 1) * 6, y + (i & 2) * 3, (i & 1 ? 1 : -1) * (8 + (int)(rnd() & 15)), -20 - (int)(rnd() & 31), 34); if (of) for (int i = 0; i < NB; i++) if (bit[i].life == 34 && bit[i].t == t && !bit[i].of) bit[i].of = of; }
 static void ring(int x, int y) { for (int i = 0; i < 6; i++) { static const signed char c[6][2] = { { 20, 0 }, { 10, 17 }, { -10, 17 }, { -20, 0 }, { -10, -17 }, { 10, -17 } }; spark(P_STAR, x, y, c[i][0], c[i][1], 18); } }
+int tune(void) { return stage == BOSS ? M_BOSS : stage & 1 ? M_NHOUSE + theme : M_HOUSE + theme; }      // the nights have their own
+int bellx, bellt;                                                      // the bell that has been rung, and since when
 static Ent *spawn(int t, int x, int y) { for (Ent *e = g.ent; e < g.ent + NE; e++) if (!e->t) { memset(e, 0, sizeof *e); e->t = t; e->x = x; e->y = y; e->d = -1; e->hp = t == E_DOG ? 2 : 1; if (t == E_SPID) e->y = e->was = y > 176 ? 146 : y; return e; } return 0; }
 static void earn(int n, int x, int y) { score += n; if (n >= 5) for (int i = 0; i < NB; i++) if (!bit[i].life) { bit[i] = (Bit){ x << 4, y << 4, n, -10, P_NUM, 44, 44 }; return; } }
 static void oneup(void) { if (lives < 99) lives++; sfx(S_LIFE); }
@@ -91,7 +93,7 @@ static void cat(void) {
     if (g.swipe) { g.swipe--; if (g.swipe == 12) { nx = g.face ? g.X - 5 : g.X + 20; strike(nx, g.Y + 5, 0); if (((g.Y + 5) >> 4) != ((g.Y + 13) >> 4)) strike(nx, g.Y + 13, 0); } }
     // a giant cat walks through everything but the ground
     if (g.mega) {
-        if (!--g.mega) { g.inv = 70; sfx(S_DOWN); music(theme + 1); }
+        if (!--g.mega) { g.inv = 70; sfx(S_DOWN); music(tune()); }
         for (int x = g.X - 14 + (g.vx >> 4); x <= g.X + 30 + (g.vx >> 4); x += 15) for (int y = g.Y - 36; y <= g.Y + 13; y += 12) strike(x, y, 1);
     }
     // across
@@ -154,7 +156,7 @@ static void cat(void) {
     if (Y > ROWS * 16 + 2) { g.dead = 2; if (theme != 0 && theme != 2) { sfx(S_SPLASH); for (k = 0; k < 8; k++) spark(P_DROP, X + k * 2, DEEP + 2, k * 8 - 28, -50 - (int)(rnd() & 15), 40); } return; }
     // what the cat is touching. A giant reaches a lot further
     if (g.mega) for (int c = (X - 12) >> 4; c <= (X + 27) >> 4; c++) for (int r = MAX_((Y - 38) >> 4, 0); r <= (Y + 13) >> 4; r++) if (c >= 0 && c < width && r < ROWS && KINDS[map[c * ROWS + r]] & FISHY) grab(c, r);
-    if (in(X + 7, 208) && *cellp(X + 7, 208) == B_BELL && Y > 120) { put((X + 7) >> 4, 13, B_EMPTY); g.check = X >> 4; sfx(S_BELL); earn(5, X, Y - 16); burst(P_STAR, X, Y, 0); }
+    if (in(X + 7, 208) && *cellp(X + 7, 208) == B_BELL && Y > 120) { put((X + 7) >> 4, 13, B_EMPTY); g.check = X >> 4; bellx = (X + 7) >> 4; bellt = 0; sfx(S_BELL); earn(5, X, Y - 16); burst(P_STAR, X, Y, 0); }
     for (k = -3; k < 16; k += 8) {
         e = kind(X + 7, Y + k); if (!(e & (FISHY | HURTS))) continue;
         if (e & HURTS) { if (k > 8 && ((Y + 13) & 15) > 5) hurt(); }
@@ -170,7 +172,7 @@ static void warp(void) {                                                 // into
     g.warpt++;
     if (g.warpt == 34) {
         int c = -1; if (g.warp == B_CIN) { g.hidden = 1; for (int x = STAGES[stage].w; x < width; x++) if (!(kind(x * 16, 208) & SOLID)) { c = x + 1; break; } g.bounds0 = STAGES[stage].w * 16; g.bounds1 = width * 16 - 16; music(M_BONUS); }
-        else { g.hidden = 0; for (int x = 0; x < STAGES[stage].w; x++) if (map[x * ROWS + 13] == B_COUT) c = x; g.bounds0 = 0; g.bounds1 = STAGES[stage].w * 16 - 16; music(theme + 1); }
+        else { g.hidden = 0; for (int x = 0; x < STAGES[stage].w; x++) if (map[x * ROWS + 13] == B_COUT) c = x; g.bounds0 = 0; g.bounds1 = STAGES[stage].w * 16 - 16; music(tune()); }
         if (c < 0) c = 2;
         g.px = c << 8; g.py = (g.hidden ? 60 : 200) << 4; g.X = c * 16; g.Y = g.py >> 4; memset(g.ent, 0, sizeof g.ent); memset(g.mov, 0, sizeof g.mov); g.cam = -9999; sfx(S_WARP);
         if (!g.hidden) { const unsigned char *n = STAGES[stage].foes; g.next = 0; while (n[g.next * 4 + 2] != 255 && (n[g.next * 4] | (n[g.next * 4 + 3] & 1) << 8) < c + 5) g.next++; }
@@ -191,7 +193,7 @@ static int lands(Ent *e, int oy) { return ((kind(e->x + 4, e->y + 16) | kind(e->
 static void kinghit(int b);
 static void entities(void) {
     int t, dx, dy, near, X = g.X, Y = g.Y, c; Ent *e; const unsigned char *n;
-    while (!g.hidden && (n = STAGES[stage].foes + g.next * 4)[2] != 255 && ((c = n[0] | (n[3] & 1) << 8) << 4) < g.cam + VIEW + 32) { if (n[2] < 20) { e = spawn(n[2], c << 4, n[1] << 4); } else { static unsigned char q[4]; memcpy(q, n, 4); addmover(q); } g.next++; }
+    while (!g.hidden && (n = STAGES[stage].foes + g.next * 4)[2] != 255 && ((c = n[0] | (n[3] & 1) << 8) << 4) < g.cam + VIEW + 32) { if (n[2] < 20) { e = spawn(n[2], c << 4, n[1] << 4); if (e && n[2] == E_PUFFER) { int l = c, r = c; while (l > 0 && map[(l - 1) * ROWS + ROWS - 1] == B_EMPTY) l--; while (r < width - 1 && map[(r + 1) * ROWS + ROWS - 1] == B_EMPTY) r++; e->x = (l + r) * 8; } }      /* in the middle of his pool */ else { static unsigned char q[4]; memcpy(q, n, 4); addmover(q); } g.next++; }
     for (e = g.ent; e < g.ent + NE; e++) {
         t = e->t; if (!t) continue;
         dx = e->x - X; if (dx < -220 || dx > 310 || e->y > 300) { e->t = 0; continue; }
@@ -314,6 +316,7 @@ static void king(void) {
 }
 // ------------------------------------------------------------------ a stage
 void load_stage(int n) {
+    bellx = bellt = 0;
     const Stage *s = &STAGES[n]; stage = n; theme = s->theme; width = s->all; memset(map, 0, sizeof map); memcpy(map, s->map, width * ROWS);
     int k = 0; goldx[0] = goldx[1] = goldx[2] = -1;
     for (int i = 0; i < width * ROWS; i++) if (map[i] == B_GOLD && k < 3) { goldx[k] = i / ROWS; if (gold & (1 << k)) map[i] = B_EMPTY; k++; }

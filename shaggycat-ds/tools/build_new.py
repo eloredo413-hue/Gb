@@ -21,7 +21,13 @@ def small(n):
     m=shaggy if n=='cat' else foes; keep=m.Model; m.Model=Small
     try: return build([shaggy.cat if n=='cat' else foes.king],*[g[2:] for g in GR if g[0]==n][0])[1][0].lists_only()
     finally: m.Model=keep
-GR=[('cat',['cat'],128,256),('king',['king'],256,128),('items',['yarn'],64,64)]
+GR=[('cat',['cat'],128,256),('king',['king'],256,128),('items',['yarn','bell','post'],128,128)]+[(f'deco{t}',L,w,h) for t,(L,w,h) in enumerate(((['sofa','tv','table'],128,128),(['shroom','log','tulips','birdhouse'],128,64),(['chimney','tank','acunit'],128,128),(['barrel','bollard','boat','umbrella'],128,64),(['barrel','chest','lantern','jar'],128,64),(['gifts','sled','snowman','lamppost'],128,128)))]
+#    which of the things in art/prop.. stand there as models instead: which one, how large, turned how far
+DECO=[{0:(0,.78,-14),4:(1,.82,16),3:(2,.85,0)},{5:(0,1.2,0),8:(1,1.,12),6:(2,1.,-10),7:(3,1.,20)},{0:(0,1.1,24),1:(1,1.,0),3:(2,1.1,-22)},{2:(0,1.2,0),5:(1,1.1,0),1:(2,1.,-16),4:(3,1.1,0)},{5:(0,1.3,0),6:(1,1.1,-22),1:(2,1.,0),7:(3,1.,0)},{7:(0,1.1,14),6:(1,1.1,-20),1:(2,1.,-14),5:(3,1.,0)}]
+LAMPS={(0,2),(3,0),(4,1),(5,5)}; NLAMPS={0:((-14.2,.2,2.2),(-1.9,3,6.5)),4:(),5:((-13.4,2,6),(6.6,2,6))}                       # what gives light: among the things, and in the pictures behind them (x, from y, to y)
+def glowat(q,x0=0,x1=9999,y0=0,y1=9999):
+    """the middle of the brightest warm dots"""
+    c=q[y0:y1,x0:x1]; b=(c[...,0]*c[...,3])*(c[...,1]>.62)*(c[...,2]<c[...,0]*.93)*(c[...,0]>.9); b=b if b.sum()>3 else c[...,0]*c[...,3]*(c[...,0]>c[...,0].max()*.92); y,x=np.nonzero(b); w=b[y,x]; return x0+(x*w).sum()/w.sum(),y0+(y*w).sum()/w.sum()
 def models(g):
     k,L,w,h=g; at,ms=build([shaggy.cat if n=='cat' else getattr(foes,n) if hasattr(foes,n) and k=='king' else getattr(props,n) for n in L],w,h); return [(n,m.pack()) for n,m in zip(L,ms)],texture(at)
 def allmodels():
@@ -90,10 +96,10 @@ def map_():
 def job(j): return backgrounds(j) if isinstance(j,int) else map_() if j=='map' else clouds()
 if __name__=='__main__':
     O.raw('typedef struct { u8 u, v, w, h; s16 ox, oy; u8 g; } Pic;      // where on the sheet, how large, from the anchor (middle of the foot) to the left upper corner, which colours')
-    R=cached('models_new',allmodels,'kit.py','props.py','foes.py','shaggy.py'); seen=set()
+    R=cached('models_new',allmodels,'kit.py','props.py','foes.py','shaggy.py'); seen=set(); first={}
     for (k,L,_,_),(ms,t) in zip(GR,R):
         O.lz('T_'+k,t)
-        for n,b in ms: O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
+        for n,b in ms: first.setdefault(n,k); O.bin('M_'+n+('' if n not in seen else '_'+k),b,'u32'); seen.add(n)
     SM=cached('models_small',lambda:[small('cat'),small('king')],'kit.py','props.py','foes.py','shaggy.py','build_new.py'); [(O.bin('L_'+n,b,'u32'),O.d_('LEN_'+n,len(b)),print('small',n,p,'faces')) for n,(b,p) in zip(('cat','king'),SM)]
     SP=cached('sprites',sprites.allofthem,'sprites.py','raster.c','foes.py','kit.py','shaggy.py'); rows=[]
     for r in SP: t,(w,h,per,foot,acts,N),_=sprites.sheet(r); O.bin('SP_'+r[0],t); acts=(acts*3)[:3]; rows.append(f'{{{w},{h},{per},{foot},{N if r[0] not in("spider","crab") else 0},{{'+','.join('{%d,%d,%d}'%a for a in acts)+'}}')
@@ -116,13 +122,23 @@ if __name__=='__main__':
     O.raw('static const u8 *const ORB[3]={ORB0,ORB1,ORB2}; static const u16 *const ORBP[3]={ORBP0,ORBP1,ORBP2};      // sun, low sun, moon')
     # -------------------------------------------------------------- pictures of things
     A=Sheet(); fa=facepic()
+    O.raw('static const struct { const u32 *m; u16 s; s16 yaw; } DECO[6][4]={'+','.join('{'+','.join('{%s,%d,%d}'%('M_'+L+('' if first[L]==f'deco{t}' else f'_deco{t}'),d[k][1]*4096,d[k][2]/360*32768) for k in sorted(d,key=lambda k:d[k][0]) for L in [GR[3+t][1][d[k][0]]])+'}' for t,d in enumerate(DECO))+'}; static const u8 *const T_deco[6]={'+','.join(f'T_deco{t}' for t in range(6))+'};      // models among the things on the ground')
+    O.raw('static const s8 DECOK[6][9]={'+','.join('{'+','.join(str(d[k][0] if k in d else -1) for k in range(9))+'}' for d in DECO)+'};')
+    gl=[]
+    for t in range(6):
+        for i in range(9):
+            if (t,i) in LAMPS: x,y=glowat(pic(f'prop{t}1{i}')); gl.append((t,i,round(x-64),round(y-124)))
+    O.raw('static const struct { u8 t, k; s8 x, y; } LAMP[]={'+','.join('{%d,%d,%d,%d}'%q for q in gl)+'};      // where they shine, from the foot'); nl=[]
+    for t,L in NLAMPS.items():
+        for x,a,b in L: W=(34,40,40,40,34,40)[t]; p=512/W; c=int((x/W+.5)*512); y=lambda v:int(200-v*p); u,v=glowat(pic(f'near{t}1'),max(0,c-24),c+24,y(b),y(a)); nl.append((t,round(u),round(v)))
+    O.raw('static const struct { u8 t; s16 x, y; } NLAMP[]={'+','.join('{%d,%d,%d}'%q for q in nl)+'};      // in the pictures behind'); print('lamps',gl,nl)
+    r_=np.hypot(*(np.mgrid[0:32,0:32]-15.5))/16; al=np.clip(np.round(31*np.clip(1-r_,0,1)**1.7*.62),0,31).astype(int); d_=(al<<3|np.where(r_<.22,2,np.where(r_<.5,1,0))).astype(np.uint8).tobytes(); O.bin('T_glow',lz.pack(np.array([32,32,6,8,0,0],'<u2').tobytes()+c15(np.array([(255,168,60),(255,204,104),(255,240,190)]+[(255,168,60)]*5)).astype('<u2').tobytes()+d_))
     for n,g in(('prize','box'),('prize1','box'),('crate','crate'),('spikes','spikes'),('crumb','crate'),('milk','milk'),('tuna','tuna'),('yarn','yarn'),('cheese','cheese'),('carton','crate')): A.add(n,g,pic(n))
     A.add('face','face',fa,ay=20); A.L[-1]['oy']+=0
     for i in range(4): A.add(f'spring{i}','spring',pic(f'spring{i}'))
     for i in range(8): A.add(f'fish{i}','fish',pic(f'fish{i}'))
     for i in range(12): A.add(f'gold{i}','gold',pic(f'gold{i}'))
-    for i in range(3): A.add(f'bell{i}','bell',pic(f'bell{i}'))
-    A.add('post','post',pic('post')); A.pack(); A.out(O,'things')
+    A.pack(); A.out(O,'things')
     for i,q in enumerate(A.L): O.d_('I_'+q['n'].upper(),i)
     for t in range(6):
         A=Sheet()

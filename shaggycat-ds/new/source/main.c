@@ -8,7 +8,7 @@ void snd_init(void); void snd_volume(int v);
 volatile int dbg[8] __attribute__((used)), dbg_state __attribute__((used)), dbg_cmd __attribute__((used));
 typedef struct { u32 magic; u8 open, crown, gold[13], pad; u32 best, sum; } Save; static Save sv;
 #define MODEL(m) ((const Model *)(m))
-static int tcat, titem, tth, tpr, tking, tfx, tfill, tlip, ttop, tends, twater, tbrick, tplank, mark0, mark1, frameno, night, tint = 0x7fff, dead_, iris = 999, irx, iry;
+static int tcat, titem, tth, tpr, tking, tdeco, tglow, tfx, tfill, tlip, ttop, tends, twater, tbrick, tplank, mark0, mark1, frameno, night, tint = 0x7fff, dead_, iris = 999, irx, iry;
 static Actor cat_, king_; static int yaw, squashy, blinkt;
 static u32 sum(void) { const u8 *p = (u8 *)&sv; u32 h = 2166136261u; for (unsigned i = 0; i < sizeof sv - 4; i++) h = (h ^ p[i]) * 16777619u; return h; }
 static void store(void) { sv.sum = sum(); sv_save(&sv, sizeof sv); }
@@ -32,7 +32,7 @@ static int END(int x, int y) { return (!G_(x - 1, y) && !Q_(x - 1, y)) | (!G_(x 
 static int D_(int x, int y) { if (y < 0) y = 0; return x < 0 || x >= width || Q_(x, y); }
 static u32 dim(u32 c, int x, int y) {                                    // thick masonry gets darker towards its middle; x, y: a corner between four blocks
     int d = 0; for (int k = 1; k < 4 && d == k - 1; k++) { int in = 1; for (int i = -k; i < k && in; i++) in = D_(x + i, y - k) && D_(x + i, y + k - 1) && D_(x - k, y + i) && D_(x + k - 1, y + i); d += in; }
-    static const u8 F[4] = { 32, 23, 16, 13 }; return (c & 31) * F[d] >> 5 | (c >> 5 & 31) * F[d] >> 5 << 5 | (c >> 10 & 31) * F[d] >> 5 << 10;
+    static const u8 F[4] = { 32, 30, 28, 27 }; return (c & 31) * F[d] >> 5 | (c >> 5 & 31) * F[d] >> 5 << 5 | (c >> 10 & 31) * F[d] >> 5 << 10;
 }
 #define CX(x) (((x) - c0 - 4) << 12)
 #define CY(y) MIN((8 - (y)) << 12, 32767)
@@ -76,14 +76,14 @@ static void scenery(void) {
         for (int k = 0; k < KINDS_; k++) {
             int w = wide[k], h = high[k], ok = age[k] > 3; for (int i = x - (w > 1); i <= x + w && ok; i++) { if (!G_(i, y) || G_(i, y - 1)) ok = 0; for (int j = y - h; j < y && ok; j++) if (j >= 0 && i >= 0 && i < width) { int b = map[i * ROWS + j]; if (b != B_EMPTY && b != B_FISH && b != B_GOLD) ok = 0; } }      // nothing may hang in front of it or go through it
             for (int i = x - 2; i <= x + w + 1 && ok; i++) if (i >= 0 && i < width) for (int j = 0; j < y; j++) { int b = map[i * ROWS + j]; if (b == B_POST || b == B_BELL || b == B_CIN) ok = 0; }
-            if (!ok) continue; r = r * 1103515245u + 12345u; static const u16 SAME[6] = { 0x0a7, 0x013, 0x042, 0x01d, 0x1c9, 0x00e }; int s = age[k] * 40 + (r >> 16) % 170 - (SAME[theme] >> k & 1) * 150; if (s > bs) bs = s, best = k;
+            if (!ok) continue; r = r * 1103515245u + 12345u; static const u16 SAME[6] = { 0x0a7, 0x013, 0x002, 0x01d, 0x1c9, 0x00e }; int s = age[k] * 40 + (r >> 16) % 170 - (SAME[theme] >> k & 1) * 150; if (s > bs) bs = s, best = k;
         }
         if (best < 0) continue; int w = wide[best]; r = r * 1103515245u + 12345u; for (int k = 0; k < KINDS_; k++) if (age[k] < 9) age[k]++; age[best] = 0;
         prop[nprop].x = x * 16 + w * 8; prop[nprop].y = y * 16; prop[nprop++].m = best; x += w + 1 + (r >> 28) % 5;
     }
 }
-static void common(void) { e_texreset(mark0); titem = e_tex(T_items, 0); tth = e_sheet(T_things, C_things, NG_things); mark1 = e_texmark(); }
-static void setpieces(int t) { e_texreset(mark1); tpr = e_sheet(T_props[t], C_props[t], 18) + (night ? 9 : 0); }
+static void common(void) { e_texreset(mark0); titem = e_tex(T_items, 0); tglow = e_tex(T_glow, 0); tth = e_sheet(T_things, C_things, NG_things); mark1 = e_texmark(); }
+static void setpieces(int t) { e_texreset(mark1); tpr = e_sheet(T_props[t], C_props[t], 18) + (night ? 9 : 0); tdeco = e_tex(T_deco[t], 0); }
 static void setground(int t) { int q = stage == BOSS ? 6 : t; tfill = e_tex(GT_fill[q], 3); tlip = e_tex(GT_lip[q], 1); ttop = e_tex(T_edge, 0); tends = e_tex(GT_ends[q], 0); twater = T_water[t] ? e_tex(T_water[t], 1) : -1; tbrick = e_tex(GT_brick[q], 1); tplank = e_tex(GT_plank[q], 1); if (stage == BOSS) tking = e_tex(T_king, 0); }
 // every second stage of a world is played at night; the first one on the roofs at sunset
 static void setbg(int t, int n) { bg_layers(&FAR[t], &NEAR[t], n); if (SKY[t][n]) { bg_over(B_sky, n ? M_sky1 : M_sky0, P_sky + (n ? 32 : t == 2 ? 16 : 0), SKY[t][n]); int k = n ? 2 : t == 2; static const u8 OX[6] = { 0, 178, 150, 184, 0, 176 }, OY[6] = { 0, 6, 26, 4, 0, 2 }; bg_orb(t ? ORB[k] : 0, ORBP[k], OX[t], OY[t]); } else { bg_over(0, 0, 0, 0); bg_orb(0, 0, 0, 0); } }
@@ -94,9 +94,9 @@ static Mtx tiltm; static int tilted;
 static void where(Mtx *m, int x, int y, int z, int yw, int s) { V3 p = v3(WX(x), WY(y), z); if (tilted) { V3 q = { p.x - 8 * ONE, p.y - ONE, p.z }, o; m_place(&tiltm, q, &o); Mtx a; m_euler(&a, v3(0, 0, 0), 0, yw, 0, s); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) m->m[i * 3 + j] = mulq(a.m[i * 3], tiltm.m[j]) + mulq(a.m[i * 3 + 1], tiltm.m[3 + j]) + mulq(a.m[i * 3 + 2], tiltm.m[6 + j]); m->m[9] = o.x; m->m[10] = o.y; m->m[11] = o.z; } else m_yaw(m, p, yw, s); }
 static void sprite(int k, int x, int y, int z, int w, u32 col, int al, int id, int rot) { e_bind(tfx); e_quad(v3(WX(x), WY(y), z), w, w, k % 4 * 16, k / 4 * 16, k % 4 * 16 + 16, k / 4 * 16 + 16, rot, col, al, id); }
 // flat things lie on sheets behind the cat: the world made larger about the eye by k / 4096, so that they look the same as at depth 0
-enum { K_PROP = 4420, K_EARTH = 4240, K_EDGE = 4220, K_TILE = 4200, K_ITEM = 4170, K_FRONT = 3960, K_WATER = 4000 };
+enum { K_DECO = 4720, K_PROP = 4420, K_EARTH = 4240, K_EDGE = 4220, K_TILE = 4200, K_ITEM = 4170, K_FRONT = 3960, K_WATER = 4000 };
 static V3 sheet_(V3 p, int k) { V3 e = cam.eye; return v3(e.x + mulq(p.x - e.x, k), e.y + mulq(p.y - e.y, k), e.z + mulq(p.z - e.z, k)); }
-static u32 tone(void) { return night ? 0xd4d8ff : 0xffffff; }           // things to pick up stay bright at night
+static u32 tone(void) { static const u32 T[6] = { 0xf0dcd0, 0xc8d4ff, 0xc8c8ff, 0xc8d4ff, 0xccc8ff, 0xc8dcff }; return night ? T[theme] : 0xffffff; }           // things to pick up stay bright at night
 static void flat(int t, int u, int v, int w, int h, int X, int Y, int k, int sx, int sy, int id, int mir) {      // X: middle, Y: lower edge, in dots * 16
     int W = w * sx >> 4, H = h * sy >> 4; e_bind(t); e_half = 8; e_quad(sheet_(v3(X << 4, (256 << 8) - (Y << 4) + H / 2, 0), k), mulq(W, k), mulq(H, k), mir ? u + w : u, v, mir ? u : u + w, v + h, 0, tone(), 31, id); e_half = 0;
 }
@@ -106,11 +106,18 @@ static void pic(int base, const Pic *p, int x, int y, int k, int sx, int sy, int
     e_quad(sheet_(v3((x << 4) + mulq(ox * 256 + w * 128, sx), (256 << 8) - (y << 4) - mulq(p->oy * 256 + h * 128, sy), 0), k), mulq(mulq(w << 8, sx), k), mulq(mulq(h << 8, sy), k), mir ? u + w : u, v, mir ? u : u + w, v + h, rot, col, al, id); e_half = 0;
 }
 #define THING(i) (&P_things[i])
-static const u16 MOON[32] = { [0 ... 10] = RGB15(2, 3, 7), [11 ... 20] = RGB15(3, 5, 9), [21 ... 31] = RGB15(5, 7, 12) };      // by night this light is added to his black fur
+static const u16 MOON[32] = { [0 ... 10] = RGB15(2, 3, 8), [11 ... 20] = RGB15(4, 6, 12), [21 ... 31] = RGB15(8, 11, 18) }, WARM[32] = { [0 ... 10] = RGB15(3, 2, 4), [11 ... 20] = RGB15(6, 4, 5), [21 ... 31] = RGB15(12, 8, 6) }, TORCH[32] = { [0 ... 10] = RGB15(5, 5, 9), [11 ... 20] = RGB15(10, 9, 14), [21 ... 31] = RGB15(17, 14, 16) };      // by night this light is added to his black fur
 static const u16 DAY[32] = { [0 ... 10] = RGB15(17, 15, 23), [11 ... 18] = RGB15(24, 24, 29), [19 ... 31] = 0x7fff };
-static void lights(void) { static int now = -1; if (now != night) { now = night; GFX_CONTROL = (GFX_CONTROL & ~0x3002) | (night ? 2 : 0); e_toon(night ? MOON : DAY); } if (night || theme == 4) e_soft(0xffffff, 0x7080c8); else e_soft(0xffffff, 0x384058); }
+static void lights(void) {                                              // the light of the place falls on him too: lamps and the fire in the house, the moon outside, torches in the cellar
+    static int now = -1; int m = theme == 4 ? 3 : night ? theme == 0 ? 2 : 1 : 0; if (now != m) { now = m; GFX_CONTROL = (GFX_CONTROL & ~0x3002) | (m ? 2 : 0); e_toon(m == 3 ? TORCH : m == 2 ? WARM : m ? MOON : DAY); }
+    static const u32 K[6][2] = { { 0xffdcb0, 0x604470 }, { 0xb8ccff, 0x384890 }, { 0xd0d4ff, 0x5858c0 }, { 0xb8ccff, 0x3858a0 }, { 0xffd0a0, 0x584498 }, { 0xc0dcff, 0x4068a8 } };
+    if (night) e_soft(K[theme][0], K[theme][1]); else if (stage == BOSS) e_soft(0xfff0d8, 0x8860c8); else if (theme == 4) e_soft(0xffe8d0, 0x7070c0); else if (theme == 2) e_soft(0xfff0dc, 0x684870); else e_soft(0xffffff, 0x384058);
+}
+static void decolight(void) { static const u32 K[6][2] = { { 0xb89088, 0x483048 }, { 0x7888c8, 0x283060 }, { 0x7878c0, 0x2c2c68 }, { 0x7888c8, 0x283868 }, { 0x9888b8, 0x403068 }, { 0x88a0d0, 0x304878 } }; if (night) e_soft(K[theme][0], K[theme][1]); else if (theme == 2) e_soft(0xfff0dc, 0x684870); else if (theme == 4) e_soft(0xe0d8ff, 0x605898); else e_soft(0xffffff, 0x606880); }
+static void glow(int x, int y, int k, int w, int id) { int f = sinq(frameno * 700 + x * 900) / 60 + sinq(frameno * 1330 + x * 70) / 110; e_bind(tglow); e_quad(sheet_(v3(x << 4, (256 << 8) - (y << 4), 0), k), mulq(w << 8, ONE + f), mulq(w << 8, ONE + f), 0, 0, 32, 32, 0, 0xffffff, night ? 31 : 15, id); }      // the shine round a flame or a lamp, never quite still; x, y in dots * 16
+#define POSTZ -700
 static int sy_;
-static int catyaw(void) { int want = g.face ? -6900 : 6900; if (g.won > 48 && stage != BOSS) want = 0; if (stage == BOSS && g.won > 1) want = 0; if (g.warpt) want = 0; yaw += (want - yaw) / 4; return yaw; }
+static int catyaw(void) { int want = g.face ? -6900 : 6900; if (g.won > 48 && stage != BOSS) want = 0; if (stage == BOSS && g.won > 1) want = 0; if (g.warpt) want = 0; if (g.won && g.won <= 24 && stage != BOSS) return yaw = 8192; yaw += (want - yaw) / 4; return yaw; }
 static void model(Mtx *m, int x, int y, int z, int yw, int roll, int s, int lift) {      // turned to the side, then leaned over about a point lift dots above his feet
     Mtx a; m_yaw(&a, v3(0, 0, 0), yw, s); int c = cosq(roll), n = sinq(roll); for (int i = 0; i < 9; i += 3) { m->m[i] = mulq(a.m[i], c) - mulq(a.m[i + 1], n); m->m[i + 1] = mulq(a.m[i], n) + mulq(a.m[i + 1], c); m->m[i + 2] = a.m[i + 2]; }
     m->m[9] = WX(x) + mulq(lift << 8, n); m->m[10] = WY(y) + (lift << 8) - mulq(lift << 8, c); m->m[11] = z;
@@ -144,7 +151,7 @@ static void drawcat(int t) {
     if (g.mega) { int m = g.mega, k = m < 40 ? m * 26 : MIN(1040, (540 - m) * 26); s = 3300 + k * 6; if (m < 70 && (m & 4)) s = s * 7 / 8; }
     if (g.inv && g.inv < 92 && (g.inv & 3) < 1) return;
     int Z_ = 0; if (g.won && stage != BOSS) {      /* down the post as far as its cushion, his paws round it, then off it: a hop round its front on to the ground beside it */
-        if (g.won <= 24) y = MIN(y, 217), x -= 6, Z_ = 0; else if (g.won < 44) { int k = g.won - 24, h = sinq(k * 819); y -= 7 * (20 - k) / 20 + (h * 17 >> 12); x -= MAX(0, 6 - k); Z_ = h * 9 / 10 + (k < 8 ? 0 * (8 - k) / 8 : 0); } }
+        if (g.won <= 24) y = MIN(y, 217), x += 6, Z_ = POSTZ; /* right up against the pole */ else if (g.won < 44) { int k = g.won - 24, h = sinq(k * 819); y -= 7 * (20 - k) / 20 + (h * 17 >> 12); x += MAX(0, 6 - k); Z_ = h * 9 / 10 + (k < 8 ? 0 * (8 - k) / 8 : 0); } }
     if (g.boing > 14) { int k = g.boing; y += k > 18 ? (22 - k) * 2 : 8; sy -= 900; sx += 500; }      // down with the pad
     if (g.warpt && g.warpt < 34) { int k = g.warpt; y -= k < 18 ? sinq(k * 910) * 12 >> 12 : 0; if (k > 10) { int q = MIN(k - 10, 16); y += q / 4; s = s * (32 - q) / 32; } }
     Mtx m; if (roll) model(&m, x, y, 0, catyaw(), roll, s, 11); else where(&m, x, y, Z_, catyaw(), s);
@@ -201,6 +208,8 @@ static void water(int l, int c0, int c1) {
         }
     tilted = was;
 }
+// the bell is a model: it hangs still, and swings when he has rung it
+static void bell3(int X, int Y, int t) { static Actor a = { .m = MODEL(M_bell) }; if (t < 48) { a_at(&a, 1, t / 2); } else a_at(&a, 0, 0); Mtx m; m_yaw(&m, sheet_(v3(WX(X), WY(Y - 1), 0), K_TILE + 40), 2600, ONE * 5 / 4); e_actor(&a, titem, &m, 7, 31, 0); }
 static void drawworld(int run) {
     int cx = g.cam + 128, cy = g.camy + 96, sh = g.shake ? (g.tick & 1 ? g.shake : -g.shake) * 10 : 0; tilted = 0;
     flatcam(cx, cy, sh);
@@ -209,10 +218,17 @@ static void drawworld(int run) {
     if (stage == BOSS) { tilted = 1; m_euler(&tiltm, v3(8 * ONE, ONE, 0), 0, 0, -(g.tilt / 2), ONE); }
     int c0 = MAX(0, g.cam / 16 - 1), c1 = MIN(width, g.cam / 16 + 19);
     // scenery, behind everything
-    for (int i = 0; i < nprop; i++) if (ABS(prop[i].x - cx) < 200) pic(tpr, &PROPS[theme][prop[i].m], prop[i].x * 16, prop[i].y * 16, K_PROP, ONE, ONE, 8 + i % 4, 0, 0, 0xffffff, 31);
+    for (int i = 0; i < nprop; i++) if (ABS(prop[i].x - cx) < 200) {
+        int k = DECOK[theme][prop[i].m]; if (k < 0) { pic(tpr, &PROPS[theme][prop[i].m], prop[i].x * 16, prop[i].y * 16, K_PROP, ONE, ONE, 8 + i % 4, 0, 0, 0xffffff, 31); }
+        else { Mtx m; m_yaw(&m, sheet_(v3(WX(prop[i].x), WY(prop[i].y), 0), K_DECO), DECO[theme][k].yaw, mulq(DECO[theme][k].s, K_DECO)); decolight(); e_model(MODEL(DECO[theme][k].m), tdeco, &m, 3, 31, 0); }
+        for (unsigned j = 0; j < sizeof LAMP / sizeof *LAMP; j++) if (LAMP[j].t == theme && LAMP[j].k == prop[i].m) glow((prop[i].x + LAMP[j].x) * 16, (prop[i].y + LAMP[j].y) * 16, K_PROP - 60, night ? 52 : 34, 34 + i % 4);
+    }
+    if (stage == BOSS) for (int j = 0; j < 6; j++) { static const u8 CX_[6] = { 67, 79, 86, 167, 176, 188 }; glow((g.cam + CX_[j]) * 16 + sinq(frameno * 40) / 125, (g.camy + (j % 3 == 1 ? 143 : 149) - 24 - g.camy / 4) * 16, K_PROP + 400, 26, 34 + j); }      /* the candles by the throne */
+    else for (unsigned j = 0; j < sizeof NLAMP / sizeof *NLAMP; j++) if (NLAMP[j].t == theme) { int x = ((NLAMP[j].x - g.cam / 2 + 128) & 511) - 128; if (x > -40 && x < 296) glow((g.cam + x) * 16, (g.camy + NLAMP[j].y - 8 - g.camy / 2) * 16, K_PROP + 400, night ? 64 : 40, 38 + j % 2); }
+    lights();
     water(0, c0, c1);
-    if (twater < 0 && stage != BOSS) for (int x = c0; x < c1; x++) if (!G_(x, ROWS - 1)) {      // a pit without water: darker and darker
-        int a = x; while (x < c1 && !G_(x, ROWS - 1)) x++; Mtx m; V3 p = sheet_(v3(WX(a * 16), WY(196), 0), 4330); m_yaw(&m, p, 0, 4330); e_world(&m); e_bind(-1); int W = (x - a) * 16 * 32, h = 4 * 32; m_scale(&m, 8 * ONE, 8 * ONE, ONE); e_world(&m); for (int i = 0; i < 16; i++) { e_poly(MIN(31, 2 + i * 5 / 2), 44 + (i & 1), F_FLAT | F_TWO); GFX_COLOR = theme == 2 ? night ? RGB15(3, 3, 11) : RGB15(9, 4, 13) : night ? RGB15(1, 1, 3) : RGB15(5, 2, 2); GFX_BEGIN = GL_QUADS; int y = -i * h; e_vtx(0, y - h, 0); e_vtx(W, y - h, 0); e_vtx(W, y, 0); e_vtx(0, y, 0); }
+    if (twater < 0 && stage != BOSS) for (int x = c0; x < c1; x++) if (!G_(x, ROWS - 1)) {      // a pit without water
+        int a = x; while (x < c1 && !G_(x, ROWS - 1)) x++; Mtx m; V3 p = sheet_(v3(WX(a * 16), WY(196), 0), 4330); m_yaw(&m, p, 0, 4330); e_world(&m); e_bind(-1); int W = (x - a) * 16 * 32, h = 4 * 32; m_scale(&m, 8 * ONE, 8 * ONE, ONE); e_world(&m); for (int i = 0; i < 14; i++) { e_poly(2 + i, 44 + (i & 1), F_FLAT | F_TWO);      /* only a breath of shade, the room behind stays to be seen */ GFX_COLOR = theme == 2 ? night ? RGB15(3, 3, 11) : RGB15(9, 4, 13) : night ? RGB15(1, 1, 3) : RGB15(5, 2, 2); GFX_BEGIN = GL_QUADS; int y = -i * h; e_vtx(0, y - h, 0); e_vtx(W, y - h, 0); e_vtx(W, y, 0); e_vtx(0, y, 0); }
     }
     // the ground
     const int tx_[NL] = { tfill, tlip, ttop, tbrick, tplank, tends }; static const short KS[NL] = { K_EARTH, K_EARTH - 6, K_EDGE, K_EARTH, K_EARTH, K_EARTH - 6 };
@@ -227,15 +243,16 @@ static void drawworld(int run) {
             case B_USED: { int k = 0; for (int j = 0; j < 4; j++) if (g.bump[j].t && g.bump[j].c == x && g.bump[j].r == y) k = g.bump[j].t; int u = k ? sinq((14 - k) * 1170) : 0; pic(tth, THING(k > 7 ? I_PRIZE : I_PRIZE1), X_, Y_ - u / 26, k ? K_TILE - 60 : K_TILE, ONE + u / 8, ONE + u / 4, 7, 0, 0, tone(), 31); break; }
             case B_CRATE: pic(tth, THING(I_CRATE), X_, Y_, K_TILE, ONE, ONE, 7, 0, 0, tone(), 31); break;
             case B_CRUMB: { int j = 0; for (int k = 0; k < 6; k++) if (g.cr[k].t && g.cr[k].c == x && g.cr[k].r == y) j = g.cr[k].t & 2 ? 1 : -1; pic(tth, THING(I_CRUMB), X_ + j * 16, Y_ - 128, K_TILE, ONE, ONE, 7, 0, 0, 0xffffff, 31); break; }
-            case B_FISH: pic(tth, THING(I_FISH0 + (((frameno >> 3) + x) & 7)), X_, Y_ + (sinq(frameno * 300 + x * 4000) >> 7), K_ITEM, ONE, ONE, 10 + ((x + y) & 1), 0, 0, 0xffffff, 31); break;
-            case B_GOLD: pic(tth, THING(I_GOLD0 + (frameno / 7) % 12), X_, Y_ + 64 + (sinq(frameno * 300) >> 6), K_ITEM, ONE, ONE, 12, 0, 0, 0xffffff, 31); if (!(frameno & 15) && run) spark(P_STAR, X - 10 + (rnd() & 15), Y - 20 + (rnd() & 15), 0, 0, 16); break;
+            case B_FISH: pic(tth, THING(I_FISH0 + (((frameno >> 3) + x) & 7)), X_, Y_ - 40 + (sinq(frameno * 300 + x * 4000) >> 7), K_ITEM, ONE, ONE, 10 + ((x + y) & 1), 0, 0, 0xffffff, 31); break;
+            case B_GOLD: pic(tth, THING(I_GOLD0 + (frameno / 7) % 12), X_, Y_ - 84 + (sinq(frameno * 300) >> 6), K_ITEM, ONE, ONE, 12, 0, 0, 0xffffff, 31); if (!(frameno & 15) && run) spark(P_STAR, X - 10 + (rnd() & 15), Y - 20 + (rnd() & 15), 0, 0, 16); break;
             case B_SPRING: { int k = g.boing && g.spx == x && g.spy == y ? g.boing : 0; pic(tth, THING(I_SPRING0 + (k > 19 ? 1 : k > 14 ? 2 : k > 9 ? 3 : k > 6 ? 1 : k > 3 ? 3 : 0)), X_, Y_, K_TILE, ONE, k > 3 && k < 7 ? ONE - 500 : ONE, 7, 0, 0, tone(), 31); break; }
-            case B_BELL: { int a = sinq(frameno * 420) * 5 / 2 / ONE; pic(tth, THING(I_BELL0 + 2 - ABS(a)), X_ + 128, Y_ + 16, K_TILE + 60, ONE, ONE, 7, a > 0, 0, tone(), 31); break; }
-            case B_POST: pic(tth, THING(I_POST), X_, Y_ + 16, K_TILE + 60, ONE, ONE, 7, 0, 0, tone(), 31); break;
+            case B_BELL: bell3(X, Y, 999); break;
+            case B_POST: { static Actor a = { .m = MODEL(M_post) }; Mtx m; a_play(&a, 0, 0); if (run) a_tick(&a, 60); m_yaw(&m, v3(WX(X), WY(Y - 1), POSTZ), 1500, ONE); e_actor(&a, titem, &m, 7, 31, 0); break; }
             case B_SPIKES: pic(tth, THING(I_SPIKES), X_, Y_, K_TILE, ONE, ONE, 7, 0, 0, tone(), 31); break;
             case B_CIN: case B_COUT: case B_CEND: { int w = g.warpt && ABS(g.X + 8 - X) < 14, k = w && g.warpt > 14 ? sinq((g.warpt - 14) * 2600) / 7 : 0; pic(tth, THING(I_CARTON), X_, Y_ + 16, w ? K_FRONT : K_TILE, ONE + 700 + k, ONE + 700 - k, 7, 0, 0, tone(), 31); break; }
         }
     }
+    if (bellx) { bell3(bellx * 16 + 8, 224, bellt); if (run && bellt < 999) bellt++; }
     for (Mover *q = g.mov; q < g.mov + 2; q++) if (q->t) flat(tplank, 0, 0, 32, 8, (q->x + 16) * 16, (q->y + 8) * 16, K_TILE - 20, ONE, ONE, 5, 0);
     if (stage == BOSS && g.kmode != K_OFF) {                              // the king: every mood has its own movement
         static const u8 AN[] = { 2, 8, 1, 12, 2, 4, 3, 3, 5, 6 }, SP[] = { 128, 160, 170, 160, 128, 140, 100, 100, 180, 128 }; Actor *a = &king_; int m = g.kmode, an = AN[m], sp = SP[m], s = 5000, roll = 0, sx = ONE, sy = ONE; if (m == K_WALK && g.inv > 60) an = 10; if (m == K_WALK && g.khp < 4) sp = 256; if (m == K_LEAP && g.kv > 0) an = 11, sp = 60; if (m == K_THROW && a->anim == 3 && a->pos > 14 << 8) sp = 0;
@@ -243,7 +260,7 @@ static void drawworld(int run) {
         if (g.squash) { int k = g.squash * 130; sy -= k; sx += k * 3 / 4; } if (m == K_LEAP && g.kv < -8) sy += 500, sx -= 260; if (m == K_CROUCH) sy -= MIN(g.kmt, 13) * 70, sx += MIN(g.kmt, 13) * 40; if (m == K_DIZZY) roll = sinq(g.kmt * 700) / 3;
         if (!(g.kinv & 2) || g.kinv > 66 || !g.khp) {
             Mtx w; where(&w, g.kx + 32, (g.ky >> 4) + 64, -900, ky, s); if (roll) { Mtx o = w; int c = cosq(roll), n = sinq(roll); for (int i = 0; i < 9; i += 3) w.m[i] = mulq(o.m[i], c) - mulq(o.m[i + 1], n), w.m[i + 1] = mulq(o.m[i], n) + mulq(o.m[i + 1], c); } if (sy != ONE) m_scale(&w, sx, sy, sx);
-            if (g.kinv > 74) e_soft(0xffffff, 0xffffff); else if (g.khp && g.khp < 5) e_soft(frameno & 8 ? 0xffb8a8 : 0xffa090, 0x582838); e_actor(a, tking, &w, 22, 31, F_TOON); lights();
+            if (g.kinv > 74) e_soft(0xffffff, 0xffffff); else if (g.khp && g.khp < 5) e_soft(frameno & 8 ? 0xffb8a8 : 0xffa090, 0x582838); e_actor(a, tking, &w, 22, 31, F_TOON | F_TWO); lights();
         }
         if (m == K_OUCH || m == K_DIZZY) for (int j = 0; j < 4; j++) { int o = frameno * 520 + j * 8192; sprite(0, g.kx + 32 + (cosq(o) * 26 >> 12), (g.ky >> 4) - 4 + (sinq(o) * 6 >> 12), sinq(o) > 0 ? 3000 : -4000, 2300, 0xffe858, 31, 56 + j, o); }
         if (m == K_ROAR && g.kmt > 6 && g.kmt < 40) { int k = (g.kmt - 6) % 17; sprite(6, g.kx + 32, (g.ky >> 4) + 20, 2500, 3000 + k * 1100, 0xffffff, 26 - k, 55, 0); }
@@ -285,13 +302,13 @@ static int pausemenu(void) {
 static void freechunks(void) { for (int i = 0; i < NCH; i++) for (int k = 0; k < NL; k++) { free(chl[i][k]); chl[i][k] = 0; chn_[i][k] = 0; } }
 static void foes(int n) { for (int i = 0; i < 10; i++) tspr[i] = -1; for (const unsigned char *q = STAGES[n].foes; q[2] != 255; q += 4) if (q[2] < 10 && tspr[q[2]] < 0) tspr[q[2]] = e_tex(T_spr[q[2]], 0); }      // only those who live here
 static int play(int n) {                                                   // 1 won, 0 back to the map, -1 no lives left
-    gold = sv.gold[n]; g.check = 0; load_stage(n); night = n < BOSS && n & 1; { static const u16 T[6] = { RGB15(20, 17, 19), RGB15(16, 20, 28), RGB15(18, 19, 29), RGB15(17, 20, 28), RGB15(17, 20, 31), RGB15(17, 20, 29) }; tint = night ? T[theme] : 0x7fff; } setpieces(theme); setground(theme); setbg(stage == BOSS ? 6 : theme, night); foes(n); scenery(); panel0(); restart(); music(n == BOSS ? M_BOSS : theme + 1); g.item = 0;
+    gold = sv.gold[n]; g.check = 0; load_stage(n); night = n < BOSS && n & 1; { static const u16 T[6] = { RGB15(20, 17, 19), RGB15(16, 20, 28), RGB15(18, 19, 29), RGB15(17, 20, 28), RGB15(17, 20, 31), RGB15(17, 20, 29) }; tint = night ? T[theme] : 0x7fff; } setpieces(theme); setground(theme); setbg(stage == BOSS ? 6 : theme, night); foes(n); scenery(); panel0(); restart(); music(tune()); g.item = 0;
     int fd = 0, dt = 0, res = 9, late = 0, open = 1; chn = 0; dead_ = 0;
     while (res == 9) {
         e_input(); keys = held; down &= 0xffff; if (tdown && tx > 136 && ty > 58) drop_item();
         if (down & KEY_START && !g.dead && !g.won && !g.warpt) { int k = pausemenu(); if (k == 2) { res = 0; break; } if (k == 1) { g.dead = 1; lives++; } down = 0; }
         if (!g.dead) { step(); if (dbg_skip) break; if (chn) blocks_changed(); if (g.dead) { music(M_NONE); sfx(S_HURT); dt = 0; } }
-        else if (++dt > 104) { if (!dbg_on && --lives < 0) { res = -1; break; } int it = g.item, ck = g.check; load_stage(n); g.item = it; g.check = ck; dt = 0; open = 1; restart(); music(n == BOSS ? M_BOSS : theme + 1); }
+        else if (++dt > 104) { if (!dbg_on && --lives < 0) { res = -1; break; } int it = g.item, ck = g.check; load_stage(n); g.item = it; g.check = ck; dt = 0; open = 1; restart(); music(tune()); }
         if (dbg_cmd) { int c = dbg_cmd; dbg_cmd = 0; if (c == 99) g.won = 1; else if (c == 98) g.power = 1; else if (c == 97) g.mega = 540; else if (c == 96) g.khp = 1; else if (c == 95) g.khp = 0, g.kmode = K_DIZZY, g.kmt = 0; else if (c == 94) g.dead = 1; else if (c == 93) lives = 0; else if (c >= 1000) { g.X = (c - 1000) * 16; g.px = g.X << 4; g.py = 40 << 4; g.cam = -9999; g.next = 0; const unsigned char *q = STAGES[n].foes; while (q[g.next * 4 + 2] != 255 && (q[g.next * 4] | (q[g.next * 4 + 3] & 1) << 8) < c - 1000) g.next++; } }
         if (!g.dead) dead_ = dt = 0; else dead_ = dt; if (g.dead && dt == 24) sfx(S_MEOW);
         if (open < 40) open++;                                            // a round hole opens round the cat, and closes over him when he has lost a life
