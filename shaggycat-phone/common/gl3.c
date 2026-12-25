@@ -2,6 +2,7 @@
 #include <GLES3/gl3.h>
 #include "modern_glsl.h"
 #define SHN SHDOTS
+int e_chipgone;      // the graphics chip was reset and has forgotten everything (GL_CONTEXT_LOST): the platform makes a new start
 #ifndef DELUXE
 #define G_air ""
 #endif
@@ -18,7 +19,7 @@ typedef struct { GLuint p; int key; GLint P, S, B, T, U, O, C, A, X, Y, R, sun, 
 #endif
 static Prog prog[NPROG]; static int nprog; static Prog down_, up_, film_, rays_, nook_, soft_, flat_[3];
 #ifdef DELUXE
-static struct { Prog *p; GLuint v, f; } begun[200]; static int nbegun, lazy;
+static struct { Prog *p; GLuint v, f; } begun[200]; static int nbegun, lazy, made_;      /* made_: how often everything was given to the graphics chip */
 #endif
 static GLuint piece(GLenum k, const char *d, const char *b) { const char *s[5] = { "#version 300 es\n", d, G_all, G_air, b };
 #ifdef SHOWN      /* tests: every shader into a file, for the validator */
@@ -107,7 +108,7 @@ static void gl_(void) {
     nprog = 0; use(-1); tex_(-1, 0); corners(-1, 0); memset(&hd_, 0, sizeof hd_); memset(&prv_, 0, sizeof prv_); memset(&dep_, 0, sizeof dep_); memset(nk_, 0, sizeof nk_); for (int i = 0; i < 4; i++) glEnableVertexAttribArray(i); glGenBuffers(1, &sbuf); glGenBuffers(1, &fbuf); link_(&down_, "", G_quad, G_down); link_(&up_, "", G_quad, G_up); link_(&film_, "", G_quad, G_film); link_(&rays_, "", G_quad, G_rays); link_(&nook_, "", G_quad, G_nook); link_(&soft_, "", G_quad, G_soft); link_(flat_, "", G_vs, G_flatfs); link_(flat_ + 1, "#define TEX\n", G_vs, G_flatfs); link_(flat_ + 2, "#define TEX\n#define ALPHA\n", G_vs, G_flatfs);
     int f32 = has("GL_EXT_color_buffer_float") || !strncmp((const char *)glGetString(GL_VERSION), "OpenGL ES 3.2", 13); half_ = f32 ? 2 : has("GL_EXT_color_buffer_half_float") ? 1 : 0; if (has("GL_EXT_multisampled_render_to_texture")) rtms = p_gl("glFramebufferTexture2DMultisampleEXT"), rbms = p_gl("glRenderbufferStorageMultisampleEXT"); GLint n = 0; glGetIntegerv(GL_MAX_SAMPLES, &n); msaa = MIN(4, n);
 #ifdef DELUXE
-    most_ = msaa; ggiven();
+    most_ = msaa; made_++; ggiven();
 #endif
     glGenFramebuffers(1, &shfb); glGenTextures(1, &shtx); glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, shtx); glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, SHN, SHN, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, 0); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindFramebuffer(GL_FRAMEBUFFER, shfb); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shtx, 0); GLenum no = GL_NONE; glDrawBuffers(1, &no); glReadBuffer(GL_NONE); whole("shadows"); glBindFramebuffer(GL_FRAMEBUFFER, 0); hairs_(); details_(); glGenBuffers(1, &qbuf); glBindBuffer(GL_ARRAY_BUFFER, qbuf); glBufferData(GL_ARRAY_BUFFER, sizeof QU, QU, GL_STATIC_DRAW); corners(-1, 0);
@@ -232,32 +233,48 @@ static void submit(void) {
 #endif
     glClearColor(ln((q >> 16 & 255) / 255.f), ln((q >> 8 & 255) / 255.f), ln((q & 255) / 255.f), 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); scene(); static const GLenum DC[2] = { GL_DEPTH_ATTACHMENT, GL_COLOR_ATTACHMENT0 };
     if (hd_.ms) { glBindFramebuffer(GL_READ_FRAMEBUFFER, hd_.ms); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, hd_.fb); glBlitFramebuffer(0, 0, hd_.w, hd_.h, 0, 0, hd_.w, hd_.h, GL_COLOR_BUFFER_BIT, GL_NEAREST); glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, DC); } else glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, DC);
-    film(); over(); GLenum e = glGetError(); static int said; if (e && said++ < 5) SAY("gl: %x\n", e);
+    film(); over(); GLenum e = glGetError(); if (e == 0x507) e_chipgone = 1; static int said; if (e && said++ < 5) SAY("gl: %x\n", e);
 }
 #ifdef DELUXE
 #include "ui.h"
 // How beautiful: 0 for the smallest computers .. 3. It steps down by itself while the computer cannot keep up, unless the player has chosen
-int e_glevel = 3; static int byhand_, given;
+int e_glevel = 3; static int byhand_, given, warming;
+int p_fell(void); const char *p_chip(void);      // the platform: whether the game broke off the last time; what the graphics chip is called
 const char *e_gname(void) { static const char *const N[] = { "FAST", "MEDIUM", "HIGH", "BEST" }; return N[e_glevel]; }
 static void glevel(int l) { static const short T[4] = { 600, 900, 1080, 1440 }; e_glevel = l = CLAMP(l, 0, 3); tall_ = T[l]; e_quality = l ? l > 2 ? 2 : 1 : 0; e_hairs = l > 1 ? 1 : l ? .75f : .5f; e_fx = l > 1 ? 3 : l; msaa = MIN(l ? 4 : 2, most_); rs_ = 1; hd_.w = 0; }
-void e_graphics(int l, int hand) { glevel(l); byhand_ = hand; char p[400]; snprintf(p, sizeof p, "%s/graphics", p_dir()); FILE *f = fopen(p, "wb"); if (f) fputc('0' + e_glevel, f), fputc(hand ? 'h' : 'a', f), fclose(f); SAY("graphics: %s\n", e_gname()); }
+int e_anew;      // the player chose another level: a moment after the last press all pictures are loaded in the size that belongs to it
+void e_graphics(int l, int hand) { if (hand) e_anew = 70; glevel(l); byhand_ = hand; char p[400]; snprintf(p, sizeof p, "%s/graphics", p_dir()); FILE *f = fopen(p, "wb"); if (f) fputc('0' + e_glevel, f), fputc(hand ? 'h' : 'a', f), fclose(f); SAY("graphics: %s\n", e_gname()); }
 static void ggiven(void) { if (given) { glevel(e_glevel); return; } given = 1; int l = 3; char p[400]; snprintf(p, sizeof p, "%s/graphics", p_dir()); FILE *f = fopen(p, "rb"); if (f) { int c = fgetc(f) - '0', h = fgetc(f); if (c >= 0 && c < 4) l = c; byhand_ = h == 'h'; fclose(f); }
+    else { const char *c = p_chip(); if (c && (strstr(c, "SwiftShader") || strstr(c, "llvmpipe") || strstr(c, "Basic Render") || strstr(c, "oftware"))) l = 0; else if (c && strstr(c, "Intel") && !strstr(c, "Arc")) l = 2; else if (c && (strstr(c, "Radeon(TM) Graphics") || strstr(c, "Vega") || strstr(c, "Radeon(TM) R") || strstr(c, "Adreno") || strstr(c, "Mali"))) l = 2; }      // chips without a memory of their own begin one step lower
+    int fell = p_fell() && l > 0; if (fell) { l--; SAY("the game broke off the last time: careful start\n"); }
 #ifdef SHOWN
     if (getenv("GLEVEL")) l = atoi(getenv("GLEVEL")), byhand_ = 1;
 #endif
-    glevel(l); }
+    if (fell) e_graphics(l, 0); else glevel(l); }
 void e_warm(void) {      // every shader of the game (assets/warm.txt was written down while all of it was played through) is made now and not when it is first looked at
-    int z; char *b = p_asset("warm.txt", &z); if (!b) return; lazy = 1; nbegun = 0; for (char *s = b, *e; ; s = e) { int k = (int)strtol(s, &e, 10); if (e == s) break; int f = 0; for (int i = 0; i < nprog; i++) f |= prog[i].key == k; if (!f) use(k); } lazy = 0; use(-1); free(b); int par = has("GL_KHR_parallel_shader_compile"), n = nbegun, at = 0; static u8 ok[200]; memset(ok, 0, sizeof ok);
-    while (at < n) { int did = 0; for (int i = 0; i < n; i++) if (!ok[i]) { GLint r = 1; if (par) glGetProgramiv(begun[i].p->p, 0x91B1, &r); if (!r) continue; ended_(i); ok[i] = 1; at++; if (!par && ++did > 1) break; }
+    int z, was = made_; char *b = p_asset("warm.txt", &z); if (!b) return; warming = 1; lazy = 1; nbegun = 0; for (char *s = b, *e; ; s = e) { int k = (int)strtol(s, &e, 10); if (e == s) break; int f = 0; for (int i = 0; i < nprog; i++) f |= prog[i].key == k; if (!f) use(k); } lazy = 0; use(-1); free(b); int par = has("GL_KHR_parallel_shader_compile"), n = nbegun, at = 0; static u8 ok[200]; memset(ok, 0, sizeof ok);
+    while (at < n && was == made_) { int did = 0; for (int i = 0; i < n; i++) if (!ok[i]) { GLint r = 1; if (par) glGetProgramiv(begun[i].p->p, 0x91B1, &r); if (!r) continue; ended_(i); ok[i] = 1; at++; if (!par && ++did > 1) break; }
         use(-1); e_begin(); hud_begin(); hud_text(ui_w / 2, 84, "GETTING EVERYTHING READY", 11, 0xffffff, MID); hud_text(ui_w / 2, 122, "THIS TAKES LONGER ONLY THE FIRST TIME", 7, 0x90a8d8, MID); float w = 180, x = ui_w / 2 - w / 2; hud_plate(x, 104, w, 8, 4, 0x283860, 255); hud_plate(x, 104, MAX(8, w * at / n), 8, 4, 0xffb030, 255); e_vsync(1); }
-    nbegun = 0; use(-1);
+    if (was != made_) { e_warm(); return; }      // the chip was started anew in the middle of it
+    nbegun = 0; use(-1); warming = 0;
 }
-static void pace3(int late) {      // a second and a half with too few pictures: one step down
-    extern void (*e_busy)(void); static int slow, n, hold;
+// Pictures that take longer than an eighth of a second, one after the other: far too beautiful for this computer. Two steps down at once
+static void crawl3(void) {
+    extern void (*e_busy)(void); static double last; static int n; struct timespec q; clock_gettime(CLOCK_MONOTONIC, &q); double t = q.tv_sec + q.tv_nsec * 1e-9, d = t - last; last = t;
 #ifdef SHOWN
     if (getenv("NOPACE")) return;
 #endif
-    if (byhand_ || e_busy) { slow = n = 0; hold = 60; return; } if (hold) { hold--; return; } n++; slow += late; if (n < 60) return; int bad = slow > n / 3, worst = slow > n * 9 / 10; n = slow = 0; static int again; again = bad ? again + 1 : 0; if (again < 2) return; again = 0; hold = 90;
+    if (e_busy || warming || d < .125 || d > 4) { n = 0; return; } if (++n < 5 || (byhand_ && d < .3)) return; n = 0;
+    if (e_glevel) e_graphics(MAX(0, e_glevel - 2), 0); else if (rs_ > .56f) { rs_ = MAX(.55f, rs_ * .75f); hd_.w = 0; SAY("picture %d%%\n", (int)(rs_ * 100)); }
+}
+// After the chip gave up: less to do for it from now on, whoever chose the level
+void e_lesser(void) { if (e_glevel) e_graphics(e_glevel - 1, 0); else rs_ = MAX(.55f, rs_ * .75f); }
+static void pace3(int late) {      // a second and a half with too few pictures: one step down
+    extern void (*e_busy)(void); static int slow, n, hold, span; static int lastv; int v = p_vbl(), took = CLAMP(v - lastv, 1, 9); lastv = v;
+#ifdef SHOWN
+    if (getenv("NOPACE")) return;
+#endif
+    if (byhand_ || e_busy || warming) { slow = n = span = 0; hold = 60; return; } if (hold) { hold -= MIN(hold, took); return; } n++; slow += late; span += took; if (span < 80 || n < 10) return; int bad = slow > n / 3, worst = slow > n * 9 / 10 && span > n * 5 / 2; n = slow = span = 0; static int again; again = bad ? again + 1 : 0; if (again < 2) return; again = 0; hold = 90;
     if (e_glevel) e_graphics(MAX(0, e_glevel - (worst && e_glevel > 2 ? 2 : 1)), 0); else if (rs_ > .56f) { rs_ *= .85f; hd_.w = 0; SAY("picture %d%%\n", (int)(rs_ * 100)); }
 }
 #else

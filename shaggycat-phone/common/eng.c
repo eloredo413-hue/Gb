@@ -58,8 +58,8 @@ void (*e_busy)(void); static int inbusy; static void breathe(void) { if (e_busy 
 #endif
 #endif
 // slow work that needs no graphics chip (reading, unpacking) goes to a second thread; meanwhile the little show runs on without a jerk
-typedef struct { void (*f)(void *); void *a; volatile int done; } Aside; static void *aside_(void *p) { Aside *q = p; q->f(q->a); __sync_synchronize(); q->done = 1; return 0; }
-static void aside(void (*f)(void *), void *a) { Aside q = { f, a, 0 }; pthread_t t; if (BESIDE && e_busy && !inbusy && !pthread_create(&t, 0, aside_, &q)) { while (!q.done) { breathe(); if (!q.done) usleep(400); } pthread_join(t, 0); } else f(a); }
+typedef struct { void (*f)(void *); void *a; volatile int done; } Aside; static void *aside_(void *p) { Aside *q = p; q->f(q->a); __atomic_store_n(&q->done, 1, __ATOMIC_RELEASE); return 0; }
+static void aside(void (*f)(void *), void *a) { Aside q = { f, a, 0 }; pthread_t t; if (BESIDE && e_busy && !inbusy && !pthread_create(&t, 0, aside_, &q)) { while (!__atomic_load_n(&q.done, __ATOMIC_ACQUIRE)) { breathe(); if (!__atomic_load_n(&q.done, __ATOMIC_ACQUIRE)) usleep(400); } pthread_join(t, 0); } else f(a); }
 typedef struct { const char *n; int *z; void *b; } Rd; static void reads(void *a) { Rd *r = a; r->b = p_asset(r->n, r->z); }
 static void *file_(const char *n, int *size) { Rd r = { n, size, 0 }; aside(reads, &r); return r.b; }
 void *e_file(const char *n, int *size) { void *b = file_(n, size); if (!b) SAY("missing %s\n", n); breathe(); return b; }
@@ -205,12 +205,12 @@ static void model(const Model *m, int t, const s16 (*pose)[12], const Mtx *w, in
 }
 void e_part(const Model *m, int n) { if (lastc.type == 2 && ncmd < NCMD - 1 && n < m->nlists) part(m, n); }
 void e_model(const Model *m, int t, const Mtx *w, int id, int al, int fl) { (void)id; model(m, t, 0, w, al, fl); }
-static const u32 *animtab(const Model *m, int a) { return m->tab + m->nlists * 8 + a * 2; }      // every list four times, from fine to coarse
+static const u32 *animtab(const Model *m, int a) { if ((unsigned)a >= (unsigned)m->nanim) { static int said; if (said++ < 9) SAY("move %d of %d (%d bones)\n", a, m->nanim, m->nb); a = m->nanim - 1; } return m->tab + m->nlists * 8 + a * 2; }      /* a move that is not there would be read from far outside: the last one instead */      // every list four times, from fine to coarse
 static s16 pose[NBONE][12];
 // a pose turned head over heels, about the middle of the body
 static void tip(s16 (*p)[12], int n, float a) { float c = cosf(a), s = sinf(a); for (; n--; p++) for (int k = 0; k < 4; k++) { s16 *v = *p + k * 3; float o = k == 3 ? 2600 : 0, y = v[1] - o, z = v[2]; v[1] = (s16)(y * c - z * s + o); v[2] = (s16)(y * s + z * c); } }
 static void getpose(const Actor *a, s16 *o) {
-    const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16 & 1, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; const s16 *F = (const s16 *)((const u32 *)m + t[0]); int g = f + 1; if (f >= n) f = loop ? f % n : n - 1; if (g >= n) g = loop ? 0 : n - 1;
+    const Model *m = a->m; const u32 *t = animtab(m, a->anim); int n = t[1] & 0xffff, loop = t[1] >> 16 & 1, f = a->pos >> 8, k = a->pos & 255, len = m->nb * 12; if (n < 1) n = 1; if (f < 0) f = k = 0; const s16 *F = (const s16 *)((const u32 *)m + t[0]); int g = f + 1; if (f >= n) f = loop ? f % n : n - 1; if (g >= n) g = loop ? 0 : n - 1;
     const s16 *p = F + f * len, *q = F + g * len; for (int i = 0; i < len; i++) o[i] = p[i] + ((q[i] - p[i]) * k >> 8);
     if (a->blend > 0 && a->from) { const s16 *z = a->from[0]; int w = a->blend * 256 / a->blen; static s16 zz[NBONE][12]; if (a->turn) { memcpy(zz, z, len * 2); tip(zz, m->nb, -a->turn); z = zz[0]; } for (int i = 0; i < len; i++) o[i] += (z[i] - o[i]) * w >> 8; if (a->turn) tip((s16 (*)[12])o, m->nb, a->turn * w / 256); }
 }
@@ -365,7 +365,11 @@ static void gl_(void) {      // everything the graphics chip holds, made anew: a
 }
 #endif
 static void surface(void) {
-    int w, h, k = p_ready(&w, &h); scrw = w; scrh = h; e_wide = (int)((s64)w * 4096 / MAX(1, h)); ui_w = 192.f * w / MAX(1, h); if (!k) return;
+    int w, h, k = p_ready(&w, &h); scrw = w; scrh = h; e_wide = (int)((s64)w * 4096 / MAX(1, h)); ui_w = 192.f * w / MAX(1, h);
+#if defined MODERN && defined DELUXE
+    extern int e_anew; if (!k && e_anew > 0 && !e_busy && !--e_anew) { flushed(); for (int i = 0; i < ntex; i++) texout(tex + i), texin(tex + i); tex_(-1, 0); bound = -1; }
+#endif
+    if (!k) return;
     gl_(); void (*b)(void) = e_busy; e_busy = 0; for (int i = 0; i < ntex; i++) tex[i].t = tex[i].a = tex[i].nrm = 0, texin(tex + i); for (int i = 0; i < 256; i++) if (gm[i].m) upm(gm + i); for (int i = 0; i < 128; i++) if (ms[i].v) upg(ms + i); e_busy = b;
 }
 static void flushed(void) { ncmd = 0; }
@@ -383,6 +387,9 @@ static void submit(void) {
 void e_vsync(int n) { submit(); static int last; p_swap(); (void)n; int v = p_vbl(); if (v - last > 2 && v - last < 9) e_detail = MAX(.22f, e_detail * .985f); else if (v - last < 2) e_detail = MIN(FULL, e_detail * 1.001f);
 #ifdef MODERN
     if (v - last < 9) pace3(v - last > 1);
+#ifdef DELUXE
+    crawl3();
+#endif
 #endif
     last = v; surface(); }      // the last picture stays in the list: it can be shown again, darker
 void e_init(void) { for (int i = 0; i <= 4096; i++) sintab[i] = (s16)lrintf(4096 * sinf(i * 6.28318530718f / 4096)); e_soft(0xffffff, 0x303848); surface(); }

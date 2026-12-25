@@ -13,6 +13,7 @@ int game_main(void);
 void *p_asset(const char *n, int *z) { char p[300]; snprintf(p, sizeof p, "%s/%s", getenv("ASSETS") ? getenv("ASSETS") : "assets", n); FILE *f = fopen(p, "rb"); if (getenv("ASSETLOG")) { FILE *l = fopen(getenv("ASSETLOG"), "a"); if (l) fprintf(l, "%s%s\n", f ? "" : "? ", n), fclose(l); } if (!f) return 0; fseek(f, 0, SEEK_END); int k = ftell(f); rewind(f); char *b = malloc(k + 16); k = fread(b, 1, k, f); b[k] = 0; fclose(f); if (z) *z = k; ticks++; return b; }
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double t0_;
+int p_fell(void) { return getenv("FELL") != 0; } const char *p_chip(void) { return ""; }
 int p_ready(int *w, int *h) {
     static int on; *w = W; *h = H; if (on) return 0; on = 1; if (getenv("SIZE")) sscanf(getenv("SIZE"), "%dx%d", &W, &H); *w = W; *h = H; PFNEGLGETPLATFORMDISPLAYEXTPROC gp = (void *)eglGetProcAddress("eglGetPlatformDisplayEXT"); EGLDisplay d = gp ? gp(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, 0) : eglGetDisplay(EGL_DEFAULT_DISPLAY); eglInitialize(d, 0, 0); eglBindAPI(EGL_OPENGL_ES_API);
     EGLint a[] = { EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_DEPTH_SIZE, 24, EGL_SAMPLES, getenv("AA") ? 4 : 0, EGL_NONE }, n = 0; EGLConfig c; if (!eglChooseConfig(d, a, &c, 1, &n) || !n) { a[13] = 0; if (!eglChooseConfig(d, a, &c, 1, &n) || !n) { fprintf(stderr, "no picture\n"); exit(1); } }

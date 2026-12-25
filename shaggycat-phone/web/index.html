@@ -46,6 +46,8 @@ const $ = id => document.getElementById(id), canvas = $('game');
 var M = {
   canvas, files: new Map(), saved: {}, key: '@KEY@:', audio: null, next: 0, want: false, let: 0, nolock: false, click: false, tried: 0, noInitialRun: false,
   print: t => console.log(t), printErr: t => console.log(t),
+  // the game broke off: say so, with a way back. What it knew of itself helps to find the reason
+  stop(t, why) { if (this.stopped) return; this.stopped = true; on = false; try { document.exitPointerLock(); if (this.audio) this.audio.suspend(); } catch (e) {} const f = $('front'); f.classList.remove('gone'); f.hidden = false; $('line').hidden = true; $('say').textContent = t + (why ? ' (' + why + ')' : ''); $('go').textContent = 'Load again'; $('go').hidden = false; $('go').onclick = () => location.reload(); },
   sorry(t) { $('front').classList.remove('gone'); $('front').hidden = false; $('line').hidden = $('go').hidden = true; $('say').textContent = t; },
   // the mouse turns the picture: the browser is asked to keep the arrow inside. Some refuse; then the arrow's way across the picture counts
   lock() {
@@ -55,6 +57,12 @@ var M = {
   preRun: [() => { const FS = M.FS; try { FS.mkdir('/save'); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(M.key)) FS.writeFile('/save/' + k.slice(M.key.length), Uint8Array.from(atob(localStorage.getItem(k)), c => c.charCodeAt(0))); } } catch (e) {} }],
 };
 window.Module = M;
+// a mark that stays when the game breaks off, and is wiped when the page is left in peace: after a crash the next start asks less of the graphics chip
+const mark = v => { try { v ? localStorage.setItem('running-' + M.key, '1') : localStorage.removeItem('running-' + M.key); } catch (e) {} }; try { M.fell = localStorage.getItem('running-' + M.key) ? 1 : 0; } catch (e) {}
+addEventListener('pagehide', () => { if (!M.stopped) mark(0); }); addEventListener('beforeunload', () => { if (!M.stopped) mark(0); });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); M.lost = 1; }); canvas.addEventListener('webglcontextrestored', () => { M.lost = 2; });
+const broke = (e, m) => { if (!on || m == 'unwind') return; console.log('stopped: ' + (e && e.stack || m)); M.stop('The game stopped because of a fault. Your progress is saved.', String(m).slice(0, 160)); };
+addEventListener('error', e => { if (e.message && !/ResizeObserver|Script error/.test(e.message)) broke(e.error, e.message); }); addEventListener('unhandledrejection', e => { const r = e.reason; if (r && /wasm|game\.js|unreachable|memory|RuntimeError/i.test((r.stack || '') + r)) broke(r, r.message || r); });
 // ---- keys, mouse
 const VK = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space: 32, Enter: 13, NumpadEnter: 13, Escape: 27, Tab: 9, Backspace: 8, ShiftLeft: 16, ShiftRight: 16, ControlLeft: 17, ControlRight: 17, F1: 112, F2: 113, F11: 122 };
 for (let i = 0; i < 26; i++) VK['Key' + String.fromCharCode(65 + i)] = 65 + i; for (let i = 0; i < 10; i++) VK['Digit' + i] = 48 + i;
@@ -68,6 +76,8 @@ addEventListener('mousemove', e => { if (on) move(e); }); canvas.addEventListene
 document.addEventListener('pointerlockchange', () => { if (!on) return; const l = document.pointerLockElement == canvas; if (l) M.refused = 0; M._w_held(l ? 1 : 0); if (!l && M.want && !M.let) { M._w_key(27, 1); setTimeout(() => M._w_key(27, 0), 60); } M.let = 0; });      // Escape gives the arrow back: the game pauses
 addEventListener('blur', () => { if (on) M._w_focus(0); }); addEventListener('focus', () => { if (on) M._w_focus(1); });
 document.addEventListener('visibilitychange', () => { if (M.audio) document.hidden ? M.audio.suspend() : M.audio.resume(); });
+// what draws here? Without the graphics chip it goes, but slowly: say how to change that
+const chip = () => { try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'This browser shows no 3D graphics (WebGL 2). Switch on hardware acceleration in its settings.'; const x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)), l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); if (/swiftshader|llvmpipe|basic render|software/i.test(n)) return 'This browser draws without the graphics chip, so the game will be slow. Switch on hardware (or graphics) acceleration in the browser\u2019s settings.'; } catch (e) {} return 'Best with sound, in full screen (F11)'; };
 // ---- loading
 const PACKS = @PACKS@, ALL = PACKS.reduce((a, p) => a + p[1], 0); let got = 0;
 const grab = async ([name, size]) => {
@@ -81,12 +91,12 @@ const grab = async ([name, size]) => {
   try {
     const [wasm, ...packs] = await Promise.all(PACKS.map(grab));
     for (const p of packs) { const v = new DataView(p.buffer), n = v.getInt32(8, true); for (let i = 0; i < n; i++) { const o = 12 + i * 60; let s = ''; for (let c = o; p[c]; c++) s += String.fromCharCode(p[c]); const at = v.getUint32(o + 48, true), z = v.getUint32(o + 52, true), b = p.subarray(at, at + z); M.files.set(s, z == v.getUint32(o + 56, true) ? b : new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())); } }
-    M.wasmBinary = wasm; $('line').hidden = true; $('say').textContent = 'Best with sound, in full screen (F11)'; $('go').hidden = false; $('go').focus();
+    M.wasmBinary = wasm; $('line').hidden = true; $('say').textContent = chip(); $('go').hidden = false; $('go').focus();
   } catch (e) { M.sorry('The game could not be loaded. Check the connection and load the page again. (' + e.message + ')'); }
 })();
 $('go').onclick = () => {
   const A = window.AudioContext || window.webkitAudioContext; try { M.audio = new A({ sampleRate: 44100, latencyHint: 'interactive' }); M.audio.resume(); } catch (e) {}
-  $('go').hidden = true; $('say').textContent = 'Starting'; const s = document.createElement('script'); s.src = 'game.js'; s.onerror = () => M.sorry('game.js could not be loaded. Load the page again.');
+  mark(1); $('go').hidden = true; $('say').textContent = 'Starting'; const s = document.createElement('script'); s.src = 'game.js'; s.onerror = () => M.sorry('game.js could not be loaded. Load the page again.');
   M.onRuntimeInitialized = () => { on = true; canvas.focus(); $('front').classList.add('gone'); setTimeout(() => { $('front').hidden = true; }, 700); }; document.body.append(s);
 };
 }

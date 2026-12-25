@@ -22,8 +22,19 @@ static HWND win; static HDC hdc_; static HMODULE gles; static wchar_t dir_[600],
 static void say(const char *f, ...) { static FILE *l; if (!l) { wchar_t p[700]; swprintf(p, 700, L"%ls\\log.txt", dir_); l = _wfopen(p, L"w"); if (!l) return; } va_list a; va_start(a, f); vfprintf(l, f, a); va_end(a); fflush(l); }
 void p_say(const char *s) { say("%s", s); }
 // everything is on the disk by now. ExitProcess would stop the sound in the middle of whatever it does, and can then wait for it for ever
-static void gone(int k) { if (win) ShowWindow(win, SW_HIDE); fflush(0); TerminateProcess(GetCurrentProcess(), k); }
+// The file "running" is there while the game runs. If it is still there at the next start, the game broke off: then it starts with simpler graphics
+static int fell_; int p_fell(void) { return fell_; }
+static void mark(int on) { wchar_t p[700]; swprintf(p, 700, L"%ls\\running", dir_); if (on) { FILE *f = _wfopen(p, L"rb"); if (f) fell_ = 1, fclose(f); f = _wfopen(p, L"wb"); if (f) fputc('1', f), fclose(f); } else DeleteFileW(p); }
+static void gone(int k) { if (win) ShowWindow(win, SW_HIDE); mark(0); fflush(0); TerminateProcess(GetCurrentProcess(), k); }
 static void sorry(const wchar_t *s) { ShowCursor(1); ClipCursor(0); MessageBoxW(win, s, TEXT(GAMENAME), MB_ICONWARNING); gone(1); }
+// A fault in the program: where it was goes to log.txt, and the player is told instead of the window just vanishing
+static LONG WINAPI fault(EXCEPTION_POINTERS *x) {
+    static volatile LONG in; if (InterlockedExchange(&in, 1)) { Sleep(20000); return EXCEPTION_EXECUTE_HANDLER; } const EXCEPTION_RECORD *r = x->ExceptionRecord; char *me = (char *)GetModuleHandleW(0); say("FAULT %08x at %p, program at %p (+%llx), graphics %s\n", (unsigned)r->ExceptionCode, r->ExceptionAddress, me, (long long)((char *)r->ExceptionAddress - me), e_gname()); if (r->NumberParameters > 1) say("  %s %p\n", r->ExceptionInformation[0] ? "writing" : "reading", (void *)r->ExceptionInformation[1]);
+    #ifdef __x86_64__
+    CONTEXT c = *x->ContextRecord; for (int i = 0; i < 24 && c.Rip; i++) { HMODULE m = 0; wchar_t n[600] = L"?"; GetModuleHandleExW(6, (LPCWSTR)c.Rip, &m); if (m) GetModuleFileNameW(m, n, 600); wchar_t *b = wcsrchr(n, '\\'); say("  %ls +%llx\n", b ? b + 1 : n, (long long)(c.Rip - (DWORD64)m)); DWORD64 base; PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.Rip, &base, 0); if (!f) { if (IsBadReadPtr((void *)c.Rsp, 8)) break; c.Rip = *(DWORD64 *)c.Rsp; c.Rsp += 8; continue; } void *h; DWORD64 e; RtlVirtualUnwind(0, base, c.Rip, f, &c, &h, &e, 0); }
+    #endif
+    static wchar_t t[1500]; swprintf(t, 1500, L"The game stopped because of a fault. Your progress is saved.\n\nThe next start uses simpler graphics (F2 changes them).\nWhat happened is written in:\n%ls\\log.txt", dir_); ClipCursor(0); if (win) ShowWindow(win, SW_HIDE); if (!getenv("SHAGGY_KEYS")) MessageBoxW(0, t, TEXT(GAMENAME), MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST); TerminateProcess(GetCurrentProcess(), 3); return EXCEPTION_EXECUTE_HANDLER;
+}
 // ---------------------------------------------------------------- everything the game shows and plays lies in one file, game.pak: "SHAGPAK1", how many, then name (48), where, how long
 typedef struct { char n[48]; unsigned at, z; } Ent; static HANDLE pak = INVALID_HANDLE_VALUE; static Ent *ent; static int nent;
 static int byname(const void *a, const void *b) { return strcmp(((const Ent *)a)->n, ((const Ent *)b)->n); }
@@ -45,6 +56,7 @@ FN(EGLDisplay, GetPlatformDisplayEXT, (EGLenum, void *, const EGLint *)); FN(EGL
 static EGLDisplay dp; static EGLContext cx; static EGLSurface sf; static EGLConfig cf; static void *(__stdcall *getstr)(unsigned);
 static void *glfn(const char *n) { void *p = (void *)GetProcAddress(gles, n); return p ? p : GetProcAddress_ ? GetProcAddress_(n) : 0; }
 void *p_gl(const char *n) { return glfn(n); }
+const char *p_chip(void) { const char *(__stdcall *f)(unsigned) = glfn("glGetString"); const char *s = f ? f(0x1F01) : 0; return s ? s : ""; }
 static void loadgl(void) {
     wchar_t p[700]; swprintf(p, 700, L"%ls\\av_libglesv2.dll", here); gles = LoadLibraryW(p); if (!gles) sorry(L"av_libglesv2.dll could not be loaded.\n\nPlease unpack the whole ZIP file first (right click on it, Extract All) and start the game from the new folder.\nThe game needs 64-bit Windows 10 or 11.");
     #define G(n) n##_ = (void *)GetProcAddress(gles, "EGL_" #n); if (!n##_) sorry(L"av_libglesv2.dll does not fit to the game. Please unpack the ZIP file again.");
@@ -55,14 +67,14 @@ static void loadgl(void) {
 static void blobname(const void *k, long long n, wchar_t *p) { unsigned long long h = 14695981039346656037ull, g = 7; for (long long i = 0; i < n; i++) h = (h ^ ((const unsigned char *)k)[i]) * 1099511628211ull, g = g * 31 + ((const unsigned char *)k)[i]; swprintf(p, 700, L"%ls\\shaders\\%08x%08x%08x", dir_, (unsigned)(h >> 32), (unsigned)h, (unsigned)g); }
 static void __stdcall blobset(const void *k, long long n, const void *v, long long z) { wchar_t p[700], q[720]; blobname(k, n, p); swprintf(q, 720, L"%ls.%u", p, (unsigned)GetCurrentThreadId()); FILE *f = _wfopen(q, L"wb"); if (!f) return; int ok = fwrite(v, 1, z, f) == (size_t)z; ok &= !fclose(f); if (!ok || !MoveFileExW(q, p, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(q); }
 static long long __stdcall blobget(const void *k, long long n, void *v, long long z) { wchar_t p[700]; blobname(k, n, p); FILE *f = _wfopen(p, L"rb"); if (!f) return 0; fseek(f, 0, SEEK_END); long long s = ftell(f); rewind(f); if (v && z >= s) s = fread(v, 1, s, f); fclose(f); return s; }
-static int context(void) {
+static int context(int again) {      // again: the chip was reset. Its driver needs a moment, and a second try must not end at the slow drawing without a chip
     static const struct { EGLint type, dev; const char *n; } T[] = { { 0x3208, 0x345E - 0x345E, "Direct3D 11" }, { 0x3208, 0x320B, "Direct3D 11 in software" }, { 0x320D, 0, "OpenGL" } };      // EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE, .._DEVICE_TYPE_D3D_WARP_ANGLE, .._TYPE_OPENGL_ANGLE
     static int first; const char *want = getenv("SHAGGY_GL"); if (want) first = atoi(want);
-    for (int i = first; i < 3; i++) {
+    for (int i = first; i < (again ? first + 1 : 3); i++) {
         EGLint a[] = { 0x3203, T[i].type, T[i].dev ? 0x3209 : EGL_NONE, T[i].dev, EGL_NONE }; dp = GetPlatformDisplayEXT_(0x3202, hdc_, a); if (!dp || !Initialize_(dp, 0, 0)) { say("%s: no display, %x\n", T[i].n, GetError_()); continue; } BindAPI_(EGL_OPENGL_ES_API);
         EGLint c[] = { EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, 0x40, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 0, EGL_DEPTH_SIZE, 0, EGL_NONE }, n = 0; if (!ChooseConfig_(dp, c, &cf, 1, &n) || !n) { say("%s: no picture\n", T[i].n); Terminate_(dp); continue; }
         const char *x = QueryString_(dp, EGL_EXTENSIONS); if (x && strstr(x, "EGL_ANDROID_blob_cache")) { void (__stdcall *b)(EGLDisplay, void *, void *) = GetProcAddress_("eglSetBlobCacheFuncsANDROID"); if (b) b(dp, blobset, blobget); else say("no store for shaders\n"); }
-        EGLint v[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE }; cx = CreateContext_(dp, cf, 0, v); if (!cx) { say("%s: no OpenGL ES 3, %x\n", T[i].n, GetError_()); Terminate_(dp); continue; }
+        EGLint v[] = { EGL_CONTEXT_CLIENT_VERSION, 3, x && strstr(x, "EGL_EXT_create_context_robustness") ? 0x3138 : EGL_NONE, 0x31BF, EGL_NONE };      /* tell me when the chip is reset */ cx = CreateContext_(dp, cf, 0, v); if (!cx) { say("%s: no OpenGL ES 3, %x\n", T[i].n, GetError_()); Terminate_(dp); continue; }
         sf = CreateWindowSurface_(dp, cf, win, 0); if (!sf || !MakeCurrent_(dp, sf, sf, cx)) { say("%s: no window, %x\n", T[i].n, GetError_()); DestroyContext_(dp, cx); Terminate_(dp); sf = cx = 0; continue; }
         SwapInterval_(dp, 1); first = i; say("%s\n", T[i].n); return 1;
     } return 0;
@@ -106,7 +118,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM l) {
         case WM_SIZE: minimized = a == SIZE_MINIMIZED; if (LOWORD(l) && HIWORD(l)) W_ = LOWORD(l), H_ = HIWORD(l); return 0;
         case WM_GETMINMAXINFO: ((MINMAXINFO *)l)->ptMinTrackSize.x = 660; ((MINMAXINFO *)l)->ptMinTrackSize.y = 420; return 0;
         case WM_ACTIVATE: focus = LOWORD(a) != WA_INACTIVE; if (!focus) desk_drop(), capture(0); return 0;
-        case WM_CLOSE: leaving = 1; return 0; case WM_ERASEBKGND: return 1; case WM_SYSCOMMAND: if ((a & 0xfff0) == SC_KEYMENU || (a & 0xfff0) == SC_SCREENSAVE || (a & 0xfff0) == SC_MONITORPOWER) return 0; break;
+        case WM_CLOSE: leaving = 1; return 0; case WM_ENDSESSION: if (a) mark(0); return 0; case WM_ERASEBKGND: return 1; case WM_SYSCOMMAND: if ((a & 0xfff0) == SC_KEYMENU || (a & 0xfff0) == SC_SCREENSAVE || (a & 0xfff0) == SC_MONITORPOWER) return 0; break;
         case WM_PAINT: ValidateRect(w, 0); return 0;
     } return DefWindowProcW(w, m, a, l);
 }
@@ -116,10 +128,14 @@ static void pump(void) {
     if (wantwin) { wantwin = 0; whole_(!full); remember(); } pads(); capture(focus && desk_holds()); if (moshown > 0 && !--moshown && !mocap) SetCursor(0);
 }
 int p_need(void) { return 1; }
-int p_ready(int *w, int *h) { int fresh = 0; if (!cx) { if (!context()) sorry(L"The graphics chip of this computer could not be used.\n\nPlease install the newest graphics driver. The game needs DirectX 11 (Windows 10 or 11)."); fresh = 1; } *w = W_; *h = H_; return fresh; }
+static int lost_;
+int p_ready(int *w, int *h) { int fresh = 0; if (!cx) { int ok = 0; for (int i = 0; lost_ && i < 16 && !ok; i++) { MSG m; while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) TranslateMessage(&m), DispatchMessageW(&m); Sleep(250); ok = context(1); } if (!ok && !context(0)) sorry(L"The graphics chip of this computer could not be used.\n\nPlease install the newest graphics driver. The game needs DirectX 11 (Windows 10 or 11)."); fresh = 1; } *w = W_; *h = H_; return fresh; }
 static void shot(void);
 void p_swap(void) {
-    shot(); if (!SwapBuffers_(dp, sf)) { int e = GetError_(); say("swap: %x\n", e); if (e == 0x300E) { MakeCurrent_(dp, 0, 0, 0); DestroySurface_(dp, sf); DestroyContext_(dp, cx); Terminate_(dp); cx = 0; sf = 0; } }      // the driver was started anew: everything is loaded once more
+    static unsigned (__stdcall *reset)(void); static int asked, bad; if (!asked) asked = 1, reset = glfn("glGetGraphicsResetStatusEXT"); extern void e_lesser(void); extern int e_chipgone;
+    shot(); int gone_ = 0; if (!SwapBuffers_(dp, sf)) { int e = GetError_(); if (bad < 5) say("swap: %x\n", e); gone_ = e == 0x300E || ++bad > 20; } else bad = 0; if (!gone_ && reset) { unsigned r = reset(); if (r) say("reset: %x\n", r), gone_ = 1; }
+    if (e_chipgone) e_chipgone = 0, gone_ = 1;
+    if (gone_) { say("the graphics chip was reset (%d)\n", ++lost_); if (lost_ > 6) sorry(L"The graphics chip of this computer keeps giving up.\n\nPlease install the newest graphics driver, and close other programs that use much graphics."); double t = now(); MakeCurrent_(dp, 0, 0, 0); DestroySurface_(dp, sf); DestroyContext_(dp, cx); Terminate_(dp); cx = 0; sf = 0; bad = 0; asked = 0; e_lesser(); off += (now() - t) * 60; }      // the driver was started anew: everything is loaded once more, and there is less to do for it from now on
     pump(); double n = at60(); v_++; if (v_ - n > .6) { double t = (v_ - n - .45) / 60; if (t > .03) t = .03; double e = now() + t; if (t > .002) Sleep((DWORD)((t - .001) * 1000)); while (now() < e) YieldProcessor(); if (v_ - at60() > 8) off -= v_ - at60(); }      // screens that show 120 or 144 pictures a second wait
 }
 // ---------------------------------------------------------------- sound: four small pieces that take turns
@@ -133,11 +149,15 @@ static unsigned __stdcall music_(void *a) {
 // ---------------------------------------------------------------- for tests: SHAGGY_KEYS holds words: wN waits, kN presses a key, KN holds it, LN lets go, gX,Y pushes the mouse, mX,Y puts it there, cN clicks, pNAME takes a picture, q the end
 static void shot(void) {
     static char *s; static int on, wait, up, upt; if (!on) { on = 1; s = getenv("SHAGGY_KEYS"); if (s) s = strdup(s); } if (!s) return; if (upt && !--upt) { if (up > 0) desk_key(up, 0); else desk_button(-up, 0); } if (wait) { wait--; return; }
-    char *w = strtok(on == 1 ? s : 0, " "); on = 2; if (!w) return; float x = 0, y = 0; wait = 4; if (*w == 'w') wait = atoi(w + 1); else if (*w == 'k') desk_key(up = atoi(w + 1), 1), upt = 3; else if (*w == 'K') desk_key(atoi(w + 1), 1); else if (*w == 'L') desk_key(atoi(w + 1), 0); else if (*w == 'g') sscanf(w + 1, "%f,%f", &x, &y), desk_push(x, y); else if (*w == 'm') sscanf(w + 1, "%f,%f", &x, &y), desk_move(x, y); else if (*w == 'c') desk_button(atoi(w + 1), 1), up = -atoi(w + 1), upt = 3; else if (*w == 'q') leaving = 1; else if (*w == 'T') say("%d steps in %.1f s\n", v_, now() - t0_);
+    char *w = strtok(on == 1 ? s : 0, " "); on = 2; if (!w) return; float x = 0, y = 0; wait = 4; if (*w == 'w') wait = atoi(w + 1); else if (*w == 'k') desk_key(up = atoi(w + 1), 1), upt = 3; else if (*w == 'K') desk_key(atoi(w + 1), 1); else if (*w == 'L') desk_key(atoi(w + 1), 0); else if (*w == 'g') sscanf(w + 1, "%f,%f", &x, &y), desk_push(x, y); else if (*w == 'm') sscanf(w + 1, "%f,%f", &x, &y), desk_move(x, y); else if (*w == 'c') desk_button(atoi(w + 1), 1), up = -atoi(w + 1), upt = 3; else if (*w == 'q') leaving = 1; else if (*w == 'F') *(volatile int *)8 = 1;
+#ifdef HOOKS      /* only in a test program: jumps to a stage or a place */
+    else if (*w == 'h') { dbg_hook = atoi(w + 1); }
+#endif
+     else if (*w == 'X') { void (__stdcall *f)(unsigned, unsigned) = glfn("glLoseContextCHROMIUM"); say("test: the chip is taken away%s\n", f ? "" : " (cannot)"); if (f) f(0x8253, 0x8253); } else if (*w == 'T') say("%d steps in %.1f s\n", v_, now() - t0_);
     else if (*w == 'p') { unsigned char *b = malloc(W_ * H_ * 4); ((void (__stdcall *)(int, int, int, int, unsigned, unsigned, void *))glfn("glReadPixels"))(0, 0, W_, H_, 0x1908, 0x1401, b); char n[1300]; snprintf(n, sizeof n, "%s.ppm", w + 1); FILE *f = fopen(n, "wb"); if (f) { fprintf(f, "P6 %d %d 255\n", W_, H_); for (int j = H_ - 1; j >= 0; j--) for (int i = 0; i < W_; i++) fwrite(b + (j * W_ + i) * 4, 1, 3, f); fclose(f); } free(b); }
 }
 int WINAPI wWinMain(HINSTANCE in, HINSTANCE q, LPWSTR cmd, int show) {
-    (void)q; (void)show; InitializeCriticalSection(&io); GetModuleFileNameW(0, here, 600); wchar_t *b = wcsrchr(here, '\\'); if (b) *b = 0; wchar_t ap[MAX_PATH] = L"."; SHGetFolderPathW(0, CSIDL_APPDATA, 0, 0, ap); swprintf(dir_, 600, L"%ls\\%ls", ap, TEXT(GAMENAME)); CreateDirectoryW(dir_, 0); wchar_t p[700]; swprintf(p, 700, L"%ls\\shaders", dir_); CreateDirectoryW(p, 0); if (!GetShortPathNameW(dir_, p, 600)) wcscpy(p, dir_); WideCharToMultiByte(CP_ACP, 0, p, -1, dir8, sizeof dir8, 0, 0);
+    (void)q; (void)show; InitializeCriticalSection(&io); GetModuleFileNameW(0, here, 600); wchar_t *b = wcsrchr(here, '\\'); if (b) *b = 0; wchar_t ap[MAX_PATH] = L"."; SHGetFolderPathW(0, CSIDL_APPDATA, 0, 0, ap); swprintf(dir_, 600, L"%ls\\%ls", ap, TEXT(GAMENAME)); CreateDirectoryW(dir_, 0); wchar_t p[700]; swprintf(p, 700, L"%ls\\shaders", dir_); CreateDirectoryW(p, 0); SetUnhandledExceptionFilter(fault); mark(1); if (!GetShortPathNameW(dir_, p, 600)) wcscpy(p, dir_); WideCharToMultiByte(CP_ACP, 0, p, -1, dir8, sizeof dir8, 0, 0);
     BOOL (WINAPI *aware)(HANDLE) = (void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"); if (!aware || !aware((HANDLE)-4)) SetProcessDPIAware(); timeBeginPeriod(1); { wchar_t w[700]; swprintf(w, 700, L"%ls\\window", dir_); FILE *f = _wfopen(w, L"rb"); if (f) full = fgetc(f) != 'w', fclose(f); } if (wcsstr(cmd, L"-window")) full = 0;
     openpak(); loadgl(); WNDCLASSW c = { CS_OWNDC | CS_HREDRAW | CS_VREDRAW, proc, 0, 0, in, LoadIconW(in, MAKEINTRESOURCEW(1)), LoadCursor(0, IDC_ARROW), (HBRUSH)GetStockObject(BLACK_BRUSH), 0, L"ShaggyCat" }; RegisterClassW(&c); int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN), h = sh * 3 / 4, w = h * 16 / 9; if (w > sw * 9 / 10) w = sw * 9 / 10, h = w * 9 / 16; const char *ws = getenv("SHAGGY_SIZE"); if (ws) sscanf(ws, "%dx%d", &w, &h);
     RECT r = { 0, 0, w, h }; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, 0); w = r.right - r.left; h = r.bottom - r.top; win = CreateWindowExW(0, L"ShaggyCat", TEXT(GAMENAME), WS_OVERLAPPEDWINDOW, MAX(0, (sw - w) / 2), MAX(0, (sh - h) / 2), w, h, 0, 0, in, 0); if (!win) sorry(L"No window could be opened."); if (full) whole_(1); ShowWindow(win, SW_SHOW); SetForegroundWindow(win); SetFocus(win); hdc_ = GetDC(win); RECT k; GetClientRect(win, &k); W_ = k.right; H_ = k.bottom;

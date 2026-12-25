@@ -49,9 +49,7 @@ KEYS={'new':"""  Arrows or A D        walk            Shift          run, and th
 open(O+'/READ ME.txt','w',newline='\r\n',encoding='utf-8').write(f"""{NAME} for Windows 10 and 11 (64 bit)
 
 START
-  1. Unpack the whole folder first (right click the zip, "Extract all").
-  2. Open "{NAME}.exe". The files next to it have to stay with it.
-  Windows may say that it does not know this program: "More info", then "Run anyway".
+  Open "{NAME}" from the desktop or the Start menu.
   The first start takes a little longer.
 
 KEYS
@@ -64,7 +62,11 @@ LEVEL SELECT CODE (on the title screen)
 
 IF IT IS SLOW
   F2 goes through the graphics levels: BEST, HIGH, MEDIUM, FAST.
-  The game also turns them down by itself when a computer cannot keep up.
+  The game also turns them down by itself when a computer cannot keep up,
+  and after it broke off.
+
+IF IT STOPS BY ITSELF
+  The file log.txt in the folder below says where and why.
 
 Saved games and a log are in the folder %APPDATA%\\{NAME}
 """)
