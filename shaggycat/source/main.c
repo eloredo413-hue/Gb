@@ -22,9 +22,9 @@ static void wait(u8 n) { while (n--) frame(); }
 static void fade_out(void) { u8 i; for (i = 1; i < 4; i++) { bright(i); wait(4); } }
 static void fade_in(void) { u8 i; for (i = 3; i; ) { bright(--i); wait(4); } }
 static void hide(u8 from) { u8 *p = (u8 *)shadow_OAM + (from << 2); for (; from < 40; from++, p += 4) *p = 0; }
-static u8 code(char c) { static const char F[] = FONTSTR; u8 i; if (c >= 'A' && c <= 'Z') return c - 'A' + 1; for (i = 26; F[i]; i++) if (F[i] == c) return i + 1; return 0; }
-static void text(u8 x, u8 y, const char *s) { u8 n = 0; while (*s && n < 20) line[n++] = code(*s++); set_bkg_tiles(x, y, n, 1, line); }
-static void digits(u8 *o, u16 v, u8 n) { while (n--) { o[n] = 27 + v % 10; v /= 10; } }
+u8 code(char c) { static const char F[] = FONTSTR; u8 i; if (c >= 'A' && c <= 'Z') return c - 'A' + 1; for (i = 26; F[i]; i++) if (F[i] == c) return i + 1; return 0; }
+void text(u8 x, u8 y, const char *s) { u8 n = 0; while (*s && n < 20) line[n++] = code(*s++); set_bkg_tiles(x, y, n, 1, line); }
+void digits(u8 *o, u16 v, u8 n) { while (n--) { o[n] = 27 + v % 10; v /= 10; } }
 static void screen_off(void) { if (LCDC_REG & 0x80) { vsync(); display_off(); } }
 static void vcopy(u8 bank, void *to, const u8 *from, u16 n) { u8 b = CURRENT_BANK; SWITCH_ROM(bank); vmemcpy(to, from, n); SWITCH_ROM(b); }
 static void clean(void) {                                        // an empty screen with the letters loaded, still dark
@@ -60,7 +60,7 @@ u8 anim, still, swipe, coyote, buffer, sprung, check, tsub, hudnew;
 u16 cam, end;
 static u16 coldrawn;
 Ent ent[NE]; Mover mov[2]; u8 tile[15], kingt, ride;                // tile: where the picture of each animal is
-static u8 list[160]; const u8 *next;
+u8 list[160]; const u8 *next;
 static u8 crx[4], crt[4], cry[4];
 // the Rat King
 u8 khp; u16 kx; s16 ky, kv; s8 kd; u8 kt, kinv, kjump;
@@ -82,7 +82,7 @@ static void column(u16 c) {                                       // one column 
     for (i = 0; i < 8; i++) { q = &META[(u8)(*m++ << 2) | s]; *o++ = *q++; *o++ = *q; }
     set_bkg_tiles((u8)c & 31, 0, 1, 16, buf);
 }
-static void put(u8 c, u8 r, u8 v) {                              // change a block, on screen too
+void put(u8 c, u8 r, u8 v) {                              // change a block, on screen too
     u8 b[4]; const u8 *q = &META[(u8)(v << 2)];
     map[((u16)c << 3) | r] = v;
     b[0] = q[0]; b[1] = q[2]; b[2] = q[1]; b[3] = q[3];
@@ -296,7 +296,7 @@ static void scroll(void) {
 
 static u8 play(void) {                                           // 1 won, 0 lost a life
     u8 i;
-    load(); begin();
+    load(); begin(); fly = skip = 0;
     fill_win_rect(0, 0, 20, 2, 0); hud();
     WX_REG = 7; WY_REG = 128; LYC_REG = 127; scx = (u8)cam; SCX_REG = scx; split = 2;
     LCDC_REG |= LCDCF_WINON;
@@ -305,6 +305,7 @@ static u8 play(void) {                                           // 1 won, 0 los
     show();
     while (1) {
         frame(); scx = (u8)cam;
+        if (fly) hudnew = 0;
         if (hudnew & 1) { hudtop(); hudnew = 2; } else if (hudnew) { hudlow(); hudnew = 0; }
         if (down & J_START) {
             sfx(S_BELL); BGP_REG = 0xf9;
@@ -312,7 +313,8 @@ static u8 play(void) {                                           // 1 won, 0 los
             BGP_REG = 0xe4;
         }
         movers();
-        cat();
+        if (dbg) { debug(); if (skip) return 0; }
+        if (!fly) cat();
         if (dead) break;
         for (i = 0; i < 4; i++) if (crt[i] && !--crt[i]) { put(crx[i], cry[i], B_EMPTY); puff((u16)crx[i] << 4, cry[i] << 4); }
         scroll();
@@ -322,7 +324,7 @@ static u8 play(void) {                                           // 1 won, 0 los
         for (i = 0; i < 2; i++) if (mov[i].t) { spr(mov[i].x, mov[i].y, kingt, 0); spr(mov[i].x + 16, mov[i].y, kingt + 4, 0); }
         hide(on);
         if (won) break;
-        if (++tsub == 50) { tsub = 0; if (timer) { timer--; hudnew |= 2; if (!timer) { dead = 1; break; } } }
+        if (!fly && ++tsub == 50) { tsub = 0; if (timer) { timer--; hudnew |= 2; if (!timer) { dead = 1; break; } } }
     }
     if (dead) {
         music(M_NONE); hearts = 0; hud(); sfx(S_HURT); wait(20);
@@ -382,24 +384,28 @@ void main(void) {
     while (1) {
         music(M_TITLE); picture(TITLE);
         n = 0; do { frame(); if (down) n = match(n); } while (n < 7 && !(down & (J_START | J_SELECT)));
-        if (n == 7) { sfx(S_POWER); wait(20); fade_out(); music(M_NONE); n = pick(); if (n == 255) continue; stage = n; goto go; }
+        if (n == 7) { sfx(S_POWER); wait(20); fade_out(); music(M_NONE); clean(); debughelp(); show(); do frame(); while (!(down & (J_START | J_A))); fade_out(); n = pick(); if (n == 255) continue; dbg = 1; stage = n; goto go; }
         if (down & J_SELECT) { fade_out(); soundtest(); continue; }
         sfx(S_POWER); wait(40); fade_out(); music(M_NONE);
         clean();
         text(1, 3, "WHILE SHAGGY SLEPT,"); text(1, 5, "THE RAT KING STOLE"); text(1, 7, "ALL THE FISH!"); text(1, 10, "A  JUMP"); text(1, 12, "B  RUN AND SWIPE");
         text(1, 15, "GO GET THEM SHAGGY!");
         show(); do frame(); while (!(down & (J_START | J_A))); fade_out();
-        stage = 0;
-    go: lives = 3; score = 0; fishes = 0; check = 0;
+        stage = dbg = 0;
+    go: skip = 0; lives = 3; score = 0; fishes = 0; check = 0;
         while (1) {
+            if (!skip) {
             clean();
             text(5, 6, "STAGE"); b = line; b[0] = 27 + (stage >> 1) + 1; b[1] = code('-'); b[2] = 27 + (stage & 1) + 1; set_bkg_tiles(11, 6, 3, 1, b);
             if (stage == BOSS) text(5, 6, "LAST STAGE");
             { text(AT[stage >> 1], 8, stage == BOSS ? "THE RAT KING" : PLACE[stage >> 1]); }
             b[0] = C_FACE; b[1] = code('X'); b[2] = 27 + lives; set_bkg_tiles(8, 11, 3, 1, b);
             show(); wait(110); fade_out();
-            if (play()) { check = 0; if (++stage == NSTAGE) break; }
-            else if (!--lives) break;
+            }
+            n = play();
+            if (skip) { check = 0; if (skip == 1) stage = stage == BOSS ? 0 : stage + 1; else stage = stage ? stage - 1 : BOSS; }
+            else if (n) { check = 0; if (++stage == NSTAGE) break; }
+            else if (!dbg && !--lives) break;
         }
         if (score > best) best = score;
         if (lives) { music(M_END); picture(ENDPIC); wait(120); do frame(); while (!(down & (J_START | J_A))); fade_out(); }

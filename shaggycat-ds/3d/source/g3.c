@@ -160,7 +160,7 @@ static int prey(int reach) {                                               // tu
     if (a < 0) return 0; g.face = wrap(a); return 1;
 }
 static void hurt(int fx, int fz, int n) {
-    if (g.inv || g.mega || g.act == A_DEAD || g.act == A_WIN || g.act == A_ENTER) return;
+    if (dbg_fly || g.inv || g.mega || g.act == A_DEAD || g.act == A_WIN || g.act == A_ENTER) return;
     g.hp -= n; g.inv = 60; sfx(S_HURT); spark(P_STAR, g.x, g.y + U(.8), g.z, 5, 1); int a = at2(g.x - fx, g.z - fz); g.vx = mq(sn(a), 600); g.vz = mq(cs(a), 600); g.vy = 900; g.ground = 0; act(A_HURT); g.shake = 6; if (g.hp <= 0) { g.hp = 0; act(A_DEAD); music(M_NONE); sfx(S_MEOW); }
 }
 static void lost(void) {                                                   // fell out of the world: back to firm ground, a little sorer
@@ -391,7 +391,7 @@ static void win(Obj *o) { goldbits[crs] |= 1 << o->a; g.wong = o->a; g.won = 1; 
     g.face = wrap(g.cy);      // he cheers towards the lens, which sees him already: no turning into a tree or a wall
     music(M_CLEAR); sfx(S_GOLD); spark(P_STAR, g.x, g.y + U(1), g.z, 12, 0); }
 static void things(void) {
-    nbx = 0; int cx = g.x, cz = g.z, busy = g.act == A_DEAD || g.act == A_WIN || g.act == A_ENTER;
+    nbx = 0; int cx = g.x, cz = g.z, busy = dbg_fly || g.act == A_DEAD || g.act == A_WIN || g.act == A_ENTER;
     if (g.msgt) g.msgt--;
     for (int i = 0; i < nob; i++) {
         Obj *o = ob + i; int t = o->t; if (!t) continue; int dx = o->x - cx, dz = o->z - cz, dy = o->y - g.y;
@@ -416,7 +416,7 @@ static void things(void) {
             case O_MILK: case O_TUNA: if (o->on) roll(o); if (touch && !busy && (!o->on || o->tm > 10)) { o->t = O_NONE; if (t == O_MILK) g.hp = 5, sfx(S_POWER); else g.mega = 30 * 12, sfx(S_GROW), music(M_MEGA); spark(P_STAR, o->x, o->y, o->z, 6, 0); } continue;
             case O_SPRING: if (o->tm) o->tm--; if (d < U(.95) && dy > -U(.9) && dy < U(.5) && g.vy <= 0 && !busy) { g.y = o->y + U(.7); g.spd = hyp(g.vx, g.vz) * (g.vx || g.vz ? 1 : 0); jump(J_SPRING); g.vy = o->a ? o->a * 100 : 2700; o->tm = 14; sfx(S_SPRING); } continue;
             case O_SPIKES: if (d < U(.8) && dy > -U(.5) && dy < U(.5)) hurt(o->x, o->z, 1); continue;
-            case O_BELL: if (o->tm) o->tm--; if (d < U(1.6) && ABS_(dy) < U(1.6) && !o->tm && (g.swipe > 3 || g.act == A_DIVE || g.act == A_AIR || g.act == A_POUNDL)) { o->tm = 40; g.timer = o->a * 30; sfx(S_BELL); spark(P_STAR, o->x, o->y + U(1), o->z, 6, 0); talk(100); } continue;
+            case O_BELL: if (o->tm) o->tm--; if (d < U(1.6) && ABS_(dy) < U(1.6) && !o->tm && !dbg_fly && (g.swipe > 3 || g.act == A_DIVE || g.act == A_AIR || g.act == A_POUNDL)) { o->tm = 40; g.timer = o->a * 30; sfx(S_BELL); spark(P_STAR, o->x, o->y + U(1), o->z, 6, 0); talk(100); } continue;
             case O_SIGN: if (d < U(5)) addbx(o->x, o->y, o->z + 400, U(.75), U(1.45), U(.16), -1); if (d < U(2.2) && ABS_(dy) < U(1.5)) talk(1 + o->a); continue;
             case O_PORTAL: {                                                // a solid box; whoever gets above its rim hops in
                 int open = golds_ >= need[o->a], ax = ABS_(dx), az = ABS_(dz); if (d < U(3.6) && ABS_(dy) < U(3)) talk(open ? 40 + o->a : 50 + o->a);
@@ -460,7 +460,7 @@ static void kinghurl(Obj *o, int side) {                                   // on
     Obj *c = newobj(O_CHEESE, o->x + sn(o->yaw) * 3 / 2, o->y + U(3), o->z + cs(o->yaw) * 3 / 2); if (!c) return; int n = 30, a = at2(g.x - c->x, g.z - c->z) + side * 1500, d = MIN_(hyp(g.x - c->x, g.z - c->z), U(16)) / n; c->a = mq(sn(a), d); c->b = mq(cs(a), d); c->vy = 70 * n / 2 - (c->y - g.y) / n; sfx(S_THROW);
 }
 static void king(Obj *o) {
-    int dx = g.x - o->x, dz = g.z - o->z, d = hyp(dx, dz), dy = g.y - o->y, busy = g.act == A_DEAD || g.act == A_WIN; g.kobj = o - ob; g.ktm++; if (!g.khp && !g.kst) g.khp = 5; int hard = 5 - g.khp, to = at2(dx, dz);
+    int dx = g.x - o->x, dz = g.z - o->z, d = hyp(dx, dz), dy = g.y - o->y, busy = dbg_fly || g.act == A_DEAD || g.act == A_WIN; g.kobj = o - ob; g.ktm++; if (!g.khp && !g.kst) g.khp = 5; int hard = 5 - g.khp, to = at2(dx, dz);
     if (g.dizzy) {                                                         // the wave that runs over the floor from where he landed: only a jump helps
         g.dizzy++; int r = U(.6) + g.dizzy * 700, q = hyp(g.x - g.hopx, g.z - g.hopz); if (!busy && g.dizzy > 4 && g.kst != 5 && g.kst != 6 && ABS_(q - r) < U(.55) && g.y < g.hopy + U(.5) && g.ground) hurt(g.hopx, g.hopz, 1); if (g.dizzy > 35) g.dizzy = 0;
     }
@@ -498,11 +498,13 @@ static void cheese(Obj *o, int d, int dy) {
 // ------------------------------------------------------------------ all together
 void course(const void *data, int n) {
     W = data; const uint8_t *b = (const uint8_t *)(W + 1); V = (void *)(b + W->off[0]); P = (void *)(b + W->off[1]); GI = (void *)(b + W->off[2]); GL = (void *)(b + W->off[3]); CY = (void *)(b + W->off[6]); TH = (void *)(b + W->off[8]);
-    memset(&g, 0, sizeof g); memset(ob, 0, sizeof ob); memset(bit, 0, sizeof bit); crs = n; g.seed = 77; g.hp = 5; g.rideo = -1; nbx = 0; nob = 0; hitpole = -1;
+    memset(&g, 0, sizeof g); memset(ob, 0, sizeof ob); memset(bit, 0, sizeof bit); crs = n; dbg_fly = 0; dbg_new = 240; g.seed = 77; g.hp = 5; g.rideo = -1; nbx = 0; nob = 0; hitpole = -1;
     for (int i = 0; i < W->nthing; i++) { const Thing *t = TH + i; Obj *o = newobj(t->t, t->x, t->y, t->z); if (!o) break; o->yaw = t->yaw; o->a = t->a; o->b = t->b; o->c = t->c; o->d = t->d; if (t->t == O_GOLD) { o->on = !o->b; o->was = goldbits[n] >> o->a & 1; } if (t->t == O_BIG) o->hp = 3; if (t->t == O_BLUE) g.nblue++; o->tm = t->t >= O_MOUSE ? i * 13 % 60 : 0; if (t->t == O_LIFT) o->tm = o->yaw >> 4; }
     int f = floor_at(W->sx, W->sy + U(2), W->sz, 0); place(W->sx, f > NOFLOOR ? f : W->sy, W->sz, W->pad); g.inv = 0;
 }
+#include "debug3.h"
 void step(void) {
+    if (dbg_fly) { flying(); return; }
     g.tick++; g.tm++; if (g.jumpb) g.jumpb--; if (g.inv) g.inv--; if (g.shake) g.shake--; if (g.enter < 0) g.enter++; int px = g.x, pz = g.z; 
     if (g.mega && !--g.mega) { sfx(S_DOWN); g.inv = 40; music(M_NONE); g.shown = -1; }
     if (g.timer && g.act != A_WIN && !--g.timer) sfx(S_DOWN); if (g.timer && g.timer < 300 && !(g.timer % 30)) sfx(S_TYPE);

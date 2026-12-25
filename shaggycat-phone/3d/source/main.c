@@ -419,13 +419,18 @@ static void signcard(void) {      // what a sign, a box or a door says: a card t
 #endif
     float z = 9.5f, w = MIN(ui_w - 110, 216), h = lines(w, s, z) * z * 1.64f + 12 + (*c ? 17 : 0), x = ui_w / 2, y = 30 - (1 - signy) * (h + 40); hud_plate(x - w / 2 - 9, y + 2, w + 18, h, 9, 0x101838, 90); hud_plate(x - w / 2 - 9, y, w + 18, h, 9, 0xe08828, 255); hud_plate(x - w / 2 - 7, y + 2, w + 14, h - 4, 7.5f, 0xfff6dc, 255); if (*c) hud_ink(x, y + 7, c, 11.5f, 0xb85010, MID), y += 17; wrapped(x, y + 7.5f, w, s, z, col, 1);
 }
+static void dbgpad(void) {                                                 // debug mode: buttons for the thumb, and where he is
+    if (!dbg_on) return; float x = ui_l + 3, w = ui_w < 300 ? 66 : 82, z = ui_w < 300 ? 5.6f : 6.6f; static const char *const T[2][3] = { { "FLY", "NEXT PLACE", "PLACE BEFORE" }, { "STOP FLYING", "NEXT THING", "PUT IT DOWN" } };
+    for (int i = 0; i < 3; i++) if (hud_button(x, 38 + i * 18, w, 15, T[dbg_fly][i], z, 0, dbg_fly && !i ? 0xc86030 : 0x3c68c8)) dbg_do(!i ? 1 : dbg_fly ? i + 1 : i + 3);
+    if (dbg_fly) { char a[24], b[24]; dbg_text(a, b); hud_text(ui_w / 2, 40, a, 11, 0xffd848, MID); hud_text(ui_w / 2, 55, b, 9, 0xffffff, MID); if (dbg_new) { if (!--dbg_new) {} hud_text(ui_w / 2, 72, "JUMP: UP   BLUE: DOWN   PAW: NEXT THING", ui_w < 300 ? 6 : 8, 0xffffff, MID); } }
+}
 static int counters(int pads) {      // 1: the pause button was touched, 2: the map
     char b[40]; float l = ui_l, r = ui_r, m = ui_w / 2, nar = ui_w < 300, z = nar ? 8 : 10; hud_icon(0, l + 10, 12, nar ? 16 : 19, 0); sprintf(b, "X%02d", g.fish); float x = hud_text(l + 20, 12 - z / 2, b, z, 0xffffff, LEFT) + (nar ? 9 : 13); hud_icon(5, x, 12, nar ? 15 : 18, 0); sprintf(b, "X%d", lives); hud_text(x + 10, 12 - z / 2, b, z, 0xffffff, LEFT);
     float hs = nar ? 11 : 16; for (int i = 0; i < 5; i++) hud_icon(i < g.hp ? 6 : 7, m + (i - 2) * hs, 12, (nar ? 11 : 15.5f) + (g.hp == 1 && !i ? sinq(frameno * 700) / 2048.f : 0), 0);
     sprintf(b, "X%02d", golds_); hud_text(r - (pads ? 50 : 3), 12 - z / 2, b, z, 0xffffff, RIGHT_); hud_icon(1, r - (pads ? 50 : 3) - hud_width(b, z) - 10, 12, nar ? 15 : 18, 0);
     if (g.timer) { int s = (g.timer + 29) / 30; sprintf(b, "%02d", s); u32 c = g.timer < 300 && frameno & 16 ? 0xff5050 : 0xffffff; hud_icon(8, m - 11, 31, 18, 0); hud_text(m + 1, 25, b, 12, c, LEFT); } if (g.nblue && g.blue && g.blue < g.nblue) { sprintf(b, "BLUE %d/%d", g.blue, g.nblue); hud_text(l + 2, 26, b, 9, 0x90d0ff, LEFT); }
     if (crs == 7 && g.khp && g.kst) for (int i = 0; i < 5; i++) hud_icon(i < g.khp ? 6 : 7, m + (i - 2) * 19, 180, 17, 0);
-    if (!pads) return 0; int hot = 0; for (int i = 0; i < 2; i++) { float X = r - 11.5f - i * 24, y = 13; hud_plate(X - 10.5f, y - 10.5f, 21, 21, 10.5f, 0x203878, 150); hud_sign(i ? 9 : 4, X, y, 8, 0xffffff, 235); if (tapped && fabsf(tapx - X) < 12 && tapy < 27) hot = i + 1; } return hot;
+    if (!pads) return 0; dbgpad(); int hot = 0; for (int i = 0; i < 2; i++) { float X = r - 11.5f - i * 24, y = 13; hud_plate(X - 10.5f, y - 10.5f, 21, 21, 10.5f, 0x203878, 150); hud_sign(i ? 9 : 4, X, y, 8, 0xffffff, 235); if (tapped && fabsf(tapx - X) < 12 && tapy < 27) hot = i + 1; } return hot;
 }
 // ------------------------------------------------------------------ pause: the map, what there is to find, what he can do
 static int tab;
@@ -482,17 +487,17 @@ static void hook(int c, int *res, int *dead) {      // for tests
 static int play(int n) {                                                      // -> next course, -1: no lives left, -2: stop, -3: the king is beaten
     enter_(n); if (!n) back(); gp = g; memcpy(op, ob, sizeof ob); music(TUNE[n]); int fd = -16, intro = n && n != 8 ? 66 : 0, base = g.cy, won = 0, dead = 0, res = -9, stop = 0, over = 0, wt = 0; float tilt = 0; signy = 0; signm = -1; ui_ctrl = 3; fresh_();
     while (!over) {
-        e_input(); kd_ |= down & 0xfff; if (ui_tap) kd_ |= DK_L; int calm = !intro && g.act != A_DEAD && g.act != A_WIN && g.act != A_ENTER && !dead; ui_ctrl = g.act == A_DEAD || g.act == A_WIN || g.act == A_ENTER || dead ? 0 : 3;
+        e_input(); if (dbg_on) { keys = held; KD_ = down & 0xfff; dbg_keys(); down = (down & ~0xfffu) | KD_; if (dbg_fly) down &= ~KEY_SELECT; if (dbg_skip && !dead) res = (n + 9 + dbg_skip) % 9, dead = 1, fd = -16; dbg_skip = 0; } kd_ |= down & 0xfff; if (ui_tap) kd_ |= DK_L; int calm = !intro && g.act != A_DEAD && g.act != A_WIN && g.act != A_ENTER && !dead; ui_ctrl = g.act == A_DEAD || g.act == A_WIN || g.act == A_ENTER || dead ? 0 : 3;
         if (calm && (down & (KEY_START | KEY_SELECT | DK_BACK) || stop)) { int k = pausemenu(stop == 2 || down & KEY_SELECT ? 0 : crs && crs != 8 ? 1 : 0); stop = 0; if (k == 1) res = n ? n : -2; if (k == 2) from_ = n, res = 0; if (k) dead = 1; continue; } stop = 0;
         if (dbg_hook) { int c = dbg_hook; dbg_hook = 0; hook(c, &res, &dead); gp = g; memcpy(op, ob, sizeof ob); }
         if (intro && down & (KEY_A | KEY_B | KEY_R) && intro < 50) intro = 0, g.cy = base; if (intro && tapped && intro < 50) intro = 0, g.cy = base;
         if (!intro && (ui_dx || ui_dy)) { g.cy = (g.cy - (int)(ui_dx * 92)) & 32767; g.cman = 45; g.cbehind = 0; tilt = CLAMP(tilt + ui_dy * 90, -5200, 6200); } else if (g.cman < 2) tilt *= powf(.97f, e_rate);
         int sx = camx, sy = camy; if (!pad_real) camy = (int)tilt; int st = beat_();
         for (int i = 0; i < st && !over; i++) {
-            before_(); KD_ = i ? 0 : kd_; keys = held | KD_; if (!i) kd_ = 0; if (intro) { intro--; g.cy = base + intro * intro * 2600 / 4356; KD_ = keys = 0; } int hp = g.hp, act_ = g.act; tod++; if (!intro) step(); else g.tick++, camera(0); if (g.hp < hp) p_buzz(70); if (g.act == A_DEAD && act_ != A_DEAD) p_buzz(200); if (g.act == A_POUNDL && act_ != A_POUNDL) p_buzz(25);
+            before_(); KD_ = i ? 0 : kd_; keys = (dbg_on && held & DK_L ? held & ~(DK_A | DK_B | DK_Y) : held) | KD_; if (!i) kd_ = 0; if (intro) { intro--; g.cy = base + intro * intro * 2600 / 4356; KD_ = keys = 0; } int hp = g.hp, act_ = g.act; tod++; if (!intro) step(); else g.tick++, camera(0); if (g.hp < hp) p_buzz(70); if (g.act == A_DEAD && act_ != A_DEAD) p_buzz(200); if (g.act == A_POUNDL && act_ != A_POUNDL) p_buzz(25);
             if (g.shown < 0) { g.shown = 0; music(TUNE[n]); } if (n == 5 && g.timer && !g.timed) g.timed = 1, music(M_SLIDE); if (g.timed && !g.timer && g.act != A_WIN) g.timed = 0, music(TUNE[n]);
             if (g.act == A_WIN && !won) { won = 1; wt = 0; golds_ = count_(); memcpy(sv.bits, goldbits, 8); if (g.fish > sv.best[n]) sv.best[n] = MIN(g.fish, 255); store(); if (n == 7) music(M_CLEAR); } else if (g.act != A_WIN && won) { won = 0; if (n == 7) dead = 1, res = -3; } if (won) wt++;
-            if (g.act == A_DEAD && g.tm > 124 && !dead) { dead = 1; if (--lives < 0) res = -1; else res = n; } if (g.act == A_ENTER && g.enter < 64 && g.tm > 18 && !dead) dead = 1, res = g.enter - 1; if (g.act == A_ENTER && g.enter >= 64) fd = -MIN(16, g.tm);
+            if (g.act == A_DEAD && g.tm > 124 && !dead) { dead = 1; if (!dbg_on && --lives < 0) res = -1; else res = n; } if (g.act == A_ENTER && g.enter < 64 && g.tm > 18 && !dead) dead = 1, res = g.enter - 1; if (g.act == A_ENTER && g.enter >= 64) fd = -MIN(16, g.tm);
             if (dead) { if (--fd < -16) over = 1; } else if (fd < 0) fd++;
         }
         camx = sx; camy = sy; if (over) break; if (g.enter < 0 && !dead) fade(MAX(-16, g.enter - 2)); else fade(MAX(fd, -16));
@@ -504,7 +509,7 @@ static int play(int n) {                                                      //
 }
 // ------------------------------------------------------------------ title and cards
 static int title(void) {
-    cheat = 0; enter_(0); place(-U(.7), 0, U(1.5), 3000); int tlogo = e_tex("logo.tx", 0), list = 0, fd = -16, x = 0, out = 0, has = count_() > 0 || sv.seen, sel = 0, wipe = 0, to = 0, k = 0; music(M_TITLE); ui_ctrl = 2; float a = 0; fresh_();
+    cheat = dbg_on = 0; enter_(0); place(-U(.7), 0, U(1.5), 3000); int tlogo = e_tex("logo.tx", 0), list = 0, fd = -16, x = 0, out = 0, has = count_() > 0 || sv.seen, sel = 0, wipe = 0, to = 0, k = 0; music(M_TITLE); ui_ctrl = 2; float a = 0; fresh_();
     for (;;) {
         e_input(); beat_(); al_ = 1; stepd = (frameno & 1) == 0; x += e_rate; a += 13 * e_rate; hud_begin(); float mx = ui_w / 2; if (!out && !list && hud_button(mx - 26, 175, 52, 14, "SELECT", 7, 0, 0x586890)) down |= KEY_SELECT;
         { static const u16 CODE[7] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_A, KEY_B, KEY_SELECT }; static int code; int hit = down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B | KEY_SELECT | KEY_START | KEY_L | KEY_R | KEY_X | KEY_Y); if (hit && !out && !list) { code = hit == CODE[code] ? code + 1 : hit == KEY_UP; if (code > 4 && down & KEY_A) down &= ~KEY_A; }      // up down left right A B select; the A of it does not start the game
@@ -513,7 +518,7 @@ static int title(void) {
         if (down & DK_BACK && !out) { if (list) list = 0, ui_ctrl = 2; else if (wipe) wipe = 0, sel = 0; else p_leave(); }
         if (list) {      // the secret list of places
             hud_plate(0, 0, ui_w, 192, 1, 0x101838, 120); hud_word(mx, 14, "PICK A PLACE", 20, 0xffd848, x); if (!out) { if (down & KEY_RIGHT) k = (k + 1) % 9, sfx(S_COUNT); if (down & KEY_LEFT) k = (k + 8) % 9, sfx(S_COUNT); if (down & KEY_DOWN) k = (k + 3) % 9, sfx(S_COUNT); if (down & KEY_UP) k = (k + 6) % 9, sfx(S_COUNT); if (down & KEY_B) list = 0, ui_ctrl = 2; }
-            float w = MIN((ui_r - ui_l - 20) / 3, 116); int go = down & (KEY_A | KEY_START) && !out; for (int i = 0; i < 9; i++) if (hud_button(mx + (i % 3 - 1.5f) * (w + 4) + 2, 52 + i / 3 * 44, w, 36, !i ? "THE YARD" : i == 8 ? "THE HOUSE" : COURSE[i].name, w < 100 ? 7.5f : 9.5f, i == k, 0x3c68c8) && !out && x > 10) k = i, go = 1; if (go) out = 1, to = k, cheat = 1, sfx(S_MEOW);
+            float w = MIN((ui_r - ui_l - 20) / 3, 116); int go = down & (KEY_A | KEY_START) && !out; for (int i = 0; i < 9; i++) if (hud_button(mx + (i % 3 - 1.5f) * (w + 4) + 2, 52 + i / 3 * 44, w, 36, !i ? "THE YARD" : i == 8 ? "THE HOUSE" : COURSE[i].name, w < 100 ? 7.5f : 9.5f, i == k, 0x3c68c8) && !out && x > 10) k = i, go = 1; if (go) out = 1, to = k, cheat = dbg_on = 1, sfx(S_MEOW);
         } else {
             float lw = MIN(ui_w * .62f, 212), pop = 1 + sinq(frameno * 200) / 220000.f; hud_pic(tlogo, mx - lw / 2 * pop, 1 + lw / 4 * (1 - pop), lw * pop, lw / 2 * pop, 255); int pick = 0;
             if (!out) { if (has) { if (down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) sel ^= 1, sfx(S_COUNT); const char *A[2] = { wipe ? "NO, GO BACK" : "CONTINUE", wipe ? "YES, ERASE IT" : "NEW GAME" }; if (wipe) hud_text(mx, 108, "ERASE THE OLD GAME?", 10, 0xffd848, MID); float bw = MIN(116, ui_w - 180), bx = ui_w < 300 ? mx - 6 : mx; for (int i = 0; i < 2; i++) if (hud_button(bx - bw / 2, 121 + i * 27, bw, 24, A[i], 11, sel == i, 0x3c68c8)) sel = i, pick = 1; } else if (hud_button(mx - 62, 138, 124, 31, "PLAY", 16, 1, 0x3c68c8)) pick = 1; if (down & (KEY_A | KEY_START)) pick = 1; }

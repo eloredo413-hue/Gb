@@ -125,7 +125,7 @@ u8 anim, still, swipe, coyote, buffer, sprung, check, tsub, hudnew, dust, dusty;
 u16 cam, end;
 static u16 coldrawn;
 Ent ent[NE]; Mover mov[2];
-static u8 list[160]; const u8 *next;
+u8 list[160]; const u8 *next;
 static u8 crx[4], crt[4], cry[4];
 u8 khp; u16 kx; s16 ky, kv; s8 kd; u8 kt, kinv, kjump;           // the Rat King
 u8 on;
@@ -167,7 +167,7 @@ static void objects(void) {
         if (c >= B_FISH && c <= B_SPIKEAIR && c != B_SPIKES && c != B_CRUMB && c != B_BK2 && c != B_LIFE && c != B_SPIKEPIT && obn < 14 || c == B_SNOWMAN && obn < 14) { obx[obn] = n << 4; oby[obn] = r << 4; obt[obn++] = c; }
     }
 }
-static void put(u8 c, u8 r, u8 v) {                              // change a block, on screen too
+void put(u8 c, u8 r, u8 v) {                              // change a block, on screen too
     drawcol();
     map[((u16)c << 3) | r] = v; obc = 255;
     column((u16)c << 1); drawcol(); column(((u16)c << 1) + 1); drawcol();
@@ -422,19 +422,21 @@ static void scroll(void) {
 }
 static u8 play(void) {                                           // 1 won, 0 lost a life
     u8 i;
-    load(); begin(); hud(); WY_REG = 128;
+    load(); begin(); hud(); fly = skip = 0; WY_REG = 128;
     music(stage == BOSS ? M_BOSS : M_HOUSE + theme);
     on = 0; draw_cat(); draw_objects(); hide(on);
     show();
     while (1) {
         frame(); drawcol();
+        if (fly) hudnew = 0;
         if (hudnew & 1) { hudtop(); hudnew = 2; } else if (hudnew) { hudlow(); hudnew = 0; }
         if (theme == 3 && !(tick & 7)) vcopy(WAVES_B, (u8 *)0x9000 + ((u16)WAVETILE << 4), WAVES + ((tick << 1) & 48), 16);
         if (down & J_START) {
             sfx(S_BELL); bright(2); text(7, 0, "PAUSED"); do frame(); while (!(down & J_START)); bright(4); hud();
         }
         movers();
-        cat();
+        if (dbg) { debug(); if (skip) break; }
+        if (!fly) cat();
         if (dead) break;
         for (i = 0; i < 4; i++) if (crt[i] && !--crt[i]) { put(crx[i], cry[i], B_EMPTY); puff((u16)crx[i] << 4, cry[i] << 4); }
         scroll(); objects(); if (shake) shake--;
@@ -443,9 +445,9 @@ static u8 play(void) {                                           // 1 won, 0 los
         entities(); draw_objects(); bits();
         hide(on); parallax();
         if (won) break;
-        if (++tsub == 50) { tsub = 0; if (timer) { timer--; hudnew |= 2; if (!timer) { dead = 1; break; } } }
+        if (!fly && ++tsub == 50) { tsub = 0; if (timer) { timer--; hudnew |= 2; if (!timer) { dead = 1; break; } } }
     }
-    shake = 0; parallax();
+    shake = 0; parallax(); if (skip) return 0;
     if (dead) {
         music(M_NONE); hearts = 0; hud(); sfx(S_HURT); wait(20);
         if (dead == 1) { vy = -64; while (Y < 140) { frame(); if (vy < 60) vy += 4; py += vy; Y = py >> 4; on = 0; body(F_HURT, (face ? S_FLIPX : 0) | (vy > 0 ? S_FLIPY : 0)); draw_objects(); hide(on); } }
@@ -475,9 +477,9 @@ void main(void) {
     while (1) {
         title(); lives = 5; score = 0; fishes = 0;
         while (1) {
-            check = 0; if (!worldmap()) break;
+            check = skip = 0; if (!worldmap()) break;
             theme = THEME[stage >> 1]; gold = 0;
-            while (1) { card(); i = play(); if (i || !--lives) break; }
+            while (1) { if (!skip) card(); i = play(); if (skip) skipto(); else if (i || (!dbg && !--lives)) break; }
             if (!i) { gameover(); lives = 5; score = 0; fishes = 0; }
             else if (stage == BOSS) { ending(); break; }
         }

@@ -41,7 +41,7 @@ static int strike(int x, int y, int giant) {                            // a paw
     return 0;
 }
 static void hurt(void) {
-    if (g.inv || g.dead || g.mega || g.won || g.warpt) return;
+    if (g.inv || g.dead || g.mega || g.won || g.warpt || dbg_fly) return;
     g.pounce = g.spin = g.flip = 0; if (g.power) { g.power = 0; sfx(S_DOWN); } else { g.hearts--; sfx(S_HURT); }
     if (g.hearts <= 0) { g.dead = 1; g.shake = 12; ring(g.X + 4, g.Y + 2); return; }
     g.inv = 120; g.stop = 7; g.vy = -46; g.vx = g.face ? 22 : -22; g.ground = g.coyote = g.ride = g.wall = g.boing = 0; g.shake = 9; burst(P_STAR, g.X + 4, g.Y, 0); ring(g.X + 4, g.Y + 2);
@@ -333,10 +333,24 @@ void begin(void) {
     const unsigned char *n = STAGES[stage].foes; while (n[g.next * 4 + 2] != 255 && (n[g.next * 4] | (n[g.next * 4 + 3] & 1) << 8) < x) g.next++;
     if (ck) map[ck * ROWS + 13] = map[(ck + 1) * ROWS + 13] = B_EMPTY;
     g.px = x << 8; g.py = 208 << 4; g.X = x << 4; g.Y = 208; g.hearts = 3; g.ground = g.coyote = 1; g.timer = 400; g.bounds1 = STAGES[stage].w * 16 - 16;
-    g.khp = stage == BOSS ? 8 : 0; g.kx = 152; g.ky = -80 << 4; g.kt = 100; g.kd = -1; kset(K_COME); camera(1);
+    g.khp = stage == BOSS ? 8 : 0; g.kx = 152; g.ky = -80 << 4; g.kt = 100; g.kd = -1; kset(K_COME); camera(1); dbg_fly = 0; dbg_new = 240;
 }
+#define GS(x) g.x
+#define LEFTMOST (g.bounds0 << 4)
+#define RIGHTMOST (g.bounds1 << 4)
+#define LOWEST (224 << 4)
+#define BELLROW 13
+#define FOEL 4
+#define FOEE 2
+#define FOEC(q) ((q)[0] | ((q)[3] & 1) << 8)
+#define REWIND g.next = 0
+#define NEXTFOE (STAGES[stage].foes + g.next * 4)
+#define FOESTEP g.next++
+#define FREE g.wall = g.flip = g.spin = g.crouch = g.combo = g.mega = 0
+#define E_BALLS
+#include "../../../shaggycat-advance/source/debug.h"
 void step(void) {
-    int i; g.tick++; chn = 0;
+    int i; g.tick++; chn = 0; if (dbg_on && !g.warpt && !g.won) { debug(); if (dbg_skip) return; }
     for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; if (b->t == P_RING) continue; if (b->t != P_NUM) b->x += b->vx; b->y += b->vy; if (b->t == P_SHARD || b->t == P_DROP) b->vy += 3; }
     if (g.shake) g.shake--;
     if (g.stop) { g.stop--; return; }                                     // for a moment everything stands still
@@ -348,15 +362,15 @@ void step(void) {
         camera(0); entities(); return;
     }
     if (g.vx || !g.ground || keys) g.still = 0; else g.still++;
-    movers(); cat(); if (g.dead) return;
+    movers(); if (!dbg_fly) cat(); if (g.dead) return;
     for (i = 0; i < 6; i++) if (g.cr[i].t && !--g.cr[i].t) { put(g.cr[i].c, g.cr[i].r, B_EMPTY); burst(P_SHARD, g.cr[i].c * 16 + 4, g.cr[i].r * 16, B_CRUMB); sfx(S_CRACK); }
     if (g.skid && !(g.tick & 3)) spark(P_DUST, g.X + 4, g.Y + 11, 0, -4, 14);
     if (g.ground && abs(g.vx) > 28 && !(g.tick & 7)) spark(P_DUST, g.X + (g.face ? 10 : -2), g.Y + 11, 0, -3, 12);
     if (g.flip && !(g.tick & 3)) spark(P_STAR, g.X + 4, g.Y + 4, 0, 0, 14);
     if (g.still > 420 && !(g.tick & 63)) spark(P_ZED, g.X + 14, g.Y - 10, 3, -6, 60);
-    camera(0);
+    camera(dbg_fly);
     if (stage == BOSS) king();
     entities();
-    if (g.won || g.dead) return;
+    if (g.won || g.dead || dbg_fly) return;
     if (++g.tsub == 50) { g.tsub = 0; if (g.timer) { g.timer--; if (!g.timer) g.dead = 1; } }
 }

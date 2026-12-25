@@ -41,6 +41,7 @@ extern u32 keys, down;
 extern int chx[8], chn;                                               // blocks that changed: the screen must follow
 void load_stage(int n); void begin(void); void step(void); int kind(int x, int y);
 int goldbit(int c); void spark(int t, int x, int y, int vx, int vy, int life); u32 rnd(void);
+extern int dbg_on, dbg_fly, dbg_skip, dbg_new; void dbg_text(char *a, char *b); const char *dbg_hint(int n);      // debug mode, see debug.h
 // sound
 enum { M_TITLE, M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW, M_BOSS, M_CLEAR, M_OVER, M_END, M_MAP, M_NONE = 255 };
 enum { S_JUMP, S_FISH, S_SWIPE, S_HIT, S_HURT, S_BUMP, S_POWER, S_LIFE, S_SPRING, S_BELL, S_CLANK, S_BOOM, S_GOLD, S_SPLASH, S_TYPE, S_POUNCE, S_ROAR, S_CRACK, S_COUNT, S_DIE };
@@ -51,4 +52,5 @@ extern Save sv; void save_load(void); void save_store(void); void save_run(void)
 // main.c
 void frame(void); void wait(int n);
 // ui.c
+extern int mapat;                                                     // where the cat stands on the map
 void title(void); int worldmap(void); void card(void); void ending(void); void gameover(void);

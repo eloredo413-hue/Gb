@@ -507,7 +507,10 @@ static void stuff(int n, const char *name) {      // everything a stage shows
 }
 // ------------------------------------------------------------------ counters
 static void goldrow(int bits, float x, float y, float z, float step_) { for (int i = 0; i < 3; i++) hud_icon(bits >> i & 1 ? 1 : 10, x + i * step_, y, z, 0); }
-static int counters(void) {      // 1: the pause button was touched
+static u32 dbgk; static int counters(void) {      // 1: the pause button was touched
+    if (dbg_on) { static const char *const T[2][3] = { { "FLY", "NEXT STAGE", "STAGE BEFORE" }, { "STOP FLYING", "NEXT THING", "PUT IT DOWN" } }; static const u32 K[2][3] = { { DK_UP | DK_A, DK_DOWN | DK_B, DK_UP | DK_B }, { DK_UP | DK_A, DK_A, DK_B } };      // debug mode: buttons for the thumb, they stand for two keys at once
+        const char *h; for (int i = 0; i < 3; i++) if ((h = dbg_hint(i)) && pad_real) hud_text(ui_w / 2, 76 + i * 13, h, 9, 0xffffff, MID); for (int i = 0; i < 3; i++) if (hud_button(ui_l + 3, 62 + i * 18, ui_w < 300 ? 66 : 82, 15, T[dbg_fly][i], ui_w < 300 ? 5.6f : 6.6f, 0, dbg_fly && !i ? 0xc86030 : 0x3c68c8)) dbgk = K[dbg_fly][i]; }
+    if (dbg_fly) { char a[24], b[24]; dbg_text(a, b); hud_text(ui_w / 2, 42, a, 11, 0xffd848, MID); hud_text(ui_w / 2, 57, b, 9, 0xffffff, MID); }
     char b[24]; float l = ui_l, r = ui_r, m = ui_w / 2; hud_icon(5, l + 10, 12, 19, 0); sprintf(b, "X%02d", lives); float x = hud_text(l + 20, 7, b, 10, 0xffffff, LEFT) + 13; hud_icon(0, x, 12, 18, 0); sprintf(b, "X%02d", fishes); hud_text(x + 9, 7, b, 10, 0xffffff, LEFT);
     int nar = ui_w < 300; float hs = nar ? 13 : 21; if (nar) m = (x + 9 + hud_width("X000", 10) + r - 28 - hud_width("000", 10) - 18) / 2;
     for (int i = 0; i < 3; i++) hud_icon(i < g.hearts ? 6 : 7, m - hs + i * hs, 12, (nar ? 13 : 19) + (g.hearts == 1 && !i ? sinq(frameno * 700) / 2048.f : 0), 0); if (stage != BOSS) goldrow(gold, m - 17, 29, 14, 17);
@@ -529,13 +532,13 @@ static int pausemenu(void) {
 static int play(int n) {                                                   // 1 won, 0 back to the map, -1 no lives left
     gold = sv.gold[n]; g.check = 0; stuff(n, NM[n]); restart(); music(n == BOSS ? M_BOSS : theme + 1); g.item = 0; int fd = 0, dt = 0, res = 9, open = 1, stop = 0; chn = 0; dead_ = 0; ui_ctrl = 1;
     while (res == 9) {
-        e_input(); keys = held | (ui_run ? KEY_Y : 0); int tapbub = tapped && g.item && tapx < ui_l + 36 && tapy > 24 && tapy < 58; if (tapbub || (down & (KEY_L | KEY_R | KEY_SELECT) && pad_real)) drop_item();
+        e_input(); keys = held | (ui_run ? KEY_Y : 0); if (dbgk) keys = dbgk, down |= dbgk & (DK_A | DK_B), dbgk = 0; int tapbub = tapped && g.item && tapx < ui_l + 36 && tapy > 24 && tapy < 58; if (tapbub || (down & (KEY_L | KEY_R | KEY_SELECT) && pad_real)) drop_item();
         if ((down & (KEY_START | DK_BACK) || stop) && !g.dead && !g.won && !g.warpt) { int k = pausemenu(); if (k == 2) { res = 0; break; } if (k == 1) { g.dead = 1; lives++; } down = 0; } stop = 0; down &= 0xfff;
         if (dbg_hook) { int c = dbg_hook; dbg_hook = 0; if (c == 99) g.won = 1; else if (c == 98) g.power = 1; else if (c == 97) g.mega = 540; else if (c == 96) g.khp = 1; else if (c == 95) g.khp = 0, g.kmode = K_DIZZY, g.kmt = 0; else if (c == 94) g.dead = 1; else if (c == 92) g.dead = 2; else if (c == 93) lives = 0; else if (c == 91) g.item = E_YARN; else if (c >= 1000) { g.X = (c - 1000) * 16; g.px = g.X << 4; g.py = 40 << 4; g.cam = -9999; g.next = 0; g.inv = 90; const unsigned char *q = STAGES[n].foes; while (q[g.next * 4 + 2] != 255 && (q[g.next * 4] | (q[g.next * 4 + 3] & 1) << 8) < c - 1000) g.next++; } }
         pace_(); int steps = e_rate; for (int i = 0; i < steps && res == 9; i++) {
             if (i) down = 0; int hid = g.hidden;
-            if (!g.dead) { int hp = g.hearts; step(); if (g.hearts < hp) p_buzz(60); if (chn) blocks_changed(); if (g.hidden != hid) area(); if (g.dead) { music(M_NONE); sfx(S_HURT); p_buzz(180); dt = 0; } }
-            else if (++dt > KO_ + 2) { if (--lives < 0) { res = -1; break; } int it = g.item, ck = g.check; load_stage(n); g.item = it; g.check = ck; dt = 0; open = 1; restart(); music(n == BOSS ? M_BOSS : theme + 1); }
+            if (!g.dead) { int hp = g.hearts; step(); if (dbg_skip) { res = 0; break; } if (g.hearts < hp) p_buzz(60); if (chn) blocks_changed(); if (g.hidden != hid) area(); if (g.dead) { music(M_NONE); sfx(S_HURT); p_buzz(180); dt = 0; } }
+            else if (++dt > KO_ + 2) { if (!dbg_on && --lives < 0) { res = -1; break; } int it = g.item, ck = g.check; load_stage(n); g.item = it; g.check = ck; dt = 0; open = 1; restart(); music(n == BOSS ? M_BOSS : theme + 1); }
             else { for (Bit *b = bit; b < bit + NB; b++) if (b->life) b->life--, b->x += b->t == P_NUM || b->t == P_RING ? 0 : b->vx, b->y += b->vy; if (g.shake) g.shake--; if (dead_ && dt < dead_ - 4 && pit_) dt = dead_; }
             if (open < 48) open++; if (g.dead && dt == 24) sfx(S_MEOW); if (g.warpt) fd = g.warpt < 34 ? -MAX(0, g.warpt - 17) : -16; else if (g.won > (stage == BOSS ? 200 : 190)) fd -= 1; else if (fd < 0) fd += 1; if (fd < -16 && !g.warpt) res = 1;
         }
@@ -610,12 +613,12 @@ static int worldmap(void) {
 }
 // ------------------------------------------------------------------ title, the end
 static void title(void) {
-    gold = 0; stuff(2, "NEW SHAGGY CAT"); g.check = 0; restart(); g.kmode = K_OFF; dead_ = 0; int tlogo = e_tex("logo.tx", 0); music(M_TITLE); int fd = -16, x = 0, out = 0, has = sv.open || golds(), sel = 0, wipe = 0; cheat = 0; ui_ctrl = 2;
+    gold = 0; stuff(2, "NEW SHAGGY CAT"); g.check = 0; restart(); g.kmode = K_OFF; dead_ = 0; int tlogo = e_tex("logo.tx", 0); music(M_TITLE); int fd = -16, x = 0, out = 0, has = sv.open || golds(), sel = 0, wipe = 0; cheat = dbg_on = dbg_fly = dbg_skip = 0; ui_ctrl = 2;
     for (;;) {
         e_input(); pace_(); x += e_rate; g.cam = x / 2 % (STAGES[2].w * 16 - view_w); g.camy = 64; g.X = g.cam + view_w / 2 - 8; g.tick++; g.ground = 1; g.vx = 20; g.still = 0; g.hearts = 3; for (int i = 0; i < NE; i++) g.ent[i].t = 0;
         hud_begin(); float mx = ui_w / 2; if (!out && hud_button(mx - 26, 175, 52, 14, "SELECT", 7, 0, 0x586890)) down |= KEY_SELECT;
         { static const u16 CODE[7] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_A, KEY_B, KEY_SELECT }; static int code; int hit = down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B | KEY_SELECT | KEY_START | KEY_L | KEY_R | KEY_X | KEY_Y); if (hit && !out) code = hit == CODE[code] ? code + 1 : hit == KEY_UP; if (code > 4 && down & KEY_A) down &= ~KEY_A;      // up down left right A B select; the A of it does not start the game
-          if (code == 7) { code = 0; cheat = out = 1; sel = 0; wipe = 0; sfx(S_POWER); } }
+          if (code == 7) { code = 0; cheat = dbg_on = out = 1; sel = 0; wipe = 0; sfx(S_POWER); } }
         { int y = 13; while (y > 2 && kind(g.X + 8, y * 16 + 8) & (SOLID | THIN)) y--; static int cy = 208; int w = y * 16; g.Y = cy += (w - cy) / 4; } g.face = 0; if (down & DK_BACK && !out) { if (wipe) wipe = 0, sel = 0; else p_leave(); }
         drawworld(1); float lw = MIN(ui_w * .62f, 210), pop = 1 + sinq(frameno * 200) / 220000.f; hud_pic(tlogo, mx - lw / 2 * pop, 2 + lw / 4 * (1 - pop), lw * pop, lw / 2 * pop, 255);
         int pick = 0; if (!out) { if (has) { if (down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) sel ^= 1, sfx(S_COUNT); const char *A[2] = { wipe ? "NO, GO BACK" : "CONTINUE", wipe ? "YES, ERASE IT" : "NEW GAME" }; if (wipe) hud_text(mx, 100, "ERASE THE OLD GAME?", 10, 0xffd848, MID); for (int i = 0; i < 2; i++) if (hud_button(mx - 94 + i * 97, 112, 91, 24, A[i], 10, sel == i, 0x3c68c8)) sel = i, pick = 1; } else { if (hud_button(mx - 62, 106, 124, 30, "PLAY", 16, 1, 0x3c68c8)) pick = 1; } if (down & (KEY_A | KEY_START)) pick = 1; }
@@ -649,7 +652,7 @@ int game_main(void) {
     for (int from = -1;; ) {
         title(); if (from >= 0 && (sv.open || golds())) node = from; else lives = 5, fishes = score = 0; from = -1;
         for (;;) {
-            int n = worldmap(); if (n < 0) { store(); from = node; break; } int r = play(n);
+            int n = worldmap(); if (n < 0) { store(); from = node; break; } int r = play(n); while (dbg_skip) { n = (n + NSTAGE + dbg_skip) % NSTAGE; dbg_skip = 0; node = n; r = play(n); }      /* debug mode: straight to another stage */
             if (r > 0) { if (n == BOSS) { ending(); break; } if (n == sv.open) sv.open++; if (n + 1 <= sv.open) node = n; store(); } else { store(); if (r < 0) { words("GAME OVER", "SHAGGY NEEDS A NAP", 300, M_OVER); break; } }
         }
     }

@@ -27,13 +27,15 @@ extern u8 stage, theme, width, lives, hearts, fishes, inv, gold, hudnew;
 extern u16 score, timer, px, cam, X; extern s16 py, Y; extern s8 vx, vy;
 extern u8 ground, face, dead, won, swipe, sprung, on, shake;
 extern u8 khp, kt, kinv, kjump; extern u16 kx; extern s16 ky, kv; extern s8 kd;
-extern const u8 *next;
+extern const u8 *next; extern u8 list[160];
+extern u16 end; extern u8 ride, check, dbg, fly, skip;
 // main.c
 void frame(void); void wait(u8 n); void fade_out(void); void fade_in(void);
 void spr(u16 wx, s16 wy, u8 t, u8 prop); void spr1(s16 x, s16 y, u8 t, u8 prop); void hide(u8 from);
 u8 kind(u16 x, s16 y); Ent *spawn(u8 t, u16 x, u8 y); void puff(u16 x, u8 y); void earn(u8 n); void hurt(void);
 void clean(void); void show(void); void picture(u8 n); void text(u8 x, u8 y, const char *s); void cells(u8 x, u8 y, u8 n); void digits(u8 *o, u16 v, u8 n); u8 code(char c);
 void vcopy(u8 bank, u8 *to, const u8 *from, u16 n);
+void put(u8 c, u8 r, u8 v); void debug(void) BANKED; void debughelp(void) BANKED; void skipto(void) BANKED;
 // foes.c
 void entities(void) BANKED; void king(void) BANKED; void movers(void) BANKED; void room(void) BANKED; void furniture(void) BANKED; void bits(void) BANKED;
 // ui.c

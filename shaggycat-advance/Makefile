@@ -9,7 +9,7 @@ shaggycat-advance.gba: $(B)/game.elf
 	$(DEVKITPRO)/tools/bin/gbafix $@ -tSHAGGYCAT -cSCAE -m01 > /dev/null
 $(B)/game.elf: $(O)
 	$(P)gcc -specs=gba.specs -mthumb -mthumb-interwork $^ -L$(DEVKITPRO)/libgba/lib -lmm -lgba -Wl,-Map,$(B)/game.map -o $@
-$(B)/%.o: source/%.c source/game.h source/hw.h source/types.h gen/assets.h gen/soundbank.h | $(B)
+$(B)/%.o: source/%.c source/game.h source/debug.h source/hw.h source/types.h gen/assets.h gen/soundbank.h | $(B)
 	$(P)gcc $(CFLAGS) -mthumb -c $< -o $@
 # all of it in RAM, its constants too: the cartridge is partly out of reach while it runs
 $(B)/sdsave.iwram.o: source/sdsave.c source/sdsave.h | $(B)

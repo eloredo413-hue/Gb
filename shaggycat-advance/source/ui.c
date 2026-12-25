@@ -21,7 +21,7 @@ static int sit(void) { int k = vbl >> 4 & 15; return k == 9 ? F_SIT + 3 : F_SIT 
 int cheat;                                                            // the secret code: every stage is open until the title comes back
 #define OPEN (cheat ? BOSS : sv.open)
 void title(void) {
-    static const u16 CODE[] = { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_A, K_B, K_SEL }; static int drop; int n = 0; cheat = 0;
+    static const u16 CODE[] = { K_UP, K_DOWN, K_LEFT, K_RIGHT, K_A, K_B, K_SEL }; static int drop; int n = 0; cheat = dbg_on = dbg_fly = dbg_skip = 0;
     while (1) {
         blank(); scenery(1, 0); 
         copy32((void *)0x06008000, LOGOT, LOGOT_N * 32); REG_BG1CNT = 1 | 2 << 2 | 27 << 8 | 1 << 14; u16 *m = (u16 *)(0x06000000 + 27 * 2048); for (int y = 0; y < 20; y++) for (int x = 0; x < 30; x++) m[y * 32 + x] = LOGOM[y * 30 + x];
@@ -39,7 +39,7 @@ void title(void) {
             if (down) { n = down == CODE[n] ? n + 1 : down == K_UP; if (n == 5) continue; if (n == 7) break; }
             if (t > 20 && (down & (K_START | K_A | K_SEL))) break;
         }
-        if (n == 7) cheat = 1; else if (down & K_SEL) {
+        if (n == 7) cheat = dbg_on = 1; else if (down & K_SEL) {
             fade_out(); static const char *const T[] = { "MUSIC", "SOUND", "ERASE SAVE" }; int row = 0, n[2] = { 0, 0 }, sure = 0;
             music(M_NONE); paper(4); txm(3, "OPTIONS"); for (int i = 0; i < 3; i++) tx(8, 6 + i * 2, T[i]); txm(14, "A PLAY   B LEAVE"); tx(4, 16, save_state() ? "SAVING TO SD CARD" : ""); show();
             while (1) {
@@ -75,8 +75,10 @@ static int heading(int from, int step) {                              // which w
     int n = STOP[BOSS], a = STOP[from], b = a + step * 12; if (b < 0 || b > n) return 0;
     int x = ROAD[b * 2] - ROAD[a * 2], y = ROAD[b * 2 + 1] - ROAD[a * 2 + 1]; return abs(x) > abs(y) ? x > 0 ? K_RIGHT : K_LEFT : y > 0 ? K_DOWN : K_UP;
 }
+int mapat;
+#define at mapat
 int worldmap(void) {                                                  // walk to a stage; 0 goes back to the title
-    static int at; int hid = 0; if (stage < 0) at = sv.open; int p = STOP[at], to, flip = 0, t = 0, lit = 0;
+    int hid = 0; if (stage < 0) at = sv.open; int p = STOP[at], to, flip = 0, t = 0, lit = 0;
     if (stage >= 0 && stage == at && at < OPEN) at++;              // a new stage has opened: walk there
     to = STOP[at]; music(M_MAP); blank();
     copy32((void *)0x06000000, LANDT, LANDT_N * 32); copy32((void *)0x06008000, THINGT, THINGT_N * 32); memcpy(pal, ISLEP, 512);
@@ -122,6 +124,7 @@ int worldmap(void) {                                                  // walk to
         frame(); save_run();
     }
 }
+#undef at
 void card(void) {
     static const u8 PP[] = { 0, 1, 2, 3, 5, 4, 4 }; int w = stage == BOSS ? 6 : stage / 2; paper(PP[w]);
     if (stage == BOSS) txm(5, "LAST STAGE"); else { char b[10] = "STAGE 1-1"; b[6] = '1' + w; b[8] = '1' + (stage & 1); txm(5, b); } txm(8, PLACE[w]); show();

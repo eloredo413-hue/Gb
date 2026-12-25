@@ -75,7 +75,7 @@ static u8 cheat;                                                  // the secret 
 #define OPEN (cheat ? BOSS : sv.open)
 void title(void) BANKED {
     static const u8 CODE[] = { J_UP, J_DOWN, J_LEFT, J_RIGHT, J_A, J_B, J_SELECT };
-    u8 n = 0; cheat = 0;
+    u8 n = 0; cheat = dbg = 0;
     while (1) {
         music(M_TITLE); picture(0);
         do {                                                     // the coloured letters ride a wave
@@ -87,7 +87,7 @@ void title(void) BANKED {
         } while (n < 7 && !(down & (J_START | J_SELECT)));
         if (n == 7) cheat = 1; else
         if (down & J_SELECT) { fade_out(); options(); continue; }
-        sfx(S_POWER); wait(40); fade_out(); music(M_NONE); break;
+        sfx(S_POWER); wait(40); fade_out(); music(M_NONE); if (cheat) { dbg = 1; debughelp(); } break;
     }
     if (!sv.open && !cheat) story();
     stage = 255; if (at > OPEN) at = sv.open;
@@ -103,6 +103,7 @@ static void label(void) {
 }
 u8 worldmap(void) BANKED {                                       // walk to a stage; 0 goes back to the title
     u16 p, to, q; u8 f, e, flip = 0; s16 sx, sy;                 // p: where the cat is along the road
+    if (dbg && stage != 255) at = stage;
     p = STOP[at];
     if (stage != 255 && stage == at && at < OPEN) at++;       // a new stage has opened: walk there
     to = STOP[at]; cam = 0;

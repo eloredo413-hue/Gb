@@ -300,6 +300,7 @@ static void moves(void) {
 static void page(void) { if (tab == 2) moves(); else if (tab) list(); }
 static void panel(void) { { char b[16]; snprintf(b, sizeof b, "s%d.tx", crs); ui_panel(b); } head(COURSE[crs].name); foot(FOOT); page(); wmsg = -1; }
 static void counters(void) {
+    if (dbg_on && !paused) { const char *h; for (int i = 0; i < 4; i++) if ((h = dbg_hint(i))) hud_text(4, 44 + i * 14, h, 0); if (dbg_fly) { char a[24], b[24]; dbg_text(a, b); hud_text(4, 26, a, 1); hud_text(150, 26, b, 0); } }
     char b[24]; hud_at(0); hud_icon(0, 4, 3); sprintf(b, "X%02d", g.fish); hud_text(22, 8, b, 0); hud_at(0); hud_icon(5, 56, 2); sprintf(b, "X%d", lives); hud_text(75, 8, b, 0); hud_at(1); for (int i = 0; i < 5; i++) hud_icon(i < g.hp ? 6 : 7, 76 + i * 21, 3); hud_at(2); hud_icon(1, 204, 3); sprintf(b, "X%02d", golds_); hud_text(223, 8, b, 1); hud_at(1);
     if (g.timer) { hud_icon(8, 106, 24); sprintf(b, "%02d", (g.timer + 29) / 30); hud_text(126, 29, b, g.timer < 300 ? 2 : 0); } if (g.nblue && g.blue && g.blue < g.nblue) { sprintf(b, "BLUE %d/%d", g.blue, g.nblue); hud_at(0); hud_text(4, 26, b, 0); hud_at(1); }
     if (crs == 7 && g.khp && g.kst) for (int i = 0; i < 5; i++) hud_icon(i < g.khp ? 6 : 7, 76 + i * 21, 172); if (g.act == A_WIN) { hud_text(86, 150, "GOLDEN FISH!", 1); int w = ui_width(COURSE[crs].gold[g.wong], 1); hud_text(128 - w / 2, 166, COURSE[crs].gold[g.wong], 0); }
@@ -321,9 +322,9 @@ static void hook(void) { static int t; if (++t % 8) return; FILE *f = fopen("sdm
 static int play(int n) {                                                      // -> next course, -1: no lives left, -2: stop, -3: the king is beaten
     enter_(n); if (!n) back(); board = 1; tab = n && n != 8; hold = 0; panel(); music(TUNE[n]); int fd = -16, intro = n && n != 8 ? 60 : 0, base = g.cy, won = 0, dead = 0, res = -9, owed = 0;
     for (;;) {
-        e_input(); keys = held; KD_ = down; if (intro) { intro--; keys = 0; KD_ = 0; { int k = intro * intro * 2600 / 3600; g.cy = base + k; } if (down & (KEY_A | KEY_B) && intro < 45) intro = 0, g.cy = base; }
+        e_input(); keys = held; KD_ = down; dbg_keys(); if (dbg_skip && !dead) { res = (n + 9 + dbg_skip) % 9; dead = 1; fd = -16; } dbg_skip = 0; if (intro) { intro--; keys = 0; KD_ = 0; { int k = intro * intro * 2600 / 3600; g.cy = base + k; } if (down & (KEY_A | KEY_B) && intro < 45) intro = 0, g.cy = base; }
         if (down & KEY_START && !intro && g.act != A_DEAD && g.act != A_WIN && g.act != A_ENTER && !dead) { int k = pausemenu(); if (k == 1) res = n ? n : -2; if (k == 2) from_ = n, res = 0; if (k) dead = 1; continue; }
-        if (down & KEY_SELECT) { tab = (tab + 1) % 3; wmsg = -1; ui_hold(30, 162); ui_clear(14, 32, 228, 126); page(); foot(FOOT); ui_show(); sfx(S_COUNT); }
+        if (down & KEY_SELECT && !dbg_fly) { tab = (tab + 1) % 3; wmsg = -1; ui_hold(30, 162); ui_clear(14, 32, 228, 126); page(); foot(FOOT); ui_show(); sfx(S_COUNT); }
 #ifdef HOOK
         hook();
 #endif
@@ -339,7 +340,7 @@ static int play(int n) {                                                      //
 #endif
         if (g.shown < 0) { g.shown = 0; music(TUNE[n]); } if (n == 5 && g.timer && !g.timed) g.timed = 1, music(M_SLIDE); if (g.timed && !g.timer && g.act != A_WIN) g.timed = 0, music(TUNE[n]);
         if (g.act == A_WIN && !won) { won = 1; golds_ = count_(); memcpy(sv.bits, goldbits, 8); if (g.fish > sv.best[n]) sv.best[n] = MIN(g.fish, 255); store(); page(); if (n == 7) music(M_CLEAR); } else if (g.act != A_WIN && won) { won = 0; if (n == 7) dead = 1, res = -3; }
-        if (g.act == A_DEAD && g.tm > 124 && !dead) { dead = 1; if (--lives < 0) res = -1; else res = n; } if (g.act == A_ENTER && g.enter < 64 && g.tm > 18 && !dead) dead = 1, res = g.enter - 1; if (g.act == A_ENTER && g.enter >= 64) fd = -MIN(16, g.tm);
+        if (g.act == A_DEAD && g.tm > 124 && !dead) { dead = 1; if (!dbg_on && --lives < 0) res = -1; else res = n; } if (g.act == A_ENTER && g.enter < 64 && g.tm > 18 && !dead) dead = 1, res = g.enter - 1; if (g.act == A_ENTER && g.enter >= 64) fd = -MIN(16, g.tm);
         if (dead) { if (--fd < -16) break; } else if (fd < 0) fd++; if (g.enter < 0 && !dead) fade(MAX(-16, g.enter - 2)); else fade(MAX(fd, -16));
         hud_begin(); counters(); if (intro && intro < 58) { int w = ui_width(COURSE[n].name, 1); hud_text(128 - w / 2, 92, COURSE[n].name, 1); } drawworld(1);
         e_end(); hud_end(); e_vsync(2); frameno += 2 * e_rate; e_rate = 1;
@@ -350,14 +351,14 @@ static int play(int n) {                                                      //
 //                                                        // the secret list of places was opened: every box in the yard is open as well
 static void places(int k, int first) { if (first) ui_panel("plain.tx"); ui_hold(0, 192); ui_clear(0, 0, 256, 192); ui_center(128, 8, "PICK A PLACE", 1, 0xffd848); ui_card(32, 20, 192, 168, 0x3060b0); for (int i = 0; i < 9; i++) ui_center(128, 28 + i * 18, !i ? "THE YARD" : i == 8 ? "INSIDE THE HOUSE" : COURSE[i].name, 1, i == k ? 0xffd848 : 0xc8d8f8); ui_show(); }
 static int title(void) {
-    int list = -1; cheat = 0;
+    int list = -1; cheat = dbg_on = 0;
     enter_(0); place(-U(.7), 0, U(1.5), 3000); int tlogo = e_tex("logo.tx", 0); ui_panel("title.tx"); music(M_TITLE); int fd = -16, out = 0, any = count_() > 0 || sv.seen, sel = any, dr = -1, wipe = 0; board = 2;
     for (int a = 0;; a += 26) {
         e_input(); static const u16 CODE[7] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_A, KEY_B, KEY_SELECT }; static int code; int hit = down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B | KEY_SELECT | KEY_START | KEY_L | KEY_R | KEY_X | KEY_Y); if (hit && list < 0) code = hit == CODE[code] ? code + 1 : hit == KEY_UP; if (code > 4 && down & KEY_A) down &= ~KEY_A;      // up down left right A B select; the A of it does not start the game
         if (list < 0 && !out && code == 7) { code = 0; list = 0; sel = any; dr = sel; wipe = 0; sfx(S_POWER); places(0, 1); down = 0; } if (dr != sel) { dr = sel; ui_hold(0, 192); ui_clear(0, 0, 256, 192); if (any) { ui_center(128, 72, "CONTINUE", 2, sel ? 0 : 0xa0a0c0); ui_center(128, 104, "NEW GAME", 2, !sel ? 0 : 0xa0a0c0); } else ui_center(128, 88, "TOUCH TO START", 2, 0); ui_center(128, 168, "SHAGGY CAT 3DS", 1, 0xd0e8ff); ui_show(); }
         g.tick++; int r = U(5.6); g.dist = r; g.tx = -U(.5); g.ty = U(1.85); g.tz = U(0); g.cy = (sinq(a) / 2) & 32767; g.ex = g.tx + mq(sn(g.cy), r); g.ez = g.tz + mq(cs(g.cy), r); g.ey = g.ty + U(.3); g.act = A_STAND; g.spd = 0; g.still = 160; hud_begin(); drawworld(1);
         hud_at(1); hud_pic(tlogo, 0, 4 + (sinq(frameno * 200) >> 11), 256, 128);
-        if (out) fd--; else if (list >= 0) { if (fd < 0) fd++; int k = list; if (down & KEY_DOWN) k = (k + 1) % 9; if (down & KEY_UP) k = (k + 8) % 9; if (tdown && ty >= 22 && ty < 184) { int t = (ty - 22) / 18; if (t == k) out = 1; k = t; } if (k != list) list = k, sfx(S_COUNT), places(k, 0); if (down & (KEY_A | KEY_START)) out = 1; if (out) sfx(S_MEOW), cheat = 1; else if (down & KEY_B) list = -1, dr = -1, ui_panel("title.tx"); } else { if (fd < 0) fd++; if (any && down & (KEY_UP | KEY_DOWN)) sel ^= 1, sfx(S_COUNT); if (tdown && any) { int s = ty < 98; if (s == sel) out = 1; else sel = s, sfx(S_COUNT); } else if (tdown) out = 1; if (down & (KEY_A | KEY_START)) out = 1; if (out) { if (!sel && any && !wipe) { out = 0; wipe = 1; ui_clear(0, 0, 256, 192); ui_center(128, 72, "ERASE THE OLD GAME?", 1, 0xffd848); ui_center(128, 96, "NEW GAME AGAIN: YES", 1, 0); } else sfx(S_MEOW); } if (wipe && sel) wipe = 0; }
+        if (out) fd--; else if (list >= 0) { if (fd < 0) fd++; int k = list; if (down & KEY_DOWN) k = (k + 1) % 9; if (down & KEY_UP) k = (k + 8) % 9; if (tdown && ty >= 22 && ty < 184) { int t = (ty - 22) / 18; if (t == k) out = 1; k = t; } if (k != list) list = k, sfx(S_COUNT), places(k, 0); if (down & (KEY_A | KEY_START)) out = 1; if (out) sfx(S_MEOW), cheat = dbg_on = 1; else if (down & KEY_B) list = -1, dr = -1, ui_panel("title.tx"); } else { if (fd < 0) fd++; if (any && down & (KEY_UP | KEY_DOWN)) sel ^= 1, sfx(S_COUNT); if (tdown && any) { int s = ty < 98; if (s == sel) out = 1; else sel = s, sfx(S_COUNT); } else if (tdown) out = 1; if (down & (KEY_A | KEY_START)) out = 1; if (out) { if (!sel && any && !wipe) { out = 0; wipe = 1; ui_clear(0, 0, 256, 192); ui_center(128, 72, "ERASE THE OLD GAME?", 1, 0xffd848); ui_center(128, 96, "NEW GAME AGAIN: YES", 1, 0); } else sfx(S_MEOW); } if (wipe && sel) wipe = 0; }
         fade(MAX(-16, fd)); if (fd < -17) break; picture();
     }
     if (!sel) { memset(&sv, 0, sizeof sv); sv.magic = 0x33444353; } memcpy(goldbits, sv.bits, 8); sv.seen = 1; store(); golds_ = count_(); from_ = 0; return list < 0 ? 0 : list;

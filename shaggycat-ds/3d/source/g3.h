@@ -55,6 +55,7 @@ int isq(uint32_t v); int hyp(int x, int z);
 void course(const void *data, int n); void step(void); void clear_(void); void camera(int snap); void place(int x, int y, int z, int face);
 int floor_at(int x, int y, int z, const Poly **p); int ceil_at(int x, int y, int z); void drape(int x, int y, int z, int r, void (*f)(int (*)[3], int));
 void spark(int t, int x, int y, int z, int n, int col); unsigned rnd(void);
+extern int dbg_on, dbg_fly, dbg_skip, dbg_new; void dbg_do(int k); void dbg_keys(void); void dbg_text(char *a, char *b); const char *dbg_hint(int n);      // debug mode, see debug3.h
 enum { M_TITLE, M_HOUSE, M_GARDEN, M_ROOF, M_HARBOR, M_CELLAR, M_SNOW, M_BOSS, M_CLEAR, M_OVER, M_END, M_MAP, M_MEGA, M_SLIDE, M_HUB, M_NONE = 255 };
 enum { S_JUMP, S_FISH, S_SWIPE, S_HIT, S_HURT, S_BUMP, S_POWER, S_LIFE, S_SPRING, S_BELL, S_CLANK, S_BOOM, S_GOLD, S_SPLASH, S_TYPE, S_POUNCE, S_ROAR, S_CRACK, S_COUNT, S_WALL, S_FLIP, S_THROW, S_WARP, S_ITEM, S_MEOW, S_GROW, S_DOWN };
 void sfx(int n); void music(int n);

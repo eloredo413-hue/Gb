@@ -25,10 +25,13 @@ extern u8 stage, theme, lives, hearts, inv, hudnew;
 extern u16 cam, X; extern s16 py, Y; extern s8 vx, vy;
 extern u8 ground, face, dead, won, swipe, sprung, on;
 extern u8 khp, kt, kinv, kjump; extern u16 kx; extern s16 ky, kv; extern s8 kd;
-extern const u8 *next;
+extern const u8 *next; extern u8 list[160];
+extern u16 px, end; extern u8 ride, dbg, fly, skip;
 // main.c
 void frame(void); void spr(u16 wx, s16 wy, u8 t, u8 flip);
 u8 kind(u16 x, s16 y); Ent *spawn(u8 t, u16 x, u8 y); void puff(u16 x, u8 y); void earn(u8 n); void hurt(void);
+void put(u8 c, u8 r, u8 v); u8 code(char c); void text(u8 x, u8 y, const char *s); void digits(u8 *o, u16 v, u8 n);
+void debug(void) BANKED; void debughelp(void) BANKED;
 // foes.c
 void entities(void) BANKED; void king(void) BANKED; void movers(void) BANKED;
 // sound

@@ -173,6 +173,8 @@ static int catframe(void) {
 }
 static void draw_cat(int f, int fl) { if (f != lastcat) { loadcat(f); lastcat = f; } catspr(X - 8 - sx, Y - 15 - sy + sink(), fl | (face ? HF : 0), 1); }
 static void hud(void) {
+    if (dbg_on) { const char *h; for (int i = 0; i < 3; i++) if ((h = dbg_hint(i))) otext(4, 40 + i * 11, h); }
+    if (dbg_fly) { char a[24], b[24]; dbg_text(a, b); otext(4, 4, a); otext(132, 4, b); return; }
     for (int i = 0; i < 3; i++) spr(GR_STUFF, i < hearts ? 2 : 3, 4 + i * 15, 4, 0, 0);
     spr(GR_STUFF, 1, 56, 4, 0, 0); onum(74, 9, lives, lives > 9 ? 2 : 1);
     spr(GR_FISH, 0, 96, 4, 0, 0); onum(114, 9, fishes, 2);
@@ -328,7 +330,7 @@ int playstage(void) {                                                 // 1 won, 
             do { frame(); if ((down & K_SEL)) { mmSetModuleVolume(1024); return -1; } } while (!(down & K_START));
             mmSetModuleVolume(1024); bright(16); down = 0;
         }
-        step(); columns(); view(inv & 4 && inv < 84 ? -1 : catframe(), 0); frame();
+        step(); if (dbg_skip) return 2; columns(); view(inv & 4 && inv < 84 ? -1 : catframe(), 0); frame();
         if (dead || won) break;
     }
     shake = 0;
@@ -362,7 +364,11 @@ int main(void) {
         while (1) {
             check = 0; if (!worldmap()) break;
             int i; gold = 0;
-            while (1) { card(); i = playstage(); if (i || !--lives) break; }
+            while (1) {
+                if (!dbg_skip) card(); dbg_skip = 0; i = playstage();
+                if (i == 2) { stage = (stage + NSTAGE + dbg_skip) % NSTAGE; mapat = stage; check = gold = 0; continue; }      // debug mode: straight to another stage
+                if (i || (!dbg_on && !--lives)) break;
+            }
             if (i < 0) { stage = NSTAGE; continue; }      // left from the pause page: the cat stays where it was on the map
             if (!i) { gameover(); lives = 5; score = 0; fishes = 0; continue; }
             sv.gold[stage] |= gold; if (stage == sv.open && stage < BOSS) sv.open++; if (score > (int)sv.best) sv.best = score; if (stage == BOSS) sv.crown = 1; save_store();

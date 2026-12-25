@@ -1,5 +1,6 @@
 // The rules: no hardware in here, so that the same code also runs in the tests on a PC.
 #include "game.h"
+extern int dbg_fly, dbg_new;
 Ent ent[NE]; Mover mov[2]; Bit bit[NB]; EW u8 map[256 * ROWS];
 int stage, theme, width, lives, hearts, fishes, inv, gold, shake, score, timer, tick, check;
 int px, py, vx, vy, X, Y, face, ground, dead, won, swipe, pounce, still, anim, ride, cam, camy, skid;
@@ -36,7 +37,7 @@ static int strike(int x, int y) {                                     // a paw, 
     return 0;
 }
 static void hurt(void) {
-    if (inv || dead) return;
+    if (inv || dead || dbg_fly) return;
     hearts--; pounce = boing = 0;
     if (hearts <= 0) { dead = 1; return; }
     sfx(S_HURT);
@@ -311,22 +312,35 @@ void begin(void) {                                                    // put the
     inv = face = swipe = still = anim = dead = won = sprung = buffer = ride = wasair = shake = pounce = skid = tsub = 0; ground = coyote = 1;
     timer = 300; end = ((width << 4) - 16) << 4;
     khp = stage == BOSS ? 8 : 0; tilt = tiltv = squash = 0; kx = 152; ky = -80 << 4; kt = 100; kinv = kv = rage = boing = 0; kset(K_COME); kd = -1;
-    camera(1); 
+    camera(1); dbg_fly = 0; dbg_new = 240;
 }
+#define GS(x) x
+#define LEFTMOST 0
+#define RIGHTMOST end
+#define LOWEST (160 << 4)
+#define BELLROW 8
+#define FOEL 3
+#define FOEE 0
+#define FOEC(q) (q)[0]
+#define REWIND next = STAGES[stage].foes
+#define NEXTFOE next
+#define FOESTEP next += 3
+#define FREE anim = 0
+#include "debug.h"
 void step(void) {
-    int i; tick++; chn = 0;
+    int i; tick++; chn = 0; if (dbg_on) { debug(); if (dbg_skip) return; }
     if (vx || !ground || keys) still = 0; else still++;
     if (vx) anim += abs(vx);
-    movers(); cat();
+    movers(); if (!dbg_fly) cat();
     if (dead) return;
     for (i = 0; i < 6; i++) if (cr[i].t && !--cr[i].t) { put(cr[i].c, cr[i].r, B_EMPTY); burst(P_SHARD, cr[i].c * 16 + 4, cr[i].r * 16); sfx(S_CRACK); }
     if (skid && !(tick & 3)) spark(P_DUST, X + 4, Y + 11, 0, -4, 14);
     if (ground && abs(vx) > 28 && !(tick & 7)) spark(P_DUST, X + (face ? 10 : -2), Y + 11, 0, -3, 12);
     if (still > 420 && !(tick & 63)) spark(P_ZED, X + 14, Y - 10, 3, -6, 60);
-    camera(0); if (shake) shake--;
+    camera(dbg_fly); if (shake) shake--;
     for (Bit *b = bit; b < bit + NB; b++) if (b->life) { b->life--; if (b->t != P_NUM) b->x += b->vx; b->y += b->vy; if (b->t == P_SHARD || b->t == P_DROP) b->vy += 3; }
     if (stage == BOSS) king();
     entities();
-    if (won) return;
+    if (won || dbg_fly) return;
     if (++tsub == 50) { tsub = 0; if (timer) { timer--; if (!timer) dead = 1; } }
 }
