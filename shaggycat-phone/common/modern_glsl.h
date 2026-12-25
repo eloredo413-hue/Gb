@@ -149,7 +149,7 @@ static const char G_fs[] =
 "vec3 w1 = texture(s13, q * .115 + tm * vec2(.0115, .0062)).xyz, w2 = texture(s13, q.yx * .19 - tm * vec2(.0082, .0131)).xyz, w3 = texture(s13, q * .031 + tm * vec2(-.0042, .0031)).xyz, w4 = texture(s13, q * .53 + tm * vec2(.021, -.017)).xyz; vec2 e = (w1.xy + vec2(w2.y, w2.x) + w3.xy * 1.2) * .20 + w4.xy * .10; float hh = w1.z + w2.z * .8 + w3.z;\n"
 "vec3 G = normalize(cross(dFdx(va), dFdy(va))); if (dot(G, V) < 0.) G = -G; float calm = mix(.55, 1., shore); vec3 N = normalize(vec3(G.x, max(G.y, .2), G.z) + vec3(-e.x, 0., -e.y) * mix(.40, 1., far) * calm), N2 = normalize(vec3(-e.x * .5, 1., -e.y * .5)); float nv = max(dot(N, V), .02), f = .02 + .98 * pow(1. - nv, 5.); f = min(f, .86);\n"
 "float z0 = ld(fc), th0 = max(z0 - zw, 0.); vec2 uv = fc - e * vec2(near.y / near.x * .0 + near.x / near.y, 1.) * .16 * min(th0, 1.2) * calm / max(zw * .22, .6); float z1 = ld(uv); if (z1 < zw) { uv = fc; z1 = z0; } float th = max(z1 - zw, 0.) * D / zw; vec3 bed = textureLod(s14, uv, 0.).rgb;\n"
-"vec3 tint = lin(vc.rgb * T.rgb); float a = shade(G); a *= cloudy(va + A[0].xyz); a = mix(.5, 1., a); vec3 ab = vec3(.62, .16, .115); float down = max(dep, 0.); vec3 tr = exp(-ab * (th * .62 + down * .55)); vec3 glow = (sky.rgb * .55 + sunc * a * max(sun.y, .3) * .42) * mix(vec3(.030, .24, .26), tint * 1.15, .45);\n"
+"vec3 tint = lin(vc.rgb * T.rgb); float a = shade(G); a *= cloudy(va + A[0].xyz); a = mix(.5, 1., a); vec3 ab = A[3].w > 900. ? vec3(1.8, .80, .66) : vec3(.62, .16, .115); float down = max(dep, 0.); vec3 tr = exp(-ab * (th * .62 + down * .55)); vec3 glow = (sky.rgb * .55 + sunc * a * max(sun.y, .3) * .42) * mix(vec3(.030, .24, .26), tint * 1.15, .45);\n"
 "float cau = pow(sat(1. - abs(texture(s13, q * .21 + tm * .013).z + texture(s13, q * .17 - tm * .011).z) * 1.9), 5.); bed *= 1. + cau * 1.1 * a * exp(-th * .7) * step(z1, 200.) * smoothstep(0., .25, th); vec3 o = bed * tr + glow * (1. - tr.b * tr.g);\n"
 "o += glow * smoothstep(.2, 1.4, hh) * .5 * far;      // light through the crests\n"
 "vec3 R = reflect(-V, N); R.y = abs(R.y) + .01; R = normalize(R); vec3 ev = heaven_(R, 1.2 * (1. - far));\n"
@@ -157,7 +157,7 @@ static const char G_fs[] =
 "{ vec3 r2 = reflect(-V, N2); r2.y = max(r2.y, .015); vec4 m = mirror(normalize(r2), .02); ev = mix(ev, m.rgb, m.a); }\n"
 "#endif\n"
 "o = mix(o, ev, f);\n"
-"{ vec3 L = A[1].w > .5 ? A[8].xyz : A[1].xyz, H = normalize(L + V); float nh = max(dot(normalize(N + vec3(w4.x, 0., w4.y) * .22), H), 0.); o += (A[1].w > .5 ? vec3(.5, .6, .85) * A[7].w : A[4].rgb * 2.2) * (pow(nh, 900.) * 16. + pow(nh, 140.) * .55) * a; }\n"
+"{ vec3 L = A[1].w > .5 ? A[8].xyz : A[1].xyz, H = normalize(L + V); float nh = max(dot(normalize(N + vec3(w4.x, 0., w4.y) * .22), H), 0.); float g_ = pow(nh, 900.) * 16. + pow(nh, 140.) * .55; if (A[1].w > .5) g_ = .85 * g_ / (1. + g_ * .55) * (1. - .55 * smoothstep(.05, .6, L.y - V.y)); o += (A[1].w > .5 ? vec3(.42, .52, .78) * A[7].w : A[4].rgb * 2.2) * g_ * a; }\n"
 "if (shore > .5) { float n = texture(s10, vec3(q * .33 + e * .06, tm * .012)).r * .6 + texture(s10, vec3(q * .95 - e * .05, tm * .02)).g * .4, edge = min(max(z0 - zw, 0.) * D / zw * 1.3, max(down, .0) + .02), fo = smoothstep(.42, .0, edge + (n - .55) * .5 + .05 * sin(tm * .9 + dot(q, vec2(.7, .5)))) * smoothstep(.30, .58, n), r1 = edge - .55 - .16 * sin(tm * .55 + q.x * .4), ring = exp(-r1 * r1 * 110.) * smoothstep(.50, .66, n) * .55; fo = sat(fo + ring) * smoothstep(.02, .5, far); vec3 fc_ = sky.rgb * .85 + sunc * a * .55; fc_ = mix(vec3(dot(fc_, vec3(.33))), fc_, .5); o = mix(o, fc_ * .95, fo * .85); }\n"
 "for (int i = 0; i < nl; i++) { vec3 Dl = lp[i].xyz - va; float r2 = dot(Dl, Dl); vec3 x, y; lit(normalize(Dl), lc[i] * sq(max(0., 1. - r2 * lp[i].w)), N, V, .12, .3, x, y, vec3(.03)); o += tint * x * .4 + y; }\n"
 "o = clamp(o, 0., 40.); o_ = vec4(A[7].z > .5 ? mix(o, hz.rgb, hz.a) : o * (1. - hz.a) + hz.rgb, 1.); return; }\n"
@@ -339,7 +339,7 @@ static const char G_dome[] =
 "void main() {\n"
 "float az = (u.x - .5) * 6.2831853, el = u.y * u.y * 1.5707963, ce = cos(el); vec3 d = vec3(sin(az) * ce, sin(el), -cos(az) * ce), c = skyb(d); float tr = 1.; o = vec4(c, 1.); if (A[5].x <= 0. || d.y < .012) return;\n"
 "const float B0 = 62., B1 = 112.; float t0 = B0 / d.y, t1 = B1 / d.y; float curve = 1. / (1. + t0 * .0004); t0 *= curve; t1 *= curve; t1 = min(t1, t0 + 260.); float N = mix(72., 40., d.y), st = (t1 - t0) / N, t = t0 + st * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec3 L = A[1].w > .5 ? A[8].xyz : A[1].xyz, sum = vec3(0.); float mu = dot(d, L), night = A[1].w, seen = 0., wsum = 0.;\n"
-"vec3 key = mix(A[4].rgb * 1.9, vec3(.13, .17, .30) * A[7].w, night), amb = mix(mix(A[3].rgb, A[2].rgb, .45) * 1.05 + .10 * (1. - night), A[3].rgb * .8, night * .5); float ph = .62 + .55 * pow(sat(mu * .5 + .5), 3.) + 1.9 * pow(sat(mu), 18.);\n"
+"vec3 key = mix(A[4].rgb * 1.9, vec3(.13, .17, .30) * A[7].w, night), amb = mix(mix(A[3].rgb, A[2].rgb, .45) * 1.05 + .10 * (1. - night), A[3].rgb * .8, night * .5); amb *= mix(mix(vec3(.50, .46, .66), vec3(1.), smoothstep(.12, .5, A[1].y)), vec3(1.), night); float ph = .62 + .55 * pow(sat(mu * .5 + .5), 3.) + 1.9 * pow(sat(mu), 18.);\n"
 "for (int i = 0; i < 72; i++) { if (float(i) >= N || tr < .02) break; vec3 p = d * t; float h = (p.y / curve - B0) / (B1 - B0), n = puff(p, h);\n"
 "if (n > .008) { float l = puff(p + L * 4., h + .07) * 4. + puff(p + L * 10., h + .17) * 7. + puff(p + L * 21., h + .34) * 12.; float beer = exp(-l * .105) * .80 + exp(-l * .022) * .20, pow_ = 1. - exp(-n * st * .5) * .55; vec3 li = key * beer * pow_ * ph + amb * (.42 + .72 * h); float x = exp(-n * st * .16); sum += li * (1. - x) * tr; tr *= x; seen += t * (1. - x) * tr; wsum += (1. - x) * tr; }\n"
 "t += st; }\n"
@@ -348,7 +348,7 @@ static const char G_dome[] =
 "o = vec4(mix(c, cl, a), 1. - a); }\n"
 ;
 static const char G_skyv[] =
-"layout(location = 0) in vec3 p; uniform vec4 G; uniform mat3 R; out vec3 d; void main() { d = R * vec3((p.x - G.z) * G.x, (p.y - G.w) * G.y, -1.); gl_Position = vec4(p.xy, 1., 1.); }\n"
+"layout(location = 0) in vec3 p; uniform vec4 G, C; uniform mat3 R; out vec3 d; void main() { d = R * vec3((p.x - G.z) * G.x, (p.y - G.w) * G.y, -1.); d.xy *= C.x; gl_Position = vec4(p.xy, 1., 1.); }\n"
 ;
 static const char G_skyf[] =
 "in vec3 d; layout(location = 0) out vec4 o; float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\n"
@@ -359,9 +359,9 @@ static const char G_skyf[] =
 "vec3 v = normalize(d); vec4 h = heaven(v); vec3 c = h.rgb; float clear = h.a * smoothstep(-.01, .06, v.y), n = A[1].w;\n"
 "if (v.y < 0.) c = skyb(vec3(v.x, 0., v.z));\n"
 "if (n > .01 && clear > .001) { vec3 q = v * 1.1 + vec3(.3, .1, .7); float a = texture(s10, q * .33).b, b = texture(s10, q * .8 + a * .35).r, e = texture(s10, q * 2.1 + b * .2).r, band = exp(-sq(dot(v, normalize(vec3(.55, .62, -.45))) + (a - .5) * .5) * 7.), neb = smoothstep(.36, .95, b * .7 + e * .42) * (.25 + 1.1 * band); vec3 nc = mix(vec3(.10, .05, .34), vec3(.42, .08, .30), smoothstep(.35, .65, a)); nc = mix(nc, vec3(.04, .28, .42), smoothstep(.55, .8, texture(s10, q * .5 + .5).b)); float dust = smoothstep(.35, .75, texture(s10, q * 1.3 + .21).g);\n"
-"vec3 s = nc * neb * .20 * (1. - .6 * dust); s += (stars(v, 34., .32) + stars(v, 75., .36) * .55 * (.4 + band)) * .85; s += vec3(.5, .5, .7) * band * .030 * (1. - dust * .7); c += s * n * clear * smoothstep(.02, .30, v.y); }\n"
+"vec3 s = nc * neb * .20 * (1. - .6 * dust); s += (stars(v, 34., .32) + stars(v, 75., .36) * .55 * (.4 + band)) * .85; s += vec3(.5, .5, .7) * band * .030 * (1. - dust * .7); c += s * 1.35 * n * clear * smoothstep(.0, .13, v.y); }\n"
 "if (A[5].w > .01) { vec3 a = vec3(0.); if (v.y > .04) for (int i = 0; i < 16; i++) { float k = float(i) / 16.; vec2 p = v.xz / (v.y + .12) * (.55 + .5 * k); float w = texture(s10, vec3(p * .11 + vec2(A[0].w * .004, 0.), A[0].w * .006)).b, l = 1. - smoothstep(0., .055, abs(w - .5 + .03 * sin(p.x * 3. + A[0].w * .3))); l *= .45 + .9 * texture(s10, vec3(p.x * .9, p.y * .12, A[0].w * .03)).r; a += l * mix(vec3(.08, 1., .5), vec3(.5, .16, 1.), k) * exp(-k * 1.7); } c += a * .115 * smoothstep(.04, .3, v.y) * clear * A[5].w; }\n"
-"{ float r = acos(clamp(dot(v, A[1].xyz), -1., 1.)); c += (A[4].rgb * 14. * smoothstep(.032, .026, r) + A[4].rgb * (exp(-r * 26.) * 1.1 + exp(-r * 7.) * .22)) * A[7].x * mix(.25, 1., clear); }\n"
+"{ float r = acos(clamp(dot(v, A[1].xyz), -1., 1.)); c += (A[4].rgb * 14. * smoothstep(.032, .026, r) + A[4].rgb * (exp(-r * 26.) * 1.1 + exp(-r * 7.) * .22)) * A[7].x * mix(.5, 1., clear); }\n"
 "if (A[7].w > .01) { vec3 m = A[8].xyz, x = normalize(cross(vec3(0., 1., 0.), m)), y = cross(m, x); vec2 q = vec2(dot(v, x), dot(v, y)) / .055; float r = length(q); if (dot(v, m) > 0.) { float z = sqrt(max(1. - r * r, 0.)), t = texture(s10, vec3(q * .16, .2)).r * .6 + texture(s10, vec3(q * .47, .7)).g * .4; vec3 b = vec3(.96, .95, .88) * (.55 + .75 * smoothstep(.25, .72, t)) * (.62 + .38 * z); c = mix(c, b * 1.7, smoothstep(1., .955, r) * clear * A[7].w); c += vec3(.55, .66, .95) * (exp(-max(r - 1., 0.) * 1.1) * .22 + exp(-max(r - 1., 0.) * .32) * .07) * step(1., r) * clear * A[7].w; } }\n"
 "o = vec4(c, 1.); }\n"
 ;
@@ -371,10 +371,10 @@ static const char G_waves[] =
 ;
 static const char G_lawnv[] =
 "layout(location = 0) in vec4 b;      // a blade of the tuft: which, corner (0..6), chance, chance\n"
-"layout(location = 1) in vec3 at; layout(location = 2) in vec2 lu; layout(location = 3) in vec4 k;      // the tuft: place, light, turn, height, kind, tint\n"
-"layout(location = 4) in vec4 tilt; uniform mat4 P; uniform vec4 S[3], G, C; uniform sampler2D s0, s2; out vec3 va, vn, vs, vc; out float vh, vq; flat out vec3 vg;      // G: nearest and farthest, how much wider with the distance, height; C: colour of the lawn, 0\n"
+"layout(location = 1) in vec3 at_; layout(location = 2) in vec2 lu; layout(location = 3) in vec4 k;      // the tuft: place, light, turn, height, kind, tint\n"
+"layout(location = 4) in vec4 tilt; uniform vec3 O; uniform mat4 P; uniform vec4 S[3], G, C; uniform sampler2D s0, s2; out vec3 va, vn, vs, vc; out float vh, vq; flat out vec3 vg;      // G: nearest and farthest, how much wider with the distance, height; C: colour of the lawn, 0\n"
 "void main() {\n"
-"float id = b.x, seed = fract(sin(dot(at.xz + id * 1.37, vec2(12.9898, 78.233))) * 43758.5453), s2_ = fract(seed * 91.7), s3 = fract(seed * 57.3), a = 6.2831853 * fract(seed * 13.1), r = sqrt(s2_) * .52 * tilt.z; int i = int(b.y + .5); float t = float(i >> 1) / 3., sd = i == 6 ? 0. : float(i & 1) * 2. - 1.;\n"
+"vec3 at = at_ + O; float id = b.x, seed = fract(sin(dot(at_.xz + id * 1.37, vec2(12.9898, 78.233))) * 43758.5453), s2_ = fract(seed * 91.7), s3 = fract(seed * 57.3), a = 6.2831853 * fract(seed * 13.1), r = sqrt(s2_) * .52 * tilt.z; int i = int(b.y + .5); float t = float(i >> 1) / 3., sd = i == 6 ? 0. : float(i & 1) * 2. - 1.;\n"
 "vec2 q = vec2(cos(a), sin(a)) * r; vec3 w = at + vec3(q.x, dot(q, tilt.xy), q.y); vec3 e = w - A[0].xyz; float d = length(e);\n"
 "float clump = textureLod(s10, vec3(w.x * .045, .2, w.z * .045), 0.).b * .55 + textureLod(s10, vec3(w.x * .19, .6, w.z * .19), 0.).r * .45, big = textureLod(s10, vec3(w.x * .017, .85, w.z * .017), 0.).b;\n"
 "float rk = sqrt(b.z * G.x), lim = G.y * (1. - .84 * rk), h = (.20 + .30 * k.y) * (.60 + .75 * s3) * (.55 + 1.0 * clump) * G.w, fade = (rk > 1.02 ? 0. : smoothstep(lim, lim * .84, d)) * smoothstep(.35, .95, d); h *= fade; if (h < .015) { gl_Position = vec4(2., 2., 2., 1.); return; }      // the farther away, the fewer blades, and the wider\n"
@@ -396,9 +396,9 @@ static const char G_lawnf[] =
 ;
 static const char G_flowv[] =
 "layout(location = 0) in vec4 b;      // a corner of a flower: x, y, z (the head lies at 0), part: 0 stalk, 1 petal, 2 heart\n"
-"layout(location = 1) in vec3 at; layout(location = 2) in vec2 lu; layout(location = 3) in vec4 k; layout(location = 4) in vec4 tilt; uniform mat4 P; uniform vec4 S[3], G, C; uniform sampler2D s2; out vec3 va, vn, vs, vc; out float vh, vq; flat out vec3 vg;\n"
+"layout(location = 1) in vec3 at_; layout(location = 2) in vec2 lu; layout(location = 3) in vec4 k; layout(location = 4) in vec4 tilt; uniform vec3 O; uniform mat4 P; uniform vec4 S[3], G, C; uniform sampler2D s2; out vec3 va, vn, vs, vc; out float vh, vq; flat out vec3 vg;\n"
 "void main() {\n"
-"float seed = fract(sin(dot(at.xz, vec2(39.11, 21.7))) * 43758.5453), s2_ = fract(seed * 91.7), s3 = fract(seed * 57.3); vec3 e = at - A[0].xyz; float d = length(e); if (d > G.y) { gl_Position = vec4(2., 2., 2., 1.); return; } float tm = A[0].w, h = (.27 + .32 * k.y) * (.8 + .5 * s2_) * G.w * smoothstep(G.y, G.y * .8, d), sz = (.062 + .040 * s3) * (1. + d * .012); vec2 w = vec2(sin(tm * 1.6 + at.x * .7 + at.z * .5), cos(tm * 1.3 + at.z * .8)) * .05 + vec2(.05, .02); vec3 push = at - A[6].xyz; float pd = length(push.xz); w += push.xz / max(pd, .05) * pow(sat(1. - pd / .62), 1.4) * .5 * smoothstep(.7, .2, abs(push.y)) * A[6].w;\n"
+"vec3 at = at_ + O; float seed = fract(sin(dot(at_.xz, vec2(39.11, 21.7))) * 43758.5453), s2_ = fract(seed * 91.7), s3 = fract(seed * 57.3); vec3 e = at - A[0].xyz; float d = length(e); if (d > G.y) { gl_Position = vec4(2., 2., 2., 1.); return; } float tm = A[0].w, h = (.27 + .32 * k.y) * (.8 + .5 * s2_) * G.w * smoothstep(G.y, G.y * .8, d), sz = (.062 + .040 * s3) * (1. + d * .012); vec2 w = vec2(sin(tm * 1.6 + at.x * .7 + at.z * .5), cos(tm * 1.3 + at.z * .8)) * .05 + vec2(.05, .02); vec3 push = at - A[6].xyz; float pd = length(push.xz); w += push.xz / max(pd, .05) * pow(sat(1. - pd / .62), 1.4) * .5 * smoothstep(.7, .2, abs(push.y)) * A[6].w;\n"
 "float a = seed * 6.2832, ca = cos(a), sa = sin(a); vec3 top = at + vec3(w.x, h, w.y), p; vec3 up = normalize(vec3(w.x * 2. + (s2_ - .5) * .7, 1., w.y * 2. + (s3 - .5) * .7)), X = normalize(cross(up, vec3(sa, .1, ca))), Z = cross(X, up); vh = 1.;\n"
 "if (b.w < .5) { float t = b.y; vec3 vd = normalize(cross(vec3(0., 1., 0.), e)); p = mix(at, top, t) - vec3(w.x, 0., w.y) * t * (1. - t) * .6 + vd * b.x * .008 * (1. + d * .05); vn = vec3(0., 1., 0.); vc = vec3(.10, .24, .035); vh = t; }\n"
 "else { p = top + (X * b.x + up * b.y + Z * b.z) * sz; vn = normalize(up + (X * b.x + Z * b.z) * -.35); float r = fract(seed * 977.); vec3 pet = r < .34 ? vec3(.86, .84, .80) : r < .52 ? vec3(.92, .60, .03) : r < .68 ? vec3(.80, .07, .05) : r < .84 ? vec3(.30, .22, .85) : vec3(.88, .28, .52); vc = b.w > 1.5 ? (r > .34 && r < .52 ? vec3(.55, .25, .02) : vec3(.92, .56, .04)) : pet * (.62 + .45 * length(b.xz)); }\n"

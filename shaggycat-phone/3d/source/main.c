@@ -106,7 +106,7 @@ static Bed *beds; static int nbeds, bmesh[8], ttuft = -1; enum { PERM = 16000 };
 static void sow(int n) {
     for (int i = 0; i < 8; i++) if (bmesh[i] > 0) e_meshfree(bmesh[i] - 1), bmesh[i] = 0; free(beds); beds = 0; nbeds = 0; int z = 0; char f[16]; snprintf(f, sizeof f, "t%d.bin", n); u8 *b = e_file(f, &z); if (!b || z < 8) { free(b); return; } nbeds = *(int *)b; int all = ((int *)b)[1]; beds = malloc(nbeds * sizeof(Bed) + 1); memcpy(beds, b + 8, nbeds * sizeof(Bed)); const Tuft *t = (const Tuft *)(b + 8 + nbeds * sizeof(Bed));
 #ifdef DELUXE
-    e_sow(beds, nbeds, t, all); free(b); return;
+    { u8 *pg = calloc(all + 1, 1); for (int i = 0; i < nbeds; i++) for (u32 j = beds[i].first; j < beds[i].first + beds[i].n && j < (u32)all; j++) pg[j] = beds[i].page; e_sow(0, t, pg, all); free(pg); free(b); return; }
 #endif
     Wv *v = malloc(PERM * 4 * sizeof(Wv)); u16 *ix = malloc(PERM * 12);
     for (int k = 0; k < 8 && k * PERM < all; k++) { int m = MIN(PERM, all - k * PERM); for (int i = 0; i < m; i++, t++) { float a = t->yaw * (6.2831853f / 256), h = t->h / 255.f, w = .36f + h * .30f, dx = cosf(a) * w, dz = sinf(a) * w, u = t->kind / 8.f, lu = t->lu / 65535.f, lv = t->lv / 65535.f; u32 g = 214 + (t->tint & 31), r = MIN(g - 14 + (t->tint >> 5) * 5, 255), c = r | g << 8 | (g - 40) << 16; Wv *q = v + i * 4; for (int j = 0; j < 4; j++) q[j] = (Wv){ t->x + (j & 1 ? dx : -dx), t->y + (j > 1 ? h : -.02f), t->z + (j & 1 ? dz : -dz), u + (j & 1 ? .1245f : .0005f), j > 1 ? .995f : .005f, lu, lv, c | (u32)(j > 1 ? 255 - (int)(h * 250) : 255) << 24 }; u16 *x = ix + i * 6, o = i * 4; x[0] = o; x[1] = o + 1; x[2] = o + 3; x[3] = o; x[4] = o + 3; x[5] = o + 2; } bmesh[k] = e_mesh(v, m * 4, ix, m * 6) + 1; }
@@ -378,12 +378,16 @@ static void farthings(void) { if (THEME == 2) { Mtx w; m_yaw(&w, v3(0, 0, 0), 0,
 #ifdef MODERN
 // ---- what lies round the course, as far as the eye reaches: real hills, woods, villages and islands (tools/far3.py)
 #include "belt.h"
-static struct { Mesh *m; int mesh, c, light, mat[16], lit[16]; const Model *o[NSO]; int tx[NSO]; } belt = { .mesh = -1, .c = -1 };
+static struct { Mesh *m; int gnd, mesh, c, light, mat[16], lit[16]; const Model *o[NSO]; int tx[NSO]; } belt = { .mesh = -1, .c = -1 };
 static void belt_free(void) { e_meshfree(belt.mesh); free(belt.m); belt.m = 0; belt.mesh = belt.c = -1; for (int i = 0; i < NSO; i++) if (belt.o[i]) e_mdlfree(belt.o[i]), belt.o[i] = 0; }
 static void belt_load(int c) {
     char b[32]; if (!BELT[c].nm) return; int z = 0; snprintf(b, sizeof b, "s%d.bin", c); u8 *d = e_file(b, &z); if (!d) return; const int *h = (int *)d; belt.m = malloc(h[0]); memcpy(belt.m, d + 16, h[0]); free(d); const Mesh *m = belt.m; belt.mesh = e_mesh(corners(m), m->nv, index_(m), m->ni); snprintf(b, sizeof b, "s%d_0.tx", c); belt.light = e_tex(b, 0);
     for (int i = 0; i < BELT[c].nm; i++) { const char *n = SM[BELT[c].m[i]]; belt.mat[i] = e_tex(n, 3); belt.lit[i] = -1; if (!strncmp(n, "m_win", 5)) { snprintf(b, sizeof b, "%.*sn.tx", (int)strlen(n) - 3, n); belt.lit[i] = e_tex(b, 3); } }
     for (int i = 0; i < BELT[c].ni; i++) { int k = BELT[c].i[i].m; if (belt.o[k]) continue; snprintf(b, sizeof b, "%s.mdl", SO[k]); belt.o[k] = e_mdl(b); snprintf(b, sizeof b, "%s.tx", SO[k]); belt.tx[k] = e_tex(b, 0); } belt.c = c;
+#ifdef DELUXE
+    { static int li[400][3]; int n = 0; const Lst *l = lists(belt.m); for (int i = 0; i < m->nl && n < 400; i++) { const char *s = SM[BELT[c].m[l[i].mat]]; if (!strcmp(s, "m_grass.tx") || !strcmp(s, "m_top1.tx")) li[n][0] = l[i].at, li[n][1] = l[i].n, li[n++][2] = 0, belt.gnd = belt.mat[l[i].mat]; } float o = 34, x[4] = { W->lim[0] / 4096.f - o, W->lim[1] / 4096.f - o, W->lim[2] / 4096.f + o, W->lim[3] / 4096.f + o }; e_sowmesh(1, corners(m), index_(m), (const int (*)[3])li, n, 1.6f, x); if (!n) belt.gnd = -1; }
+#endif
+   
 }
 static void belt_draw(void) {
     if (belt.c < 0 || belt.c != g_n || shaft_) return; int c = belt.c, nk = nightk(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); static const u32 AIR[6][2] = { { 0 }, { 0xa4ccf4, 0x1a2c60 }, { 0xf0b894, 0x282658 }, { 0xa4d4f6, 0x16305e }, { 0 }, { 0xb4d0f4, 0x22386c } }; e_fog(mix8(AIR[THEME][0], AIR[THEME][1], nk), (THEME == 2 ? 46 : 34) * ONE, (THEME == 2 ? 240 : 210) * ONE, THEME == 2 ? 54 : 66); lights(256);

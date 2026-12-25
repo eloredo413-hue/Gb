@@ -15,6 +15,7 @@ static void weather(int nk, int wet, int run) {
     a->hero[0] = g.x / 4096.f; a->hero[1] = g.y / 4096.f; a->hero[2] = g.z / 4096.f; a->push = 1; a->motes = THEME == 1 ? 1 : THEME == 2 ? .6f : THEME == 5 ? 0 : .5f;
 }
 static void lawns(void) {      // a meadow of real blades wherever the ground is a lawn
-    if (!nbeds) return; int gnd = -1; for (int i = 0; i < COURSE[g_n].nmat; i++) { const char *s = MATS[COURSE[g_n].mat[i]]; if (!strcmp(s, "m_grass.tx") || (gnd < 0 && !strcmp(s, "m_top1.tx")) || (gnd < 0 && !strcmp(s, "m_moss.tx"))) gnd = mat_[i]; } if (gnd < 0) return; lights(256); static const int none = 0; (void)none;
-    e_lawn(tlight, gnd, 1.f, 1.f, 1.f, THEME == 4 ? .7f : 1.f);
+    if (belt.c == g_n && belt.gnd >= 0) { int l[3] = { belt.light, belt.light, belt.light }; lights(256); e_lawn(1, l, belt.gnd, 1, 1, 1, 1.15f, 0, 0, 0); }
+    if (!nbeds) return; int gnd = -1; for (int i = 0; i < COURSE[g_n].nmat; i++) { const char *s = MATS[COURSE[g_n].mat[i]]; if (!strcmp(s, "m_grass.tx") || (gnd < 0 && !strcmp(s, "m_top1.tx")) || (gnd < 0 && !strcmp(s, "m_moss.tx"))) gnd = mat_[i]; } if (gnd < 0) return; lights(256);
+    e_lawn(0, tlight, gnd, 1, 1, 1, THEME == 4 ? .7f : 1, 0, 0, 0);
 }

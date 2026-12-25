@@ -1,10 +1,10 @@
-"""The computer version: greens as fresh as in the sun. Reads finished pictures of the modern version and writes brighter ones: python3 fresh.py [out dir]"""
+"""The computer version: greens as fresh as in the sun. Reads finished pictures of the modern version and writes brighter ones into modern/pc (Shaggy Cat 3D) and modern/pcn (New Shaggy Cat)"""
 import os,struct,io,sys,numpy as np
 from PIL import Image
 D=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/modern/'
 OUT=sys.argv[1] if len(sys.argv)>1 else D+'pc/'
 # how much the light of the greens is multiplied (red, green, blue), and how much rough grain is taken out
-SET={'m_grass':((1.75,2.15,1.35),.45),'m_top1':((1.65,2.3,1.2),.45),'m_moss':((1.7,1.9,1.1),.3),'m_lip1':((1.6,2.1,1.2),.2),'m_lip1p':((1.6,2.1,1.2),.2),'m_lip1s':((1.6,2.1,1.2),.2),'m_hedge':((1.6,1.75,1.3),0),'m_ivy':((1.6,1.75,1.3),0),'m_trellis':((1.5,1.7,1.3),0)}
+SET={'m_grass':((1.75,2.15,1.35),.45),'m_top1':((1.65,2.3,1.2),.45),'mapg':((1.15,1.35,.95),.2),'m_moss':((1.7,1.9,1.1),.3),'m_lip1':((1.6,2.1,1.2),.2),'m_lip1p':((1.6,2.1,1.2),.2),'m_lip1s':((1.6,2.1,1.2),.2),'m_hedge':((1.6,1.75,1.3),0),'m_ivy':((1.6,1.75,1.3),0),'m_trellis':((1.5,1.7,1.3),0)}
 # stones and earth: lighter cracks, a little brighter (power, light)
 STONE={'m_fill1':(.80,1.10),'m_fill3':(.80,1.08),'m_fill4':(.84,1.15),'m_rock':(.80,1.10),'m_path':(.90,1.10),'m_cobble':(.82,1.08),'m_bricks':(.86,1.08),'m_bark':(.84,1.12),'m_cave':(.86,1.05),'m_top4':(.86,1.15)}
 lin=lambda a:np.where(a<.04045,a/12.92,((a+.055)/1.055)**2.4); un=lambda a:np.where(a<.0031308,a*12.92,1.055*np.maximum(a,1e-9)**(1/2.4)-.055)
@@ -31,12 +31,13 @@ def one(src,dst,mul,soft):
     if 'lip1' in src: a=plucked(a,.36)
     r,g,bl=a[...,0],a[...,1],a[...,2]; k=np.clip((g-np.maximum(r*.92,bl*1.05))/np.maximum(g,1e-3)*5,0,1); k=blur(k,2)[...,None]
     q=a*(1-soft)+blur(a,6)*soft if soft else a; save(b,z,a*(1-k)+q*np.array(mul)*k,dst)
-os.makedirs(OUT,exist_ok=True)
-for n,(m,s) in STONE.items():
-    for d in ('3d/','new/'):
-        p=D+d+n+'.tx'
-        if os.path.exists(p): stone(p,OUT+('' if d=='3d/' else 'new_')+n+'.tx',m,s); break
-for n,(m,s) in SET.items():
-    for d in ('3d/','new/'):
-        p=D+d+n+'.tx'
-        if os.path.exists(p): one(p,OUT+('' if d=='3d/' else 'new_')+n+'.tx',m,s); break
+import concurrent.futures as cf
+def job(d,o,n):      # d: 3d or new, o: where to, n: the picture
+    k='m_'+n if 'm_'+n in SET or 'm_'+n in STONE else n
+    if k in STONE: stone(D+d+'/'+n+'.tx',o+n+'.tx',*STONE[k])
+    else: one(D+d+'/'+n+'.tx',o+n+'.tx',*SET[k])
+J=[]
+for d,o in (('3d',OUT),('new',D+'pcn/')):
+    os.makedirs(o,exist_ok=True); J+=[(d,o,n) for k in (*SET,*STONE) for n in {k,k[2:] if k[:2]=='m_' else k} if os.path.exists(D+d+'/'+n+'.tx') and not (d=='3d' and n[:2]!='m_') and open(D+d+'/'+n+'.tx','rb').read(10)[8]==8]
+if __name__=='__main__':
+    with cf.ProcessPoolExecutor(4) as e: list(e.map(job,*zip(*J)))

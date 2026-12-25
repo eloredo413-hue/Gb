@@ -53,12 +53,18 @@ static void lights(int k) {      // 0: the usual light, 1: he glows (his power),
     e_amb(0xa0a0a0, k == 2 ? 0xffffff : k == 1 ? 0xa88898 : AMB[theme]); e_shine(d ? 2900 : 2100, 4096);
 }
 #ifdef MODERN
-static void daylight(int t, int ni) { static const float DAY[7] = { 1.16f, 1.20f, 1.12f, 1.16f, 1.22f, 1.02f, 1.0f }; e_exp = ni ? (t == 4 || t == 6 ? 1 : 1.14f) : DAY[t]; e_sat = ni ? 1.04f : 1.12f; e_con = ni ? .16f : t == 4 || t == 6 ? .20f : .12f; e_dof[0] = 0; e_dof[1] = 34; e_dof[2] = .0042f; e_dof[3] = 0; }      // how far the eye opens: a sunny day is bright
+#ifdef DELUXE
+#define SKYLESS_ 1
+#else
+#define SKYLESS_ 0
+#endif
+static void daylight(int t, int ni) { static const float DAY[7] = { 1.16f, 1.20f, 1.12f, 1.16f, 1.22f, 1.02f, 1.0f }; e_exp = ni ? (t == 4 || t == 6 ? 1 : 1.14f) : DAY[t]; e_sat = ni ? 1.04f : 1.12f; e_con = ni ? .16f : t == 4 || t == 6 ? .20f : .12f; e_dof[0] = 0; e_dof[1] = 34; e_dof[2] = SKYLESS_ ? .0024f : .0042f; e_dof[3] = 0; }      // how far the eye opens: a sunny day is bright
 #else
 #define daylight(t, n) (void)0
 #endif
 static void moonlit(int on) { e_gloss(on && (night || theme == 4) ? 2.34f : .34f); }      // in the dark an edge of moonlight keeps the black cat apart from what lies behind him
 // ------------------------------------------------------------------ the ground: pieces of 8 columns, each made when it is first seen. x, y in blocks from the piece's corner; it reaches back three blocks
+#define HN(a, b) (((((a) + 900) * 7919 ^ (b) * 104729 ^ ((a) + 900) * (b) * 31) & 255) / 255.f)
 #define FR .5f
 #define BK -3.0f
 enum { L_FILL, L_TOP, L_BRICK, L_PLANK, L_LIP, NL };
@@ -125,9 +131,10 @@ static void build(int k) {
                     } else {
                     Q4(L_LIP, V(xa, Y - hd, z, s0, t1, 256), V(xb, Y - hd, z, s1, t1, 256), V(xb, Y + hu, z, s1, 1, 256), V(xa, Y + hu, z, s0, 1, 256));
                     for (int i = 0; i < 2; i++) if (i ? R : L) { float xx = i ? xb : xa, hs = theme == 1 ? .02f : hu, ts = 1 - (hu - hs) / 2; int kf = SIDE(i ? 178 : 226), kb = SIDE(i ? 128 : 160); Q4(L_LIP, V(xx, Y - hd, BK, .06f, t1, kb), V(xx, Y - hd, z, .06f + (z - BK) / 4, t1, kf), V(xx, Y + hs, z, .06f + (z - BK) / 4, ts, kf), V(xx, Y + hs, BK, .06f, ts, kb)); } }
-#ifdef MODERN
+#ifdef DELUXE
+                    if (theme == 1) {} else
+#elif defined MODERN
                     if (theme == 1) { for (int i = 0; i < 12; i++) {          // a meadow: rows of blades that wind a little, none as high as the next
-#define HN(a, b) (((((a) + 900) * 7919 ^ (b) * 104729 ^ ((a) + 900) * (b) * 31) & 255) / 255.f)
                         float zz = .36f - i * .285f, low = i > 0 && i < 4 ? .62f : 1, o = HN(i, 7) * 3, h0 = (.26f + .17f * HN(X, i)) * low, h1 = (.26f + .17f * HN(X + 1, i)) * low, d0 = (HN(X, i + 40) - .5f) * .34f, d1 = (HN(X + 1, i + 40) - .5f) * .34f, a0 = s0 + o, a1 = s1 + o; if (!i) d0 = d1 = 0;
                         Q4(L_LIP, V(X, Y - .03f, zz + d0, a0, .76f, 232), V(X + 1, Y - .03f, zz + d1, a1, .76f, 232), V(X + 1, Y + h1, zz + d1, a1, 1, 256), V(X, Y + h0, zz + d0, a0, 1, 256)); } } else
 #endif
@@ -147,7 +154,12 @@ static void build(int k) {
     static u16 all[sizeof ti_ / sizeof **ti_ / 2]; u16 *o = all; for (int i = 0; i < NL; i++) memcpy(o, ti_[i], ni_[i] * 2), o += ni_[i]; c->mesh = e_mesh(tv_, nv_, all, ni); c->has = c->mesh >= 0; if (stage == BOSS) { c->src = malloc(nv_ * sizeof(Wv)); if (c->src) memcpy(c->src, tv_, nv_ * sizeof(Wv)); }
 }
 static void freeground(void) { for (unsigned i = 0; i < sizeof ch_ / sizeof *ch_; i++) { Chunk *c = ch_ + i; if (c->has) e_meshfree(c->mesh); free(c->src); memset(c, 0, sizeof *c); } }
-static void area(void) { freeground(); int w = STAGES[stage].w; lo_ = g.hidden ? w : 0; hi_ = g.hidden ? width : w; base_ = lo_ - 8; }      // the way itself, or the secret room behind it: only the one he is in is there
+#ifdef DELUXE
+static void turf(void), meadow_(void);
+#else
+#define turf() (void)0
+#endif
+static void area(void) { freeground(); int w = STAGES[stage].w; lo_ = g.hidden ? w : 0; hi_ = g.hidden ? width : w; base_ = lo_ - 8; turf(); }      // the way itself, or the secret room behind it: only the one he is in is there
 static Mtx tiltm; static int tilted;
 #ifdef MODERN
 #define GROUNDCAST if (i != L_LIP || theme != 1) fl |= F_CAST;
@@ -206,6 +218,11 @@ static void sky_(const Mtx *m) {      // from the top of the picture down
     const Band *b = SKY[theme][night]; e_bind(-1); e_world(m); GFX_BEGIN = GL_QUADS; float up = 3.5f * 100 / FAR_ + 1, dn = 12 * 100.f / FAR_; for (int i = 0; i < 4 && b[i].t < 1; i++) { float y0 = up - b[i].t * dn * .729f, y1 = up - b[i + 1].t * dn * .729f; u32 c = rgba_(b[i].c, 255), d = rgba_(b[i + 1].c, 255); vq(-80, y1, 0, d); vq(80, y1, 0, d); vq(80, y0, 0, c); vq(-80, y0, 0, c); if (b[i + 1].t >= 1) { vq(-80, up - dn - 6, 0, d); vq(80, up - dn - 6, 0, d); vq(80, y1, 0, d); vq(-80, y1, 0, d); } }
 }
 #ifdef MODERN
+#ifdef DELUXE
+#define SKYLESS 1      /* the sky is a real one */
+#else
+#define SKYLESS 0
+#endif
 static int tsky_; static void bglow(V3 p, int s, u32 c, int al) { e_poly(31, 0, F_ADD | F_BACK); e_bind(tfx); e_quad(p, s, s, 0, 32, 16, 48, 0, c, al, 0); }      // light behind the hills
 static void bodies(void) {      // the sun is brighter than white: the picture blooms round it. stars and moon by night
     static const short OX[6] = { 0, 214, 150, 222, 0, 220 }, OY[6] = { 0, 26, 74, 22, 0, 26 }; V3 p = screen_((OX[theme] + 44) * view_w / 320, OY[theme], 98);
@@ -249,6 +266,7 @@ static void faritem(int M, float x, float y, float z, float s, int yw, int roll,
 #include "far3.h"
 #define FPER 96
 typedef struct { int x, y, z, r; short first, n; int pad; } FPc; typedef struct { int np, nl, ni, nv, pad[4]; FPc p[]; } FMesh; typedef struct { u16 mat, page; u32 at, n; } FLst;
+static int turf_;
 static struct { FMesh *m; int mesh, wet, wn, kind, t, light[3], mat[32], lit[32]; float lv; } f3 = { .mesh = -1, .wet = -1, .t = -1 };
 static int tx_(const char *n, int rep);
 static void far_free(void) { e_meshfree(f3.mesh); e_meshfree(f3.wet); free(f3.m); f3.m = 0; f3.mesh = f3.wet = -1; f3.t = -1; }
@@ -257,7 +275,14 @@ static void far_load(int t) {
     if (h[1]) { const int *w = (int *)(d + 16 + h[0]); f3.kind = w[2]; f3.lv = *(float *)(w + 4); f3.wn = w[1]; Wv *q = (Wv *)(w + 8); if (night) for (int i = 0; i < w[0]; i++) q[i].col = (q[i].col & 255) * 60 / 255 | (q[i].col >> 8 & 255) * 88 / 255 << 8 | (q[i].col >> 16 & 255) * 120 / 255 << 16 | (q[i].col & 0xff000000); f3.wet = e_mesh(q, w[0], (const u16 *)(q + w[0]), w[1]); }
     for (int i = 0; i < 3; i++) if (i < h[2]) { snprintf(b, sizeof b, "b%d_%d.tx", t, i); f3.light[i] = tx_(b, 0); } else f3.light[i] = -1; free(d);
     for (int i = 0; i < FAR3[t].nm; i++) { const char *n = FM[FAR3[t].m[i]]; f3.mat[i] = tx_(n, 3); f3.lit[i] = -1; if (night && t && t != 4 && !strncmp(n, "m_win", 5)) { snprintf(b, sizeof b, "%.*sn.tx", (int)strlen(n) - 3, n); f3.lit[i] = tx_(b, 3); } } f3.t = t;
+#ifdef DELUXE
+    { static int li[900][3]; int n = 0; turf_ = -1; const FLst *L = (const FLst *)(f3.m->p + f3.m->np); for (int i = 0; i < f3.m->nl && n < 900 && t < 6; i++) { const char *q = FM[FAR3[t].m[L[i].mat]]; if (!strcmp(q, "m_top1.tx") || (t == 1 && !strcmp(q, "m_moss.tx"))) li[n][0] = L[i].at, li[n][1] = L[i].n, li[n++][2] = L[i].page < 3 ? L[i].page : 3; if (!strcmp(q, "m_top1.tx")) turf_ = f3.mat[L[i].mat]; }
+        if (t == 1) meadow_(); static const float BOX[4] = { -400, -64, 400, 3 }; const u16 *ix = (const u16 *)(L + f3.m->nl); e_sowmesh(1, (const Wv *)(ix + ((f3.m->ni + 1) & ~1)), ix, (const int (*)[3])li, n, 2.4f, BOX); }
+#endif
 }
+#ifdef DELUXE
+#include "air.h"
+#endif
 static const struct { u32 c; float a, b; int max; } AIR[8][2] = { { { 0xf0d0a0, 40, 120, 26 }, { 0x584468, 40, 110, 40 } }, { { 0x9cc4f0, 44, 170, 62 }, { 0x182860, 44, 170, 80 } }, { { 0xf0a070, 40, 160, 66 }, { 0x282460, 40, 160, 78 } }, { { 0x98ccf4, 50, 260, 60 }, { 0x142860, 50, 220, 80 } }, { { 0x1c3024, 26, 70, 70 }, { 0x182440, 26, 70, 76 } }, { { 0xa8c8f0, 44, 180, 58 }, { 0x203868, 44, 170, 76 } }, { { 0x402c54, 34, 80, 50 }, { 0x402c54, 34, 80, 50 } }, { { 0x9cc4f0, 200, 300, 0 }, { 0x9cc4f0, 200, 300, 0 } } };
 static void flame3(float x, float y, float z, float s, int i) {      // a torch or a fire: tongues that rise, sway and die down, sparks, and its shine
     for (int j = 0; j < 9; j++) { float l = fmodf(frameno * .021f + j / 9.f + i * .37f, 1), w = s * (.62f - .46f * l) * MIN(1.f, l * 7 + .35f), X = x + s * (.16f * sinf(frameno * .09f + j * 2.4f + i) + .10f * sinf(l * 9 + j)) * l * 1.6f + s * .14f * (j % 3 - 1), Y = y + s * l * 1.55f; e_poly(31, 0, F_ADD | F_FLAT); glow(8, v3(F(X), F(Y), F(z + .02f * j)), F(w * 1.5f), l < .30f ? 0xffd070 : l < .62f ? 0xff8c28 : 0xd83c10, (int)((1 - l) * 25) + 3, 0); }
@@ -269,6 +294,9 @@ static void far_draw(float ox, float oy, float oz) {      // all of it stands ox
     if (f3.t < 0) return; int t = f3.t, in = t == 0 || t == 4 || t == 6; float ex = cam.eye.x / 4096.f - ox, dz = cam.eye.z / 4096.f - oz; Mtx m; e_fog(AIR[t][night].c, F(AIR[t][night].a), F(AIR[t][night].b), AIR[t][night].max); lights(0);
     int k0 = (int)floorf((ex - (dz + 100) * cam.tanv / 4096.f * e_wide / 4096 * 1.02f) / FPER), k1 = (int)floorf((ex + (dz + 100) * cam.tanv / 4096.f * e_wide / 4096 * 1.02f) / FPER);
     if (t == 7) k0 = k1 = 0;
+#ifdef DELUXE
+    lawns(ox, oy, oz, k0, k1);
+#endif
     const FMesh *g3 = f3.m; const FLst *L0 = (const FLst *)(g3->p + g3->np);
     for (int k = k0; k <= k1; k++) { float X = ox + k * FPER; m_yaw(&m, v3(F(X), F(oy), F(oz)), 0, ONE); for (int i = 0; i < g3->np; i++) { const FPc *p = g3->p + i; if (!e_seen(v3(p->x + m.m[9], p->y + m.m[10], p->z + m.m[11]), p->r)) continue; const FLst *l = L0 + p->first; for (int j = 0; j < p->n; j++, l++) { int li = f3.lit[l->mat], fl = F_FLAT | F_FOG | F_CATCH | (li >= 0 ? F_BRIGHT : 0); e_poly(31, 1, fl); e_ground(f3.mesh, l->at, l->n, li >= 0 ? li : f3.mat[l->mat], l->page < 3 ? f3.light[l->page] : -1, &m, fl); } } }
     for (int k = k0; k <= k1; k++) for (int i = 0; i < FAR3[t].ni; i++) { const Fit *q = FAR3[t].i + i; float x = q->x + k * FPER, w = (dz - q->z) * cam.tanv / 4096.f * e_wide / 4096 * 1.02f + 5 * q->s; if (x < ex - w || x > ex + w || !mdl[q->m]) continue; int M = q->m, soft = M == X_tree || M == X_treeg || M == X_treeo || M == X_treep || M == X_palm || M == X_bush || M == X_bushp || M == X_bushy || M == X_sunflower || M == X_tulips || M == X_pine, wd = soft ? (sinq(frameno * 120 + i * 5000) + sinq(frameno * 67 + i * 2900) / 2) / (M == X_pine ? 110 : 60) : 0;
@@ -308,7 +336,7 @@ static void yonder(void) {
 }static void behind(void) {
     int in = !(SKY[theme][night][0].c); e_poly(31, 0, F_BACK | F_FLAT | F_TWO); Mtx m; m_yaw(&m, v3(cam.eye.x, cam.eye.y, cam.eye.z - 100 * ONE), 0, ONE);
 #ifdef MODERN
-    if (theme != 4 && stage != BOSS) {      // one great picture with true clouds, very far away; it drifts
+    if (!SKYLESS && theme != 4 && stage != BOSS) {      // one great picture with true clouds, very far away; it drifts
         float d = 128, per = 150; V3 e = cam.eye; float ex = (e.x / 4096.f) * .95f + frameno * .0022f; e_poly(31, 0, F_BACK); e_bind(tsky_); static const float HZ[6] = { -4, -9, -12, -8, 0, -9 }; float y0 = e.y / 4096.f * .86f + HZ[theme]; for (int i = -1; i < 2; i++) { float x = e.x / 4096.f - fmodf(ex, per) + i * per; e_quad(v3(F(x), F(y0 + per / 4), e.z - F(d)), F(per), F(per / 2), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
         bodies(); }
     far_draw(stage == BOSS ? -40 : 0, 0, 0); if (stage == BOSS) return; float ex_ = cam.eye.x / 4096.f; e_fog(AIR[theme][night].c, F(AIR[theme][night].a), F(AIR[theme][night].b), AIR[theme][night].max);
@@ -551,7 +579,11 @@ static void drawworld(int run) {
 #ifdef MODERN
     e_lift = .30f;      /* the night falls on him and on all of them as well */
 #endif
-    flatcam(cx, cy, sh); closer(); e_begin(); e_tint(night ? NIGHT[theme] : 0xffffff); daylight(stage == BOSS ? 6 : theme, night); lights(0); e_gloss(.34f); { float s = zoom_ > .1f ? 9 : view_w / 32.f + 3; e_sun(.417f, -.745f, MODERN_ ? -.522f : .26f, v3(zoom_ > .1f ? WX(g.X + 8) : cam.eye.x, zoom_ > .1f ? WY(g.Y) : cam.eye.y - UPEYE, -ONE), s, night || theme == 4 ? .42f : .66f); } behind(); e_poly(31, 0, F_FLAT);
+    flatcam(cx, cy, sh); closer(); e_begin(); e_tint(night ? NIGHT[theme] : 0xffffff); daylight(stage == BOSS ? 6 : theme, night); lights(0); e_gloss(.34f); { float s = zoom_ > .1f ? 9 : view_w / 32.f + 3; e_sun(.417f, -.745f, MODERN_ ? -.522f : .26f, v3(zoom_ > .1f ? WX(g.X + 8) : cam.eye.x, zoom_ > .1f ? WY(g.Y) : cam.eye.y - UPEYE, -ONE), s, night || theme == 4 ? .42f : .66f); }
+#ifdef DELUXE
+    skies(stage == BOSS ? 6 : theme, (g.X + 8) / 16.f, 15 - g.Y / 16.f); if (theme == 1 && stage != BOSS) e_lawn(0, NOLIGHT, tgr[L_TOP], 1, 1, 1, .9f, 0, 0, 0);
+#endif
+    behind(); e_poly(31, 0, F_FLAT);
     if (stage == BOSS) { tilted = 1; m_euler(&tiltm, v3(8 * ONE, ONE, 0), 0, 0, -(g.tilt / 2), ONE); }
     int c0 = (g.cam >> 4) - 2, c1 = (g.cam >> 4) + view_w / 16 + 3; if (stage == BOSS) c0 = -10, c1 = 27; drawground(c0, c1); if (stage != BOSS) drawprops(); drawthings(c0, c1, run); if (bellx) { if (stage != BOSS && bellx >= c0 && bellx < c1) bell3(bellx * 16 + 8, 224, MAX(1, bellt)); if (run && bellt < 999) bellt += e_rate; }
     if (stage == BOSS && g.kmode != K_OFF) drawking(run);
@@ -575,7 +607,10 @@ static void country(float s) {      // the place, seen from close by, s blocks f
     closecam(); Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); lights(0); daylight(stage == BOSS ? 6 : theme, night); e_gloss(.34f); e_sun(.417f, -.745f, MODERN_ ? -.522f : .26f, v3(0, ONE, 0), 6, night || theme == 4 ? .42f : .66f);
 #ifdef MODERN
     e_dof[1] = 0;
-    if (f3.t >= 0) { if (stage != BOSS && SKY[theme][night][0].c) { e_poly(31, 0, F_BACK); e_bind(tsky_); float per = 150, ex = s * .05f + frameno * .002f; for (int i = -1; i < 2; i++) e_quad(v3(F(i * per - fmodf(ex, per)), F(per / 4 - 9), F(-120)), F(per), F(per / 2), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
+#ifdef DELUXE
+    skies(stage == BOSS ? 6 : theme, 0, 0);
+#endif
+    if (f3.t >= 0) { if (!SKYLESS && stage != BOSS && SKY[theme][night][0].c) { e_poly(31, 0, F_BACK); e_bind(tsky_); float per = 150, ex = s * .05f + frameno * .002f; for (int i = -1; i < 2; i++) e_quad(v3(F(i * per - fmodf(ex, per)), F(per / 4 - 9), F(-120)), F(per), F(per / 2), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
         far_draw(-s - (stage == BOSS ? 48 : theme == 0 ? 30 : 0), -1.32f, -6.2f); e_fog(0, 0, 0, 0); m_yaw(&m, v3(0, 0, 0), 0, ONE); } else
 #endif
     if (stage == BOSS) { e_poly(31, 0, F_BACK); e_bind(thall); for (int i = -1; i < 2; i++) e_quad(v3(F(i * 29 - fmodf(s * .3f, 29)), F(4.9f), F(-9)), F(29), F(14.5f), 0, 0, 512, 256, 0, 0xffffff, 31, 0); }
@@ -589,7 +624,9 @@ static void country(float s) {      // the place, seen from close by, s blocks f
         strip_(0, -28 - s * .45f, 25.5f, 48, 74); strip_(1, -20 - s * .62f, 16.6f, 24, 46); strip_(2, -10 - s * .8f, 11.6f, 11, 30);
     }
     float a = fmodf(s, 4), W = 3 + 8 * e_wide / 4096.f; u32 c = 0xffffffff; e_world(&m); e_bind(tgr[L_TOP]); e_poly(31, 0, F_FLAT | F_TWO | F_CATCH); GFX_BEGIN = GL_QUADS; for (int x = (int)(-W / 4) - 1; x < W / 4 + 1; x++) for (int z = -3; z < 1; z++) { float X = x * 4 - a, Z = z * 4 + 1.5f; u32 q = z < -1 ? rgba_(0xc8c8d8, 255) : c; e_vtxf(X, 0, Z + 4, 0, 0, c); e_vtxf(X + 4, 0, Z + 4, 1, 0, c); e_vtxf(X + 4, 0, Z, 1, 1, q); e_vtxf(X, 0, Z, 0, 1, q); }
-#ifdef MODERN
+#ifdef DELUXE
+    if (theme == 1 && stage != BOSS) for (int k = (int)floorf((s - W - 2) / 64); k * 64 < s + W + 2; k++) e_lawn(2, NOLIGHT, tgr[L_TOP], 1, 1, 1, .8f, k * 64 - s, 0, 0);
+#elif defined MODERN
     if (theme == 1 && stage != BOSS) { e_bind(tgr[L_LIP]); e_poly(31, 0, F_FLAT | F_TWO | F_CATCH); GFX_BEGIN = GL_QUADS; int b0 = (int)floorf(s) - (int)W - 2, n = 2 * (int)W + 5; for (int i = 38; i >= 0; i--) for (int x = 0; x < n; x++) {      // the meadow of the stages
         int q = (b0 + x) & 63, q1 = (q + 1) & 63; float X = b0 + x - s, zz = 5.0f - i * .34f - (i > 20 ? (i - 20) * .16f : 0), o = HN(i, 7) * 3, h0 = .26f + .17f * HN(q, i), h1 = .26f + .17f * HN(q1, i), d0 = i ? (HN(q, i + 40) - .5f) * .34f : 0, d1 = i ? (HN(q1, i + 40) - .5f) * .34f : 0, a0 = q / 4.f + o, a1 = a0 + .25f; if (i > 9 && i < 13) h0 *= .7f, h1 *= .7f; if (mown && zz > .9f) { float e = fabsf(X + .5f) + (HN(q, i + 90) - .5f) * .8f, k = e < 1.2f ? .62f : e < 2.6f ? .62f + (e - 1.2f) * .27f : 1; h0 *= k, h1 *= k; }      /* where he dances the grass is a little shorter */
         e_vtxf(X, -.03f, zz + d0, a0, .76f, c); e_vtxf(X + 1, -.03f, zz + d1, a1, .76f, c); e_vtxf(X + 1, h1, zz + d1, a1, 1, c); e_vtxf(X, h0, zz + d0, a0, 1, c); } }
@@ -720,7 +757,11 @@ static void mapscene(float ex, float ez) {      // the sea and the island; ex, e
     e_begin(); e_tint(0xffffff); theme = 1; stage = 0; lights(0); daylight(5, 0); e_gloss(.30f); e_sun(.52f, -.80f, -.34f, v3(F(cx / 16), 0, F(cy / 16 * LONG)), view_w / 32.f + 2.5f, .42f);
     float t = frameno * .0011f;
 #ifdef MODERN
-    e_sun(.42f, -.74f, -.52f, v3(F(cx / 16), 0, F(cy / 16 * LONG)), view_w / 32.f + 3.f, .66f); far_draw(0, 0, 0); e_fog(0, 0, 0, 0);
+    e_sun(.42f, -.74f, -.52f, v3(F(cx / 16), 0, F(cy / 16 * LONG)), view_w / 32.f + 3.f, .66f);
+#ifdef DELUXE
+    overhead(cx / 16, cy / 16 * LONG);
+#endif
+    far_draw(0, 0, 0); e_fog(0, 0, 0, 0);
 #else
     sheet(-34, -34, 66, 50, -.22f, tsea, .125f, t, t * .6f, 0xffffffff, F_BACK); sheet(-34, -34, 66, 50, -.20f, twv, .083f, -t * .8f, t * .5f, 0x50ffffff, F_DECAL | F_BACK);
     { Mtx m; m_yaw(&m, v3(0, 0, 0), 0, ONE); e_poly(31, 0, F_FLAT | F_TWO | F_CATCH); e_ground(mapmesh, 0, 6, tmap, -1, &m, F_FLAT | F_TWO | F_CATCH); }
