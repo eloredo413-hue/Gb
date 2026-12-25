@@ -64,7 +64,7 @@ void e_light(int slot, int x, int y, int z, u32 rgb); void e_amb(u32 dif, u32 am
 void e_shine(int rim, int shade);                        // Q12: light along the outline; how much of the sun arrives (4096: all)
 void e_gloss(float g);                                   // how brightly the lamps mirror themselves in the models drawn next, 0..1
 void e_fog(u32 rgb, int start, int end, int max);
-enum { F_TOON = 1, F_TWO = 2, F_FOG = 4, F_MIRROR = 8, F_FLAT = 16, F_ADD = 32, F_NOZ = 64 /* over all the rest */, F_DECAL = 128, F_BACK = 256, F_BRIGHT = 512, F_CAST = 1024, F_CATCH = 2048, F_WAVE = 4096 };      // F_ADD: light on top of light; F_NOZ: leaves no depth; F_DECAL: a hair nearer than the ground it lies on; F_BACK: behind everything; F_BRIGHT: the night does not darken it; F_CAST, F_CATCH: throws a shadow, shows the shadows of others; F_WAVE: moves like water
+enum { F_TOON = 1, F_TWO = 2, F_FOG = 4, F_MIRROR = 8, F_FLAT = 16, F_ADD = 32, F_NOZ = 64 /* over all the rest */, F_DECAL = 128, F_BACK = 256, F_BRIGHT = 512, F_CAST = 1024, F_CATCH = 2048, F_WAVE = 4096, F_SHINE = 8192 /* with F_BRIGHT: not even a little of the night */ };      // F_ADD: light on top of light; F_NOZ: leaves no depth; F_DECAL: a hair nearer than the ground it lies on; F_BACK: behind everything; F_BRIGHT: the night does not darken it; F_CAST, F_CATCH: throws a shadow, shows the shadows of others; F_WAVE: moves like water
 void e_poly(int alpha, int id, int flags);
 void e_model(const Model *m, int tex, const Mtx *w, int id, int alpha, int flags);
 void e_part(const Model *m, int n);
@@ -112,5 +112,6 @@ extern float e_key, e_fill, e_hairs; void e_boost(float f);
 void e_lit(float f); extern float e_lift, e_dusk;      // e_lit: lit windows in flat pictures shine by so much more; e_lift: how much of the night is taken off things marked F_BRIGHT; e_dusk: 1: lamps and windows are lit
 extern float e_sat, e_exp, e_con, e_bloom, e_vig; void e_rays(float x, float y, float power, u32 c, float need, float reach, float seed), e_sunrays(float x, float y, float z, float power, u32 c, float need, float reach, float seed); void e_point(V3 p, u32 rgb, float power, float reach);      // a lamp that lights whatever is near it
 #else
+extern float e_dusk;
 static inline void e_point(V3 p, u32 c, float a, float r) { (void)p; (void)c; (void)a; (void)r; }
 #endif

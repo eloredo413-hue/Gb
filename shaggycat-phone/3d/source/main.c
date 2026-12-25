@@ -279,7 +279,7 @@ static void drawthings(int run) {
         switch (t) {
             case O_FISH: case O_POP: thing(X_fish, p.x, p.y + (sinq(frameno * 300 + i * 4000) >> 5), p.z, spin + i * 2000, 4700, id, 31, F_BRIGHT); break;
             case O_BLUE: m_yaw(&w, p, spin, 6800); fish_.m = mdl[X_fish]; lights(256); e_actor(&fish_, tblue, &w, id, 31, F_BRIGHT | F_CAST); if (stepd && !(rnd() & 15)) spark(P_STAR, p.x, p.y, p.z, 1, 1); break;
-            case O_GOLD: if (!o->on) break; m_yaw(&w, v3(p.x, p.y + (sinq(frameno * 220) >> 4), p.z), spin, 9000); fish_.m = mdl[X_gold]; lights(256); e_actor(&fish_, mtx[X_gold], &w, 11, o->was ? 15 : 31, F_BRIGHT | (o->was ? 0 : F_CAST)); if (stepd && !(rnd() & 7)) spark(P_STAR, p.x, p.y, p.z, 1, 0); if (!o->was) glow(8, p, 15000 + (sinq(frameno * 500) >> 1), 0xffd860, 15, 0), glow(9, v3(p.x, p.y + 300, p.z), 14000 + (sinq(frameno * 330) >> 1), 0xfff4c0, 17, frameno * 60); break;
+            case O_GOLD: if (!o->on) break; m_yaw(&w, v3(p.x, p.y + (sinq(frameno * 220) >> 4), p.z), spin, 9000); fish_.m = mdl[X_gold]; lights(256); e_actor(&fish_, mtx[X_gold], &w, 11, o->was ? 15 : 31, F_BRIGHT | F_SHINE | (o->was ? 0 : F_CAST)); if (stepd && !(rnd() & 7)) spark(P_STAR, p.x, p.y, p.z, 1, 0); if (!o->was) glow(8, p, 15000 + (sinq(frameno * 500) >> 1), 0xffd860, 15, 0), glow(9, v3(p.x, p.y + 300, p.z), 14000 + (sinq(frameno * 330) >> 1), 0xfff4c0, 17, frameno * 60); break;
             case O_BOX: thing(X_boxq, p.x, p.y, p.z, 0, 4500, id, 31, 0); break; case O_USED: { int u = o->tm ? sinq((8 - o->tm) * 2048) : 0; m_yaw(&w, v3(p.x, p.y + u / 2, p.z), 0, 4500 + u / 7); if (u) m_scale(&w, ONE - u / 12, ONE + u / 9, ONE - u / 12); lights(bright(p.x, p.y, p.z)); e_model(mdl[o->tm > 4 ? X_boxq : X_used], mtx[o->tm > 4 ? X_boxq : X_used], &w, id, 31, F_FOG | F_CAST); break; }
             case O_CRATE: thing(X_crate, p.x, p.y, p.z, 0, 4500, id, 31, 0); break;
             case O_SPRING: m_yaw(&w, p, 0, 5200); m_scale(&w, ONE, 7000, ONE); a_play(&spr_, o->tm > 0, 0); if (o->tm > 12) spr_.pos = 0; if (run) TICK(&spr_, 200); lights(bright(p.x, p.y, p.z)); e_actor(&spr_, mtx[X_spring], &w, id, 31, F_CAST); break;
@@ -370,7 +370,7 @@ static void drawworld(int run) {
     drawcat(run); slash();
 #endif
     drawthings(run);
-    if (g.act == A_WIN) { float t = MIN(g.tm - 1 + al_, 12); V3 p = v3(g.x, g.y + U(1.02) + t * U(.085) + (sinq(frameno * 300) >> 5), g.z); Mtx w; m_yaw(&w, p, frameno * 330, 5200); fish_.m = mdl[X_gold]; lights(256); e_actor(&fish_, mtx[X_gold], &w, 11, 31, F_BRIGHT | F_CAST); glow(8, p, 9000 + (sinq(frameno * 500) >> 2), 0xffd860, 16, 0); glow(9, p, 9000, 0xfff4c0, 18, frameno * 60); }      // he holds it up over his head
+    if (g.act == A_WIN) { float t = MIN(g.tm - 1 + al_, 12); V3 p = v3(g.x, g.y + U(1.02) + t * U(.085) + (sinq(frameno * 300) >> 5), g.z); Mtx w; m_yaw(&w, p, frameno * 330, 5200); fish_.m = mdl[X_gold]; lights(256); e_actor(&fish_, mtx[X_gold], &w, 11, 31, F_BRIGHT | F_SHINE | F_CAST); glow(8, p, 9000 + (sinq(frameno * 500) >> 2), 0xffd860, 16, 0); glow(9, p, 9000, 0xfff4c0, 18, frameno * 60); }      // he holds it up over his head
     // scenery: everything that can be seen, always
     if (!inside_ && !wet) farthings();
     for (int i = 0; i < W->nprop; i++) {
