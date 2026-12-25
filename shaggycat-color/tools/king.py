@@ -1,176 +1,160 @@
-"""The Rat King, 48 x 48, dot by dot, as he looks to the right. A sprite has three colours and ten fit on a line, so he is drawn in strips: each strip keeps
-to one set of colours, and he takes five to seven sprites on a line, which leaves room for the cat. Letters: m fur, k his muzzle, teeth and collar, p pink, c belly, r red, w white, L g gold, b its brown line, # dark line."""
+"""The Rat King, 48 x 48, dot by dot: he faces us, and his two sides are the same but for his eyes and, when he throws, his arms. A sprite has three colours and ten fit
+on a line, so he is drawn in strips: each strip keeps to one set of colours, and he takes six or seven sprites on a line, which leaves room for the cat.
+Letters: m fur, k cream (muzzle, teeth, collar, belly), p pink, r red, w white, L g gold, b its brown line, # dark line. All pictures are the left half, 24 dots."""
 import numpy as np
-SETS=('mk#','pc#','rw#','mp#','Lgb')
-CH='.mkpcrwLgb#'
-RGB=np.array([(0,0,0),(168,136,208),(255,244,224),(240,120,136),(255,224,184),(224,40,64),(255,248,240),(255,255,216),(255,200,56),(136,72,24),(40,20,56)])
-def A(s,w=0):
-    R=s.split(); w=w or max(map(len,R)); [print('too long:',r) for r in R if len(r)>w]; return np.array([[CH.index(c) for c in r.ljust(w,'.')[:w]] for r in R])
+SETS=('mk#','pk#','rw#','mp#','Lgb')
+CH='.mkprwLgb#'
+RGB=np.array([(0,0,0),(160,116,176),(255,236,208),(240,128,140),(228,56,64),(255,248,240),(255,255,216),(255,200,56),(136,72,24),(48,24,64)])
+def A(s):
+    R=s.split(); [print('wrong length:',len(r),r) for r in R if len(r)!=24]; return np.array([[CH.index(c) for c in r.ljust(24,'.')[:24]] for r in R])
 TOP="""
-................
-...............b
-.........b....bL
-..####..bLb...bL
-.#mmmm#.bLb..bgg
-#mmpppm#bgb..bgg
-#mpppppmbggb.bgL
-#mpppppmbgggbggL
-#mpppppmbgggggLL
-#mpppppmbgggggLL
-#mmpppmmbggggggL
-.#mmmmmmbggggggg
-..#mmmmmbLLLLLLL
-...#mmmmbggggggg
-...#mmmmbggggggg
-...#mmmmbbbbbbbb
+........................
+.......................b
+................b.....bL
+................bb....bL
+................bLb...bg
+..........####..bLb..bgg
+........##mmmm##bgb..bgL
+.......#mmmmmmmmbgLb.bgL
+......#mmmppppmmbgLgbggg
+......#mmppppppmbgLgggLL
+......#mppppppppbgLgggLL
+......#mppppppppbgLggggL
+......#mppppppppbggggggg
+......#mmpppppppbLLLLLLL
+......#mmppppppmbggggggg
+.......#mmppppmmbbbbbbbb
+"""
+BROW="""
+.......#mmmmmmmmmmmmmmmm
+........##mmmmmmmmmmmmmm
 """
 EYES=dict(angry="""
-...#mmm###mmmmmmmm###mmmm#..............
-...#mmm#####mmmm#####mmmm#.....####.....
-...#mmmm#kk#########mmmmkk#...#pppp#....
-..#mmmmm#kkk###kk###mmmkkkk###pcppp#....
-...#mmmm#kkkk##kkk##mmkkkkkk##ppppp#....
-...#mmmm#kkk###kk###mkkkkkkkk#pppp##....
-..#mmmmmm#kk##m#k##mkkkk#kk#kk####......
-...#mmmmmm####mm###kkkkkkkkkkkk#........
+..........#m###mmmmmmmmm
+..........#m######mmmmmm
+..........#mm#kk####mmmm
+..........#mm#kkkk###mmm
+.......#..#mm#kkkkk#mkkk
+........###mm#kkkkk#k###
+..........#mmm#kkk#k#ppp
+......#####mmmm###mk#ppp
 """,shut="""
-...#mmmmmmmmmmmmmmmmmmmmm#..............
-...#mmmm##mmmmmmmmm##mmmm#.....####.....
-...#mmmmm##mmmmmmm##mmmmkk#...#pppp#....
-..#mmmmmmmm##mmm##mmmmmkkkk###pcppp#....
-...#mmmmmmmm##m##mmmmmkkkkkk##ppppp#....
-...#mmmmmm##mmmmm##mmkkkkkkkk#pppp##....
-..#mmmmm##mmmmmmmmm##kkk#kk#kk####......
-...#mmmmmmmmmmmmkkkkkkkkkkkkkkk#........
+..........#mmmmmmmmmmmmm
+..........#m###mmmmmmmmm
+..........#mmm###mmmmmmm
+..........#mmmmm###mmmmm
+.......#..#mmm###mmmmkkk
+........###m###mmmmmk###
+..........#mmmmmmmmk#ppp
+......#####mmmmmmmmk#ppp
 """,giddy="""
-...#mmmm####mmmm####mmmmm#..............
-...#mmm#kkkk#mm#kkkk#mmmm#.....####.....
-...#mm#kk###k##kk###k#mmkk#...#pppp#....
-..#mmm#k#kk#k##k#kk#k#mkkkk###pcppp#....
-...#mm#k#k##k##k#k##k#kkkkkk##ppppp#....
-...#mmm#k#kk#mm#k#kk#kkkkkkkk#pppp##....
-..#mmmmm####mmkk####kkkk#kk#kk####......
-...#mmmmmmmmmmmkkkkkkkkkkkkkkkk#........
+..........#mmm####mmmmmm
+..........#mm#kkkk#mmmmm
+..........#m#kk###k#mmmm
+..........#m#k#kk#k#mmmm
+.......#..#m#k#k##k#mkkk
+........###mm#k#kk#mk###
+..........#mmm####mk#ppp
+......#####mmmmmmmmk#ppp
 """)
 MOUTH=dict(sly="""
-..#mmmmmmmmmmkkkk#kk##########..........
-...#mmmmmmmmkk#kkkkkk##kk#kk#...........
-....#mmmmmmmkkk#######kkk#kk#...........
-....##mmmmmmkkkkkkkkkk#######...........
-......########kkkkkkk##.................
-..............########..................
+...........#mmmmmmkkk#pp
+...........##mmmmkkkk###
+.............#mmmkkkkkk#
+..............##mkk#kkk#
+................#kkkkkk#
+................##kkk###
+..................###kk#
+....................#kk#
+....................####
 """,open="""
-..#mmmmmmmmmmkkkk#k############.........
-...#mmmmmmmmkkk##rrrrrr#kk#kk#..........
-....#mmmmmmmkkk#rrrrrrr#kk#kk#..........
-....##mmmmmmkkk#rrrrrrrr#####...........
-......##mmmmkkk##rrrrrrr#k#.............
-........####kkkk########kk#.............
-............##kkkkkkkkkkk#..............
-..............###########...............
+...........#mmmmmmkkk#pp
+...........##mmmmkkkk###
+.............#mmmkkkkkk#
+..............##mkk#k###
+................#kkk#kk#
+................#kk##kk#
+................#kk#####
+.................#k##ppp
+.................##k#ppp
+..................##kkkk
+....................####
 """,teeth="""
-..#mmmmmmmmmmkkkk#k#############........
-...#mmmmmmmmkk#kk#kk#kk#kk#kk#..........
-....#mmmmmmmkk#kk#kk#kk#kk#kk#..........
-....##mmmmmmkkk##############...........
-......########kkkkkkkkkkkk#.............
-..............############..............
+...........#mmmmmmkkk#pp
+...........##mmmmkkkk###
+.............#mmmkkkkkk#
+..............##mkkkkkk#
+................#k######
+................#k#kk#kk
+................#k#kk#kk
+.................#k#####
+..................##kkkk
+....................####
 """)
 DOWN="""
-.............###########
-...........##kkkkkkkkkkk
-..........#kkkkkkkkkkkkk
-..........#kk#kkkk#kkkkk
-..........#kkkkkkkkkkkkk
-.........#m##kkk#kkkk#kk
-.......#rr#mmm##########
-......#rr#mmmmm#cccccccc
-.....#rrr#mmmmm#cccccccc
-.....#rrr#mmmm##cccccccc
-....#rrrr#mm#pppp##ccccc
-....#rrrr##pppppp##ccccc
-...#rrrrr##p#p#pp#cccccc
-...#rrrrr#m#######cccccc
-...########mmmm#cccccccc
-...#wwwww#mmmmm#pccccccc
-...#ww#ww##mm###ppcccccc
-...#wwwww#pppppp##pppppp
-...#wwww#ppppppppp##pppp
-...#wwww#pppppppppp#pppp
-...#wwww#pp#pp#pppp#####
-...#####################
+...........#############
+.........##kkkkkkkkkkkkk
+........#kk#kkkkkkkkkkkk
+........#kkkkkkkkkkkkkkk
+........##kk#kkkkkkkkkkk
+.....###########kkkk#kkk
+...##rrr#mmmmmm##kkkkkkk
+..#rrrrr#mmmmmmm####kkkk
+..#rr#rr#mmmmmmmkkk#####
+.#rrr#rr#mmm#mmmkkkkkkkk
+.#rr#rrr#mm#mmmmkkkkkkkk
+.#rr#rr##mm#mm###kkkkkkk
+#rrr#rr##mm#mm#ppp#kkkkk
+#rr#rrr##mmm##pppp#kkkkk
+#rr#rr#r#mmmm#p#p##kkkkk
+#rr#rr#r#mmmmm####kkkkkk
+#r#rrr#r#mm#####kkkkkkkk
+#w#rrw#w##ppppppp#kkkkkk
+#wwwww#w#ppppppppp#ppkkk
+#ww#wwww#pp#pp#ppp######
+.##.####.#########......
 """
 UP="""
-.###....................
-#ppp##........##########
-#pppppp#....##kkkkkkkkkk
-#p#p#pp#...#kkkkkkkkkkkk
-.#ppppm###kkk#kkkk#kkkkk
-..##mmmmm#kkkkkkkkkkkkkk
-....##mmmm##kkk#kkkk#kkk
-"""
-UP2="""
-.....####...............
-....#pppp#....##########
-....#ppppp#.##kkkkkkkkkk
-....#p#p#p##kkkkkkkkkkkk
-.....#ppppp#k#kkkk#kkkkk
-.....####mm#kkkkkkkkkkkk
-......##mmmm##kk#kkkk#kk
-"""
-OPEN="""
-...#rrr##mmmmm##########
-..#rrrrr#mmmmmmmmccccccc
-..#rrrrr#mmmmmmmcccccccc
-.#rrrrrr#mmmmmmmcccccccc
-.#rrrrrr#mmmmmmmcccccccc
-.#rrrrrr#mmmmmmmcccccccc
-.#rrrrrr#mmmmmmmcccccccc
-.########mmmmmmmcccccccc
-.#wwwwww#mmmmmmmcccccccc
-.#w#www##mmmmmmmpccccccc
-..#www##.#mmmmmmmppccccc
-...###...##mmmmm##pppppp
-........#pppppppp#######
+...###..................
+..#ppp#.................
+.#ppppp#................
+.#p#p#p#................
+.#ppppp#................
+..#pppp#................
+..#mmmm#................
+...#mmmm################
+...#mmmm#kkkkkkkkkkkkkkk
+....#mmm#kk#kkkkkkkkkkkk
+....#mmm#kkkkkkkkkkkkkkk
+.....#mm##kk#kkkkkkkkkkk
+.....###########kkkk#kkk
+..##rrrr#mmmmmm##kkkkkkk
+.#rrrrrr#mmmmmmm####kkkk
+.#rrr#rr#mmmmmmmkkk#####
+#rrr#rrr#mmmmmmmkkkkkkkk
+#rr#rrrr#mmmmmmmkkkkkkkk
+#rr#rr#r#mmmmmmmkkkkkkkk
+#r#rrr#r#mmmmmmmkkkkkkkk
+#w#rr#rr#mmmmmmmkkkkkkkk
+#ww#r#rr#mmmmmmmpkkkkkkk
+.#wwww#r#mmmmmmm#pkkkkkk
+..##www##mm######ppkkkkk
+....#####pppppppp#######
 ........#pppppppppp#....
-........#pp#pp#pppp#....
-........############....
+........#ppp#pp#ppp#....
+.........##########.....
 """
-UP+=OPEN; UP2+=OPEN
-TAIL="""
-..#....
-.#p#...
-.#p#...
-..#p#..
-..#pp#.
-..#pp#.
-.#pp#..
-.#pp#..
-#ppp#..
-#ppp#..
-#ppp##.
-.#pppp#
-..#ppp#
-...####
-"""
-TAIL2="""
-.##.....
-#pp#....
-#pp##.##
-#pppp#pp
-.#pppppp
-..######
-"""
+FIST='\n'.join(UP.split()[:13]+DOWN.split()[6:9]+[r[:9]+'m'*7+'k'*8 for r in DOWN.split()[9:16]]+DOWN.split()[16:])      # he stands, one arm up
 # eyes, mouth, his arms, how far his head sinks (rows of the body go away)
-KP=dict(stand=('angry','sly',DOWN,DOWN,0),step=('angry','sly',DOWN,DOWN,1),crouch=('angry','teeth',DOWN,DOWN,4),jump=('angry','open',UP,UP2,0),throw=('angry','open',DOWN,UP2,0),hurt=('shut','open',UP,UP2,1),dizzy=('giddy','open',DOWN,DOWN,2))
-POSES=list(KP); HX=6
-def over(a,b,x,y): h,w=b.shape; v=a[y:y+h,x:x+w]; b=b[:v.shape[0],:v.shape[1]]; v[b>0]=b[b>0]
+KP=dict(stand=('angry','sly',DOWN,DOWN,0),step=('angry','sly',DOWN,DOWN,1),crouch=('angry','teeth',DOWN,DOWN,4),jump=('angry','open',UP,UP,0),throw=('angry','open',DOWN,FIST,0),hurt=('shut','open',UP,UP,1),dizzy=('giddy','open',DOWN,DOWN,2))
+POSES=list(KP)
+def over(a,b,y): v=a[y:y+len(b)]; b=b[:len(v)]; v[b>0]=b[b>0]
 def pose(p):
-    ey,mo,l,r,dn=KP[p]; a=np.zeros((48,48),int); L=A(l,24); R=A(r,24)[:,::-1]
-    if l is DOWN: t=A(TAIL); over(a,t,0,47-len(t))
-    for x,h in((0,L),(24,R)): h=np.delete(h,[len(h)-1-i for i in(13,12,14,7)][:dn],0); over(a,h,x,48-len(h))
-    if l is UP: t=A(TAIL2); over(a,t,0,48-len(t))
-    t=A(TOP,16); over(a,np.hstack([t,t[:,::-1]]),HX,dn); over(a,np.vstack([A(EYES[ey],40),A(MOUTH[mo],40)]),HX,16+dn); return a
+    ey,mo,l,r,dn=KP[p]; a=np.zeros((48,48),int)
+    for f,h in((1,A(r)),(0,A(l))): h=np.delete(h,[len(h)-1-i for i in(11,10,12,4)][:dn],0); o=np.zeros((48,24),int); over(o,h,48-len(h)); a[:,24*f:24*f+24]=o[:,::-1] if f else o
+    h=np.vstack([A(TOP),A(BROW),A(EYES[ey]),A(MOUTH[mo])]); h=np.hstack([h,h[:,::-1]])
+    if ey=='angry': h[21:24,16:18]=9; h[21:24,31:33]=9; h[20,31]=9; h[21,16]=2; h[21,31]=2                      # he looks to the right
+    h[24,22]=2; over(a,h,dn); return a
 def cover(b):
     """the fewest sprites that show every dot of a strip 16 high -> [(x, set)]"""
     from scipy.optimize import milp,LinearConstraint,Bounds
@@ -184,12 +168,12 @@ def cover(b):
     M=csc_matrix((np.ones(len(r)),(r,c)),shape=(len(ys),len(V))); n=np.asarray(M.sum(0)).ravel()
     z=milp(1000-n*.01,constraints=LinearConstraint(M,1,np.inf),integrality=np.ones(len(V)),bounds=Bounds(0,1)); return [V[i] for i in np.nonzero(z.x>.5)[0]]
 def sprites(p):
-    """-> [(x, y, set, 16 x 8 dots 0-3)], the face first; the tail last, which is what goes when a line is full"""
+    """-> [(x, y, set, 16 x 8 dots 0-3)], the face first; the edge of his robe last, which is what goes when a line is full"""
     a=pose(p); dn=KP[p][4]; a=np.vstack([a,np.zeros((dn,48),int)]); o=[]; back=np.zeros_like(a)
     for i in(1,0,2):
         y=dn+i*16; b=a[y:y+16]; L=[]
         for x,k in cover(b): t=b[:,x:x+8]; v=np.zeros((16,8),int); [v.__setitem__(t==CH.index(q),j+1) for j,q in enumerate(SETS[k])]; L.append((x,y,k,v)); back[y:y+16,x:x+8][v>0]=t[v>0]
-        o+=sorted(L,key=lambda q:(q[2]==3 and q[0]<2,(4,0,1,2,3).index(q[2]),q[0]))
+        o+=sorted(L,key=lambda q:((1,2,4,3,0)[q[2]],q[0]))
     assert (back==a).all(),p; return o
 if __name__=='__main__':
     import sys

@@ -183,7 +183,7 @@ void king(void) BANKED {
     }
     if (on) { o--; on--; tail = *o; }
 }
-void kingtail(void) BANKED { if (on < 40) oam[on++] = tail; if (khp && kinv && kinv < 72) ring(kx + 8, (u8)(ky >> 4) - 21, tick); }    // the tip of his tail comes after everything else: if a line is too full, that is what is missing
+void kingtail(void) BANKED { if (on < 40) oam[on++] = tail; if (khp && kinv && kinv < 72) ring(kx + 8, (u8)(ky >> 4) - 21, tick); }    // the edge of his robe comes after everything else: if a line is too full, that is what is missing
 
 // ------------------------------------------------------------------ leaves, sparkles, drops
 static u8 bx[6], by[6]; static u16 was;

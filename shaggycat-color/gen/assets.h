@@ -73,12 +73,12 @@ extern const uint8_t EYEX[12];
 extern const uint8_t SPR2[672];
 #define SPR2_N 672
 #define SPR2_B 18
-extern const uint8_t KINGT[2016];
-#define KINGT_N 2016
+extern const uint8_t KINGT[1568];
+#define KINGT_N 1568
 #define KINGT_B 18
 #define KING0 1376
-extern const uint8_t KF[487];
-#define KF_N 487
+extern const uint8_t KF[523];
+#define KF_N 523
 #define KF_B 11
 extern const uint16_t KFAT[7];
 #define KFAT_N 7
