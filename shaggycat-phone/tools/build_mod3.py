@@ -3,6 +3,7 @@ import build_cat3d as C
 from build_cat3d import *
 import re,struct,subprocess,modern as MO,ctypes as ct,build_mod as BM
 from PIL import ImageFile; ImageFile.MAXBLOCK=1<<25
+C.courses.ROOMY=True      # these phones have room for more
 A3=H+'/../art3/'; R3=H+'/../modern/3d/'; G3=H+'/../modern/gen_3d/'; TMP=phone.CKP+'/'; BIG=2048
 lin=lambda c:np.where(c<=.04045,c/12.92,((np.maximum(c,0)+.055)/1.055)**2.4)
 # what is taken from the modern flat game: its ground, its edges
@@ -157,7 +158,7 @@ def panorama(j):
         q=Image.open(f'{BM.A2}{l}{t}{n}.webp').convert('RGBA'); w=W_//k; h=int(1024*w/2048*tall); a=np.asarray(q,float); a=np.concatenate([a[...,:3]*(a[...,3:]/255),a[...,3:]],-1); P_=32; a=np.concatenate([a[:,-P_*2048//w:],a,a[:,:P_*2048//w]],1); a=np.stack([np.asarray(Image.fromarray(np.float32(a[...,i])).resize((w+2*(P_*2048//w)*w//2048,h),Image.LANCZOS)) for i in range(4)],-1).clip(0,255); a=a[:,(a.shape[1]-w)//2:][:,:w]; al=a[...,3:]; c=a[...,:3]*255/np.maximum(al,1)
         if l=='far' and t in(1,5):                                               # peaks that the picture cut off get a ridge of their own
             R_=np.random.RandomState(5+t); u=np.arange(w)/w; z=sum(np.interp(u*m%1*32,np.arange(33),(lambda v:np.append(v,v[0]))(R_.uniform(-1,1,32)))*.5**e for e,m in enumerate((1,2,4,8,16))) if 0 else sum(np.interp(u*m,np.arange(m+1),(lambda v:np.append(v,v[0]))(R_.uniform(-1,1,m)))*g for m,g in((7,1.),(17,.6),(40,.32),(97,.16),(230,.08))); z=(z-z.min())/np.ptp(z); e=.012*h+z*.105*h; al=al*np.clip((np.arange(h)[:,None]-e[None])/1.5+.5,0,1)[...,None]
-        g=np.clip((base-np.arange(h)/h)/max(base,.01),0,1)[:,None,None]; hh=haze*(1-.45*g**1.5); m_=c.mean(-1,keepdims=True) if not n else 0; c=(np.clip((m_+(c-m_)*1.12)/255,0,1)**.74*255 if not n else c)*(1-hh)+hz*hh; y=int(HZ-h*base)
+        g=np.clip((base-np.arange(h)/h)/max(base,.01),0,1)[:,None,None]; hh=haze*(1-.45*g**1.5); m_=c.mean(-1,keepdims=True) if not n else 0; c=(np.clip((m_+(c-m_)*1.12)/255,0,1)**.74*255 if not n else c*np.array([.40,.46,.72]))*(1-hh)+hz*hh; y=int(HZ-h*base)
         for i in range(k):
             x=i*w+ph; xs=np.arange(x,x+w)%W_; y1=min(H_,y+h); y0=max(0,y); q=al[y0-y:y1-y]/255; o[y0:y1,xs]=o[y0:y1,xs]*(1-q)+c[y0-y:y1-y]*q
         z=int(y+h*.955); o[z:]=np.stack([__import__('scipy.ndimage').ndimage.gaussian_filter1d(o[z-6:z].mean(0)[:,i],40,mode='wrap') for i in range(3)],-1) if z<H_ else o[z:]

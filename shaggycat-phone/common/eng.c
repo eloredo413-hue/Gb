@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <pthread.h>
+#include <unistd.h>
 #ifdef ANDROID
 #include <android/log.h>
 #define SAY(...) __android_log_print(4, "shaggy", __VA_ARGS__)
@@ -29,14 +30,19 @@ void m_scale(Mtx *o, int sx, int sy, int sz) { for (int i = 0; i < 3; i++) { o->
 void m_place(const Mtx *a, V3 v, V3 *o) { const int *m = a->m; o->x = m[9] + mulq(v.x, m[0]) + mulq(v.y, m[3]) + mulq(v.z, m[6]); o->y = m[10] + mulq(v.x, m[1]) + mulq(v.y, m[4]) + mulq(v.z, m[7]); o->z = m[11] + mulq(v.x, m[2]) + mulq(v.y, m[5]) + mulq(v.z, m[8]); }
 // ------------------------------------------------------------------ files and textures
 void (*e_busy)(void); static int inbusy; static void breathe(void) { if (e_busy && !inbusy) { inbusy = 1; e_busy(); inbusy = 0; } }
-static struct { const char *n; int *z; void *b; volatile int done; } rd; static void *reads(void *a) { (void)a; rd.b = p_asset(rd.n, rd.z); __sync_synchronize(); rd.done = 1; return 0; }
-void *e_file(const char *n, int *size) { void *b; pthread_t t; rd.n = n; rd.z = size; rd.done = 0;
+#ifndef BESIDE
 #ifdef ANDROID
 #define BESIDE 1
 #else
 #define BESIDE 0
 #endif
-    if (BESIDE && e_busy && !inbusy && !pthread_create(&t, 0, reads, 0)) { while (!rd.done) breathe(); pthread_join(t, 0); b = rd.b; } else b = p_asset(n, size);      /* the little show goes on while a file is read */ if (!b) SAY("missing %s\n", n); breathe(); return b; }
+#endif
+// slow work that needs no graphics chip (reading, unpacking) goes to a second thread; meanwhile the little show runs on without a jerk
+typedef struct { void (*f)(void *); void *a; volatile int done; } Aside; static void *aside_(void *p) { Aside *q = p; q->f(q->a); __sync_synchronize(); q->done = 1; return 0; }
+static void aside(void (*f)(void *), void *a) { Aside q = { f, a, 0 }; pthread_t t; if (BESIDE && e_busy && !inbusy && !pthread_create(&t, 0, aside_, &q)) { while (!q.done) { breathe(); if (!q.done) usleep(400); } pthread_join(t, 0); } else f(a); }
+typedef struct { const char *n; int *z; void *b; } Rd; static void reads(void *a) { Rd *r = a; r->b = p_asset(r->n, r->z); }
+static void *file_(const char *n, int *size) { Rd r = { n, size, 0 }; aside(reads, &r); return r.b; }
+void *e_file(const char *n, int *size) { void *b = file_(n, size); if (!b) SAY("missing %s\n", n); breathe(); return b; }
 // file: width and height in DS dots, real width and height, format, levels, sees through; 16 bytes. Rows from below. Formats: 0 RGBA, 1 RGB565, 2 ETC1, 3 ETC1 and the clearness as a second ETC1 picture, 4 RGBA4444, 5 brightness and clearness
 typedef struct { GLuint t, a; float w, h; int alpha, rep; char name[24]; GLuint nrm; float rough, thru; } Tx; static Tx tex[256]; static int ntex, bound = -1, marks[8], nmark; static void flushed(void);
 #ifdef MODERN

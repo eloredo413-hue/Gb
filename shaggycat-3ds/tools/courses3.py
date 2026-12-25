@@ -81,6 +81,7 @@ def yard():
     P('door',0,-8.85,y=.6,a=8); doorleaf(w,0,.6,-9); P('sign',4.8,12.4,a=0); P('sign',-13.5,4.6,a=1); P('sign',6.6,-3.6,a=2); P('sign',-8,-7,a=3); P('spring',8.8,-4.6,a=30); w.ring(0,9,2.4,6); w.fish((17,14),(13.2,4.6),(12.5,8),(-20,12))
     P('sign',12.6,14.6,a=11); [P('fish',17+sin(a)*2.2,8+cos(a)*2.2,y=-2.,dy=0) for a in(0,1.57,3.14,4.71)]; w.put('fish',0,-6.2,5.4); w.put('fish',2,-7,5.4); w.put('fish',-2,-7,5.4); return w
 # ------------------------------------------------------------------ 1
+ROOMY=False
 def garden():
     w=World('GARDEN HILL',1,['grass','path'],water=-.7); w.lim=(-35.5, -79.5, 35.5, 35.5); w.start=(0,0,31); lamps(w)
     def f(x,z): m=max(abs(x),z,-z-44); return 1.6*sm(28,36,m)+(-3.4*(1-sm(4,9,np.hypot(x-22,z-20))))+(-3.2*(1-sm(5,9.5,np.hypot(x+21,z+60))))+.5*sin(x*.21)*cos(z*.19)*sm(20,26,np.hypot(x,z+10))*(1-sm(28,30,m))*sm(34,42,abs(z+38)+34)*sm(9.5,15,np.hypot(x+21,z+60))*sm(8,12,np.hypot(x-24,z+28))
@@ -93,6 +94,27 @@ def garden():
     for a in(45,135,225,315): x,z=sin(np.radians(a))*5.6,-60+cos(np.radians(a))*5.6; w.box(x-.35,-.4,z-.35,x+.35,6.4,z+.35,'wood','wood',skip='t')
     w.steps(0,-60,6.95,9.8,-.1,.23,14,0,.5,.5,'plank1','wood',base=-.4)
     w.box(-5.4,7,-60.4,-3.8,8.6,-58.8,'wood','wood'); w.drum(0,-60,3.3,10.2,10.7,10,'floor','wood',bot=True); w.golden('THE TREE HOUSE',0,-57.5,top=11.5)
+    if ROOMY:      # (modern phones) a proper tree house: a round room of painted boards under the upper deck, with a door, windows and a railing round the lower one
+        c=lambda a,r,y:(sin(a)*r,y,-60+cos(a)*r); N=8
+        for i in range(N):
+            a,b=(i-.5)*2*pi/N,(i+.5)*2*pi/N; R=3.0; m='wood' if i==0 else 'win' if i in(1,2,4,6,7) else 'stripe'; pa,pb=c(a,R,0),c(b,R,0); w.wall((pa[0],pa[2]),(pb[0],pb[2]),7,10.25,'stripe',vis=False); q=lambda t:(pa[0]+(pb[0]-pa[0])*t,pa[2]+(pb[2]-pa[2])*t); W=lambda t,u,y0,y1,m,**k:w.quad([(q(t)[0],y0,q(t)[1]),(q(u)[0],y0,q(u)[1]),(q(u)[0],y1,q(u)[1]),(q(t)[0],y1,q(t)[1])],m,solid=False,**k)
+            if m=='win': W(0,1,7,7.45,'stripe'); W(0,1,7.45,9.8,'win',uv=[(0,64),(64,64),(64,0),(0,0)],cut=99); W(0,1,9.8,10.25,'stripe')
+            elif i==0: W(0,.16,7,10.25,'stripe'); W(.84,1,7,10.25,'stripe'); W(.16,.84,9.55,10.25,'stripe'); W(.16,.84,7,9.55,'door',uv=[(0,64),(64,64),(64,0),(0,0)],cut=99)
+            else: W(0,1,7,10.25,'stripe')
+            x,_,z=c(b,3.05,0); w.box(x-.13,7,z-.13,x+.13,10.25,z+.13,'wood','wood',skip='t')
+        def rail(r,y,gap,n):
+            for i in range(n):
+                a,b=i*2*pi/n,(i+1)*2*pi/n; m=((a+b)/2+pi)%(2*pi)-pi; open_=any(abs((m-g+pi)%(2*pi)-pi)<h for g,h in gap)
+                if not all(abs((a-g+pi)%(2*pi)-pi)<h for g,h in gap[:1]): x,_,z=c(a,r,0); w.box(x-.09,y,z-.09,x+.09,y+1.15,z+.09,'wood','wood')
+                if open_: continue
+                A,B_=c(a,r,0),c(b,r,0)
+                for y0,y1 in((.35,.5),(.85,1.02)):
+                    for o in(1,-1): w.quad([(A[0],y+y0,A[2]),(B_[0],y+y0,B_[2]),(B_[0],y+y1,B_[2]),(A[0],y+y1,A[2])][::o],'floor',solid=False)
+                    w.quad([(A[0],y+y1,A[2]),(B_[0],y+y1,B_[2]),(B_[0]*.985,y+y1,-60+(B_[2]+60)*.985),(A[0]*.985,y+y1,-60+(A[2]+60)*.985)],'floor',solid=False)
+                for o in(1,-1): w.quad([(A[0],y,A[2]),(B_[0],y,B_[2]),(B_[0],y+1.02,B_[2]),(A[0],y+1.02,A[2])][::o],'wood',vis=False)
+        rail(6.55,7,((3.0,.42),),22); rail(3.15,10.7,((-pi/2,.6),(0.,.35)),12)
+        for a in(45,135,225,315):      # braces carry the deck
+            a=np.radians(a); beam(w,c(a,5.6,4.4),c(a+.42,5.9,6.4),.13,'wood',.85); beam(w,c(a,5.6,4.4),c(a-.42,5.9,6.4),.13,'wood',.85)
     for i,(x,z) in enumerate(((-17.5,-57),(-22.4,-61.6),(-24.6,-56.4),(-17.8,-64))): w.drum(x,z,1.5,-.95,-.45,20,'top1','fill1',a0=i*.4)
     for z in(-50,-56,-62,-68): w.box(15,-.4,z-1.1,29,.7,z+1.1,'fill1','wood',ltop=.5); [w.prop((2,6,2,5)[int(-z-50)//6],x,z,yaw=x*7,size=(1.05,.95,1.1,1.)[int(-z-50)//6],top=2) for x in(17,20.4,23.8,27)]
     for x,z in((-31,-44),(30.6,-43),(-9.6,-75),(12,-75.4),(-31,-72),(31,-75)): tree(w,x,z)

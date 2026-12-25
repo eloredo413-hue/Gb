@@ -190,7 +190,10 @@ def snow():
     def g(x,z):
         d=-z; y=floor_(max(z,-34))+n1(x,z)*(.25+1.6*sm(5,26,d))+sm(34,60,d)*(4.5+3.5*n2(x,z)); k=sum(bump(x,z,a,b,c,1)**1.2*h for a,b,c,h in PK); y+=k*(.85+.30*n3(x,z)+.10*abs(sin(x*.9+z*.4))); e=math.hypot(((x-px+48)%96-48)/1.6,z-pz)/pr; q=1-sm(.80,1.2,e); return y*(1-q)+(floor_(pz)-.5)*q
     w.g=g; X=np.linspace(0,PER,65); Z=np.r_[rows(-2.4,-44,1.1,2.4),rows(-44,-104,2.4,3.6)[1:]]
-    sheet(w,g,X,Z,lambda x,z:'ice' if math.hypot(((x-px+48)%96-48)/1.6,z-pz)/pr<.78 else 'rocksnow' if nrm3(g,x,z,5.)[1]<.70 else 'top5')
+    sheet(w,g,X,Z,lambda x,z:'rocksnow' if nrm3(g,x,z,5.)[1]<.70 else 'top5')
+    c=[(px+cos(t*2*pi/56)*1.6*pr*(.79+.035*sin(t*2*pi/56*3+1)+.02*sin(t*2*pi/56*7)),pz-sin(t*2*pi/56)*pr*(.79+.035*sin(t*2*pi/56*3+1)+.02*sin(t*2*pi/56*7))) for t in range(57)]; y=floor_(pz)-.47      # the frozen pond, round
+    for a,b in zip(c,c[1:]):
+        for u,v in((0,.5),(.5,1.)): P_=[(px+(q[0]-px)*k,y,pz+(q[1]-pz)*k) for q,k in((a,v),(b,v),(b,u),(a,u))]; P_=P_ if u else P_[:3]; w.quad(P_,'ice',solid=False,uv=[(p[0]*16,p[2]*16) for p in P_],ns=[(0,1,0)]*len(P_),cut=99)
     for x,z,nx,nz,h,ax in((18,-34,3,2,4.6,'x'),(40,-46,2,2,4.6,'z'),(84,-40,2,2,4.4,'x')): house(w,x,z-8,nx,nz,h,3.6,'wood','wins','top5',min(g(x,z),g(x+nx*4,z),g(x+nx*2,z-4))+.4,ax,door=0)
     r=np.random.RandomState(7)
     for m,x,z,s in(('snowman',42.5,-9.5,1.5),('igloo',30,-15,1.7),('lamppost',48,-12,1.6),('lamppost',14,-25,1.7),('lamppost',36,-32,1.7),('sled',54,-9.5,1.4),('rocks',84,-10,1.7),('rocks',6,-13,1.4),('gifts',25,-10,1.3)): w.add(m,x,z,g(x,z)-.05,s,yaw=0 if m in('snowman','igloo') else r.randint(0,360))
@@ -248,7 +251,6 @@ def island_():
     P=lambda i,j:(X[i],gy[j,i],Z[j]); nm=[[nrm3(g,x,z,.16) for x in X] for z in Z]; wo=np.random.RandomState(2)
     for j in range(95):
         for i in range(121):
-            if max(gy[j,i],gy[j,i+1],gy[j+1,i],gy[j+1,i+1])<MSEA-.75: continue
             V=[(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
             for t in(((0,1,2),(0,2,3)) if (i+j)%2 else ((0,1,3),(1,2,3))):
                 q=[P(*V[k]) for k in t]; ns=[nm[V[k][1]][V[k][0]] for k in t]; steep=np.mean([n[1] for n in ns])<.60; w.quad(q,'rock' if steep else 'mapg',solid=False,ns=ns,cut=9999,uv=[((p[0]-p[2]*.45)*22,-p[1]*24-p[2]*5) if steep else ((p[0]-MX0)/(MX1-MX0)*64,(p[2]-MZ0)/(MZ1-MZ0)*64) for p in q]); k4+=steep
