@@ -80,11 +80,15 @@ document.addEventListener('visibilitychange', () => { if (M.audio) document.hidd
 const chip = () => { try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'This browser shows no 3D graphics (WebGL 2). Switch on hardware acceleration in its settings.'; const x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)), l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); if (/swiftshader|llvmpipe|basic render|software/i.test(n)) return 'This browser draws without the graphics chip, so the game will be slow. Switch on hardware (or graphics) acceleration in the browser\u2019s settings.'; } catch (e) {} return 'Best with sound, in full screen (F11)'; };
 // ---- loading
 const PACKS = @PACKS@, ALL = PACKS.reduce((a, p) => a + p[1], 0); let got = 0;
+// a file is judged by what is in it, never by a size written down here: page and files may come from two different days
+const whole = (name, b) => { if (b.length < 16) return false; if (name.endsWith('.wasm')) return b[0] == 0 && b[1] == 97 && b[2] == 115 && b[3] == 109; const v = new DataView(b.buffer), n = v.getInt32(8, true); let e = 0; if (n < 1 || 12 + n * 60 > b.length) return false; for (let i = 0; i < n; i++) e = Math.max(e, v.getUint32(12 + i * 60 + 48, true) + v.getUint32(12 + i * 60 + 52, true)); return b.length >= e; };
+const packed = name => { const e = document.getElementById('f:' + name); if (!e) return null; const s = e.textContent, b = new Uint8Array(s.length / 4 * 3 - (s.endsWith('==') ? 2 : s.endsWith('=') ? 1 : 0)); for (let i = 0, o = 0; i < s.length; i += 1 << 20) { const c = atob(s.slice(i, i + (1 << 20))); for (let k = 0; k < c.length; k++) b[o++] = c.charCodeAt(k); } e.remove(); return b; };      // the one-file version carries everything in itself
 const grab = async ([name, size]) => {
+  const own = packed(name); if (own) { got += own.length; $('fill').style.width = 100 * got / ALL + '%'; $('say').textContent = 'Unpacking the game'; await new Promise(r => setTimeout(r, 0)); return own; }
   for (let n = 0; ; n++) { let mine = 0; try {
-    const r = await fetch(name); if (!r.ok) throw new Error(name + ': ' + r.status); const b = new Uint8Array(size), R = r.body.getReader();
-    for (;;) { const { done, value } = await R.read(); if (done) break; b.set(value, mine); mine += value.length; got += value.length; $('fill').style.width = 100 * got / ALL + '%'; $('say').textContent = `Loading the game: ${got / 1e6 | 0} of ${ALL / 1e6 | 0} MB`; }
-    if (mine != size) throw new Error(name + ': incomplete'); return b;
+    const r = await fetch(name); if (!r.ok) throw new Error(name + ': ' + r.status); const parts = [], R = r.body.getReader();
+    for (;;) { const { done, value } = await R.read(); if (done) break; parts.push(value); mine += value.length; got += value.length; $('fill').style.width = 100 * got / ALL + '%'; $('say').textContent = `Loading the game: ${got / 1e6 | 0} of ${ALL / 1e6 | 0} MB`; }
+    const b = new Uint8Array(mine); let at = 0; for (const p of parts) b.set(p, at), at += p.length; if (!whole(name, b)) throw new Error(name + ': incomplete'); return b;
   } catch (e) { got -= mine; if (n > 2) throw e; await new Promise(r => setTimeout(r, 800 * (n + 1))); } }
 };
 (async () => {
@@ -96,7 +100,7 @@ const grab = async ([name, size]) => {
 })();
 $('go').onclick = () => {
   const A = window.AudioContext || window.webkitAudioContext; try { M.audio = new A({ sampleRate: 44100, latencyHint: 'interactive' }); M.audio.resume(); } catch (e) {}
-  mark(1); $('go').hidden = true; $('say').textContent = 'Starting'; const s = document.createElement('script'); s.src = 'game.js'; s.onerror = () => M.sorry('game.js could not be loaded. Load the page again.');
+  mark(1); $('go').hidden = true; $('say').textContent = 'Starting'; const s = document.createElement('script'); { const e = document.getElementById('f:game.js'); if (e) s.textContent = new TextDecoder().decode(packed('game.js')); else s.src = 'game.js'; } s.onerror = () => M.sorry('game.js could not be loaded. Load the page again.');
   M.onRuntimeInitialized = () => { on = true; canvas.focus(); $('front').classList.add('gone'); setTimeout(() => { $('front').hidden = true; }, 700); }; document.body.append(s);
 };
 }
