@@ -11,6 +11,9 @@
 #define shut_() 0
 #define desk_pad 0
 #endif
+#ifndef DELUXE
+#define hud_note(s) ((void)0)      // only a computer has the place for it
+#endif
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>

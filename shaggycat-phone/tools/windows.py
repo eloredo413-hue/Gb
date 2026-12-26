@@ -57,8 +57,9 @@ KEYS
   F1 all keys          F2 graphics     F11 full screen
   In menus: Space or Enter is yes, Backspace is back. Gamepads work too.
 
-LEVEL SELECT CODE (on the title screen)
-  Up, Down, Up, Down, then Space or Enter
+LEVEL SELECT AND DEBUG MODE
+  Click SELECT on the title screen (or press Tab).
+  In a level: 1 flies, 2 and 3 change the level.
 
 IF IT IS SLOW
   F2 goes through the graphics levels: BEST, HIGH, MEDIUM, FAST.
