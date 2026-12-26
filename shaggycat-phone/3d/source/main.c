@@ -632,8 +632,8 @@ static int title(void) {
     cheat = dbg_on = 0; enter_(0); place(-U(.7), 0, U(1.5), 3000); g.inv = 0; int tlogo = e_tex("logo.tx", 0), list = 0, fd = -16, x = 0, out = 0, has = count_() > 0 || sv.seen, sel = 0, wipe = 0, to = 0, k = 0; music(M_TITLE); ui_ctrl = 2; float a = 0; L_.on = 0; fresh_();
     for (;;) {
         e_input(); beat_(); al_ = 1; stepd = (frameno & 1) == 0; x += e_rate; a += 11 * e_rate; hud_begin(); float mx = ui_w / 2; if (!out && !list && hud_button(DESK_ ? ui_r - 58 : mx - 26, 175, 52, 14, "SELECT", 7, 0, 0x586890)) down |= KEY_SELECT;
-        { static const u16 CODE[7] = { KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_A, KEY_B, KEY_SELECT }; static int code; int hit = down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B | KEY_SELECT | KEY_START | KEY_L | KEY_R | KEY_X | KEY_Y); if (hit && !out && !list) { code = hit == CODE[code] ? code + 1 : hit == KEY_UP; if (code > 4 && down & KEY_A) down &= ~KEY_A; }      // up down left right A B select; the A of it does not start the game
-          if (code == 7) { code = 0; list = 1; k = 0; wipe = 0; sfx(S_POWER); down = 0; tapped = 0; ui_ctrl = 0; } }
+        { static const u16 CODE[5] = { KEY_UP, KEY_DOWN, KEY_UP, KEY_DOWN, KEY_A }; static int code; int hit = down & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B | KEY_SELECT | KEY_START | KEY_L | KEY_R | KEY_X | KEY_Y); if (hit && !out && !list) { code = hit == CODE[code] ? code + 1 : hit == KEY_UP; if (code > 4 && down & KEY_A) down &= ~KEY_A; }      // up down up down A: the A of it does not start the game
+          if (code == 5) { code = 0; list = 1; k = 0; wipe = 0; sfx(S_POWER); down = 0; tapped = 0; ui_ctrl = 0; } }
         g.tick++; int r = U(5.6); g.dist = r; g.tx = -U(.7); g.ty = U(1.22); g.tz = U(1.5); g.cy = (int)a & 32767; g.ex = g.tx + mq(sn(g.cy), r); g.ez = g.tz + mq(cs(g.cy), r); g.ey = g.ty + U(.7); g.act = A_STAND; g.spd = 0; g.still = 160; drawworld(1);
         if (down & DK_BACK && !out && !shut_()) { if (list) list = 0, ui_ctrl = 2; else if (wipe) wipe = 0, sel = 0; else if (!DESK_) p_leave(); }
         if (list) {      // the secret list of places

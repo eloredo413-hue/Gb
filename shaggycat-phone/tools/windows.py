@@ -58,7 +58,7 @@ KEYS
   In menus: Space or Enter is yes, Backspace is back. Gamepads work too.
 
 LEVEL SELECT CODE (on the title screen)
-  Up, Down, Left, Right, Space, X, Tab
+  Up, Down, Up, Down, then Space or Enter
 
 IF IT IS SLOW
   F2 goes through the graphics levels: BEST, HIGH, MEDIUM, FAST.
